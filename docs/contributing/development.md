@@ -38,7 +38,7 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 
 `$miliastraPython` 为有锁定依赖的解释器绝对路径。完整公开 Python 用例可使用 `& $miliastraPython -B -m unittest discover -s scripts -v`。Beyond 测试可通过 `MILIASTRA_TEST_BEYOND_ARCHIVE` 指向已锁定的本地 Canvas ZIP。运行分发测试前按打包条件准备资产。测试输入用公开样例或由测试生成。 [Canvas 锁](../../vendor/beyond/native-canvas.json) · [公开验证清单](../../scripts/validation-contract.json) · [验证层级](../compatibility.md#验证分层)
 
-PowerShell 自检用例以非交互方式运行，输出写到临时文件，超时直接按 PowerShell 进程是否退出判断。用例将自检语句的行号和内容写入单独的跟踪文件。超时报告附上最后阶段、最近记录的语句和已有输出。
+PowerShell 自检用例用 `-File` 直接运行随包脚本，覆盖缺少启动脚本、PATH 中没有 Node.js 和通过 `node.cmd` 启动。输出写到临时文件，超时按 PowerShell 进程是否退出判断，报告附上已有输出。
 
 ### 复现已有工程的修改流程
 

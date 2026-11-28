@@ -454,54 +454,31 @@ child.spawnSync = (file, args, options) => {
                 PATHEXT='.COM;.EXE;.BAT;.CMD',
                 MILIASTRA_LOOKUP_MARKER=str(marker),
             )
-            phase = root / 'powershell-phase'
-            trace_file = root / 'powershell-trace'
-            harness = root / 'check.ps1'
-            harness.write_text(
-                "param([string]$SelfCheck, [string]$PhaseFile, [string]$TraceFile)\n"
-                "[IO.File]::WriteAllText($PhaseFile, 'setting up console encoding')\n"
-                "[Console]::OutputEncoding = [Text.Encoding]::GetEncoding(437)\n"
-                "[IO.File]::WriteAllText($PhaseFile, 'setting up the self-check trace')\n"
-                "$lines = [IO.File]::ReadAllLines($SelfCheck)\n"
-                "for ($index = 0; $index -lt $lines.Length; ++$index) {\n"
-                "    $code = $lines[$index].Trim()\n"
-                "    if (!$code -or $code.StartsWith('#')) { continue }\n"
-                "    $location = '{0}: {1}' -f ($index + 1), $code\n"
-                "    $action = { [IO.File]::AppendAllText($TraceFile, $location + [Environment]::NewLine) }.GetNewClosure()\n"
-                "    $null = Set-PSBreakpoint -Script $SelfCheck -Line ($index + 1) -Action $action -ErrorAction Stop\n"
-                "}\n"
-                "[IO.File]::WriteAllText($PhaseFile, 'running check-install.ps1')\n"
-                "& $SelfCheck\n"
-                "$exitCode = $LASTEXITCODE\n"
-                "[IO.File]::WriteAllText($PhaseFile, 'self-check returned, waiting for PowerShell to exit')\n"
-                "exit $exitCode\n",
-                encoding='ascii',
-            )
-            command = [
-                powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
-                str(harness), str(ROOT / 'scripts/check-install.ps1'), str(phase), str(trace_file),
-            ]
+            script = ROOT / 'scripts' / 'check-install.ps1'
+            incomplete = root / 'incomplete' / script.name
+            incomplete.parent.mkdir()
+            shutil.copyfile(script, incomplete)
+            command = [powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File']
             shim = ('@echo off\r\nif not "%~2"=="--check" exit /b 3\r\n'
                     'echo Node shim received --check\r\nexit /b 17\r\n')
             missing = ('[runtime.node] 当前 PowerShell 的 PATH 找不到 Node.js', 'node --version')
             cases = (
-                ('missing', None, 2, missing),
-                ('node.cmd', shim, 17, ('Node shim received --check',)),
+                ('missing launcher', incomplete, 2, ('[install.files] 插件缺少 MCP 启动脚本',)),
+                ('missing Node', script, 2, missing),
+                ('node.cmd', script, 17, ('Node shim received --check',)),
             )
-            for name, wrapper, exit_code, messages in cases:
-                with self.subTest(node_on_path=name):
+            for name, entry, exit_code, messages in cases:
+                with self.subTest(case=name):
                     marker.unlink(missing_ok=True)
-                    phase.unlink(missing_ok=True)
-                    trace_file.unlink(missing_ok=True)
-                    if wrapper:
-                        (binaries / 'node.cmd').write_bytes(wrapper.encode('ascii'))
+                    if name == 'node.cmd':
+                        (binaries / name).write_bytes(shim.encode('ascii'))
                     # File output lets us wait for PowerShell's exit without waiting for pipe EOF.
                     # TemporaryFile also defers deletion until inherited handles are closed.
                     timed_out = None
                     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
                         try:
                             result = subprocess.run(
-                                command, env=env, stdin=subprocess.DEVNULL,
+                                [*command, str(entry)], env=env, stdin=subprocess.DEVNULL,
                                 stdout=stdout, stderr=stderr, timeout=15,
                             )
                         except subprocess.TimeoutExpired as exc:
@@ -511,19 +488,12 @@ child.spawnSync = (file, args, options) => {
                         output = stdout.read()
                         errors = stderr.read()
                     if timed_out is not None:
-                        stage = phase.read_text(encoding='ascii') if phase.exists() else 'starting PowerShell'
-                        trace = trace_file.read_text(encoding='utf-8', errors='replace') if trace_file.exists() else ''
-                        last_statements = '\n'.join(trace.splitlines()[-6:]) or '(none recorded)'
                         self.fail(
-                            f'PowerShell self-check timed out after {timed_out}s while {stage}.\n'
-                            f'Last self-check statements:\n{last_statements}\n'
+                            f'PowerShell -File {entry.name} did not exit within {timed_out}s.\n'
                             f'Stdout: {output.decode("utf-8", errors="replace")}\n'
                             f'Stderr: {errors.decode("utf-8", errors="replace")}'
                         )
                     self.assertEqual(result.returncode, exit_code, errors.decode('utf-8'))
-                    self.assertEqual(phase.read_text(encoding='ascii'),
-                                     'self-check returned, waiting for PowerShell to exit')
-                    self.assertTrue(trace_file.is_file(), 'The self-check trace did not record any statements')
                     text = output.decode('utf-8')
                     for message in messages:
                         self.assertIn(message, text)
