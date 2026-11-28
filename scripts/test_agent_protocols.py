@@ -455,11 +455,21 @@ child.spawnSync = (file, args, options) => {
                 MILIASTRA_LOOKUP_MARKER=str(marker),
             )
             phase = root / 'powershell-phase'
+            trace_file = root / 'powershell-trace'
             harness = root / 'check.ps1'
             harness.write_text(
-                "param([string]$SelfCheck, [string]$PhaseFile)\n"
+                "param([string]$SelfCheck, [string]$PhaseFile, [string]$TraceFile)\n"
                 "[IO.File]::WriteAllText($PhaseFile, 'setting up console encoding')\n"
                 "[Console]::OutputEncoding = [Text.Encoding]::GetEncoding(437)\n"
+                "[IO.File]::WriteAllText($PhaseFile, 'setting up the self-check trace')\n"
+                "$lines = [IO.File]::ReadAllLines($SelfCheck)\n"
+                "for ($index = 0; $index -lt $lines.Length; ++$index) {\n"
+                "    $code = $lines[$index].Trim()\n"
+                "    if (!$code -or $code.StartsWith('#')) { continue }\n"
+                "    $location = '{0}: {1}' -f ($index + 1), $code\n"
+                "    $action = { [IO.File]::AppendAllText($TraceFile, $location + [Environment]::NewLine) }.GetNewClosure()\n"
+                "    $null = Set-PSBreakpoint -Script $SelfCheck -Line ($index + 1) -Action $action -ErrorAction Stop\n"
+                "}\n"
                 "[IO.File]::WriteAllText($PhaseFile, 'running check-install.ps1')\n"
                 "& $SelfCheck\n"
                 "$exitCode = $LASTEXITCODE\n"
@@ -469,7 +479,7 @@ child.spawnSync = (file, args, options) => {
             )
             command = [
                 powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
-                str(harness), str(ROOT / 'scripts/check-install.ps1'), str(phase),
+                str(harness), str(ROOT / 'scripts/check-install.ps1'), str(phase), str(trace_file),
             ]
             shim = ('@echo off\r\nif not "%~2"=="--check" exit /b 3\r\n'
                     'echo Node shim received --check\r\nexit /b 17\r\n')
@@ -482,6 +492,7 @@ child.spawnSync = (file, args, options) => {
                 with self.subTest(node_on_path=name):
                     marker.unlink(missing_ok=True)
                     phase.unlink(missing_ok=True)
+                    trace_file.unlink(missing_ok=True)
                     if wrapper:
                         (binaries / 'node.cmd').write_bytes(wrapper.encode('ascii'))
                     # File output lets us wait for PowerShell's exit without waiting for pipe EOF.
@@ -501,14 +512,18 @@ child.spawnSync = (file, args, options) => {
                         errors = stderr.read()
                     if timed_out is not None:
                         stage = phase.read_text(encoding='ascii') if phase.exists() else 'starting PowerShell'
+                        trace = trace_file.read_text(encoding='utf-8', errors='replace') if trace_file.exists() else ''
+                        last_statements = '\n'.join(trace.splitlines()[-6:]) or '(none recorded)'
                         self.fail(
                             f'PowerShell self-check timed out after {timed_out}s while {stage}.\n'
+                            f'Last self-check statements:\n{last_statements}\n'
                             f'Stdout: {output.decode("utf-8", errors="replace")}\n'
                             f'Stderr: {errors.decode("utf-8", errors="replace")}'
                         )
                     self.assertEqual(result.returncode, exit_code, errors.decode('utf-8'))
                     self.assertEqual(phase.read_text(encoding='ascii'),
                                      'self-check returned, waiting for PowerShell to exit')
+                    self.assertTrue(trace_file.is_file(), 'The self-check trace did not record any statements')
                     text = output.decode('utf-8')
                     for message in messages:
                         self.assertIn(message, text)
