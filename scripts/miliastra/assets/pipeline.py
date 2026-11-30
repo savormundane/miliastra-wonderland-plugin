@@ -170,7 +170,15 @@ def generate(source, output, *, from_preview=None, candidate=None, **options):
         for filename,value in [('asset.json',asset),('report.json',report)]:
             (stage/filename).write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         (stage/'data.lua').write_text('return '+lua(lua_payload(asset))+'\n',encoding='utf-8')
-        preview.save(stage/'preview.png')
+        preview_path = stage / 'preview.png'
+        preview.save(preview_path)
+        if selection is not None:
+            expected_preview = row.get('preview_sha256')
+            if count != row['controls'] or (expected_preview is not None and sha_file(preview_path) != expected_preview):
+                raise DiagnosticError(
+                    'asset.preview_changed', '生成结果与试算候选不一致。请重新试算并选择候选。',
+                    phase='asset_generate', candidate=candidate, expected_controls=row['controls'], actual_controls=count,
+                )
         if source_kind=='shapes':
             (stage/'source.json').write_bytes(raw)
         files={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in stage.iterdir()}
@@ -258,7 +266,7 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
                 'error':error,
                 'alpha':{'changed_pixels':display_pixels-alpha.histogram()[0],
                          'became_visible':gained,'became_transparent':lost},
-                'preview':name+'/preview.png',
+                'preview':name+'/preview.png', 'preview_sha256':sha_file(dest/'preview.png'),
                 'display_preview':name+('/display.png' if grid!=display_size else '/preview.png'),
                 'difference':name+'/difference.png',
             })

@@ -108,8 +108,14 @@ function installedPythons(root) {
   const interpreters = [];
   for (const agent of ['agent-plugins', 'codex', 'claude-code', 'deepseek-harness']) {
     const parent = path.join(root, 'versions', agent);
-    if (!fs.existsSync(parent)) continue;
-    const versions = fs.readdirSync(parent).filter(name => /^\d+\.\d+\.\d+$/.test(name))
+    let entries;
+    try {
+      entries = fs.readdirSync(parent);
+    } catch (error) {
+      if (['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(error.code)) continue;
+      throw error;
+    }
+    const versions = entries.filter(name => /^\d+\.\d+\.\d+$/.test(name))
       .sort((a, b) => b.localeCompare(a, 'en', {numeric: true}));
     for (const version of versions) {
       const home = path.join(parent, version);

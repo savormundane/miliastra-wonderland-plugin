@@ -136,6 +136,8 @@ def _produce(spec_path, out, evidence, *, include_runtime=True, fallback_gil=Non
     path = Path(spec_path).resolve()
     job_bytes = path.read_bytes()
     job = json.loads(job_bytes.decode('utf-8-sig'))
+    if not isinstance(job, dict):
+        raise ValueError('制作任务配置必须是 JSON 对象。')
     job_digest = sha(job_bytes)
     if job.get('schema') == 2:
         from miliastra.production import produce as produce_v2

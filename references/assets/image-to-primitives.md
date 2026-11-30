@@ -21,7 +21,7 @@ python scripts/qianxing.py assets preview SOURCE.png --max-controls 900 --min-gr
 
 `preview` 接受与 `generate` 相同的生成参数。超预算时按宽高比逐档缩小网格，并在每档比较原色数和减半色数。最多试算 14 组，可用 `--min-grid` 保留最低分辨率。`report.json` 给出各组控件数、预算和误差达成情况、透明边缘变化以及最多三个可用建议。只推荐同时满足声明约束的候选。默认按原参数的网格比较，也可指定目标显示尺寸。误差是归一化的预乘 RGBA MSE，富文本以量化网格作为参考。
 
-从 `recommendations` 或 `candidates` 取满足约束且保留可见内容的候选名称。原文件移动后可显式传入新路径。生成时核对源摘要并重算实际控件预算。有可见内容的原图若在转换后得到零控件，工具会提示调整参数，并在写入前停止。全透明原图可以生成零控件数据，报告标明 `has_foreground: false`。
+从 `recommendations` 或 `candidates` 取满足约束且保留可见内容的候选名称。原文件移动后可显式传入新路径。生成时核对源图校验值、控件数和报告中登记的候选 PNG 校验值。结果有差异时需重新试算。有可见内容的原图若在转换后得到零控件，工具会提示调整参数，并在写入前停止。全透明原图可以生成零控件数据，报告标明 `has_foreground: false`。
 
 ```text
 python scripts/qianxing.py assets generate --from-preview NEW_PREVIEW/report.json --candidate NAME --out NEW_DIRECTORY

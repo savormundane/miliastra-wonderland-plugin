@@ -94,7 +94,7 @@ def show(version,ident,*,source_root=None):
 def _chinese_matches(records, query, version):
     if not CHINESE.search(query):
         return []
-    literal = QUESTION_PREFIX.sub('', normalize('NFKC', query).casefold().strip())
+    literal = QUESTION_PREFIX.sub('', query)
     terms = {}
     for word in QUERY_TERM.findall(QUESTION_WORDS.sub(' ', literal)):
         chinese = CHINESE.fullmatch(word)
@@ -112,7 +112,7 @@ def _chinese_matches(records, query, version):
 
     ranked = []
     for record, text, lines in records:
-        title = record['title'].casefold()
+        title = normalize('NFKC', record['title']).casefold()
         exact = {term for term in terms if term in text}
         approximate = terms.keys() - exact
         coverage = {
@@ -153,7 +153,7 @@ def search(version, query, limit=20, *, source_root=None):
         raise ValueError('Document limit must be 1..100')
     if not isinstance(query, str) or not query.strip():
         raise ValueError('Document query required')
-    folded = query.casefold()
+    folded = normalize('NFKC', query).casefold().strip()
     source_root = Path(source_root).resolve(strict=True) if source_root else None
     terms = folded.split()
     records, matches = [], []
@@ -161,17 +161,18 @@ def search(version, query, limit=20, *, source_root=None):
         record = _content(source, source_root)
         body = record.pop('content')
         # Search visible index lines or explicitly supplied, digest-verified source lines.
-        lines = [(line, LINK_URL.sub('', line.casefold())) for line in body.splitlines()]
-        text = record['title'].casefold() + ' ' + '\n'.join(line for _, line in lines)
+        lines = [(line, LINK_URL.sub('', normalize('NFKC', line).casefold()))
+                 for line in body.splitlines()]
+        text = normalize('NFKC', record['title']).casefold() + ' ' + '\n'.join(line for _, line in lines)
         records.append((record, text, lines))
         if all(term in text for term in terms):
             excerpts = [original[:500] for original, line in lines
                         if any(term in line for term in terms)]
             matches.append({**record, 'excerpts': excerpts[:3]})
-    matches.sort(key=lambda record: (folded not in record['title'].casefold(),
+    matches.sort(key=lambda record: (folded not in normalize('NFKC', record['title']).casefold(),
                                      record['title'], record['id']))
     if not matches:
-        matches = _chinese_matches(records, query, version)
+        matches = _chinese_matches(records, folded, version)
     result = {'schema': 2, 'version': version, 'query': query, 'matches': len(matches),
               'documents': matches[:limit]}
     if not matches:

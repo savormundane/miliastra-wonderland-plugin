@@ -1,5 +1,6 @@
 """Versioned resource metadata with explicit provenance and dependency closure."""
 from pathlib import Path
+from unicodedata import normalize
 import argparse,json,re
 from authoring_io import schema,sha,read_json,resolve
 from platform_profiles import selection,CATALOGUE
@@ -274,14 +275,17 @@ def search(version, query='', resource_type=None, mode=None, catalogues=(), limi
         observations = media_observations(version, resource_type, result['inputs'])
         result['resources'].extend(row for row in observations if (row['type'], row['id']) not in existing)
         result['scope'] = 'resource_metadata_and_editor_observations'
-    terms = query.casefold().split() if media else [query.casefold()]
-    exact_id = media and len(terms) == 1 and re.fullmatch(r'[0-9]+', terms[0]) is not None
+    normalized = normalize('NFKC', query).casefold().strip()
+    terms = normalized.split() if media else [normalized]
+    exact_id = re.fullmatch(r'[0-9]+', normalized) is not None
     matches = [
         row for row in result['resources']
         if (resource_type is None or row['type'] == resource_type)
         and (mode is None or row['mode'] in (None, mode, 'both'))
-        and (str(row['id']) == terms[0] if exact_id else all(
-            term in ' '.join(str(row.get(key) or '') for key in ('name', 'id', 'type', 'category')).casefold()
+        and (str(row['id']) == normalized if exact_id else all(
+            term in normalize('NFKC', ' '.join(
+                str(row.get(key) or '') for key in ('name', 'id', 'type', 'category')
+            )).casefold()
             for term in terms
         ))
     ]
