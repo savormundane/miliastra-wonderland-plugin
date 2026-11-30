@@ -123,7 +123,7 @@ def api(symbol):
     cat, source = client_catalogue(include_search_details=True)
     query = normalize('NFKC', symbol).strip().casefold().replace(':', '.')
     han = HAN.findall(query)
-    names = set(FORMAL_NAME.findall(query)) if han else set()
+    names = set(FORMAL_NAME.findall(query))
     member_names = names | {query}
     phrases = {phrase for phrase in han if len(phrase) >= 4}
     short = han[0] if len(han) == 1 and not names and 2 <= len(han[0]) <= 3 else ''

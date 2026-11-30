@@ -370,6 +370,24 @@ child.spawnSync = (file, args, options) => {
             self.assertIn('MILIASTRA_WONDERLAND_PYTHON 需使用绝对路径', result.stderr)
 
     @unittest.skipUnless(sys.platform == 'win32' and shutil.which('node'), 'Windows Node.js required')
+    def test_launcher_skips_unusable_retained_version_directory(self):
+        with tempfile.TemporaryDirectory(prefix='ugc 版本目录 ') as temporary:
+            root = Path(temporary).resolve()
+            install = root / 'install'
+            stray = install / 'versions' / 'codex'
+            stray.parent.mkdir(parents=True)
+            stray.write_text('not a directory', encoding='ascii')
+            binding = root / 'runtime.json'
+            installer.save(binding, {'schema': 1, 'python': sys.executable})
+            command = [shutil.which('node'), str(ROOT / 'scripts/mcp_launcher.cjs'), '--check']
+            env = isolated_windows_path(root, install)
+            env['MILIASTRA_WONDERLAND_RUNTIME_CONFIG'] = str(binding)
+            result = subprocess.run(command, env=env, capture_output=True, encoding='utf-8', timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('Python 环境通过版本、依赖和导入检查', result.stdout)
+            self.assertEqual(stray.read_text(encoding='ascii'), 'not a directory')
+
+    @unittest.skipUnless(sys.platform == 'win32' and shutil.which('node'), 'Windows Node.js required')
     def test_standalone_check_reuses_runtime_failure(self):
         with tempfile.TemporaryDirectory(prefix='ugc 自检 ') as temporary:
             env = {key: value for key, value in os.environ.items()
@@ -578,6 +596,33 @@ child.spawnSync = (file, args, options) => {
                         self.assertEqual(overlay['mcpServers'], {
                             installer.MCP_NAME: {**server, 'env_vars': installer.CODEX_MCP_ENV_VARS},
                         })
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows installer required')
+    def test_uninstall_recovers_client_registration_without_node(self):
+        for agent, command in (('codex', 'codex'), ('claude-code', 'claude')):
+            with self.subTest(agent=agent), tempfile.TemporaryDirectory(prefix='ugc 卸载 ') as temporary:
+                root = Path(temporary)
+                state = root / (agent + '.json')
+                record = {'version': '1.3.3', 'marketplace': 'miliastra-test'}
+                installer.save(state, {'schema': 1, 'current': record, 'history': []})
+                args = argparse.Namespace(
+                    action='uninstall', agent=agent, root=root, version=record['version'],
+                    project=None, outputs=None, resume=False,
+                )
+                with (
+                    patch.object(installer.shutil, 'which',
+                                 side_effect=lambda name: 'client' if name == command else None) as which,
+                    patch.object(installer, 'run') as run,
+                    patch.object(installer, 'retire_codex_registration') as retire,
+                ):
+                    self.assertTrue(installer.operate(args)['registration_removed'])
+                    which.assert_called_once_with(command)
+                    if agent == 'codex':
+                        retire.assert_called_once_with('client', record)
+                    else:
+                        run.assert_any_call(['client', 'plugin', 'uninstall', 'miliastra-wonderland@miliastra-test'])
+                        run.assert_any_call(['client', 'plugin', 'marketplace', 'remove', 'miliastra-test'])
+                self.assertEqual(installer.read_json(state), {'schema': 1, 'current': None, 'history': [record]})
 
     def test_same_version_install_distinguishes_active_and_retained(self):
         version = installer.read_json(ROOT / 'plugin.json')['version']

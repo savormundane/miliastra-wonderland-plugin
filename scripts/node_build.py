@@ -1,5 +1,6 @@
 """Unified, isolated Graph Code build pipeline. Python 3.10-3.12; standard library."""
 from pathlib import Path
+from unicodedata import normalize
 import ast,collections,hashlib,json,os,re,shutil,sys,tempfile
 from level_inventory import inspect_file,container,fields,vals,unique
 from graph_validation import GraphBuildError
@@ -49,20 +50,20 @@ def route(kind='game',interface='lua',multiplayer=False,output='gil',task_mode=N
     return routing
 
 def node_definitions(query='',scope='all'):
-    normalized=query.casefold().strip()
+    normalized=normalize('NFKC', query).casefold().strip()
     items=[];terms=normalized.split()
     for folder, call, signature, metadata, source, line in compiler_nodes(scope):
         meta = calibrated_ports(folder, call, metadata)
-        text = json.dumps(meta, ensure_ascii=False).casefold() + ' ' + call.casefold()
+        text = normalize('NFKC', json.dumps(meta, ensure_ascii=False) + ' ' + call).casefold()
         if terms and not all(term in text for term in terms):
             continue
-        names = (str(meta.get('name', '')).casefold(), call.casefold())
+        names = tuple(normalize('NFKC', name).casefold() for name in (str(meta.get('name', '')), call))
         aliases = meta.get('aliases') or []
         if isinstance(aliases, str):
             aliases = [aliases]
         if normalized in names:
             rank = 0
-        elif normalized and any(name.casefold().startswith(normalized)
+        elif normalized and any(normalize('NFKC', name).casefold().startswith(normalized)
                                 for name in (*names, *aliases) if isinstance(name, str)):
             rank = 1
         else:

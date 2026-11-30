@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -358,6 +359,24 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Expected npm manifest dsh-miliastra-wonderland"):
             package_npm(self.root, self.base, "1.2.3")
         self.assertFalse(list(self.base.glob("*.tgz")))
+
+    def test_npm_cannot_omit_an_approved_runtime_source(self):
+        self.fixture()
+        manifest = {"name": "dsh-miliastra-wonderland", "version": "1.2.3", "files": ["scripts/"]}
+        self.write("package.json", json.dumps(manifest))
+        self.write("scripts/scene.py", "# An approved runtime source\n")
+        self.write("public-files.txt", "README.md\npackage.json\npublic-files.txt\nscripts/scene.py\n")
+        self.write("distribution.json", '{"schema": 1, "exclude_prefixes": [], "exclude_files": []}')
+        self.write("vendor/beyond/native-canvas.json", '{"files": {}}')
+        with tarfile.open(self.base / "dsh-miliastra-wonderland-1.2.3.tgz", "w:gz") as archive:
+            for path in ("README.md", "package.json"):
+                archive.add(self.root / path, arcname=f"package/{path}")
+        with (
+            patch("prepare_release.shutil.which", return_value="npm"),
+            patch("prepare_release.subprocess.run"),
+            self.assertRaisesRegex(ValueError, r"Missing approved path: 'scripts/scene\.py'"),
+        ):
+            package_npm(self.root, self.base, "1.2.3")
 
     def test_installer_version_and_manifest_errors(self):
         self.fixture()

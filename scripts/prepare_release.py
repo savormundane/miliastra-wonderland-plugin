@@ -140,7 +140,16 @@ def package_npm(tree: Path, output: Path, version: str) -> dict:
         names = [entry.name.removeprefix("package/") for entry in entries]
         validate_windows_names(names)
         if approved is not None:
-            problems = check_entries(names, approved, excluded=unlicensed)
+            included = {"package.json", "README.md", *(path for path in package["files"] if not path.startswith("!"))}
+            directories = tuple(path for path in included if path.endswith("/"))
+            # npm itself omits .gitignore even under an explicitly included directory.
+            expected = {
+                path for path in approved
+                if (path in included or path.startswith(directories))
+                and path not in excluded and not path.startswith(tuple(prefixes))
+                and path.rsplit("/", 1)[-1] != ".gitignore"
+            }
+            problems = check_entries(names, expected, exact=True, excluded=unlicensed)
             if problems:
                 raise ValueError("\n".join(problems))
         for entry, relative in zip(entries, names, strict=True):

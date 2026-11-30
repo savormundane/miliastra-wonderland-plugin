@@ -656,6 +656,15 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertIn("SHA-256 校验值不一致", changed.content[0].text)
                 self.assertIn("Input digest mismatch: input", changed.content[0].text)
 
+                job = self.project / "invalid-job.json"
+                write_json(job, [])
+                rejected = await self.call(client, "produce", {
+                    "spec": job.name, "sha256": sha_file(job), "output": "invalid-job",
+                }, "failed")
+                self.assertEqual(rejected["error"], "制作任务配置必须是 JSON 对象。")
+                self.assertEqual(rejected["result"]["evidence"]["specification"]["status"], "failed")
+                self.assertFalse((self.outputs / "invalid-job").exists())
+
         asyncio.run(run())
 
     @unittest.skipUnless(sys.platform == "win32" and shutil.which("node"), "Windows Node.js required")
@@ -981,6 +990,54 @@ class NativeWorkflowTests(unittest.TestCase):
                     "input": str(self.project / "entrance.gil"), "other": str(another / "entrance.gil"),
                 })
                 self.assertTrue(forbidden.is_error, forbidden)
+
+        asyncio.run(run())
+
+    def test_runtime_output_binding_follows_canonical_project_and_delivery(self):
+        child = self.project / "child"
+        child.mkdir()
+        another = self.root / "another"
+        another.mkdir()
+        config = self.root / "runtime.json"
+        write_json(config, {"schema": 1, "project_root": str(child / ".."),
+                            "output_root": str(self.outputs)})
+        env = {**self.workspace_environment(), "MILIASTRA_WONDERLAND_RUNTIME_CONFIG": str(config)}
+        params = StdioServerParameters(command=sys.executable, args=self.server.args[:-4], env=env)
+        roots = []
+
+        async def list_roots(_):
+            return types.ListRootsResult(roots=[types.Root(uri=path.as_uri()) for path in roots])
+
+        async def run():
+            async with Client(params, list_roots_callback=list_roots, mode="legacy") as client:
+                context = (await self.call(client, "doctor", {}))["result"]["project_context"]
+                self.assertEqual(context["output_root"], str(self.outputs))
+                self.assertEqual(context["output_source"], "runtime_config")
+
+                roots[:] = [self.project, another]
+                source = self.project / "entrance.gil"
+                planned = await self.call(client, "native_plan", {
+                    "input": str(source), "sha256": sha_file(source), "output": "review",
+                    "patch": {"schema": 2, "allowed_top_level_fields": [4],
+                              "operations": [{"op": "set_custom_variable_default", "section": 4,
+                                              "entity_id": TEMPLATE, "name": VARIABLE, "value": 12}]},
+                })
+                self.assertEqual(Path(planned["output"]), self.outputs / "review")
+                manifest = Path(planned["output"]) / "manifest.json"
+                verified = await self.call(client, "verify", {
+                    "input": str(manifest), "sha256": planned["outputs_sha256"]["manifest.json"],
+                })
+                self.assertEqual(verified["result"]["source_check"], "passed")
+
+                roots[:] = [another]
+                context = (await self.call(client, "doctor", {}))["result"]["project_context"]
+                self.assertEqual(context["output_source"], "plugin_data")
+                self.assertNotEqual(context["output_root"], str(self.outputs))
+                denied = await client.call_tool("verify", {
+                    "input": str(manifest), "sha256": planned["outputs_sha256"]["manifest.json"],
+                })
+                self.assertTrue(denied.is_error)
+                self.assertIn("io.outside_allowed_roots", denied.content[0].text)
 
         asyncio.run(run())
 

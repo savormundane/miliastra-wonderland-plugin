@@ -166,6 +166,10 @@ class ChineseLookupTests(unittest.TestCase):
         self.assertEqual(
             [(row['symbol'], row['match_basis']) for row in exact], [(VISIBLE, 'symbol_exact')]
         )
+        for query in ('ClientUIBaseControl:SetVisible(false)', 'Check ClientUIBaseControl:SetVisible.'):
+            with self.subTest(query=query):
+                (match,) = knowledge.api(query)['matches']
+                self.assertEqual((match['symbol'], match['match_basis']), (VISIBLE, 'symbol_mention'))
         mentioned = knowledge.api('ClientUIBaseControl:SetVisible 怎么用，能监听按钮点击吗')[
             'matches'
         ]
@@ -228,6 +232,7 @@ class ChineseLookupTests(unittest.TestCase):
             ('怎么创建实体', 'mhw66orrrfkm', '7.1', '创建实体'),
             ('怎么设置主镜头', 'mhfua005zpeg', '7.2', '主镜头'),
             ('怎么调用 ＳｅｔＶｉｓｉｂｌｅ', 'mhtakr07vej4', '7.1', 'SetVisible'),
+            ('ＳｅｔＶｉｓｉｂｌｅ', 'mhtakr07vej4', '7.1', 'SetVisible'),
         )
         for question, document_id, source_version, excerpt in cases:
             with self.subTest(question=question):
@@ -302,7 +307,7 @@ class ChineseLookupTests(unittest.TestCase):
             patch('platform_profiles.documents', return_value=documents),
             patch('platform_profiles._content', side_effect=lambda record, _: dict(record)),
         ):
-            for query in ('PNG', 'PNG 图片', '我想问一下怎么用 PNG 图片'):
+            for query in ('PNG', 'ＰＮＧ', 'PNG 图片', '我想问一下怎么用 PNG 图片'):
                 with self.subTest(query=query):
                     result = search('7.2', query)
                     self.assertEqual(result['matches'], 1)
@@ -351,6 +356,8 @@ class ChineseLookupTests(unittest.TestCase):
                 else:
                     self.assertEqual(result['matches'], 0)
                     self.assertIn('scope=all', result['hint'])
+        self.assertEqual(catalog('目标ＧＵＩＤ', 'server'), catalog('目标GUID', 'server'))
+        self.assertIn('创建实体', {row['call'] for row in catalog('目标ＧＵＩＤ', 'server')['nodes']})
 
     def test_compiler_calibration_and_document_provenance(self):
         compiler = catalog('启动定时器', 'server', 1)['nodes'][0]
@@ -403,6 +410,12 @@ class ChineseLookupTests(unittest.TestCase):
                     self.assertEqual(source.get(key), document.get(key))
 
     def test_media_lookup_preserves_version_and_read_only_evidence(self):
+        for query in ('10000002', ' １００００００２ '):
+            with self.subTest(query=query):
+                (character,) = search_resources('7.2', query)['resources']
+                self.assertEqual((character['type'], character['id']), ('character', 10000002))
+        self.assertEqual(search_resources('7.2', '1000000', 'character')['matches'], 0)
+
         sound = search_resources('7.2', '界面音效 按钮点击', 'sound', 'beyond', limit=1)[
             'resources'
         ][0]
@@ -412,6 +425,7 @@ class ChineseLookupTests(unittest.TestCase):
         self.assertEqual(sound['applicability'], 'historical_observation')
         self.assertIsNone(sound['mode'])
         (latest,) = search_resources('7.2', '10019173', 'effect', 'beyond')['resources']
+        self.assertEqual(search_resources('7.2', '１００１９１７３', 'effect', 'beyond')['resources'], [latest])
         self.assertEqual(latest['category'], '限时特效')
         self.assertEqual(latest['reported_duration_s'], 2.91)
         self.assertTrue(latest['name_truncated'])
@@ -586,14 +600,14 @@ class ChineseLookupTests(unittest.TestCase):
                 ],
             )
             async with Client(server) as client:
-                for question in (COMBINED_QUESTION, 'game.LoadAnyLocalPNG'):
+                for question in (COMBINED_QUESTION, 'ClientUIBaseControl:SetVisible(false)', 'game.LoadAnyLocalPNG'):
                     response = await client.call_tool('api_lookup', {'symbol': question})
                     self.assertFalse(response.is_error, response)
                     self.assertEqual(
                         response.structured_content['result'], cli('knowledge', 'api', question)
                     )
                 missing_query = '无匹配内容的测试词zzz'
-                for query in ('控件 可见性', '我想问一下怎么暂停定时器', '存档', '预设按钮控件', missing_query):
+                for query in ('控件 可见性', '我想问一下怎么暂停定时器', 'ＳｅｔＶｉｓｉｂｌｅ', '存档', '预设按钮控件', missing_query):
                     response = await client.call_tool(
                         'docs_search', {'version': '7.2', 'query': query}
                     )
@@ -617,6 +631,16 @@ class ChineseLookupTests(unittest.TestCase):
                 self.assertEqual(
                     response.structured_content['result'],
                     cli('nodes', '创建实体', '--scope', 'server'),
+                )
+                response = await client.call_tool(
+                    'resources_lookup', {'version': '7.2', 'query': '１００００００２',
+                                         'mode': 'classic', 'resource_type': 'character'}
+                )
+                self.assertFalse(response.is_error, response)
+                self.assertEqual(
+                    response.structured_content['result'],
+                    cli('resources', 'search', '１００００００２', '--version', '7.2',
+                        '--mode', 'classic', '--type', 'character', '--limit', '20'),
                 )
 
                 for index, (question, options) in enumerate(ASSET_CASES):

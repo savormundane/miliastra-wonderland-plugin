@@ -12,7 +12,7 @@ python scripts/qianxing.py docs diff --from 7.1 --to 7.2 --id mhnmcmipncrg
 python scripts/qianxing.py platform profile --version 7.2 --mode classic
 ```
 
-显式选择已登记的平台版本，目前有 7.1 和 7.2。模式为 `classic`（经典）或 `beyond`（超限）。`search` 先匹配空格分隔的词，未命中再按中文词片、标题匹配和相关度查找。`--limit` 接受 1 至 100。`show` 返回索引条目与可用的随包说明。`diff` 比较原文校验值，指定 `--id` 时也可查看两侧可读文本的差异。
+显式选择已登记的平台版本，目前有 7.1 和 7.2。模式为 `classic`（经典）或 `beyond`（超限）。`search` 先匹配空格分隔的词，全角拉丁字母和数字可按半角形式匹配。未命中时，再按中文词片、标题匹配和相关度查找。`--limit` 接受 1 至 100。`show` 返回索引条目与可用的随包说明。`diff` 比较原文校验值，指定 `--id` 时也可查看两侧可读文本的差异。
 
 `scripts/platform-sources.json` 记录文档 ID、来源类型、官方链接、原文校验值及所需技术事实。资料沿 `base` 逐级回溯，取最近版本的声明；结果提供 `requested_version`、`source_version` 和 `inherited`。`path` 和 `sha256` 对应随包索引，`source_sha256` 对应登记的原文。
 
@@ -81,7 +81,7 @@ python scripts/qianxing.py platform check platform.json
 
 原生报告逐项核对目标实体常量、定时器名称常量和序列常量。序列按声明数值编码为float32后精确比较，不把二进制浮点误差当成不同配置；平台规则本身仍按原声明检查。输入端或输出端记录了数据连接时不使用残留常量冒充实际值，报告connected_timer_inputs/not_checked。节点缺失、歧义、引用错误或常量漂移失败；其他常量表示保持not_checked。
 
-该检查不执行动态数据流、不验证目标实体运行时存在、不推断循环行为或实际同时开启的定时器数量。scope为selected_native_timer_constants，whole_artifact_verified保持false，unbound_objects列出尚未关联的声明；其他组件规则不能借此宣称已有原生回读。test_platform_native以7.1/7.2两套配置验证匹配、漂移、动态拒绝、最终产物摘要及制作回滚；编辑器和宿主仍待验。
+该检查只对所选节点的常量执行回读。动态数据流、目标实体在运行时是否存在、循环行为和实际并发定时器数量需要单独验证。`scope` 为 `selected_native_timer_constants`，`whole_artifact_verified` 保持 `false`，`unbound_objects` 列出尚未关联的声明。编辑器导入和宿主运行以对应的实测证据为准。 [验证证据](../workflows/validation-evidence.md)
 
 反例：第一套skill_count改为51、时间点改为[1,1.01]；第二套trigger改为button_press，或成员dynamic为false，均不通过。将第二套version改为7.1时规则未登记，不能获得通过结果。
 

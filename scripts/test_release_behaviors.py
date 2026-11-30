@@ -19,6 +19,37 @@ from delivery_verify import verify
 
 
 class ReleaseBehaviorTests(unittest.TestCase):
+    def test_asset_generation_verifies_reviewed_controls_and_preview_pixels(self):
+        from authoring_io import DiagnosticError, sha_file
+        from miliastra.assets.pipeline import generate, preview
+
+        with tempfile.TemporaryDirectory(prefix='miliastra asset preview ') as temporary:
+            root = Path(temporary)
+            source = root / 'image.png'
+            Image.new('RGBA', (12, 12), (180, 30, 60, 255)).save(source)
+            preview_dir = root / 'preview'
+            report = preview(source, preview_dir)
+            report_path = preview_dir / 'report.json'
+            row = report['candidates'][0]
+            self.assertEqual((row['name'], row['controls']), ('original', 1))
+            generate(source, root / 'accepted', from_preview=report_path, candidate='original')
+            self.assertEqual(sha_file(root / 'accepted/preview.png'), row['preview_sha256'])
+
+            row['parameters']['width'] = 3
+            write_json(report_path, report)
+            with self.assertRaisesRegex(DiagnosticError, '与试算候选不一致'):
+                generate(source, root / 'changed', from_preview=report_path, candidate='original')
+            self.assertFalse((root / 'changed').exists())
+
+            row.pop('preview_sha256')
+            write_json(report_path, report)
+            generate(source, root / 'legacy', from_preview=report_path, candidate='original')
+            row['controls'] = 2
+            write_json(report_path, report)
+            with self.assertRaisesRegex(DiagnosticError, '与试算候选不一致'):
+                generate(source, root / 'changed', from_preview=report_path, candidate='original')
+            self.assertFalse((root / 'changed').exists())
+
     def test_static_project_resources_compile_and_write_back(self):
         from miliastra.native.core import get, model
         from miliastra.native.signals import audit_gia_signals, declared_ports

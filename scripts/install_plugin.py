@@ -55,19 +55,23 @@ def run(command, **kwargs):
     return subprocess.run([str(x) for x in command], check=True, **kwargs)
 
 
-def preflight(agent, project=None, outputs=None):
+def preflight(agent, project=None, outputs=None, *, needs_node=True):
     if sys.platform != 'win32' or platform.machine().lower() not in ('amd64', 'x86_64'):
         raise ValueError('完整安装包需要 Windows x64。')
     if not supported_python(sys.version_info):
         raise ValueError(f'锁定的依赖需要 CPython {PYTHON_RANGE}。')
     client = None if agent in MANUAL_AGENTS else shutil.which('codex' if agent == 'codex' else 'claude')
-    node = shutil.which('node')
-    if not node or (agent not in MANUAL_AGENTS and not client):
-        raise ValueError('请先安装 Node.js 和所选客户端，并确认终端能找到对应命令。')
-    version = subprocess.check_output([node, '--version'], text=True).strip()
-    match = re.fullmatch(r'v(\d+)\.(\d+)\.(\d+)', version)
-    if not match or tuple(map(int, match.groups())) < (22, 0, 0):
-        raise ValueError('请安装 Node.js 22.0.0 或更高版本。')
+    if agent not in MANUAL_AGENTS and not client:
+        raise ValueError('请先安装所选客户端，并确认终端能找到对应命令。')
+    node = None
+    if needs_node:
+        node = shutil.which('node')
+        if not node:
+            raise ValueError('请先安装 Node.js，并确认终端能找到 node 命令。')
+        version = subprocess.check_output([node, '--version'], text=True).strip()
+        match = re.fullmatch(r'v(\d+)\.(\d+)\.(\d+)', version)
+        if not match or tuple(map(int, match.groups())) < (22, 0, 0):
+            raise ValueError('请安装 Node.js 22.0.0 或更高版本。')
     if client:
         run([client, 'plugin', '--help'], capture_output=True)
     if project is not None:
@@ -310,7 +314,7 @@ def operate(args):
     outputs = Path(args.outputs).resolve() if args.outputs else None
     if args.action == 'install' and (project is None or outputs is None):
         raise ValueError('请指定工程目录和独立输出目录。')
-    client, node = preflight(args.agent, project, outputs)
+    client, node = preflight(args.agent, project, outputs, needs_node=args.action != 'uninstall')
     previous = state['current']
     codex = args.agent == 'codex'
     pending_retirement = state.get('pending_rollback_retirement') if codex else None

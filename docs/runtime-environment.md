@@ -10,7 +10,7 @@ CLI 和插件 MCP 使用同一套本地工具。可复用已有 Python 或使用
 
 1. 运行绑定中的 `python`。
 2. `VIRTUAL_ENV` 指向的虚拟环境。
-3. 安装根目录内各版本保留的 Python。
+3. 安装根目录内各版本保留的 Python。跳过无法读取或不是目录的版本位置。
 4. 此锁文件对应的已准备环境。
 5. PATH 上的 `python.exe`，再查 Windows 的 `py.exe`。
 

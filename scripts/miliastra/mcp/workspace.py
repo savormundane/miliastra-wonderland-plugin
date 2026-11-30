@@ -92,15 +92,31 @@ def runtime_workspace(data):
     return record
 
 
+def _output_directory(value, owners, *, create=False):
+    target = directory(value, create=create)
+    if any(target.is_relative_to(owner) or owner.is_relative_to(target) for owner in owners):
+        raise DiagnosticError(
+            'io.output_root_overlap',
+            f'输出根目录 {target} 与工程目录或插件目录重叠。请在两者之外选择单独的文件夹后重试。',
+            source=str(target),
+            detail='Output directory must be separate from workspace and plugin source',
+        )
+    return target
+
+
 def workspace(project, output, roots=(), arguments=None):
     data = data_directory()
     record = {}
+    runtime_project = None
     config_error = None
     try:
         if not output or not project and not roots:
             record = runtime_workspace(data)
+            if record.get('project_root'):
+                runtime_project = directory(record['project_root'])
     except (OSError, ValueError, RuntimeError) as exc:
-        config_error = str(exc)
+        config_error = exc
+    runtime_output = record.get('output_root')
     context = {
         'status': 'unconfigured',
         'project_root': None,
@@ -158,6 +174,15 @@ def workspace(project, output, roots=(), arguments=None):
                     candidate: workspace_outputs(data, candidate).resolve()
                     for candidate in candidates
                 } if data is not None else {}
+                if not output and runtime_output and runtime_project in candidates:
+                    # An explicitly bound output belongs to its configured project.
+                    candidate_outputs.pop(runtime_project, None)
+                    try:
+                        candidate_outputs[runtime_project] = _output_directory(
+                            runtime_output, [PLUGIN, *candidates]
+                        )
+                    except (OSError, ValueError, RuntimeError):
+                        pass
                 path = mounted_path(
                     Path(os.path.abspath(value)), [*candidates, *candidate_outputs.values()],
                     detail='Linked tool path refused',
@@ -185,12 +210,12 @@ def workspace(project, output, roots=(), arguments=None):
             else:
                 (selected,) = candidates
             source = 'mcp_roots'
-        elif record.get('project_root'):
-            selected = directory(record['project_root'])
+        elif runtime_project is not None:
+            selected = runtime_project
             source = 'runtime_config'
         else:
             if config_error:
-                raise ValueError(config_error)
+                raise config_error
             return {
                 **context,
                 'message': '尚未绑定工程目录。请在客户端打开并授权工程目录，或在启动客户端的终端将 MILIASTRA_WONDERLAND_PROJECT_ROOT 设为工程的绝对路径。已有 runtime.json 时可填写 project_root 后重试。',
@@ -218,10 +243,9 @@ def workspace(project, output, roots=(), arguments=None):
     context.update(
         status='ready', project_root=str(selected), source=source, missing=['output_root']
     )
-    runtime_project = record.get('project_root')
     configured = output or (
-        record.get('output_root')
-        if not runtime_project or Path(runtime_project) == selected
+        runtime_output
+        if not record.get('project_root') or runtime_project == selected
         else None
     )
     if not configured and data is None:
@@ -232,17 +256,10 @@ def workspace(project, output, roots=(), arguments=None):
         context['output_detail'] = 'Set MILIASTRA_WONDERLAND_OUTPUT_ROOT or use a local plugin data directory'
         return context
     try:
-        target = directory(configured or workspace_outputs(data, selected), create=not configured)
-        if any(
-            target.is_relative_to(owner) or owner.is_relative_to(target)
-            for owner in [selected, PLUGIN, *candidates]
-        ):
-            raise DiagnosticError(
-                'io.output_root_overlap',
-                f'输出根目录 {target} 与工程目录或插件目录重叠。请在两者之外选择单独的文件夹后重试。',
-                source=str(target),
-                detail='Output directory must be separate from workspace and plugin source',
-            )
+        target = _output_directory(
+            configured or workspace_outputs(data, selected), [selected, PLUGIN, *candidates],
+            create=not configured,
+        )
     except DiagnosticError as exc:
         problem, = exc.diagnostics
         context.update(
