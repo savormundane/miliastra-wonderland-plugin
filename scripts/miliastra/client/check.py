@@ -4,9 +4,10 @@ from pathlib import Path
 import re
 from typing import Any
 from authoring_io import sha, schema, canonical
+from miliastra.client.assembly import locate
 
 
-def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None) -> dict[str, Any]:
+def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None, check_api=False) -> dict[str, Any]:
     if kind not in ('lua', 'gil'):
         raise ValueError('Client check accepts lua or gil')
     if kind == 'lua':
@@ -88,14 +89,14 @@ def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None
             raise ValueError('Source map segments must be a list')
         target = source_map.get('embedded_mapping', mapping)
         if mapping is not None and target != mapping:
-            raise ValueError('Source map mapping differs from selected script')
+            raise ValueError('源码映射内登记的脚本和选定脚本不一致。Source map mapping differs from selected script')
         matches = (
             [b for b in bodies if b['mapping'] == target]
             if kind == 'gil' and target is not None
             else bodies
         )
         if len(matches) != 1:
-            raise ValueError('Source map requires one unambiguous script mapping')
+            raise ValueError('这份源码映射需要对应唯一的脚本，请按实际名称选择 mapping。Source map requires one unambiguous script mapping')
         mapped = matches[0]
         expected = (
             source_map.get('embedded_source_sha256', source_map['assembled_source_sha256'])
@@ -103,7 +104,7 @@ def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None
             else source_map['assembled_source_sha256']
         )
         if sha(mapped['code'].encode('utf-8')) != expected:
-            raise ValueError('Source map differs from checked Lua')
+            raise ValueError('源码映射与本次 Lua 的正文不匹配，请使用同次装配生成的文件。Source map differs from checked Lua')
         lines = len(re.split(r'\r\n|\n\r|\r|\n', mapped['code']))
         previous = 0
         for segment in source_map['segments']:
@@ -176,40 +177,41 @@ def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None
                 line = int(match[1]) if match else None
                 origin = None
                 if body is mapped and line is not None:
-                    from miliastra.client.assembly import locate
-
                     origin = locate(source_map, line)
                 item['status'] = 'failed'
-                item['diagnostics'].append(
-                    {'error': 'lua_syntax', 'message': message, 'line': line, 'origin': origin}
-                )
+                diagnostic = {'error': 'lua_syntax', 'message': message, 'line': line, 'origin': origin}
+                unclosed = re.search(r"'end' expected \(to close '([^']+)' at line (\d+)\)", message)
+                if unclosed:
+                    opening_line = int(unclosed[2])
+                    diagnostic['hint'] = f'第 {opening_line} 行开始的 {unclosed[1]} 缺少配对的 end。'
+                    diagnostic['opening_line'] = opening_line
+                    if body is mapped:
+                        diagnostic['opening_origin'] = locate(source_map, opening_line)
+                item['diagnostics'].append(diagnostic)
                 report['status'] = 'failed'
                 report['checks']['syntax'] = 'failed'
-            if contract is not None and item['status'] == 'passed':
+            if (check_api or contract is not None) and item['status'] == 'passed':
                 from miliastra.client.api import analyze
 
-                item['api'] = analyze(body['code'], contracts[body['mapping']].get('bindings', []))
+                bindings = contracts.get(body['mapping'], {}).get('bindings', [])
+                item['api'] = analyze(body['code'], bindings)
                 for diagnostic in item['api']['errors'] + item['api']['unresolved']:
-                    from miliastra.client.assembly import locate
-
                     diagnostic['origin'] = (
                         locate(source_map, diagnostic['line']) if body is mapped else None
                     )
                 item['status'] = item['api']['status']
             report['scripts'].append(item)
-    if contract is not None:
+    if check_api or contract is not None:
         statuses = [s.get('api', {}).get('status', 'not_checked') for s in report['scripts']]
-        report['checks']['api'] = (
-            'failed'
-            if 'failed' in statuses
-            else 'not_checked'
-            if 'not_checked' in statuses
-            else 'passed'
+        report['checks']['api'] = next(
+            (state for state in ('failed', 'not_checked', 'passed') if state in statuses),
+            'not_applicable',
         )
         if any(s['status'] == 'failed' for s in report['scripts']):
             report['status'] = 'failed'
         elif 'not_checked' in statuses:
             report['status'] = 'not_checked'
+    if contract is not None:
         from miliastra.client.variables import check as check_variables
 
         variables = check_variables(
@@ -258,28 +260,28 @@ def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None
             next_steps.append(
                 {
                     'code': 'select_lua_mapping',
-                    'message': 'Use client check INPUT --mapping NAME to check one of the listed script mappings.',
+                    'message': '用 mapping 选择报告中列出的一个脚本名称，可单独检查该脚本。',
                 }
             )
-        if contract is None:
+        if contract is None and not check_api:
             next_steps.append(
                 {
                     'code': 'api_contract_missing',
-                    'message': 'The default check compiles Lua syntax. Supply --contract (MCP: contract) to check API calls and declared references.',
+                    'message': '如需核对 API 调用，可传 check_api=true（命令行 --check-api）。检查工程专用变量或信号约定时再提供 contract。',
                 }
             )
         if report['checks']['syntax'] == 'passed':
             next_steps.append(
                 {
                     'code': 'check_startup',
-                    'message': 'Run simulate check INPUT with the same mapping to execute modeled startup callbacks.',
+                    'message': '如需观察启动回调，可对同一文件调用 simulate，或运行命令行 simulate check。',
                 }
             )
         report['next_steps'] = next_steps
     return report
 
 
-def inspect(path, *, mapping=None, source_map=None, contract=None):
+def inspect(path, *, mapping=None, source_map=None, contract=None, check_api=False):
     path = Path(path)
     return check(
         path.read_bytes(),
@@ -287,4 +289,5 @@ def inspect(path, *, mapping=None, source_map=None, contract=None):
         mapping=mapping,
         source_map=source_map,
         contract=contract,
+        check_api=check_api,
     )

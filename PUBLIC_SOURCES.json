@@ -3265,6 +3265,48 @@
       "source_sha256": "5beb891ddc1890f98daa0b67ed697376779b5a7dca4912080b3f5f08e5449767",
       "sha256": "d7893a7d82f281c7bbfa30bb603a1e849b612ccf208e08db268528ba2095b967",
       "reason": "Apply the optional preview duration to fixed-step replay, including cases with no events or assertions."
+    },
+    {
+      "path": "vendor/beyond/studio/autotest/runner.js",
+      "source_sha256": "c7b8670a1546beaebdd272ba6fe5f71c8c6b0691a56ec41288069328a7abf672",
+      "sha256": "749c11f0f6f35a902548fa40d67ac2809e027f38219d009e521f82d90fa09de4",
+      "reason": "Calculate replay time from the integer step count so a 30 Hz preview ends on the correct animation frame."
+    },
+    {
+      "path": "vendor/beyond/studio/test/autotest.test.mjs",
+      "source_sha256": "77be6c41492f342a557f4561e7c878e375c6fede260e4f2c057c5f8e2c9f6029",
+      "sha256": "d4745deac4e5f3445259a61b09f3ca32a98e95dbfb4a05d7cd4fdab96792d86b",
+      "reason": "Calculate replay time from the integer step count so a 30 Hz preview ends on the correct animation frame."
+    },
+    {
+      "path": "vendor/beyond/bundle.json",
+      "source_sha256": "d7893a7d82f281c7bbfa30bb603a1e849b612ccf208e08db268528ba2095b967",
+      "sha256": "14a8c5e4b5bf1ed1001b3d6e0f5126f46eaf511acd4967f7122cf4e7c4907c9d",
+      "reason": "Calculate replay time from the integer step count so a 30 Hz preview ends on the correct animation frame."
+    },
+    {
+      "path": "vendor/beyond/studio/play/rich-text-paint.js",
+      "source_sha256": "3faa6a1f8f691124c9f6922df6384f9bf9155756cc463bbd878cdd1d368b820d",
+      "sha256": "fd3442cfd8eb002d1fddf84b21a06e077c2e6e1f031fe22c4539dfed7b4f3969",
+      "reason": "Reuse font metrics and single-glyph widths across color runs; keep shaped run widths and rendered pixels unchanged."
+    },
+    {
+      "path": "vendor/beyond/studio/play/text-layout.js",
+      "source_sha256": "9183f7f45c92d497c3bb61ade85cfd44a34c1ae2c6a72266d84b8b4796361579",
+      "sha256": "726445c5f2251fbeb9ca34336b71c459ade2fe96978f85f7dee828ead391b818",
+      "reason": "Reuse font metrics and single-glyph widths across color runs; keep shaped run widths and rendered pixels unchanged."
+    },
+    {
+      "path": "vendor/beyond/studio/test/rich-text.test.mjs",
+      "source_sha256": "5eddb963ce6f6fa04ea4a632fd1786ca4f77a491eecb481e54b027770ced03c9",
+      "sha256": "f1a4a9b578b5070dc9499fd5bc7f07d6591cd5ce4e538ef286a006032e180c94",
+      "reason": "Reuse font metrics and single-glyph widths across color runs; keep shaped run widths and rendered pixels unchanged."
+    },
+    {
+      "path": "vendor/beyond/bundle.json",
+      "source_sha256": "14a8c5e4b5bf1ed1001b3d6e0f5126f46eaf511acd4967f7122cf4e7c4907c9d",
+      "sha256": "a4d78b78b885532335b358d565c11dafede967d60b274536ecf276a7c1aa755f",
+      "reason": "Reuse font metrics and single-glyph widths across color runs; keep shaped run widths and rendered pixels unchanged."
     }
   ],
   "excluded_unverified_files": [

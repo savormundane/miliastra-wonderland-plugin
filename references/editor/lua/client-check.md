@@ -1,11 +1,12 @@
-# 最终Lua检查
+# 检查客户端 Lua
 
-`client-check` 使用 `lupa.lua53` 编译 Lua 5.3 文本，不执行脚本。可运行 `qianxing.py client check`，也可通过 `produce` schema 2 的最终检查阶段调用。默认检查全部内嵌脚本的语法，可绑定源映射定位错误。提供 `--contract` 后，还检查已声明的 API 和可解析的变量、信号、协议、模板引用。完整工程引用核验仍列为 `not_checked`，已检查的子项各有状态。 [客户端 API 检查](client-api-check.md)
+用 `client_check` 读取 Lua 或 GIL 并定位语法错误。想知道调用方式或参数是否符合随包 API 说明时，传 `check_api=true`，命令行为 `--check-api`。要检查工程约定中的变量、信号、协议和模板引用，可另传 `contract`。制作流程也会检查最终写入的 Lua。 [客户端 API 检查](client-api-check.md)
 
 ## 独立检查
 
 ```text
 python scripts/qianxing.py client check client.lua
+python scripts/qianxing.py client check client.lua --check-api
 python scripts/qianxing.py client check level.gil --out NEW_REPORT.json
 python scripts/qianxing.py client check level.gil --mapping main.lua
 python scripts/qianxing.py client check level.gil --source-map source-map.json
@@ -29,7 +30,7 @@ GIL 脚本正文使用已校准的字节字段 5。字段缺省时按空正文�
 
 `--source-map`接受[Lua源码装配](client-assembly.md)生成的schema 2映射。检查正文必须匹配assembled_source_sha256；内嵌GIL优先核对embedded_source_sha256，并按embedded_mapping绑定唯一脚本。多个脚本且未声明绑定时拒绝；段落重叠、越界及未知版本也拒绝。摘要标识所检正文，不是数字签名或对外部编辑映射来源的认证。
 
-编译错误同时保留完整编译器信息、最终正文行号和能确定的原模块行号。错误在生成前缀、段落间隔或文件末尾时，origin可为null，不强行归到邻近模块。一个脚本的映射不会用于另一个脚本。源文件无需存在于原路径，行号来自随交付保存且绑定正文的映射。
+对话中将装配生成的 `source-map.json` 传给 `client_check.source_map`。若要锁定这份 JSON 的版本，可用 `source_map_sha256` 指定文件校验值。工具总会另外核对映射里登记的 Lua 正文校验值。报告保留编译器原文和能确定的片段名、行号。若编译器给出了缺少 `end` 的起始行，有映射时可据此找到未闭合的原片段。生成前缀、间隔和文件末尾本身可能没有对应的源行。
 
 ## 制作与证据
 

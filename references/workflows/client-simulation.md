@@ -9,7 +9,9 @@ python scripts/qianxing.py simulate preview samples/beyond-button/preview.json -
 python scripts/qianxing.py simulate run SCENE.json --out NEW_REPORT.json
 ```
 
-`check` 执行已建模的启动回调，返回脚本身份、日志和首条失败的源行。GIL 只有一份脚本时自动选中，多份时用 `--mapping` 精确选择。`preview` 使用 [Beyond 软件预览](beyond-backend.md)，可先看画面再编写断言。`run` 读取 [schema 2 联合场景](joint-simulation.md)，以场景中声明的路径为准。空断言或必需覆盖不足时，`run` 报告 `not_checked` 并返回非零退出码。MCP `simulate` 返回同样的结论。
+`check` 在本地模型中加载脚本，调用已定义的 `OnInit`、`OnStart` 并刷新启用状态。报告返回脚本身份、日志和可定位的首条错误行。通过 MCP 调 `simulate` 时，将 Lua 或 GIL 文件传给 `spec`，同时提供其 SHA-256 校验值和一个新的输出目录。若刚做过 `client_check`，可复用 `startup_arguments` 并补上 `output`。GIL 有一个脚本时会自动选中；有多个时从可用列表里选取 `mapping`，没有脚本时会说明这项检查不适用。通过后可在 `simulation.json` 查看日志，失败时诊断随调用返回。
+
+想看画面、点击或动画效果时，传入[界面预览配置](beyond-backend.md)并设 `preview=true`。需按多客户端或节点场景检查行为时，使用 [schema 2 联合场景](joint-simulation.md)。联合场景断言为空或必需覆盖不足时报告 `not_checked`。这三种检查的观察范围分别是启动回调、软件画面和场景行为。
 
 ## 既有单脚本场景
 

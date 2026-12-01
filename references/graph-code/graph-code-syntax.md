@@ -251,9 +251,9 @@ class Counter:
 
 ```python
 """
-composite_id: composite_功能名
-node_name: 显示名称
-node_description: 功能说明
+composite_id: composite_add_integers
+node_name: 整数求和
+node_description: 输出两个整数相加的结果
 scope: server
 """
 
@@ -261,13 +261,13 @@ from app.runtime.engine.graph_prelude_server import *
 from engine.nodes.composite_spec import composite_class, flow_entry
 
 @composite_class
-class 功能名:
+class 整数求和:
     def __init__(self, game, owner_entity):
         self.game = game
         self.owner_entity = owner_entity
 
     @flow_entry()
-    def 方法名(self, 参数1: "整数", 参数2: "整数"):
+    def 计算(self, 参数1: "整数", 参数2: "整数"):
         数据入("参数1", pin_type="整数")
         数据入("参数2", pin_type="整数")
         数据出("结果", pin_type="整数", variable="结果")

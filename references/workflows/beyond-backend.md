@@ -1,6 +1,6 @@
-# Beyond 界面预览
+# 界面脚本预览
 
-用随包 Beyond 检查控件布局、Lua 行为及软件画面。回执里的 `external_lua_model` 和 `software_preview` 分别记录行为与画面。安装方式与 Canvas 准备见[运行环境](../../docs/runtime-environment.md)。
+检查已有界面的布局、Lua 行为或断言时，用内置预览执行脚本并读取画面和日志。回执里的 `external_lua_model` 和 `software_preview` 分别记录行为与画面。底层控件会话和画布源自 Beyond，由本项目随包维护。[运行环境](../../docs/runtime-environment.md) · [架构与来源](../../docs/contributing/architecture.md#随插件运行的上游能力)
 
 ```text
 python scripts/qianxing.py simulate preview samples/beyond-button/preview.json --out NEW_PREVIEW
@@ -9,7 +9,7 @@ python scripts/qianxing.py beyond SPEC.json --out NEW_DIRECTORY
 
 [按钮示例](../../samples/beyond-button/README.md)可用来检查 PNG、控件树和点击日志。`simulate preview` 始终请求画面，可只观察结果。`beyond` 和 `produce` 的 Beyond 阶段要求非空的 `case.asserts`，用来做场景检查。断言或 Lua 执行失败时，预览命令返回非零退出码，已生成的画面、控件树和日志会保存到 `NEW_PREVIEW.diagnostics`。Lua 挂载和运行错误记录在 `checks.lua`。
 
-在 MCP 中用 `simulate` 并设 `preview=true`。参数、图片与诊断目录见 [MCP 工具参数](../../docs/mcp.md)。拟合素材的 `mount` 可生成可供预览的配置。 [拟合预览示例](../../samples/creator-demos/png/README.md#拟合并预览可挂载的-lua)
+在 MCP 中预览已有界面，用 `simulate(preview=true)`。制作新素材时，直接向 `asset_generate` 或 `asset_fit` 请求 `preview=true`，可在本次交付中看到挂载脚本实际绘出的素材。[MCP 工具参数](../../docs/mcp.md) · [翠鸟素材预览](../../samples/creator-demos/png/README.md#让翼缘的金线动起来)
 
 ## GIL 控件转换及渲染
 

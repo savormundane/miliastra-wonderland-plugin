@@ -35,7 +35,7 @@ def marketplace_files(root):
     if 'displayName' in claude:
         raise ValueError('Claude Code 2.1.62 does not accept displayName in its plugin manifest')
     description = claude['description']
-    english_description = "Look up nodes and Lua APIs, inspect levels, and create node graphs and assets for Genshin Impact's Miliastra Wonderland."
+    english_description = "Look up node ports, diagnose Lua errors, compile graphs, review level edits, and create UI assets within a control budget for Genshin Impact's Miliastra Wonderland."
     entry = {'name': identity, 'source': './', 'description': description}
     catalog = {'name': identity, 'owner': core['author'], 'plugins': [entry]}
     codex = {
@@ -84,7 +84,7 @@ def marketplace_files(root):
             }}),
             'locale/zh.json': json_text({'meta': {
                 'title': '千星奇域开发插件',
-                'description': '查询节点和 Lua API，检查关卡，编写节点图并制作图元素材。',
+                'description': description,
                 'detail': DSH_DETAILS['zh'],
             }})}
 

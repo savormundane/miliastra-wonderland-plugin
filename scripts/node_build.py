@@ -4,6 +4,7 @@ from unicodedata import normalize
 import ast,collections,hashlib,json,os,re,shutil,sys,tempfile
 from level_inventory import inspect_file,container,fields,vals,unique
 from graph_validation import GraphBuildError
+from capability_index import route
 from ayaya_bridge import COMPILER_ENTRY, compiler_nodes, compiler_process, prepare_workspace
 from node_contracts import calibrated_ports, node_contracts, port_evidence
 
@@ -15,69 +16,45 @@ def resolve_input(value,base):
     p=Path(value).expanduser();return (p if p.is_absolute() else base/p).resolve()
 def json_new(path,value):
     with Path(path).open('x',encoding='utf-8') as f:json.dump(value,f,ensure_ascii=False,indent=2)
-def route(kind='game',interface='lua',multiplayer=False,output='gil',task_mode=None,target_domain=None):
-    if kind not in ['game','nodes','lua','gil','assets','animation','editor','diagnosis','storage','protocol']:raise ValueError('Unknown task kind')
-    if interface not in ['lua','html','native','none']:raise ValueError('Unknown UI implementation')
-    if output not in ['gia','gil','both','source']:raise ValueError('Unknown output format')
-    from capability_index import DOMAINS,TASK_ENTRYPOINTS,WORKFLOWS
-    primary=DOMAINS[{'game':'editor','nodes':'graph','lua':'client','gil':'gil','assets':'assets','animation':'client','editor':'editor','diagnosis':'editor','storage':'editor','protocol':'graph'}[kind]]
-    if target_domain is not None and (kind != 'diagnosis' or target_domain not in DOMAINS):
-        raise ValueError('Target domain requires a known diagnosis domain')
-    diagnosis_domain = target_domain or {'ui':'client','delivery':'gil','assets':'assets'}.get(task_mode)
-    if kind == 'diagnosis' and diagnosis_domain:
-        primary = DOMAINS[diagnosis_domain]
-    helpers=[]
-    selected_workflows=[{'animation':'animation','diagnosis':'diagnosis','storage':'storage','protocol':'multiplayer'}[kind]] if kind in ('animation','diagnosis','storage','protocol') else []
-    if multiplayer and 'multiplayer' not in selected_workflows:selected_workflows.append('multiplayer')
-    for selected in selected_workflows:helpers.extend(DOMAINS[d]for d in WORKFLOWS[selected]['domains'])
-    if kind=='game':helpers.append(DOMAINS['graph'])
-    if kind in ['game','nodes','gil'] and output in ['gia','gil','both']:helpers.append('miliastra-gil')
-    from qianxing_workflow import guide
-    workflow=guide(task_mode or {'gil':'delivery','assets':'assets','lua':'ui','diagnosis':'fix'}.get(kind,'feature'))
-    routing = {'domain':workflow['domain'],'workflow':workflow,'primary':primary,'support':[x for x in dict.fromkeys(helpers) if x!=primary],
-            'decisions':{'kind':kind,'interface':interface,'multiplayer':multiplayer,'output':output},
-            'routing_schema':2,'shared_workflows':selected_workflows,'entrypoints':TASK_ENTRYPOINTS[kind],
-            'loading':'Primary domain first; support lists available domains, not mandatory reads or execution.',
-            'steps':['inspect_current_inputs','define_contracts_and_ownership','query_node_or_API_catalog','author_sources','strict_validate','build_requested_artifacts','readback_and_check_mounts'],
-            'missing_contract_policy':'Design and implement new contracts; read and preserve existing contracts. Inspect or create verified bindings; ask only for essential unavailable inputs.',
-            'implementation_policy':{'new_contracts':'design_and_implement','existing_contracts':'inspect_and_preserve_or_explicitly_migrate','custom_ids':'allocate_in_verified_namespace_and_check_collisions','platform_ids':'read_from_verified_resources','missing_tool':'inspect_schema_and_implement_adapter','mounts':'implement_supported_binding_then_verify','host_validation':'report_separately_and_continue_offline_work'},
-            'contract_resolution_steps':['inspect_current_files_and_definitions','design_new_events_states_signals_and_types','allocate_custom_identifiers_and_check_conflicts','author_graphs_clients_and_required_adapters','write_and_readback_supported_bindings','ask_only_for_unavailable_essential_inputs']}
-    if kind == 'diagnosis':
-        # Retain the schema-2 string field for legacy readers when the fault object is unknown.
-        routing['diagnosis'] = {'entrypoint':'diagnose', 'target_domain':diagnosis_domain,
-                                'primary':DOMAINS[diagnosis_domain] if diagnosis_domain else None}
-        routing['loading'] = 'Start with shared diagnose. Select a domain from the fault object; the legacy primary field alone is not a loading decision.'
-    return routing
 
 def node_definitions(query='',scope='all'):
     normalized=normalize('NFKC', query).casefold().strip()
-    items=[];terms=normalized.split()
+    items=[];embedded=[];terms=normalized.split()
     for folder, call, signature, metadata, source, line in compiler_nodes(scope):
         meta = calibrated_ports(folder, call, metadata)
         text = normalize('NFKC', json.dumps(meta, ensure_ascii=False) + ' ' + call).casefold()
-        if terms and not all(term in text for term in terms):
-            continue
         names = tuple(normalize('NFKC', name).casefold() for name in (str(meta.get('name', '')), call))
         aliases = meta.get('aliases') or []
         if isinstance(aliases, str):
             aliases = [aliases]
-        if normalized in names:
+        labels = [normalize('NFKC', name).casefold() for name in (*names, *aliases) if isinstance(name, str)]
+        matched = None
+        if terms and not all(term in text for term in terms):
+            matched = max((name for name in labels if len(name) >= 2 and re.search(r'[\u3400-\u9fff]', name)
+                           and name in normalized), key=len, default=None)
+            if not matched:
+                continue
+            rank = -len(matched)
+        elif normalized in names:
             rank = 0
-        elif normalized and any(normalize('NFKC', name).casefold().startswith(normalized)
-                                for name in (*names, *aliases) if isinstance(name, str)):
+        elif normalized and any(name.startswith(normalized) for name in labels):
             rank = 1
         else:
             rank = 2
         selected_fields = ('name', 'category', 'semantic_id', 'inputs', 'outputs',
                            'description', 'aliases', 'dynamic_port_type')
-        items.append((rank, {
+        entry = {
             'scope': folder, 'call': call, 'signature': signature,
             **{key: meta[key] for key in selected_fields if key in meta},
             'implementation': source.relative_to(PLUGIN).as_posix(),
             'implementation_line': line,
-        }))
-    items.sort(key=lambda match:match[0])
-    return [item for _,item in items]
+        }
+        if matched:
+            entry['matched_name'] = matched
+            embedded.append((rank, entry))
+        else:
+            items.append((rank, entry))
+    return [item for _,item in sorted(items or embedded, key=lambda match:match[0])]
 
 
 def catalog(query='',scope='all',limit=20):
@@ -96,22 +73,34 @@ def catalog(query='',scope='all',limit=20):
             node['port_evidence'] = port_evidence(*key)
     result={'matches':len(items),'nodes':nodes}
     if not items:
-        result['hint']='Try a shorter node name, a catalog alias, or scope=all.'
+        result['hint']='可换用节点名称中的短词或别名，也可用 scope=all 同时查客户端和服务端。'
     return result
 
-def metadata(path, code=None, *, inputs=None):
+def metadata(path, code=None, *, inputs=None, allow_composite=False):
     try:
         tree=ast.parse(path.read_text(encoding='utf-8-sig') if code is None else code,filename=str(path))
     except SyntaxError as exc:
         raise GraphBuildError(str(exc),[{'code':'graph_syntax','severity':'error','message':exc.msg,
                                         'source':str(path),'line':exc.lineno}]) from exc
     text=ast.get_docstring(tree) or ''
-    result={k:v.strip() for k,v in re.findall(r'^\s*(graph_id|graph_name|graph_type):\s*(.+)$',text,re.M)}
-    if not all(result.get(k) for k in ('graph_id','graph_name','graph_type')):
-        message='Graph Code must declare graph_id, graph_name and graph_type'
+    result = dict(re.findall(r'^[ \t]*(graph_id|graph_name|graph_type|graph_category|composite_id|node_name|scope):[ \t]*(\S[^\n]*)$',text,re.M))
+    result = {key: value.strip() for key, value in result.items()}
+    composite = 'composite_id' in result and 'graph_id' not in result
+    if composite:
+        if not allow_composite:
+            message='复合节点随引用它的图编译。请将它放入 project_resources 的复合节点库，再编译调用图。'
+            raise GraphBuildError(message,[{'code':'graph.composite_requires_caller','severity':'error','message':message,'source':str(path)}])
+        if not result.get('node_name') or result.get('scope') not in ('server','client'):
+            message='复合节点须声明 composite_id、node_name 和 scope（server 或 client）。'
+            raise GraphBuildError(message,[{'code':'graph_metadata','severity':'error','message':message,'source':str(path)}])
+        scope = result['scope']
+    else:
+        scope = result.get('graph_type')
+    if not composite and not all(result.get(k) for k in ('graph_id','graph_name','graph_type')):
+        message='请在文件开头的文档字符串中声明 graph_id、graph_name 和 graph_type。'
         raise GraphBuildError(message+': '+str(path),[{'code':'graph_metadata','severity':'error','message':message,'source':str(path)}])
-    if result['graph_type'] not in ('server','client'):
-        message='Graph Code graph_type must be server or client'
+    if scope not in ('server','client'):
+        message='graph_type 应为 server（服务端）或 client（客户端）。'
         raise GraphBuildError(message+': '+str(path),[{'code':'graph_scope','severity':'error','message':message,'source':str(path)}])
     contracts = node_contracts()
     verified = {}
@@ -119,7 +108,7 @@ def metadata(path, code=None, *, inputs=None):
     for call in ast.walk(tree):
         if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
             continue
-        key = result['graph_type'], call.func.id
+        key = scope, call.func.id
         contract = contracts.get(key)
         if contract is None:
             continue
@@ -144,6 +133,15 @@ def metadata(path, code=None, *, inputs=None):
             'port_evidence': evidence,
         }])
     return result
+
+def graph_folder(meta, descriptor):
+    scope = meta['graph_type']
+    if descriptor.get('scope', scope) != scope:
+        raise ValueError('构建配置的 scope 与源文件声明的 graph_type 不一致。')
+    category = descriptor.get('category', meta.get('graph_category', '技能节点图' if scope == 'client' else ''))
+    if category not in ('', '技能节点图', '布尔过滤器节点图', '整数过滤器节点图', '状态节点图'):
+        raise ValueError(f'未识别节点图类别 {category!r}，请核对源文件或构建配置。')
+    return Path('节点图') / scope / category
 
 def normalize_new_graph_variables(path,expected):
     """Remove unreferenced calibration variables inherited by the upstream template writer.
@@ -186,12 +184,18 @@ def normalize_new_graph_variables(path,expected):
         path.write_bytes(bytes(head)+payload+data[-4:])
     return changed
 
-def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=(),*,resolved_bindings=None):
+def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=(),*,resolved_bindings=None,gia_only=False):
     spec_path=Path(spec_path).resolve();base=spec_path.parent
     from authoring_io import ProductionInputs, sha
     from miliastra.native.bindings import Bindings, bindings_for_gil, expand_graph, read_bindings
     spec_bytes=spec_path.read_bytes()
-    job=json.loads(spec_bytes.decode('utf-8-sig'))
+    if spec_path.suffix.lower() == '.py':
+        job = {'schema': SCHEMA, 'graphs': [{'source': spec_path.name}]}
+    else:
+        job = json.loads(spec_bytes.decode('utf-8-sig'))
+    if gia_only and (not isinstance(job, dict) or type(job.get('schema')) is not int
+                     or job['schema'] != SCHEMA or job.get('formats', ['gia']) != ['gia']):
+        raise ValueError('graph_build 接受节点图 .py 或 schema 1 构建配置，输出格式为 ["gia"]。写入 GIL 请先审阅修改计划。')
     if job.get('schema')==2:
         from miliastra.native.build import build as build_native
         return build_native(spec_path,out_dir)
@@ -228,13 +232,11 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
         if not isinstance(item,dict) or set(item)-{'source','scope','category'}:raise ValueError('Invalid graph descriptor')
         source=resolve_input(item['source'],base)
         if source.is_symlink() or not source.is_file():raise ValueError('Graph source must be a regular file')
-        raw=source.read_bytes();code=raw.decode('utf-8-sig')
-        meta=metadata(source,code,inputs=inputs);scope=item.get('scope',meta['graph_type'])
-        if scope not in ['server','client'] or scope!=meta['graph_type']:raise ValueError('Scope does not match Graph Code metadata')
-        category=item.get('category','技能节点图' if scope=='client' else '')
-        if category not in ['','技能节点图','布尔过滤器节点图','整数过滤器节点图','状态节点图']:raise ValueError('Unsupported graph category')
+        raw=spec_bytes if source==spec_path else source.read_bytes();code=raw.decode('utf-8-sig')
+        meta=metadata(source,code,inputs=inputs)
+        folder=graph_folder(meta,item)
         if meta['graph_id'] in ids or meta['graph_name'] in names:raise ValueError('Graph IDs and names must be unique')
-        ids.add(meta['graph_id']);names.add(meta['graph_name']);sources.append((source,scope,category,meta));inputs[str(source)]=sha(raw)
+        ids.add(meta['graph_id']);names.add(meta['graph_name']);sources.append((source,folder));inputs[str(source)]=sha(raw)
         source_texts[source]=(raw,expand_graph(code,source,bindings))
     logs=[]
     with tempfile.TemporaryDirectory(prefix='g-') as td:
@@ -245,8 +247,8 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
             inputs.update(merge_resources([resources],project))
         stage=work/'delivery';stage.mkdir();(stage/'sources').mkdir();(stage/'models').mkdir();(stage/'gia').mkdir();(stage/'logs').mkdir()
         paths=[]
-        for index,(source,scope,category,meta) in enumerate(sources):
-            path=project/'节点图'/scope/category/(str(index)+'_'+source.name);path.parent.mkdir(parents=True,exist_ok=True)
+        for index,(source,folder) in enumerate(sources):
+            path=project/folder/(str(index)+'_'+source.name);path.parent.mkdir(parents=True,exist_ok=True)
             original,compiled=source_texts[source]
             path.write_bytes(compiled.encode('utf-8'));paths.append(path)
             (stage/'sources'/path.name).write_bytes(original)
@@ -289,6 +291,7 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
         exported=list((up_out/'build_gia').rglob('*.gia'))
         if not exported:raise ValueError('No GIA was generated')
         summaries=[];composite_summaries={};signal_audits=[];gia_structures=[];gia_variable_types=[]
+        artifacts = []
         from miliastra.native.gia import bind_skill_notifications
         for index,gia in enumerate(exported):
             bound,changes=bind_skill_notifications(gia.read_bytes(),names)
@@ -325,7 +328,15 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
             for g in summary['composite_graphs']:
                 if g['id']in composite_summaries and g!=composite_summaries[g['id']]:raise ValueError('Conflicting composite graph dependency')
                 composite_summaries[g['id']]=g
-            shutil.copyfile(gia,stage/'gia'/(str(index)+'_'+gia.name))
+            delivery_file = 'gia/' + str(index) + '_' + gia.name
+            shutil.copyfile(gia, stage / delivery_file)
+            if 'gia' in formats:
+                artifact = {'path': delivery_file}
+                for group in ('graphs', 'composite_graphs'):
+                    artifact[group] = [
+                        {key: graph[key] for key in ('id', 'name', 'stored_nodes')} for graph in summary[group]
+                    ]
+                artifacts.append(artifact)
         if len(summaries)!=len(sources) or {g['name'] for g in summaries}!=names:raise ValueError('GIA readback graph set differs from requested sources: '+repr({'expected':sorted(names),'actual':[g['name']for g in summaries]}))
         total=sum(g['stored_nodes'] for g in summaries)+sum(g['stored_nodes']for g in composite_summaries.values())
         if 'max_stored_nodes' in job and total>job['max_stored_nodes']:raise ValueError('Configured stored-node budget exceeded')
@@ -444,6 +455,9 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
             if gil_result is not None and bindings.ids:
                 json_new(stage/'bindings.json',bindings_for_gil((stage/'level.gil').read_bytes(),bindings))
         report['files_sha256']={p.relative_to(stage).as_posix():digest(p) for p in stage.rglob('*') if p.is_file()}
+        for artifact in artifacts:
+            artifact['sha256'] = report['files_sha256'][artifact['path']]
+        report['graph_artifacts'] = artifacts
         json_new(stage/'build-report.json',report)
         output.parent.mkdir(parents=True,exist_ok=True)
         # Copy to a sibling staging directory, then publish only the complete build.
@@ -454,4 +468,5 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
             os.rename(staging,output)
         finally:
             if staging.exists():shutil.rmtree(staging)
-    return {'output':str(output),'graphs':len(summaries),'stored_nodes':total,'formats':formats,'report':str(output/'build-report.json')}
+    return {'output':str(output),'graphs':len(summaries),'stored_nodes':total,'formats':formats,
+            'graph_artifacts':artifacts,'report':str(output/'build-report.json')}

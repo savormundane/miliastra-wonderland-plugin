@@ -463,19 +463,22 @@ def produce(
                         **quality,
                     }
                     if require_target and not quality['target_reached']:
+                        unmeasured = quality['target_reached'] is None
                         layers = [
                             {key: row[key] for key in ('name', 'error', 'stop_reason')}
                             for row in result['layers']
                             if not row['target_reached']
                         ]
                         evidence['asset_fit_quality'] = {
-                            'status': 'failed',
+                            'status': 'not_checked' if unmeasured else 'failed',
                             'layer': 'software_preview',
                             'assets': fitted_assets,
                         }
                         raise DiagnosticError(
-                            'asset.fit_target_unmet',
-                            f"Fitted asset {item['name']} exceeds the declared error target",
+                            'asset.fit_target_unmeasured' if unmeasured else 'asset.fit_target_unmet',
+                            (f"素材 {item['name']} 有直接绘制的图层，需用挂载脚本查看实际画面。"
+                             '若要求每层达到像素拟合误差目标，请改用矩形拟合（文本层移除 render，原生图元移除 circle_image_id）。'
+                             if unmeasured else f"Fitted asset {item['name']} exceeds the declared error target"),
                             phase='asset_fit',
                             object=item['name'],
                             expected=quality['target_error'],
@@ -1286,9 +1289,8 @@ def produce(
                 'layer': 'software_preview',
                 'path': 'fitted-assets',
             }
-            quality_status = (
-                'passed' if all(a['target_reached'] for a in fitted_assets.values()) else 'failed'
-            )
+            outcomes = [a['target_reached'] for a in fitted_assets.values()]
+            quality_status = 'failed' if False in outcomes else 'not_checked' if None in outcomes else 'passed'
             evidence['asset_fit_quality'] = {
                 'status': quality_status,
                 'layer': 'software_preview',

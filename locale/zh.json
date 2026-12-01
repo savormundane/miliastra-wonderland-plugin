@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "千星奇域开发插件",
-    "description": "查询节点和 Lua API，检查关卡，编写节点图并制作图元素材。",
+    "description": "用中文查千星奇域规则和节点端口，排查 Lua 报错，编译节点图，审阅并另存关卡，按控件预算制作界面素材。",
     "detail": "docs/dsh/overview.zh.md"
   }
 }

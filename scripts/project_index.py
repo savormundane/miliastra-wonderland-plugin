@@ -71,7 +71,7 @@ def write_audit_error(report, phase, message, *, code='native.audit_failed'):
     return error
 
 
-def build(data,namespace='level',*,include_scene=True,include_gameplay=True,validation=None):
+def build(data,namespace='level',*,include_scene=True,include_gameplay=True,include_defaults=False,validation=None):
     m=model(data);validation=audit(data) if validation is None else validation;header,root=container(data)
     objects=[];references=[];variable_accesses=[];issues=list(validation['issues']);unknown=list(validation['unresolved'])
     def obj(kind,ident,name='',scope=(),**details):
@@ -187,11 +187,18 @@ def build(data,namespace='level',*,include_scene=True,include_gameplay=True,vali
         details = spatial.get((kind, entity['entity_id']))
         obj(kind, entity['entity_id'], name=(details or scene or {}).get('name',''),
             **({'scene': scene} if scene else {}), **({'spatial': details} if details else {}))
-    from miliastra.native.variables import summary,audit as audit_variables
+    from miliastra.native.variables import scalar_default, scalar_payload, summary, audit as audit_variables
     variables=defaultdict(dict)
     for record in m['custom_variables']['records']:
         kind='template'if record['section']==4 else'entity';ident=record['entity_id'];name=record['name']
-        variable=obj('custom_variable',name,name,(kind,ident),**{k:v for k,v in summary(record).items()if k!='name'})
+        fields_for_variable = {k: v for k, v in summary(record).items() if k != 'name'}
+        if include_defaults and record['type_id'] in (3, 4, 5, 6):
+            try:
+                fields_for_variable['default_value'] = scalar_default(scalar_payload(record), record['type_id'])
+            except ValueError:
+                # Unknown encodings retain their byte digest and the existing audit findings.
+                pass
+        variable=obj('custom_variable',name,name,(kind,ident),**fields_for_variable)
         variables[(kind,ident)][name]=variable
         link(key(namespace,kind,ident),variable,'declares_custom_variable')
     for mount in m['mounts']:
@@ -448,16 +455,20 @@ def build_scene(data, namespace='level'):
             'editor': 'not_checked', 'host': 'not_checked'}
 
 
-def inspect(path,level=None,*,scope=None):
+def inspect(path,level=None,*,scope=None,include_defaults=False):
     path=Path(path).resolve()
     if scope not in (None, 'scene', 'gameplay'):
         raise ValueError('Unknown project inspection scope')
     if path.suffix.lower()in('.gil','.gia'):
-        reader = build_scene if scope == 'scene' else build
-        if scope == 'gameplay':
+        raw = path.read_bytes()
+        if scope == 'scene':
+            report = build_scene(raw)
+        elif scope == 'gameplay':
             from miliastra.native.gameplay_index import build_gameplay
-            reader = build_gameplay
-        report=reader(path.read_bytes());report['inputs']={str(path):report['artifacts']['level']['sha256']};return report
+            report = build_gameplay(raw)
+        else:
+            report = build(raw, include_defaults=include_defaults)
+        report['inputs']={str(path):report['artifacts']['level']['sha256']};return report
     if scope:
         raise ValueError(f'{scope} scope requires a native file')
     spec=read_json(path);schema(spec,('schema','artifacts','required_references'),('schema','artifacts'))
@@ -477,7 +488,7 @@ def inspect(path,level=None,*,scope=None):
         digest=sha(raw)
         if 'sha256'in entry and entry['sha256']!=digest:raise ValueError('Project artifact digest changed: '+name)
         if source is not None:inputs[str(source)]=digest
-        reports.append(build(raw,name))
+        reports.append(build(raw,name,include_defaults=include_defaults))
     result={**reports[0],'artifacts':{k:v for r in reports for k,v in r['artifacts'].items()},'inputs':inputs}
     for field in('objects','script_mappings','references','graph_variable_accesses','issues','unresolved'):result[field]=[v for r in reports for v in r[field]]
     requirements=spec.get('required_references',[])
@@ -583,7 +594,7 @@ def main(argv=None):
             choice=command.add_mutually_exclusive_group(required=name=='consumers')
             choice.add_argument('--key');choice.add_argument('--name');choice.add_argument('--id',type=int)
             command.add_argument('--kind');command.add_argument('--transitive',action='store_true')
-    args=parser.parse_args(argv);result=inspect(args.input,scope=getattr(args,'scope',None))
+    args=parser.parse_args(argv);result=inspect(args.input,scope=getattr(args,'scope',None),include_defaults=True)
     selector = {k:getattr(args,k) for k in ('key','kind','name','id') if getattr(args,k,None) is not None}
     if args.operation == 'search':
         result = search(result,args.query,args.kind,args.limit)

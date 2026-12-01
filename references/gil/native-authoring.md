@@ -90,9 +90,9 @@ inspect单文件返回schema=qianxing-inspect/v2、file/graphs/client_bindings�
 
 ## 将图、信号和 Lua 写入同一份 GIL
 
-用 [produce](../workflows/produce.md) 从同一配置连接基底、图、信号、Lua 和最终回读。单独增补节点图时，用 [build](../graph-code/node-graph-workflow.md#构建描述-schema-1) 指定基底和允许写入的顶层字段。已有项目资源可用 [Ayaya 项目写回](../graph-code/ayaya-offline-toolchain.md#项目写回-gil)，并明确选择需要的资源范围。
+用 [produce](../workflows/produce.md) 从同一配置连接基底、图、信号、Lua 和最终回读。单独增补节点图时，用 [build](../graph-code/node-graph-workflow.md#构建描述-schema-1) 指定基底和允许写入的顶层字段。已有图、信号或界面资源需要一起导入时，明确选择本次写回范围。 [从已有项目写回 GIL](../graph-code/ayaya-offline-toolchain.md#项目写回-gil)
 
-在已校准的 Ayaya 写回链中，信号定义先于依赖它的节点图写入，以便把通用信号节点类型映射到该文件内的信号定义。信号参数名、顺序、类型及关联图的实际端口须一起回读；找不到模板或信号定义时，先核对项目基底、当前声明和模板来源。GraphModel JSON 的中间诊断用 [离线工具链](../graph-code/ayaya-offline-toolchain.md#graph-code-到节点图)。
+导入时先写信号定义，再写依赖它的节点图，使通用信号节点能引用该文件内的定义。一起读回信号参数名、顺序、类型及关联图的实际端口。找不到模板或信号定义时，先核对项目基底、当前声明和模板来源。需要查看 GraphModel JSON 中间结果时，见[编译诊断](../graph-code/ayaya-offline-toolchain.md#graph-code-到节点图)。
 
 回读最终文件的脚本映射、实体挂载以及[图数据流](../graph-code/native-dataflow-validation.md)。对 GIL 中同号的普通图、复合图、模板或实例，使用[对象索引](../editor/project-index.md)读取完整对象键，按目标范围核对引用。
 

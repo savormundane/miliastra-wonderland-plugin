@@ -13,19 +13,6 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[3]/'scripts'))
 from level_inventory import fields as checked_fields
 
 
-def read_varint(data, pos):
-    result = 0
-    shift = 0
-    while pos < len(data):
-        b = data[pos]
-        pos += 1
-        result |= (b & 0x7F) << shift
-        if (b & 0x80) == 0:
-            return result, pos
-        shift += 7
-    raise ValueError("Truncated varint")
-
-
 def parse_protobuf_fields(data):
     return [(number,wire,0 if wire==0 else len(value)) for number,wire,value,_ in checked_fields(data)]
 

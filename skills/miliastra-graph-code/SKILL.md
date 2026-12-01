@@ -8,15 +8,15 @@ description: 查原神千星奇域（UGC）节点图的节点签名、端口和�
 | 任务 | 入口 |
 | --- | --- |
 | 查节点、作用域和端口 | `nodes_lookup`，例如按服务端作用域查「创建实体」或「启动定时器」。 |
-| 检查单个节点图或复合节点的源码 | `graph_check`。已有制作配置或具名绑定时，传入相应的 `job` 或 `bindings`。 |
-| 单独编译 GIA | `graph_build`。用 schema 1 构建配置取得 GIA、写入后的端口检查报告和产物 SHA-256 校验值。命令行可用 `qianxing.py build SPEC --out NEW_DIRECTORY`。 [构建参数](../../references/graph-code/node-graph-workflow.md) |
+| 查出图中哪一行、哪个端口有问题 | `graph_check` 直接读取节点图或复合节点定义。涉及工程信号、结构体、复合节点库时，`job` 传已有图构建配置或制作任务，`bindings` 可提供具名绑定。 |
+| 把这张图编成 GIA | `graph_build` 的 `spec` 可直接使用同一个节点图 .py。多图或引用工程资源时用构建配置。根据 `graph_artifacts` 告诉用户每个文件里有哪些图、节点数和保存位置。 [构建参数](../../references/graph-code/node-graph-workflow.md) |
 | 查试玩中的节点图打印 | 用 `logs_diagnose` 读取编辑器调试日志，按图 ID 和已知输入定位。 [导出日志读取](../../references/workflows/log-diagnostics.md#读取编辑器调试日志) |
 
-整句无命中时，改查中文短词、别名或正式名称，再核对节点作用域。结果以编译器定义为依据，`port_evidence` 只支持已校准的版本和端口。涉及平台规则时查目标版本。 [中文查询](../../references/platform/knowledge-reliability.md#中文查询)
+可以直接问「服务端的创建实体节点有哪些输入」。整句匹配不到时，工具会识别其中已有的中文节点名或别名，返回命中名称。仍无结果时改查短词，再核对作用域。端口以节点定义为依据，`port_evidence` 只支持已校准的版本和端口。涉及平台规则时查目标版本。 [中文查询](../../references/platform/knowledge-reliability.md#中文查询)
 
 编写时按实际类型、端口和事件连接，检查图变量、结构体与复合引脚。 [编写规则](../../references/graph-code/graph-authoring.md) · [语法与完整文件示例](../../references/graph-code/graph-code-syntax.md#完整文件示例) · [编译错误](../../references/graph-code/validation-fixes.md)
 
-编译使用可信的工程来源。信号和结构体资源中的 ID、类型和数据用顶层常量声明。
+例如「做一张实体创建时把计数设为 2 的服务端图，编译给我」。查所需事件、加法和变量节点的正式端口，写好 .py，交给 `graph_build` 完成严格检查、导出与回读；编辑中定位错误可单独用 `graph_check`。复合节点定义可以单独检查，交付时随调用图编译。使用可信的工程源码，信号与结构体由顶层常量声明。
 
 独立交付图或只检查源码时走上表。需要引用本轮新建对象并与 Lua、GIL 一起交付时，按 [produce 的具名绑定](../../references/workflows/produce.md#按名称连接制作阶段) 协作。文件挂载交给 [Miliastra GIL](../miliastra-gil/SKILL.md)，客户端控件和脚本交给 [Miliastra Editor](../miliastra-editor/SKILL.md#client-lua)。
 

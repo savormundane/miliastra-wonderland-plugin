@@ -191,14 +191,15 @@ def build_release(source, output, layout='auto', archive_root=None, *, beyond_na
                 raise ValueError('The full Windows ZIP must include the locked Beyond native files')
             locked_members = {prefix + path.as_posix(): lock['files'][relative]
                               for path, relative in native_files.items()}
-            bundled = verify_native_files(source / beyond, lock)
+            native_source = source / beyond
+            bundled = verify_native_files(native_source, lock)
             if beyond_native_archive is not None or not bundled:
                 archive = Path(beyond_native_archive) if beyond_native_archive is not None else staging / 'native-canvas.zip'
                 if beyond_native_archive is None:
                     download_native_archive(lock, archive)
-                hydrated = staging / 'native-canvas'
-                extract_native_archive(lock, archive, hydrated)
-                members.update({path: hydrated / relative for path, relative in native_files.items()})
+                native_source = staging / 'native-canvas'
+                extract_native_archive(lock, archive, native_source)
+            members.update({path: native_source / relative for path, relative in native_files.items()})
         members = {prefix + path.as_posix(): members[path] for path in sorted(members)}
         validate_windows_names(members)
         staged = staging / 'package.zip'

@@ -1,35 +1,34 @@
-# 富文本点阵与布局清点
+# 用文本框画彩色点阵
 
-## 选择路线
+一行多色像素可以放进同一个文本框。对羽毛纹理、徽章和渐变等细节密集的素材，可以在相同显示尺寸、相同控件额度下，将彩色文本行与实心图片框比较。 [两种模板一起试算](image-to-primitives.md#单张-png-试算与生成) · [翠鸟示例](../../samples/creator-demos/png/README.md#翠鸟胸针)
 
-新任务用 [内置素材生成](image-to-primitives.md) 的 `assets generate`，选择矩形或 `text` 输出。旧脚本 `assets_text.py` 继续接受原参数，生成彩色方块富文本和文本框数据。转换算法由 [素材核心](../../scripts/miliastra/assets/core.py) 提供。已有项目继续使用约定的交付格式，变更格式前应征得用户同意。播放已有数据按动画流程接入，写入 GIL 则按存档流程操作。
+## 从彩色文本行到可挂载的 Lua
 
-## 使用
+在 `asset_preview` 中选择 `target="text"` 可单独试算文本框。候选 `rgba-rows` 用实心字形 `█` 表示一个颜色单元，相邻同色单元共用一个颜色标签。它跳过空白行和两端的透明边缘，行中的透明距离用透明色单元保留。过长的行按列数和含标签的 UTF-8 字节数拆开，每块占一个文本框。预算较小时可选 `rgba-rows-1-2` 等较小网格的候选。查看 `controls` 和 `text_utf8_bytes` 可以分别了解同屏占用与文本数据量。
 
-需要 Python 与 Pillow；布局清点使用包内离线工具链，不依赖 Pillow。
+在 `asset_generate` 中选中这项，填入**当前关卡的文本框模板索引**。将输出的 `mounted.lua` 挂到可见、启用的客户端容器。脚本在容器中心按试算的宽高放置文本行，使用固定字号、左上对齐和透明背景，关闭描边及自动字号。已有绘制代码的工程也可加载 `data.lua`，读取每块的网格位置、宽高、`fontSize` 和 `text`。 [文本框 API](../platform/client-api.md#11clientuitextboxcontrol)
+
+## 怎样判断显示效果
+
+- **试算图**展示写入颜色标签的 RGBA 网格。这里的零误差表示目标尺寸上的可见颜色和透明度已完整编码。
+- **素材预览**在生成时设 `preview=true`，由文本框执行同一份 `mounted.lua` 绘制。字宽、基线和抗锯齿会影响亮度或行间接缝。排版所用的字宽、墨迹高度和内边距来自 Windows 软件模板上的独立色卡测量，一像素高的行使用单独标定。
+- **游戏显示**取决于当前客户端的字体、模板和屏幕缩放。官方界面布局指南给出了 `<color=#RRGGBB>` 的用法。插件的软件预览已绘制带透明度的 `#RRGGBBAA`。在关卡内可先用一行带透明间隙的红、半透明绿、蓝色条检查颜色和间距，再用同一模板核对整张图。 [官方《界面布局》文字参考](https://act.mihoyo.com/ys/ugc/tutorial/detail/mhozt0r74ng6)
+
+## 已有工程的方块字数据
+
+需要沿用原有 `tiles.json` 接口时，从插件根目录运行以下命令。转换使用 Python 与 Pillow，输出目录须为新目录。
+
+```text
+python scripts/qianxing.py assets text SOURCE.png --out NEW_DIRECTORY --width 64 --height 64 --columns 32 --max-bytes 4096 --alpha-min 128 --cell 16 --fit auto
+```
+
+该命令按透明度阈值保留实心像素，以 `■` 逐行编排，在透明处断开。`cell` 指定设计单元和建议字号，`--fit auto` 按实际列数给出框宽，`--fit fixed` 预留指定列宽。`tiles.json` 和 `data.lua` 使用左上原点的设计单位，`preview.png`、`preview.html` 展示采样结果。继续由工程现有的文字绘制代码读取数据。直接运行 `assets generate SOURCE.png --target text` 也可生成原有的量化数据。要生成可挂载脚本，从试算报告选名字以 `rgba-rows` 开头的候选。
+
+## 在已有布局中定位挂载点
 
 ```text
 python scripts/qianxing.py assets info SOURCE.png
-python scripts/qianxing.py assets text SOURCE.png --out NEW_DIRECTORY --width 64 --height 64 --columns 32 --max-bytes 4096 --alpha-min 128 --cell 16 --fit auto
 python scripts/qianxing.py assets layouts SOURCE.gil
 ```
 
-工具只读原图，输出目录必须是新目录。多帧图片需先拆帧。工具将网格限制在 1,048,576 像素以内，以控制资源开销。先对预乘 Alpha 的像素做 BOX 缩放，再按 Alpha 阈值二值化。每行按连续的不透明片段分块。同一片段内连续且 RGB 相同的像素共用一个 `color` 标签。每块必须同时满足列数和 UTF-8 字节预算，标签也计入字节数。预算连一个像素都放不下时，工具会拒绝输出。参数以当前宿主验证和项目预算为准。
-
-fit=auto按实际列数设置框宽；fit=fixed按指定列数保留框宽。它们是本工具的布局策略，不等同于其他工具的v1/v2实现。坐标原点在左上，cell是设计单位和建议字号；方块字形宽高、内边距、行距和缩放仍需当前宿主校准。
-
-## 产物与接入
-
-- tiles.json：源摘要、网格、块坐标/尺寸、富文本、字号、文本框数和总字节数。
-- data.lua：相同块数据，供客户端按实际模板创建文本控件，不包含虚构模板ID。
-- preview.png、preview.html：采样网格参考图，不能作为游戏中文字渲染效果或导入验收。
-
-将块文本、字号、位置和尺寸交给客户端工作流，使用已有文本模板并关闭会改变像素排布的字号自适应。官方界面布局资料明确支持color标签；方块字形覆盖、尺寸与设备效果仍需编辑器及实机验证。
-
-`layouts` 只读列出包内解码器识别的 UI 根记录 GUID 和名称。这些根记录没有 `parent` 字段 504，已知的控件库根记录会被排除。其他版本的布局需按实际结构核对。遇到重复 GUID、未知根结构或损坏文件时，工具会拒绝处理。
-
-## GIL/GIA边界
-
-写入 GIL 时，先取得实际布局、文本模板、设备坐标和字段样本，再用 `miliastra-gil` 局部写入并回读，核对保护字段。`tiles.json` 供客户端接入，HTML 参考图供检查采样网格。通过 Ayaya 接入时，按其流程单独生成 UI bundle。
-
-GIA的classic/unlimited名称只证明外部工具具有该接口，不能据此推断转换字段、数量限制或兼容性。未提供并核验双模式样本时不修改模式标志；已有GIA读写、节点编译和封装沿用原工具。不得将接口清单或静态字符串分析描述为已恢复原算法或已实现模式转换。
+`info` 读取图片基本信息，`layouts` 只读列出可识别的 UI 布局根 GUID 和名称，跳过已知控件库根。布局根和要实例化的文字模板各有自己的标识。需要写入关卡时，先用实际布局、模板和设备坐标确认目标，再按 GIL 流程另存并核对写后读回结果。 [客户端界面挂载](../gil/native-authoring.md#追加客户端界面模块)

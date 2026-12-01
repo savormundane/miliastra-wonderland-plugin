@@ -33,7 +33,7 @@
     "pixels": {
       "path": "skills/miliastra-assets/SKILL.md",
       "kind": "maintainer_workflow",
-      "sha256": "65c07a6e02cbbdd18ef7cfb264f890c558a85c9271d1cd8ee149b19665bc82f3",
+      "sha256": "50912166bc9519a883872525f6433957165620b82523eb935ef59dc77ac7a619",
       "version": null,
       "updated_at": null,
       "original_url": null,
@@ -43,7 +43,7 @@
     "platform_catalogue": {
       "path": "scripts/platform-sources.json",
       "kind": "maintainer_platform_index",
-      "sha256": "ac6c09c79e5787e1b5c4c0f0fdb5fcd85b58f96259ceba709f9ff98c3e49d4ae",
+      "sha256": "097908bcf45bcf4081b22d7e2b139c0773edf46e610ee9d9264c8e4037436ddc",
       "version": null,
       "updated_at": null,
       "original_url": null,

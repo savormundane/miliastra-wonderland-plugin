@@ -1,6 +1,7 @@
 """Small neutral fitting and portable checks shared by candidate preparation and CI."""
 
 import json
+import math
 from importlib.util import find_spec
 from pathlib import Path
 import shutil
@@ -19,6 +20,284 @@ from delivery_verify import verify
 
 
 class ReleaseBehaviorTests(unittest.TestCase):
+    def test_shape_drawing_as_fit_input_and_animated_layer(self):
+        from miliastra.assets.pipeline import procedural
+        from portable_delivery import collect
+
+        drawing = {'schema': 1, 'size': [8, 8], 'shapes': [
+            {'kind': 'rect', 'box': [1, 1, 6, 6], 'color': [40, 150, 170, 255]},
+            {'kind': 'ellipse', 'box': [2, 2, 5, 5], 'color': [255, 204, 80, 128]},
+            {'kind': 'line', 'points': [1, 5, 6, 2], 'width': 1, 'color': [250, 247, 231, 255]},
+        ]}
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp) / 'project'
+            project.mkdir()
+            source, spec, manifest, job = (project / name for name in
+                                           ('drawing.json', 'fit.json', 'layers.json', 'job.json'))
+            source.write_text(json.dumps(drawing, indent=2), encoding='utf-8')
+            write_json(spec, {'schema': 2, 'budget': 64, 'max_total_controls': 64})
+            reference = procedural(drawing)
+            direct = build(source, spec, project / 'direct')
+            self.assertEqual(direct['layers'][0]['source_format'], 'miliastra-shapes-v1')
+            with Image.open(project / 'direct/image/preview.png') as rendered:
+                self.assertEqual(rendered.tobytes(), reference.tobytes())
+
+            reference.save(project / 'base.png')
+            write_json(manifest, {'schema': 1, 'layers': [{'name': 'base', 'source': 'base.png'},
+                                                        {'name': 'glint', 'source': source.name}]})
+            write_json(spec, {'schema': 2, 'budget': 64, 'max_total_controls': 64,
+                              'mount': {'template_index': 1, 'width': 8, 'height': 8},
+                              'motion': {'container_template_index': 2, 'tracks': {'glint': [[0, 0, 0], [1, 2, 0]]}}})
+            layers = build(manifest, spec, project / 'layered')
+            base, glint = layers['layers']
+            self.assertEqual(glint['source_shapes'], 3)
+            self.assertEqual(base['controls'], glint['controls'])
+            self.assertEqual(layers['mount']['controls'], base['controls'] + glint['controls'] + 1)
+            self.assertLessEqual(layers['mount']['controls'], 64)
+
+            write_json(job, {'schema': 2, 'assets': [{'kind': 'fit', 'name': p.stem, 'source': p.name,
+                                                       'spec': spec.name} for p in (source, manifest)]})
+            _, _, files, configs, _, _ = collect(job, {}, snapshot_root=temp)
+            self.assertIn(source, files)
+            self.assertNotIn(source, configs)  # no references to rewrite inside the drawing
+            self.assertIn(manifest, configs)
+            write_json(source, {**drawing, 'size': [513, 512]})
+            with self.assertRaisesRegex(ValueError, '262144'):
+                build(source, spec, project / 'too-large')
+            self.assertFalse((project / 'too-large').exists())
+
+    def test_native_ellipse_inspection_and_comparison(self):
+        from miliastra.assets.core import ASSET_GENERATOR
+        from miliastra.assets.fit_geimg import rasterize
+        from miliastra.assets.inspection import difference, inspect
+
+        size = [8, 8]
+        colors = [[255, 0, 0, 255], [0, 0, 255, 128]]
+        # The first unrotated bounding box extends past x=0. After rotation, its ink fits.
+        rows = [[-1, 3, 6, 2, 1, -90], [1, 3, 4, 2, 2, 30]]
+        payload = {'schema': 2, 'generator': ASSET_GENERATOR, 'target': 'native-ellipses',
+                   'grid_size': size, 'controls': 2, 'control_budget': {'limit': 2},
+                   'data': {'w': 8, 'h': 8, 'palette': colors, 'ellipses': rows}}
+        with tempfile.TemporaryDirectory() as td:
+            path, modified, png = (Path(td) / name for name in ('asset.json', 'changed.json', 'reference.png'))
+            write_json(path, payload)
+            rasterize({'format': 'geimg-shapes', 'format_version': 1, 'space': 'source_image_pixels',
+                       'shapes': [{'t': 'ellipse', 'x': 2, 'y': 4, 'rx': 3, 'ry': 1, 'a': math.pi / 2,
+                                   'rgba': colors[0]},
+                                  {'t': 'ellipse', 'x': 3, 'y': 4, 'rx': 2, 'ry': 1, 'a': -math.pi / 6,
+                                   'rgba': colors[1]}]}, size, 64).save(png)
+            report = inspect(path)
+            self.assertEqual(report['checks']['control_budget'], {'status': 'passed', 'limit': 2, 'actual': 2})
+            self.assertEqual((report['raster'], report['host']), ('software_ellipse_reference', 'not_checked'))
+            self.assertNotIn('rgba_sha256', difference(path, png)['changes'])
+            write_json(modified, {**payload, 'data': {**payload['data'], 'ellipses': rows[::-1]}})
+            self.assertIn('rgba_sha256', difference(path, modified)['changes'])
+            write_json(modified, {**payload, 'control_budget': {'limit': 1}})
+            self.assertEqual(difference(path, modified)['status'], 'failed')
+            write_json(modified, {k: v for k, v in payload.items() if k != 'control_budget'})
+            self.assertEqual(inspect(modified)['checks']['control_budget']['status'], 'not_checked')
+            for overrides in ({'ellipses': [[-1, 3, 6, 2, 1, 0]]}, {'ellipses': [[1, 2, 2, 2, 0, 0]]},
+                              {'palette': [[256, 0, 0, 255]]}, {'w': 9}, {'ellipses': rows[:1]}):
+                with self.subTest(overrides=overrides):
+                    write_json(modified, {**payload, 'data': {**payload['data'], **overrides}})
+                    with self.assertRaises(ValueError):
+                        inspect(modified)
+
+    def test_asset_budget_uses_the_tighter_scope_and_simultaneous_copies(self):
+        from miliastra.assets.pipeline import available_controls, generate, preview
+        from miliastra.assets.inspection import inspect
+
+        context = {'screen_used': 9800, 'group_used': 900, 'reserve': 16, 'instances': 2}
+        self.assertEqual(available_controls(None, context)['limit'], 42)
+        self.assertEqual(available_controls(20, context)['limit'], 20)
+        example = {'screen_budget': 160, 'screen_used': 48, 'reserve': 16}
+        self.assertEqual(available_controls(None, example)['limit'], 96)
+        self.assertEqual(available_controls(None, {**example, 'instances': 2})['limit'], 48)
+        self.assertEqual(available_controls(None, {'screen_used': 2000, 'instances': 2})['limit'], 4000)
+        self.assertEqual(available_controls(None, {**context, 'reserve': 180})['limit'], 0)
+        for invalid in ({'group_used': 3}, {'screen_used': True}, {**context, 'instances': 0},
+                        {**context, 'group_used': 1001}, {'screen_used': 10001}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                available_controls(None, invalid)
+        with self.assertRaises(ValueError):
+            available_controls(10001, None)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = PLUGIN / 'samples/creator-demos/png/checkpoint-marker.png'
+            reviewed = preview(source, root / 'reviewed', control_context=context)
+            chosen = reviewed['recommendations'][0]
+            result = generate(source, root / 'mounted', from_preview=root / 'reviewed/report.json',
+                              candidate=chosen, template_index=123)
+            self.assertLessEqual(result['mount']['controls'], 42)
+            self.assertEqual(result['control_budget']['added_at_peak'], result['controls'] * 2)
+            self.assertEqual(inspect(root / 'mounted/asset.json')['checks']['control_budget']['limit'], 42)
+            full = preview(source, root / 'full', control_context={'screen_used': 10000})
+            self.assertEqual(full['recommendations'], [])
+            self.assertEqual(full['checks']['search']['status'], 'failed')
+
+    def test_trial_budget_cannot_authorize_a_mount(self):
+        from miliastra.assets.inspection import inspect
+        from miliastra.assets.pipeline import generate, preview
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = PLUGIN / 'samples/creator-demos/png/kingfisher.png'
+            trial = preview(source, root / 'trial', display=(48, 48))
+            budget = trial['checks']['budget']
+            self.assertIsNone(budget['limit'])
+            chosen = trial['recommendations'][0]
+            self.assertTrue(all(row['controls'] <= budget['trial_limit'] for row in trial['candidates']
+                                if row['name'] in trial['recommendations']))
+            report = root / 'trial/report.json'
+            with self.assertRaisesRegex(ValueError, '可新增'):
+                generate(source, root / 'blocked', from_preview=report, candidate=chosen, template_index=123)
+            self.assertFalse((root / 'blocked').exists())
+            generate(source, root / 'offline', from_preview=report, candidate=chosen)
+            self.assertEqual(inspect(root / 'offline/asset.json')['checks']['control_budget']['status'], 'not_checked')
+
+    def test_shared_budget_can_reproduce_an_icon_above_default_search_budget(self):
+        from miliastra.assets import batch, pipeline
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = root / 'badge.png'
+            image = Image.new('RGBA', (20, 20))
+            image.putdata([(x * 10, y * 10, 140, 180) for y in range(20) for x in range(20)])
+            image.save(path)
+            with patch.object(pipeline, 'MAX_GRID_PIXELS', 128):
+                self.assertEqual(pipeline.prepare_source(path, step=None)[1], (10, 10))
+                with self.assertRaisesRegex(ValueError, 'Grid'):
+                    pipeline.prepare_source(path, step=1)
+            spec = root / 'batch.json'
+            write_json(spec, {'schema': 1, 'max_controls': 400, 'assets': [{'key': 'badge', 'source': path.name}]})
+            review = batch.preview(spec, root / 'review')
+            self.assertEqual(review['assets'][0]['selected']['name'], 'lossless-rgba')
+            self.assertEqual(review['assets'][0]['selected']['controls'], 400)
+            batch.generate(root / 'review/report.json', root / 'built')
+            with Image.open(root / 'built/badge/preview.png') as result:
+                self.assertEqual(result.tobytes(), image.tobytes())
+
+    def test_adaptive_rectangles_score_the_pixels_delivered_in_lua(self):
+        from PIL import ImageChops, ImageStat
+        from lupa import LuaRuntime
+        from miliastra.assets.pipeline import generate, preview
+
+        source = PLUGIN / 'samples/creator-demos/png/checkpoint-marker.png'
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            report = preview(source, root / 'trial', max_controls=20, display=(144, 144))
+            rows = {row['name']: row for row in report['candidates']}
+            row = rows['adaptive-rects']
+            self.assertEqual(report['recommendations'][0], row['name'])
+            self.assertLess(row['error'], rows['grid-25']['error'] / 2)
+            self.assertLessEqual(row['controls'], 20)
+            generate(source, root / 'chosen', from_preview=root / 'trial/report.json', candidate=row['name'])
+            lua = LuaRuntime().execute((root / 'chosen/data.lua').read_text(encoding='utf-8'))
+            rebuilt = Image.new('RGBA', (lua.w, lua.h))
+            for index in range(1, lua.maxRects + 1):
+                x, y, w, h, color = [lua.rects[index][i] for i in range(1, 6)]
+                rebuilt.paste(tuple(lua.palette[color][i] for i in range(1, 5)), (x, y, x + w, y + h))
+            with Image.open(root / 'chosen/preview.png') as saved:
+                self.assertEqual(saved.tobytes(), rebuilt.tobytes())
+            with Image.open(root / 'trial/source.png') as reference:
+                displayed = rebuilt.convert('RGBa').resize(reference.size, Image.Resampling.BOX)
+                delta = ImageChops.difference(reference.convert('RGBa'), displayed)
+                mse = sum(ImageStat.Stat(delta).sum2) / (4 * 255**2 * 144**2)
+            self.assertAlmostEqual(mse, row['error'])
+
+    def test_adaptive_rectangles_keep_translucency_and_honor_palette_limit(self):
+        from miliastra.assets.core import adaptive_rectangles
+        from miliastra.assets.pipeline import preview
+
+        image = Image.new('RGBA', (24, 5))
+        image.paste((250, 20, 0, 192), (0, 1, 4, 4))
+        image.paste((0, 30, 245, 160), (7, 0, 23, 5))
+        actual, data, count = adaptive_rectangles(image, 2, 2)
+        self.assertEqual(count, 2)
+        self.assertEqual(actual.convert('RGBa').tobytes(), image.convert('RGBa').tobytes())
+        self.assertEqual(sorted(rgba[3] for rgba in data['palette']), [160, 192])
+        _, reduced, count = adaptive_rectangles(image, 2, 1)
+        self.assertEqual(len(reduced['palette']), 1)
+        self.assertEqual(count, 2)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / 'glow.png'
+            Image.new('RGBA', (8, 8), (0, 255, 0, 48)).save(source)
+            trial = preview(source, root / 'rgba')
+            self.assertIn('adaptive-rects', trial['recommendations'])
+            best = next(row for row in trial['candidates'] if row['name'] == 'adaptive-rects')
+            self.assertEqual((best['controls'], best['error']), (1, 0))
+            self.assertEqual(preview(source, root / 'cutoff', alpha_min=128)['recommendations'], [])
+
+    def test_contour_budget_replays_disjoint_lua_rectangles_at_the_scored_size(self):
+        from PIL import ImageChops, ImageStat
+        from lupa import LuaRuntime
+        from miliastra.assets.pipeline import generate, preview
+
+        source = PLUGIN / 'samples/creator-demos/png/kingfisher.png'
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            trial = preview(source, root / 'review', max_controls=240, display=(96, 96))
+            rows = {row['name']: row for row in trial['candidates']}
+            fitted = rows['contour-rects']
+            self.assertEqual(fitted['grid_size'], [96, 96])
+            self.assertLessEqual(fitted['controls'], 240)
+            self.assertLess(fitted['error'], rows['adaptive-rects']['error'] * .8)
+            self.assertGreater(fitted['error'], 0)
+            review_path = root / 'review/report.json'
+            for candidate in ('adaptive-rects', 'contour-rects'):
+                generate(source, root / candidate, from_preview=review_path, candidate=candidate)
+            lua = LuaRuntime().execute((root / 'contour-rects/data.lua').read_text(encoding='utf-8'))
+            self.assertEqual(lua.maxRects, fitted['controls'])
+            rendered = Image.new('RGBA', (lua.w, lua.h))
+            for i in range(1, lua.maxRects + 1):
+                x, y, width, height, swatch = (lua.rects[i][j] for j in range(1, 6))
+                box = (x, y, x + width, y + height)
+                self.assertIsNone(rendered.crop(box).getbbox())
+                rendered.paste(tuple(lua.palette[swatch][j] for j in range(1, 5)), box)
+            with Image.open(root / 'contour-rects/preview.png') as exported, Image.open(source) as original:
+                self.assertEqual(exported.tobytes(), rendered.tobytes())
+                target = original.convert('RGBa').resize(rendered.size, Image.Resampling.BOX)
+                delta = ImageChops.difference(rendered.convert('RGBa'), target)
+                self.assertAlmostEqual(sum(ImageStat.Stat(delta).sum2) / (4 * 255**2 * lua.w * lua.h), fitted['error'])
+            exact = preview(source, root / 'exact', width=96, height=96, display=(96, 96), max_controls=3350)
+            match = next(r for r in exact['candidates'] if r['name'] == 'lossless-rgba')
+            self.assertEqual((match['controls'], match['error']), (3350, 0))
+            self.assertNotIn('contour-rects', [r['name'] for r in exact['candidates']])
+
+    def test_exact_rgba_replays_the_display_grid_with_original_color_and_soft_alpha(self):
+        from miliastra.assets.pipeline import generate, preview
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / 'painting.png'
+            image = Image.new('RGBA', (52, 41))
+            image.putdata([((5*x + y) % 256, (9*y + x) % 256, (13*x + y) % 256, (17*y + x) % 256)
+                           for y in range(image.height) for x in range(image.width)])
+            image.save(source)
+            size = (26, 21)
+            report = preview(source, root / 'trial', max_controls=600, display=size)
+            row = next(row for row in report['candidates'] if row['name'] == 'lossless-rgba')
+            self.assertEqual(report['recommendations'][0], row['name'])
+            self.assertEqual(row['error'], 0)
+            self.assertEqual(row['grid_size'], list(size))
+            generated = generate(source, root / 'output', from_preview=root / 'trial/report.json', candidate=row['name'])
+            self.assertEqual(generated['controls'], row['controls'])
+            colors = read_json(root / 'output/asset.json')['data']['palette']
+            self.assertGreater(len(colors), 256)
+            with Image.open(root / 'output/preview.png') as actual:
+                reference = image.convert('RGBa').resize(size, Image.Resampling.BOX)
+                self.assertEqual(reference.tobytes(), actual.convert('RGBa').tobytes())
+                with Image.open(root / 'trial/source.png') as source_preview:
+                    self.assertEqual(actual.tobytes(), source_preview.tobytes())
+            for i, options in enumerate(({'colors': 8}, {'alpha_min': 180}, {'step': 2}, {'max_controls': 4})):
+                limited = preview(source, root / f'limited-{i}', display=size, **options)
+                self.assertNotIn('lossless-rgba', [r['name'] for r in limited['candidates']])
+                if 'max_controls' not in options:
+                    self.assertNotIn('contour-rects', [r['name'] for r in limited['candidates']])
+
     def test_asset_generation_verifies_reviewed_controls_and_preview_pixels(self):
         from authoring_io import DiagnosticError, sha_file
         from miliastra.assets.pipeline import generate, preview
@@ -462,6 +741,58 @@ class StaticDefinitionGraph:
         self.assertEqual(residual_index([0, 4, 4, 8], 0.5), 3)
         self.assertEqual(residual_index([0, 4, 4, 8], 0.0), 1)
 
+    def test_lossless_fit_and_layer_order_with_one_work_step(self):
+        base = Image.new('RGBA', (9, 7))
+        base.paste((24, 63, 142, 170), (1, 1, 8, 6))
+        detail = Image.new('RGBA', base.size)
+        detail.paste((221, 201, 38, 210), (4, 0, 5, 7))
+        detail.paste((252, 113, 84, 255), (1, 3, 8, 4))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, layer in [('base', base), ('detail', detail)]:
+                layer.save(root / (name + '.png'))
+            write_json(root / 'layers.json', {'schema': 1, 'layers': [
+                {'name': 'base', 'source': 'base.png'}, {'name': 'detail', 'source': 'detail.png'},
+            ]})
+            write_json(root / 'fit.json', {'schema': 2, 'work': 1, 'budget': 3,
+                                          'max_controls': 3, 'max_total_controls': 6,
+                                          'mount': {'template_index': 1, 'width': 90, 'height': 70}})
+            output = root / 'fit'
+            result = build(root / 'layers.json', root / 'fit.json', output)
+            self.assertTrue(result['quality']['target_reached'])
+            self.assertEqual([row['controls'] for row in result['layers']], [1, 3])
+            self.assertEqual((result['mount']['controls'], result['mount']['control_budget']), (4, 6))
+            with Image.open(output / result['composite_preview']) as preview:
+                self.assertEqual(preview.tobytes(), Image.alpha_composite(base, detail).tobytes())
+
+            # The one remaining allowance belongs to the mounted asset as a whole.
+            spec = read_json(root / 'fit.json')
+            del spec['max_total_controls']
+            spec.update(max_controls=2, work=64)
+            write_json(root / 'fit.json', spec)
+            shared = build(root / 'layers.json', root / 'fit.json', root / 'shared')
+            self.assertEqual([row['control_budget'] for row in shared['layers']], [1, 1])
+            self.assertEqual((shared['mount']['controls'], shared['mount']['control_budget']), (2, 2))
+
+            del spec['max_controls']
+            write_json(root / 'fit.json', spec)
+            with self.assertRaisesRegex(ValueError, '可新增的控件数'):
+                build(root / 'layers.json', root / 'fit.json', root / 'unknown')
+            self.assertFalse((root / 'unknown').exists())
+            spec['max_total_controls'] = 10001
+            with self.assertRaisesRegex(ValueError, '单屏'):
+                parameters(spec)
+            spec['max_total_controls'] = 1500
+            self.assertEqual(parameters(spec)['max_total_controls'], 1500)
+
+            spec['max_total_controls'] = 0
+            write_json(root / 'fit.json', spec)
+            with self.assertRaisesRegex(ValueError, '可见图层至少需要一个'):
+                build(root / 'layers.json', root / 'fit.json', root / 'empty-budget')
+            Image.new('RGBA', base.size).save(root / 'blank.png')
+            blank = build(root / 'blank.png', root / 'fit.json', root / 'blank')
+            self.assertEqual((blank['mount']['controls'], blank['mount']['control_budget']), (0, 0))
+
     def test_fit_budget_and_resume(self):
         image = Image.new('RGBA', (12, 8), (55, 90, 130, 180))
         config = parameters({'schema': 2, 'shapes': ['line'], 'work': 80, 'budget': 8, 'seed': 19, 'max_controls': 6})
@@ -473,6 +804,98 @@ class StaticDefinitionGraph:
         self.assertEqual(one_image.tobytes(), resumed_image.tobytes())
         self.assertGreater(one['history'][-1][1], 0)
         self.assertTrue(all(cost <= 6 for _, cost in one['history']))
+
+    @unittest.skipUnless(find_spec('lupa') and find_spec('lupa.lua53'), 'needs Lua 5.3')
+    def test_geimg_motion_uses_existing_controls_and_source_coordinates(self):
+        from lupa.lua53 import LuaRuntime
+        from miliastra.assets.fit_geimg import rasterize
+        from miliastra.assets.fit_mount import layer_motion
+
+        sample = PLUGIN / 'samples/creator-demos/png/beacon-motion'
+        glint = read_json(sample / 'glint.json')
+        with self.assertRaisesRegex(ValueError, 'canvas'):
+            rasterize(glint, None, 1024)
+        segment = {'t': 'line', 'x': 8, 'y': 8, 'rx': 6, 'ry': 1.5,
+                   'a': 0.7853981634, 'rgba': [30, 60, 128, 180]}
+        circle = {'t': 'circle', 'x': 8, 'y': 8, 'r': 3, 'rgba': [255, 90, 50, 127]}
+        shape_file = {**glint, 'count': 2, 'shapes': [segment, circle]}
+        image = rasterize(shape_file, [16,16], 1024)
+        self.assertGreater(image.getpixel((11,11))[3], 0)
+        self.assertEqual(image.getpixel((11,4))[3], 0)
+        self.assertGreater(image.getpixel((8,8))[0], 128)
+        for keys in ([[0,0,0],[0,1,2]], [[0,0,0],[1,4,1]]):
+            with self.assertRaises(ValueError):
+                layer_motion({'loop':True,'tracks':{'glint':keys}}, ['glint'])
+
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'fitted'
+            result = build(sample / 'layers.json', sample / 'fit.json', output)
+            self.assertEqual([row['source_shapes'] for row in result['layers']], [5,3])
+            self.assertIn(str((sample / 'glint.json').resolve()), result['inputs'])
+            self.assertEqual(result['mount']['controls'], 9)
+            self.assertEqual([row['controls'] for row in result['layers']], [5,3])
+            self.assertFalse((output / 'state.json').exists())
+            spec = read_json(sample / 'fit.json')
+            small = Path(temp) / 'small.json'
+            write_json(small, {**spec, 'mount': {**spec['mount'], 'circle_image_id': 200001}})
+            unknown = Path(temp) / 'unmapped'
+            report = build(sample / 'layers.json', small, unknown)
+            self.assertIsNone(report['mount']['preview_spec'])
+            self.assertFalse((unknown / 'beyond.json').exists())
+            self.assertTrue((unknown / 'mounted.lua').is_file())
+            from miliastra.production import produce
+            job = Path(temp) / 'job.json'
+            write_json(job, {'schema': 2, 'assets': [{'kind':'fit', 'name':'beacon',
+                       'source': str(sample / 'layers.json'), 'spec': str(small)}]})
+            production = produce(job, Path(temp) / 'production')
+            self.assertEqual(production['evidence']['asset_fit_quality']['status'], 'not_checked')
+            self.assertEqual(production['evidence']['asset_fit_quality']['assets']['beacon']
+                             ['unmeasured_layers'], ['base', 'glint'])
+            write_json(small, {**spec, 'max_total_controls':8})
+            with self.assertRaisesRegex(ValueError, '预算'):
+                build(sample / 'layers.json', small, Path(temp) / 'small')
+            lua = LuaRuntime(unpack_returned_tuples=True)
+            model = lua.execute((PLUGIN / 'scripts/client_simulator.lua').read_text(encoding='utf-8'))
+            templates = lua.table_from({1073744001: lua.table(name='Tile', kind='image'),
+                                        1073744002: lua.table(name='Layer', kind='container')})
+            enums = lua.table(ImageSource=lua.table(StaticReference='StaticReference'))
+            model.setup(enums, lua.table(width=1600, height=900, templates=templates))
+            model.load((output / 'mounted.lua').read_text(encoding='utf-8'))
+            model.boot()
+            tiles = model.root.GetChildren(model.root)
+            controls = [tiles[i] for i in range(1, len(tiles) + 1)]
+            self.assertEqual(len(controls), 6)
+            group = controls[-1]
+            children = group.GetChildren(group)
+            self.assertEqual(len(children), 3)
+            images = controls[:-1] + [children[i] for i in range(1, len(children)+1)]
+            origin = [(tile.id, tile.GetAnchoredPosition(tile)) for tile in images]
+            model.tick(0.25)
+            model.requestLifecycle('OnDisable')
+            model.tick(3)
+            model.requestLifecycle('OnEnable')
+            model.tick(0.25)
+            self.assertEqual(group.GetAnchoredPosition(group), (-12,-8))
+            self.assertEqual([(tile.id, tile.GetAnchoredPosition(tile)) for tile in images], origin)
+            model.tick(0.5)
+            self.assertEqual(group.GetAnchoredPosition(group), (0,0))
+            self.assertEqual([(tile.id, tile.GetAnchoredPosition(tile)) for tile in images], origin)
+            del spec['motion']['container_template_index']
+            del spec['mount']['circle_image_id']
+            alternate = Path(temp) / 'rectangles'
+            write_json(small, spec)
+            result = build(sample / 'layers.json', small, alternate)
+            static, moving = (row['controls'] for row in result['layers'])
+            self.assertEqual(result['mount']['controls'], static + moving)
+            model.setup(lua.table(), lua.table(width=1600, height=900, templates=templates))
+            model.load((alternate / 'mounted.lua').read_text(encoding='utf-8'))
+            model.boot()
+            children = model.root.GetChildren(model.root)
+            self.assertEqual(len(children), static + moving)
+            tile = children[static + 1]
+            x, y = tile.GetAnchoredPosition(tile)
+            model.tick(0.5)
+            self.assertEqual(tile.GetAnchoredPosition(tile), (x-12,y-8))
 
     def test_capabilities_checks_evidence_against_the_requested_test_directory(self):
         with tempfile.TemporaryDirectory(prefix='miliastra evidence ') as temporary:

@@ -72,7 +72,11 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
             return
         raw=source.read_bytes()
         if inputs is not None:inputs.bind(source,sha(raw),'portable_configuration')
-        value=json.loads(raw.decode('utf-8-sig'));configs[source]=(kind,value)
+        value=json.loads(raw.decode('utf-8-sig'))
+        if kind == 'fit_layers' and isinstance(value, dict) and 'layers' not in value:
+            # A standalone shape drawing is input data. Preserve its exact bytes.
+            return
+        configs[source]=(kind,value)
         if kind=='job':
             if value.get('schema')!=2:raise ValueError('Portable job requires schema 2')
             value.pop('portable',None)

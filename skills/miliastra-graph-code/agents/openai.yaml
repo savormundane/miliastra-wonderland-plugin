@@ -1,4 +1,4 @@
 interface:
   display_name: "Miliastra Graph Code"
-  short_description: "节点签名、节点图编写、检查与编译"
-  default_prompt: "用 $miliastra-graph-code 查询服务端「创建实体」节点，列出输入输出端口和资料依据。"
+  short_description: "查节点端口、定位源码错误，把节点图编成 GIA"
+  default_prompt: "用 $miliastra-graph-code 做一张服务端节点图，让实体创建时把计数设为 2。编译成 GIA，告诉我图名、节点数和保存位置。"

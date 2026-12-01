@@ -45,7 +45,7 @@ def preview(path, output):
         for item in sorted(spec['assets'], key=lambda row: row['key']):
             key = item['key']
             source = resolve(path.parent, item['source'])
-            measured = preview_asset(source, stage / key, explore=True,
+            measured = preview_asset(source, stage / key, explore=True, exploration_budget=budget,
                                      **{field: item[field] for field in ('display', 'min_grid', 'max_error') if field in item},
                                      **item.get('options', {}))
             inputs.bind(source, measured['source_sha256'], 'asset_batch_preview')

@@ -1,39 +1,42 @@
 # 图片转图元
 
-先确定目标尺寸和控件预算。单张 PNG 可走本地 MCP。自定网格、富文本、参数化图形或共用多图预算可用下面的终端命令。分层拟合及续算见[拟合配置](asset-fit.md)。
+一张 PNG 可以由实心图片框拼成，也可以用彩色文本框按行绘制。先指定界面中的显示宽高与剩余控件数，用同一份报告比较两种模板，再生成能直接挂到客户端容器的 Lua。 [翠鸟实物对照](../../samples/creator-demos/png/README.md#翠鸟胸针)
+
+## 界面还容得下多少个控件
+
+奇匠学院《编辑项范围限制》列出三项上限。单次玩家屏幕内可显示的界面控件最多 10,000 个，单个界面控件组内的界面控件最多 1,000 个，自定义控件模板最多 2,000 个。同一模板可创建多个实例，每个可见的图片框或文本框都占用同屏额度，模板定义只占一项。向编辑器控件组添加内容时还需计算组内余量。客户端 Lua 动态创建的实例按同屏数量核算。 [官方《编辑项范围限制》](https://act.mihoyo.com/ys/ugc/tutorial/detail/mh74ae9fsg8i)
+
+从关卡最繁忙的画面数起，将挂载容器和其他同时显示的界面计入 `screen_used`。用 `screen_budget` 给整个界面设定低于官方上限的目标，`reserve` 给弹窗和动画峰值留出空间。工具把剩余额度除以同屏份数 `instances` 并向下取整。涉及向编辑器控件组添加内容时再填 `group_used`，组内和屏幕两种余量取较小值。这些字段放入 `control_context`。也可直接传 `max_controls` 指定或进一步限制每份额度。 [两档余量的翠鸟样例](../../samples/creator-demos/png/README.md#翠鸟胸针)
+
+缺少关卡计数时可先按 96 个控件以内离线试算。挂载前用目标关卡的实际余量选定方案，再在预计的同屏数量下试玩，检查画面和帧率。
 
 ## 单张 PNG 试算与生成
 
-1. 将 PNG 放入客户端已授权的工程目录。调用 `asset_preview`，传入 `input`、新目录 `output` 和任务需要的 `max_controls`。例如将 `checkpoint-marker.png` 试算到 `marker-review`，设定 20 个控件的预算。
-2. 工具依次展示参考方案、首选推荐以及更省控件的可用方案，标签注明控件数与预算状态。参考方案采用原尺寸或指定采样网格。同一候选只展示一次。没有可用候选时，查看参考方案和报告诊断。还可以在 `result.candidates` 查看全部试算结果，打开各候选的 `display_preview`。路径相对于返回的 `output`。
-3. 调用 `asset_generate`。继续使用同一 `input`，以 `inputs_sha256.input` 为 `sha256`。把试算输出目录下 `report.json` 的绝对路径作为 `report`，从 `outputs_sha256["report.json"]` 取 `report_sha256`。填入确切的 `candidate` 名称和新的 `output`，例如 `marker-material`。源图或报告改变后，重新试算再选方案。
-4. 核对 `result.controls` 和最终参考图。文件摘要见 `outputs_sha256`。按[输出格式](#共同处理与输出)接入客户端界面，在目标宿主检查显示。
-
-[跟做 PNG 样例](../../samples/creator-demos/png/README.md) · [MCP 工具与路径规则](../../docs/mcp.md) · [已有制作配置](../workflows/produce.md)
+1. 在已授权的工程目录准备 PNG，给 `asset_preview` 传入 `input`、新的 `output`、`display: [宽, 高]` 和可新增控件数。`target="compare"` 在同一份报告里试算图片框和文本框。如果只准备了一种模板，使用 `rectangles` 或 `text`。
+2. 按界面中的实际大小查看原图和候选。**图片框**适合大色块、轮廓和需要逐块控制的元素。**彩色文本行**能用一个框保留一行中的多个颜色，适合细线、渐变与纹理。报告的 `by_template.image` 和 `by_template.textbox` 分别给出该预算下可用的首选，超出约束的类型不列入。留意控件数和文本大小。打开候选的 `display_preview` 看目标尺寸，`difference` 看哪些像素会变。文本候选的这两张图反映编码的颜色，字形的实际表现要看挂载截图。
+3. 给 `asset_generate` 传同一 `input`、试算返回的 `inputs_sha256.input`（作为 `sha256`）、`report.json` 的绝对路径及其 `outputs_sha256["report.json"]`（作为 `report_sha256`）。从报告复制确切的 `candidate`，选一个新的输出目录。生成时会核对源图、选定候选的控件数与预览图。原图或报告有修改时重新试算。
+4. 希望直接挂载时，另传实际关卡的 `template_index`。矩形候选使用可着色的白色实心图片模板，`rgba-rows` 使用文本框模板。加 `preview=true` 可在对话里查看这份脚本画出的成品，再将 `mounted.lua` 挂在客户端容器上。最终的模板外观、字体及同屏帧率由游戏环境确认。 [图片模板设置](../../samples/creator-demos/png/README.md#准备一个挂载节点和图片模板) · [文本模板与字体校准](rich-text-assets.md)
 
 ## 单张素材的命令行
 
-`asset_core` 和 `asset_pipeline` 负责图像处理、预算检查、预览和输出。默认生成矩形控件数据，需要文本控件时选 `text`。`auto` 固定选择 `rectangles`，超预算时会报告原因，由调用方决定是否调整参数。
+从插件根目录运行。下面以显示尺寸 96 × 96、每份最多新增 120 个控件为例，`NAME` 取自本次报告。要同时取得挂载脚本与成品截图，在生成命令末尾加 `--template-index 模板索引 --preview`。
 
 ```text
-python scripts/qianxing.py assets preview SOURCE.png --max-controls 900 --min-grid 32 18 --max-error 0.04 --display 1600 900 --out NEW_PREVIEW
-```
-
-`preview` 接受与 `generate` 相同的生成参数。超预算时按宽高比逐档缩小网格，并在每档比较原色数和减半色数。最多试算 14 组，可用 `--min-grid` 保留最低分辨率。`report.json` 给出各组控件数、预算和误差达成情况、透明边缘变化以及最多三个可用建议。只推荐同时满足声明约束的候选。默认按原参数的网格比较，也可指定目标显示尺寸。误差是归一化的预乘 RGBA MSE，富文本以量化网格作为参考。
-
-从 `recommendations` 或 `candidates` 取满足约束且保留可见内容的候选名称。原文件移动后可显式传入新路径。生成时核对源图校验值、控件数和报告中登记的候选 PNG 校验值。结果有差异时需重新试算。有可见内容的原图若在转换后得到零控件，工具会提示调整参数，并在写入前停止。全透明原图可以生成零控件数据，报告标明 `has_foreground: false`。
-
-```text
+python scripts/qianxing.py assets preview SOURCE.png --target compare --display 96 96 --max-controls 120 --out NEW_PREVIEW
 python scripts/qianxing.py assets generate --from-preview NEW_PREVIEW/report.json --candidate NAME --out NEW_DIRECTORY
 ```
 
-```text
-python scripts/qianxing.py assets generate SOURCE.png --out NEW_DIRECTORY --target auto --step 2 --colors 96 --alpha-min 128 --max-controls 900
-python scripts/qianxing.py assets generate SOURCE.png --out NEW_DIRECTORY --target text --width 64 --height 64 --columns 32 --max-bytes 4096 --cell 16 --max-controls 300
-python scripts/qianxing.py assets generate SOURCE.json --out NEW_DIRECTORY --target rectangles
-```
+| 候选 | 什么时候值得看 |
+| --- | --- |
+| `grid-…` | 规则点阵或需要调色板的图标。按不同网格和色数试算，同色连续像素合并为矩形。 |
+| `adaptive-rects` | 给轮廓、细节和透明边缘较多的地方多分配矩形，大块近色区域共用控件。工作网格长边最多 256 像素。 |
+| `contour-rects` | 透明底的小图标。用相互独立的矩形逼近可见轮廓，同时衡量补画的空白和舍去的半透明边缘。 |
+| `lossless-rgba` | 同色面积较大时，原色和透明度可能在预算内完整保留。按显示尺寸计算，目标画布最多 65,536 像素。 |
+| `rgba-rows`、`rgba-rows-1-…` | 一行有多种颜色、图片框难以保住细节时。报告给出文本框数和 UTF-8 字节数；游戏字体影响最终观感。 |
 
-需要 Python 与 Pillow。step 为下采样步长。width 与 height 成对指定输出网格，使用时 step 须为默认值。单帧位图最多 16,777,216 源像素，输出网格最多 1,048,576 像素。工具在解码前检查两项。超限时按提示预处理源图或调整网格，多帧图先显式拆帧。控件预算由当前任务提供。
+`report.json` 的误差是目标显示尺寸上的归一化预乘 RGBA 均方误差，透明像素的隐藏 RGB 不参与比较。用 `--min-grid 宽 高` 限制最低采样网格，或用 `--max-error 值` 筛选误差。若报告没有满足预算和画质要求的方案，调整显示尺寸、额度或模板类型再试。原图有可见内容而候选已丢失全部前景时，工具会在写入前提示。
+
+已定参数的工程可继续运行 `assets generate SOURCE.png --target rectangles` 或 `--target text`。转换使用 Python 与 Pillow。多帧图需先拆帧；单帧原图最多 16,777,216 像素，输出网格最多 1,048,576 像素。用 `--width`、`--height` 成对指定网格时，`--step` 保持默认。 [旧式文本数据与 CLI](rich-text-assets.md#已有工程的方块字数据)
 
 ## 多素材共用控件预算
 
@@ -45,7 +48,7 @@ python scripts/qianxing.py assets batch generate REVIEW/report.json --out GENERA
 ```json
 {
   "schema": 1,
-  "max_controls": 240,
+  "max_controls": 96,
   "assets": [
     {"key": "frame", "source": "frame.png", "weight": 1, "min_grid": [8, 8]},
     {"key": "action", "source": "action.png", "weight": 4, "max_error": 0.04}
@@ -59,21 +62,17 @@ python scripts/qianxing.py assets batch generate REVIEW/report.json --out GENERA
 
 ## 分层拟合与续算
 
-用 [`assets fit`](asset-fit.md) 输入图像与显式配置，查看误差、透明轮廓和最终控件数，再按需要细化或从检查点续算。软件预览用于选方案，动画的素材准备、Lua 播放与 GIL 挂载见 [图元动画接入](animation.md)。
+需要让高光或部件单独运动时，用 [`assets fit`](asset-fit.md) 保留底图，叠加图元并为活动图层设置轨道。按底图、全部图元和运动容器合计控件数。导入已有图元时使用原画布尺寸。矩形拟合可按误差和透明轮廓局部细化，或从检查点续算。[翠鸟翼缘动画](../../samples/creator-demos/png/README.md#让翼缘的金线动起来) · [图元动画接入](animation.md)
 
 ## 共同处理与输出
 
-先按 Alpha 阈值将像素分为透明和不透明两类。对预乘 Alpha 的像素做 BOX 缩放后再次二值化，最后量化不透明前景的颜色。矩形与富文本共用这份量化网格。矩形先按行合并同色连续像素，再纵向合并。富文本逐行分块，同时受列数和 UTF-8 字节数限制。`max-controls` 限制实际生成的控件数。超限时，报告会给出当前网格和控件数。可缩小网格或减少矩形色数，也可根据文本控件的容量调整分块上限。需要指定误差目标、分层配额或从检查点恢复时用 [assets fit](asset-fit.md)。
-
-结果包括 `asset.json`（源摘要、坐标、格式和数据）、`data.lua`（运行数据）、`preview.png`（参考网格）、`report.json`（参数、预算和证据）和 `manifest.json`（各产物摘要）。参数化输入还会保留 `source.json`。工具在临时目录生成文件，完成后保存到新目录。整个流程可离线执行，无需启动外部进程，也不会修改安装目录。
+生成目录包含 `asset.json`（源图校验值、坐标与图元数据）、`data.lua`（可加载的数据）、`preview.png`（网格参考图）、`report.json`（参数、控件数与预算）和 `manifest.json`（文件校验值）。参数化输入还会保留 `source.json`。传入模板索引时另有 `mounted.lua`，请求素材预览时从 `asset_preview.screenshot` 取得脚本实绘的截图。矩形数据保留 `w/h/maxRects/palette/rects`，彩色文本行返回 `tiles`，两者均从左上角计算网格坐标。 [已有工程的方块字坐标](rich-text-assets.md#已有工程的方块字数据)
 
 复核已生成的文件时，用 `verify` 传入生成目录下的 `manifest.json`，沿用 `outputs_sha256["manifest.json"]` 并设置 `artifacts_only=true`。终端对应命令为 `qianxing.py verify 生成目录 --artifacts-only`。
 
-矩形坐标以左上网格像素为原点，Lua保留w/h/maxRects/palette/rects结构；富文本坐标为左上设计单位，Lua含tiles的坐标、尺寸、fontSize和text。cell是设计单位与建议字号，fit=auto按实际列数设置宽度，fixed按指定列数保留框宽。富文本字形、行距和内边距需按宿主校准，参考图不是实际文字渲染。
-
 ## 无需位图的基础图形
 
-使用schema=1的JSON描述矩形、椭圆和线条，以列表顺序进行RGBA叠加，再进入相同编译核心。Agent可直接编写图标、背景块与简单装饰的参数源。此能力不等于复杂插画生成、位图几何拟合或其他工具原算法恢复。
+用 `schema=1` 的 JSON 描述矩形、椭圆和线条。各形状按列表顺序叠加 RGBA 颜色。将这份 JSON 直接交给 `asset_preview` 试算图标、背景块或高光，再用 `asset_generate` 生成所选方案。需要叠到其他素材上时，在分层清单中引用同一源文件。
 
 ```json
 {
@@ -87,10 +86,8 @@ python scripts/qianxing.py assets batch generate REVIEW/report.json --out GENERA
 }
 ```
 
-坐标与通道为整数，box端点包含在范围内；按像素网格绘制，不含抗锯齿。画布每边至多4096、总像素至多1048576；形状至多10000项。非法字段、越界、未知图形或错误通道拒绝生成，不自动夹取坐标。
+以整数指定坐标和颜色通道，`box` 含两个端点，形状按像素网格绘制。画布每边最多 4,096 像素、总计最多 1,048,576 像素，每份输入最多 10,000 个形状。字段或坐标超出范围时按诊断修改参数。
 
 ## 接入与兼容
 
-客户端负责创建实际模板、换算坐标并接入数据，动画使用帧或分层数据。GIA/GIL 封装和挂载需按已确认的文件结构另行处理。查看布局可用 `qianxing.py assets layouts SOURCE.gil`。
-
-`pixel_to_lua.py` 和 `assets text/info/layouts` 保留各自的参数与产物。矩形和富文本转换共用 [素材核心](../../scripts/miliastra/assets/core.py)。 [富文本数据](rich-text-assets.md) · [点阵帧动画](animation.md#点阵帧)
+已有项目可以继续使用 `pixel_to_lua.py` 和 `assets text/info/layouts` 的参数与产物。需要将数据或脚本写入已有 GIL 时，先确认实际布局和挂载位置，再按已有样本另存并读回。播放多帧素材见动画接入指南。 [客户端界面挂载](../gil/native-authoring.md#追加客户端界面模块) · [点阵帧动画](animation.md#点阵帧)

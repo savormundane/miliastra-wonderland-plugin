@@ -26,12 +26,14 @@
     },
     "assembly": {
       "cases": [
-        "test_chinese_lookup.py::ChineseLookupTests.test_lua_type_hints_remain_unverified"
+        "test_chinese_lookup.py::ChineseLookupTests.test_lua_type_hints_remain_unverified",
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_client_script_repair_over_stdio"
       ],
       "gap": "这组用例检查静态类型诊断，完整的 Lua 组装和挂载需要另外检查。"
     },
     "simulation": {
       "cases": [
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_gil_startup_uses_the_checked_mapping_over_stdio",
         "test_mcp_native_workflow.py::NativeWorkflowTests.test_joint_simulation_returns_checksums_for_verification",
         "test_mcp_native_workflow.py::NativeWorkflowTests.test_experiment_observations_can_be_compared_with_reported_checksums"
       ],
@@ -75,6 +77,9 @@
     "mcp": {
       "cases": [
         "test_chinese_lookup.py::ChineseLookupTests.test_mcp_matches_cli_and_routes_asset_questions",
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_tool_metadata_and_compact_capabilities",
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_read_only_diagnosis_and_scene_sources_bind_selected_files",
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_composite_definition_checks_as_a_resource_and_builds_with_its_caller",
         "test_mcp_native_workflow.py::NativeWorkflowTests.test_asset_generate_uses_reviewed_candidate_and_protects_inputs",
         "test_mcp_native_workflow.py::NativeWorkflowTests.test_portable_production_and_rebuild_over_stdio"
       ],
@@ -82,7 +87,9 @@
     },
     "native_changes": {
       "cases": [
-        "test_native_entity_transform.py::EntityTransformTests.test_partial_edits_keep_unrelated_raw_fields"
+        "test_native_entity_transform.py::EntityTransformTests.test_partial_edits_keep_unrelated_raw_fields",
+        "test_native_entity_transform.py::EntityTransformTests.test_reviewed_copy_reads_disk_and_preserves_existing_files",
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_graph_compiles_with_default_output_and_continues_into_reviewed_gil_edit"
       ],
       "gap": "用例覆盖公开 GIL 的局部变换及字节保护。其他写入操作需按变更回归。"
     },
@@ -95,7 +102,10 @@
     },
     "asset_fit": {
       "cases": [
-        "test_release_behaviors.py::ReleaseBehaviorTests.test_fit_budget_and_resume"
+        "test_release_behaviors.py::ReleaseBehaviorTests.test_fit_budget_and_resume",
+        "test_release_behaviors.py::ReleaseBehaviorTests.test_shape_drawing_as_fit_input_and_animated_layer",
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_shape_source_can_go_from_review_to_generated_asset",
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_kingfisher_motion_shares_static_text_and_counts_the_moving_group"
       ],
       "gap": "用例检查拟合与预算的离线结果。控件渲染需在目标环境验证。"
     }

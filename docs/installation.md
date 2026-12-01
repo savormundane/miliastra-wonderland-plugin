@@ -4,6 +4,14 @@
 
 [返回首页](../README.md)
 
+## 在哪里调用本机工具
+
+- **DeepSeek**。普通网页对话可依据公开资料介绍项目。在 [DeepSeek Harness](#deepseek-harness) 中安装并启用插件后，可调用工具查询随包资料、编译节点图和处理本机文件。
+- **Claude**。Claude Chat 可以使用 Skill 的说明。本插件的本地 MCP 工具在能连接本机的 Cowork 或 [Claude Code](#claude-code) 中运行。 [Claude 插件说明](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)
+- **ChatGPT/Codex 和其他 Agent Plugins 客户端**。在支持本地 MCP 的会话中调用工具。
+
+安装后先用[「创建实体」节点查询](#首次工具验证)确认工具已连通。处理本机工程前，再[授权工程目录](runtime-environment.md#连接-mcp-或切换工程)。
+
 ## 市场安装
 
 ### ChatGPT/Codex
@@ -12,7 +20,7 @@
 
 ### Claude
 
-在「自定义 → 插件 → 添加市场」选择从仓库添加，输入 `savormundane/miliastra-wonderland-plugin`，然后安装 **Miliastra Wonderland**。组织账号若限制可添加的市场，由管理员在插件设置中开放。Chat 可使用 Skill，调用本地文件工具时请使用能连接本机的 Cowork 会话或 [Claude Code](#claude-code)。 [Claude 插件市场](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) · [Claude 插件能力范围](https://claude.com/docs/plugins/platform-support)
+在「自定义 → 插件 → 添加市场」选择从仓库添加，输入 `savormundane/miliastra-wonderland-plugin`，然后安装 **Miliastra Wonderland**。组织账号若限制可添加的市场，由管理员在插件设置中开放。 [可调用工具的会话](#在哪里调用本机工具) · [Claude 插件能力范围](https://claude.com/docs/plugins/platform-support)
 
 ### DeepSeek Harness
 
@@ -63,7 +71,7 @@ claude plugin install miliastra-wonderland@miliastra-wonderland
 
 ### 从本地目录导入
 
-在[本版发行页](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.3.3)下载 **Agent Plugins Windows x64 ZIP**。客户端支持导入 ZIP 时直接上传，支持目录导入时解压到独立目录并选择包含 `plugin.json` 的目录。 [Agent Plugins 规范](https://agent-plugins.org/specification)
+在[本版发行页](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.4.0)下载 **Agent Plugins Windows x64 ZIP**。客户端支持导入 ZIP 时直接上传，支持目录导入时解压到独立目录并选择包含 `plugin.json` 的目录。 [Agent Plugins 规范](https://agent-plugins.org/specification)
 
 ### 用 PowerShell 安装本地 ZIP
 

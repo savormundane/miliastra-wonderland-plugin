@@ -8,7 +8,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
-from pydantic import Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from authoring_io import DiagnosticError, PLUGIN, read_json
 from miliastra.mcp.bridge import BUILTIN_OPERATIONS
 from runtime_policy import REQUIREMENTS
@@ -27,22 +27,43 @@ OptionalSpecChecksum = Annotated[str | None, Field(description='spec 文件的 S
 TargetVersion = Annotated[str, Field(description='要查阅或面向的千星奇域版本。')]
 TargetMode = Annotated[str, Field(description='目标模式，可用 classic 或 beyond。')]
 OutputDirectory = Annotated[str, Field(description='已授权输出目录下的新目录名或绝对路径。')]
+AssetRender = Annotated[bool, Field(description='运行本次生成的挂载 Lua，把素材实际绘制的画面直接返回对话。首次渲染可能下载画布依赖。')]
 
 
-def _preview_result(response, *, summary=None, error_on_failure=True):
+class ControlContext(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    screen_used: Annotated[StrictInt, Field(ge=0, description='目标玩家同屏已占用的控件数，包含现有界面。')]
+    screen_budget: Annotated[StrictInt | None, Field(ge=0, description='整个界面的自定总预算，可低于官方单屏上限。')] = None
+    group_used: Annotated[StrictInt | None, Field(ge=0, description='若写入同一个界面控件组，填写该组已占用的控件数。')] = None
+    reserve: Annotated[StrictInt, Field(ge=0, description='为其他界面内容预留的控件数。')] = 0
+    instances: Annotated[StrictInt, Field(ge=1, description='目标玩家同屏同时显示几份此素材。')] = 1
+
+
+def _preview_result(response, *, summary=None, error_on_failure=True, images_first=False):
     previews = response.get('result', {}).pop('_inline_previews', [])
     json_text = types.TextContent(type='text', text=json.dumps(response, ensure_ascii=False))
-    content = [] if summary else [json_text]
+    content = [] if summary or images_first else [json_text]
     for preview in previews:
         content.extend([
             types.TextContent(type='text', text=preview['caption']),
             types.ImageContent(type='image', mime_type='image/png', data=preview['data']),
         ])
     if summary:
-        content.extend([types.TextContent(type='text', text=summary), json_text])
+        content.append(types.TextContent(type='text', text=summary))
+    if summary or images_first:
+        content.append(json_text)
     return types.CallToolResult(
         content=content, structured_content=response, is_error=error_on_failure and response['status'] == 'failed',
     )
+
+
+def _asset_delivery_result(response, preview):
+    summary = None
+    if preview and response['status'] == 'failed':
+        reasons = [row['message'] for row in response.get('diagnostics', [])]
+        summary = '素材预览失败。' + '\n'.join(reasons or [response.get('error', '请查看生成报告。')])
+    return _preview_result(response, images_first=preview, summary=summary)
 
 
 def server(bridge):
@@ -84,8 +105,8 @@ def server(bridge):
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def diagnose(
         spec: Annotated[str, Field(description='列出待查文件和检查项的诊断配置 JSON 路径。')],
-        sha256: SpecChecksum,
         ctx: Context,
+        sha256: OptionalSpecChecksum = None,
     ) -> dict[str, Any]:
         """按诊断配置检查工程文件，报告定位依据与各项检查结果。"""
         return await call('diagnose',ctx,spec=spec,sha256=sha256)
@@ -116,10 +137,10 @@ def server(bridge):
         return await call('nodes_lookup',ctx,query=query,scope=scope,limit=limit)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def graph_check(
-        input: Annotated[str, Field(description='待检查的 Graph Code Python 源文件路径。')],
+        input: Annotated[str, Field(description='待检查的节点图或复合节点定义 .py 文件。')],
         ctx: Context,
         sha256: OptionalInputChecksum = None,
-        job: Annotated[str | None, Field(description='用于读取工程声明的制作任务 JSON 路径。')] = None,
+        job: Annotated[str | None, Field(description='可选的图构建配置或制作任务 JSON，用于读取工程声明。')] = None,
         job_sha256: Annotated[str | None, Field(description='job 文件的 SHA-256 校验值。')] = None,
         bindings: Annotated[str | None, Field(description='具名对象绑定配置 JSON 路径。')] = None,
         bindings_sha256: Annotated[str | None, Field(description='bindings 文件的 SHA-256 校验值。')] = None,
@@ -130,12 +151,12 @@ def server(bridge):
 
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
     async def graph_build(
-        spec: Annotated[str, Field(description='schema 1 构建配置 JSON 路径。若填写 formats，使用 ["gia"]。')],
+        spec: Annotated[str, Field(description='单个节点图 .py，或声明多图、复合节点库等依赖的 schema 1 构建配置 JSON。若填写 formats，使用 ["gia"]。')],
         output: OutputDirectory,
         ctx: Context,
         sha256: Annotated[str | None, Field(description='spec 文件的 SHA-256 校验值。省略时由工具计算。')] = None,
     ) -> dict[str, Any]:
-        """编译独立 GIA，保存到新的输出目录。
+        """编译独立 GIA。按输出文件返回回读到的图名、图 ID 和节点数。
 
         使用可信的工程源文件和静态信号声明。要加入已有 GIL，先将生成的 GIA
         作为 native_plan 中 append_graph 操作的 source，并允许顶层字段 10。
@@ -188,11 +209,11 @@ def server(bridge):
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
     async def scene_catalogue(
         input: Annotated[str, Field(description='用于见证布景模板的 GIL 或 GIA 样本路径。')],
-        sha256: InputChecksum,
         version: TargetVersion,
         mode: TargetMode,
         output: OutputDirectory,
         ctx: Context,
+        sha256: OptionalInputChecksum = None,
     ) -> dict[str, Any]:
         """从选定的原生样本提取静态布景模板，保存模板目录和来源依据。"""
         return await call('scene_catalogue',ctx,input=input,sha256=sha256,version=version,mode=mode,output=output)
@@ -209,36 +230,45 @@ def server(bridge):
 
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
     async def asset_preview(
-        input: Annotated[str, Field(description='待试算的 PNG 图片路径。')],
+        input: Annotated[str, Field(description='PNG 图片或素材图形源 JSON（schema=1、size、shapes）的路径。')],
         output: OutputDirectory,
         ctx: Context,
         sha256: OptionalInputChecksum = None,
-        max_controls: Annotated[StrictInt | None, Field(description='可接受的最大控件数。')] = None,
-        step: Annotated[StrictInt | None, Field(description='参考采样步长，默认为 1，即原尺寸。')] = None,
+        target: Annotated[Literal['rectangles', 'text', 'compare'] | None, Field(description='compare 在一份报告中比较图片与文本模板。已有白色图片模板选 rectangles，已有文本框选 text。省略沿用图片模板。')] = None,
+        max_bytes: Annotated[StrictInt | None, Field(ge=1, description='每个文本框的 UTF-8 字节预算，颜色标签也计入。按目标工程限制填写，控件数随拆分变化。')] = None,
+        max_controls: Annotated[StrictInt | None, Field(ge=0, description='每份素材可使用的控件上限。剩余额度为零时填 0。')] = None,
+        control_context: Annotated[ControlContext | None, Field(description='按当前界面用量推算每份素材预算。与 max_controls 同时填写时取较小值。')] = None,
+        step: Annotated[StrictInt | None, Field(description='采样步长。省略时优先使用原尺寸，大图自动缩到网格上限。')] = None,
+        display: Annotated[list[StrictInt] | None, Field(min_length=2, max_length=2, description='在界面中显示的 [宽, 高]，用于预览、误差比较和生成挂载脚本。')] = None,
+        alpha_min: Annotated[StrictInt | None, Field(ge=1, le=255, description='显式裁剪低于该 Alpha 的像素（1–255）。省略时传统网格以 128 为阈值，RGBA 候选保留半透明细节。')] = None,
     ) -> types.CallToolResult:
-        """试算 PNG 转图元并保存候选预览和报告。展示参考图、可用的首选及省控件候选和实际控件数。"""
-        response = await call('asset_preview', ctx, input=input, output=output, sha256=sha256,
-                              max_controls=max_controls, step=step)
-        return _preview_result(response)
+        """按目标尺寸并排展示原图、首选图元及更省控件的方案。省控件方案优先在至少节省四分之一的可用候选中选误差最低者。"""
+        response = await call('asset_preview', ctx, input=input, output=output, sha256=sha256, target=target, max_bytes=max_bytes,
+                              max_controls=max_controls, step=step, display=display, alpha_min=alpha_min,
+                              control_context=control_context.model_dump(exclude_none=True) if control_context else None)
+        return _preview_result(response, images_first=True)
 
-    @app.tool(structured_output=True, annotations=NEW_OUTPUT)
+    @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def asset_generate(
-        input: Annotated[str, Field(description='与试算报告绑定的原 PNG 路径。')],
+        input: Annotated[str, Field(description='与试算报告绑定的 PNG 或素材图形源 JSON 路径。')],
         sha256: Annotated[str, Field(description='asset_preview 返回的 inputs_sha256.input。')],
         report: Annotated[str, Field(description='试算输出中的 report.json 路径。')],
         report_sha256: Annotated[str, Field(description='asset_preview 返回的 outputs_sha256["report.json"]。')],
         candidate: Annotated[str, Field(description='试算报告中的候选名称。')],
         output: OutputDirectory,
         ctx: Context,
+        template_index: Annotated[StrictInt | None, Field(ge=1, le=2147483647, description='当前关卡的图片或文本框模板索引，用于生成可挂载的 Lua。查看成品预览时须填写。')] = None,
+        preview: AssetRender = False,
     ) -> types.CallToolResult:
-        """生成试算报告中已选定的候选素材，保存图元数据和参考图。"""
+        """生成选定的素材，保存图元数据和参考图。带模板索引和 preview=true 时，直接展示挂载后的素材。"""
         response = await call('asset_generate', ctx, input=input, sha256=sha256, report=report,
-                              report_sha256=report_sha256, candidate=candidate, output=output)
-        return _preview_result(response)
+                              report_sha256=report_sha256, candidate=candidate, output=output,
+                              template_index=template_index, preview=preview)
+        return _asset_delivery_result(response, preview)
 
-    @app.tool(structured_output=True, annotations=NEW_OUTPUT)
+    @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def asset_fit(
-        input: Annotated[str, Field(description='源图片路径或列出分层顺序的清单 JSON 路径。')],
+        input: Annotated[str, Field(description='图片、基础图形 JSON 或分层清单。清单可混用 PNG、基础图形与 GEIMG v1 图元；PNG 和基础图形层可设 render="rgba-rows"。')],
         spec: Annotated[str, Field(description='设定拟合参数、控件预算和可选挂载目标的 JSON 路径。')],
         output: OutputDirectory,
         ctx: Context,
@@ -249,18 +279,18 @@ def server(bridge):
         initial: Annotated[str | None, Field(description='只复用图元作为初始形状的检查点路径。与 resume 二选一。')] = None,
         initial_sha256: Annotated[str | None, Field(description='initial 文件的 SHA-256 校验值。')] = None,
         steps: Annotated[StrictInt | None, Field(description='本次拟合最多执行的步数。')] = None,
+        preview: AssetRender = False,
     ) -> types.CallToolResult:
-        """按控件预算拟合图片或分层素材，保存预览和报告。
+        """在整图预算内拟合素材、接入 GEIMG 图层并生成可播放平移动画的挂载 Lua。
 
         对于绑定 GIL 的挂载，用 result.mount.gil_binding.control_guid 定位 native_plan
         的 bind_client_lua 目标。source 和 fit_catalog 使用输出目录内的 mounted.lua 和
-        catalog.json。需要软件预览时，把同目录的 beyond.json 和对应校验值传给
-        simulate，并设 preview=true。
+        catalog.json。配置 mount 并设 preview=true 时，直接展示挂载脚本绘制的素材。
         """
         response = await call('asset_fit',ctx,input=input,spec=spec,output=output,sha256=sha256,
                               spec_sha256=spec_sha256,resume=resume,resume_sha256=resume_sha256,
-                              initial=initial,initial_sha256=initial_sha256,steps=steps)
-        return _preview_result(response)
+                              initial=initial,initial_sha256=initial_sha256,steps=steps,preview=preview)
+        return _asset_delivery_result(response, preview)
 
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def native_audit(
@@ -294,10 +324,14 @@ def server(bridge):
         contract: Annotated[str | None, Field(description='可选的客户端 API 检查约定 JSON 路径。')] = None,
         contract_sha256: Annotated[str | None, Field(description='contract 文件的 SHA-256 校验值。')] = None,
         mapping: Annotated[str | None, Field(description='GIL 内要检查的 Lua 映射名称。')] = None,
+        check_api: Annotated[bool, Field(description='同时按随包 API 签名检查调用，动态类型会标为待确认。')] = False,
+        source_map: Annotated[str | None, Field(description='装配生成的 source-map.json，用于定位原始 Lua 片段。')] = None,
+        source_map_sha256: Annotated[str | None, Field(description='source_map 文件的 SHA-256 校验值。')] = None,
     ) -> dict[str, Any]:
-        """检查客户端 Lua 语法及 API 用法，可选定一条 GIL 内的脚本映射。"""
+        """定位 Lua 或关卡内脚本的语法错误，按需检查 API 调用并定位回原始片段。"""
         return await call('client_check',ctx,input=input,sha256=sha256,contract=contract,
-                          contract_sha256=contract_sha256,mapping=mapping)
+                          contract_sha256=contract_sha256,mapping=mapping,check_api=check_api,
+                          source_map=source_map,source_map_sha256=source_map_sha256)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def produce(
         spec: Annotated[str, Field(description='描述制作步骤及输入文件的任务配置 JSON 路径。')],
@@ -308,7 +342,7 @@ def server(bridge):
     ) -> dict[str, Any]:
         """按可信的任务配置制作产物并另存。提交前取消会停止交付。
 
-        信号和结构体使用静态声明。任务包含 Beyond 预览时，可能下载并缓存渲染依赖。
+        信号和结构体使用静态声明。任务包含画面预览时，可能下载并缓存渲染依赖。
         """
         return await call('produce',ctx,spec=spec,sha256=sha256,output=output,summary=summary)
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
@@ -320,7 +354,7 @@ def server(bridge):
         output: OutputDirectory,
         ctx: Context,
     ) -> dict[str, Any]:
-        """校验基底和计划文件后，应用已审阅的计划并另存 GIL。"""
+        """确认修改计划后另存 GIL。返回实际变更、磁盘副本的 SHA-256 校验值、变化字段和已识别引用的检查结果。"""
         return await call('native_apply',ctx,input=input,sha256=sha256,plan=plan,plan_sha256=plan_sha256,output=output)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def native_diff(
@@ -345,27 +379,27 @@ def server(bridge):
         spec_sha256: OptionalSpecChecksum = None,
         summary: Annotated[bool, Field(description='返回计划概览，完整计划仍保存到输出目录。')] = False,
     ) -> dict[str, Any]:
-        """生成 GIL 修改计划并另存。审阅差异后，再把 plan.json 的校验值和同一份基底传给 native_apply。
+        """预演 GIL 修改并生成待审计划。向创作者说明目标、预期变动及影响范围，等确认后使用 result.apply_arguments 并指定新的输出目录调用 native_apply。
 
         接入绑定 GIL 的 asset_fit 生成的 Lua 时，允许顶层字段 [9, 50]。为 bind_client_lua
         提供 control_guid、source、含 .lua 的 mapping 及 fit_catalog。control_guid 取自
-        result.mount.gil_binding。审阅 result.difference 后，从 outputs_sha256["plan.json"]
-        读取校验值。
+        result.mount.gil_binding。审阅 result.difference 后再应用计划。
         """
         return await call('native_plan',ctx,input=input,sha256=sha256,output=output,patch=patch,spec=spec,spec_sha256=spec_sha256,summary=summary)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def simulate(
-        spec: Annotated[str, Field(description='联合模拟配置 JSON 路径。preview=true 时使用 Beyond 预览配置。')],
+        spec: Annotated[str, Field(description='Lua 或 GIL 可直接检查启动。联合模拟或界面预览使用对应的场景配置 JSON。')],
         sha256: SpecChecksum,
         output: OutputDirectory,
         ctx: Context,
-        preview: Annotated[bool, Field(description='使用 Beyond 生成软件预览并返回图片。')] = False,
+        preview: Annotated[bool, Field(description='在插件中运行挂载的客户端 Lua，生成界面预览并返回图片。')] = False,
+        mapping: Annotated[str | None, Field(description='直接检查 GIL 启动时选定的脚本映射名称。')] = None,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
-        """运行联合模拟并保存报告。preview=true 时生成 Beyond 软件预览，可能下载并缓存渲染依赖。
+        """直接运行 Lua 或 GIL 脚本的离线启动检查，或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面，可能下载渲染依赖。
 
         先展示附带的图，再说明检查结果或失败原因和下一步。失败时也可能附图，是否通过看 status。
         """
-        response = await call('simulate', ctx, spec=spec, sha256=sha256, output=output, preview=preview)
+        response = await call('simulate', ctx, spec=spec, sha256=sha256, output=output, preview=preview, mapping=mapping)
         summary = None
         if preview and response['status'] == 'passed':
             checks = response['result']['checks']
@@ -391,18 +425,18 @@ def server(bridge):
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def experiment_compare(
         input: Annotated[str, Field(description='基准实验生成的 observations.json 路径。')],
-        sha256: InputChecksum,
         other: Annotated[str, Field(description='用于配对比较的另一份 observations.json 路径。')],
-        other_sha256: Annotated[str, Field(description='other 文件的 SHA-256 校验值。')],
         ctx: Context,
+        sha256: OptionalInputChecksum = None,
+        other_sha256: Annotated[str | None, Field(description='other 文件的 SHA-256 校验值。省略时由工具读取。')] = None,
     ) -> dict[str, Any]:
         """读取两份已有观察报告，用相同种子、策略和指标配对比较，返回数值差异。"""
         return await call('experiment_compare',ctx,input=input,sha256=sha256,other=other,other_sha256=other_sha256)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def logs_diagnose(
         spec: Annotated[str, Field(description='指定结构化 JSONL 或编辑器调试日志及关联产物的配置 JSON 路径。')],
-        sha256: SpecChecksum,
         ctx: Context,
+        sha256: OptionalSpecChecksum = None,
     ) -> dict[str, Any]:
         """分析支持的日志文件，结合产物校验值定位问题。"""
         return await call('logs_diagnose',ctx,spec=spec,sha256=sha256)

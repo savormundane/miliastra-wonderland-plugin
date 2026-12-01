@@ -14,7 +14,9 @@ Miliastra Wonderland 将千星奇域创作中的资料检索、工程检查、�
 
 项目配置引用具体文件、对象和要执行的阶段。只查资料、检查 Lua 或试算图片时，使用对应工具即可。多阶段任务需要共用本轮生成的 GIL、资源映射或交付清单时，才使用组合制作。输入文件保留，修改计划、另存和读回核对分别承担定位、写入与验收职责。 [审阅并另存 GIL](../../references/gil/native-changes.md)
 
-工程处理与组合制作直接复用领域入口。协议字段和类型在 `protocol_types.py` 校验，GIL Lua 写回复用 `level_authoring.py` 的容器编码，API 文本与结构化查询由 `knowledge.py` 提供。现有工程使用的旧导入入口继续可用。 [源码定位](../../scripts/README.md)
+任务名称、负责领域、CLI 与 MCP 入口集中在 `capability_index.py`。MCP 返回当前可用工具，CLI 规划器按任务给出步骤。已有产物可以直接进入所属领域，编译器、容器修改和软件预览各自保留可复查的结果。 [文件交接](../../references/workflows/capability-contract.md)
+
+Editor 的 Lua 检查识别选中的脚本并给出源码位置。Graph Code 的单图和构建清单共用编译与 GIA 读回。GIL 在确认计划后重新打开另存副本，核对实际写入的字节。协议字段和类型在 `protocol_types.py` 校验，GIL 的 Lua 写回复用 `level_authoring.py` 的容器编码。 [源码定位](../../scripts/README.md)
 
 ## 随插件运行的上游能力
 
@@ -23,6 +25,8 @@ Miliastra Wonderland 将千星奇域创作中的资料检索、工程检查、�
 | Ayaya | 固定版本的无界面编译器、节点实现和必要的格式样本 | 节点知识和版本校准、绑定与工程暂存、GIA/GIL 写回范围、受保护字段和读回核对 |
 | Beyond | 随包 Lua 执行、信号和控件会话，经 Canvas 2D 生成软件画面 | 选择最终 GIL 和绑定的 Lua、控制预览输入和检查条件、返回截图、执行状态与诊断 |
 | luaparse | Lua AST 解析器 | 客户端 API 检查、引用定位、脚本装配和本地诊断 |
+
+Miliastra Assets 负责从输入图片、分层图元和运动轨道生成可挂载 Lua，也负责在同一次生成中交付这份脚本画出的素材。CLI 和 MCP 使用同一个素材生成入口。修改图元编码、模板或动画时，用实际交付脚本复查画面和控件成本。素材教程和结果按任务命名；后端来源、锁定版本、许可证和本地修订在此处及第三方声明中追溯。
 
 Graph Code 通过固定的编译入口读取随包 Ayaya 源码。每次构建使用独立的工程暂存目录，模型、GIA、GIL 与信号模板缓存归当前作业。插件在读取产物后核对节点、声明、连接及保护字段。节点定义和原生样本仍是编译及格式依据。 [编译适配器](../../scripts/ayaya_bridge.py) · [节点图工作流](../../references/graph-code/node-graph-workflow.md)
 

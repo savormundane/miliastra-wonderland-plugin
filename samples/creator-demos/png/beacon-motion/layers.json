@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "layers": [
+    {"name": "base", "source": "base.json", "canvas": [32, 32]},
+    {"name": "glint", "source": "glint.json", "canvas": [32, 32]}
+  ]
+}

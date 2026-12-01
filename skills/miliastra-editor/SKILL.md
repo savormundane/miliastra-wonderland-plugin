@@ -5,16 +5,20 @@ description: 查原神千星奇域（UGC）的奇匠学院资料和平台规则�
 
 # Miliastra Editor
 
-按用户要查或要改的对象直接选工具。命令行示例均为 `qianxing.py` 的子命令。
+从创作者手里的问题、文件或试玩现象出发。先给出能定位问题的结果，有文件要交付时再进入制作。下列命令行入口均为 `qianxing.py` 的子命令。
 
 | 任务 | 入口 |
 | --- | --- |
 | 找出生点、变量、模板或引用 | `project_inspect` 传 `query`。同名候选先列出，再按所选对象键追引用。 |
 | 查奇匠学院资料、平台规则或资源 | 用 `docs_search` 查规则要点。仅有索引时打开官方链接，打不开就说明未查到规则依据。模型和模板用 `resources_lookup`。 [资料范围](../../references/platform/platform-profiles.md#资料查询和版本选择) · [资源目录](../../references/platform/resource-catalogue.md) |
-| 查 Lua API、检查或修复 Lua | `api_lookup` 查正式符号与来源，`client_check` 定位并复检。已有 GIL 可按 `mapping` 检查其中一个脚本。 |
-| 装配多段 Lua | CLI `client assemble` 输出合并后的脚本和源码映射。 [装配方法](../../references/editor/lua/client-assembly.md) |
+| 「我的按钮脚本为什么报错？」 | 对手里的 Lua 或 GIL 调 `client_check`，检查参数、写法时设 `check_api=true`。先给出出错行、原因和修改后的代码，用相同选项复检。若参数错误带有正式符号，可直接用 `api_lookup` 核对签名。 [修复示例](../../samples/creator-demos/lua/README.md) |
+| 「合并后报错，原来是哪一段？」 | CLI `client assemble` 生成脚本和 `source-map.json`。对合并的脚本或最终 GIL 调 `client_check` 时传 `source_map`，报告会返回原片段名和行号。已有 GIL 可按 `mapping` 选择要查的脚本。 [装配方法](../../references/editor/lua/client-assembly.md) |
 | 布设或核对场景、原生界面 | `project_inspect` 查实体和挂载。用 `scene_catalogue` 从样本提取布景模板，`scene_preview` 看草案，审阅后用 `scene_build` 另存静态场景 GIA。 [原生场景](../../references/editor/native-scene.md) · [UI 矩形布局](../../references/editor/native-ui-layout.md) |
-| 预览 Lua 或检查试玩输出 | `simulate` 传 Beyond 配置和 `preview=true`，看画面、控件和日志。查看编辑器导出用 `logs_diagnose`。 [软件预览](../../references/workflows/beyond-backend.md) · [调试日志](../../references/workflows/log-diagnostics.md#读取编辑器调试日志) |
+| 「点击后界面有没有变化？」 | 用界面预览配置调用 `simulate`，设 `preview=true`。给出点击前提、实际画面、断言和脚本异常。预览图对应软件端的状态。 [按钮点击样例](../../samples/beyond-button/README.md) |
+| 「修完后能启动吗？」 | 直接用同一个 Lua 或 GIL 调 `simulate`，给新的报告目录。有 `startup_arguments` 时沿用其中的文件、校验值和映射即可。返回启动日志或首条回调错误。 [客户端离线模型](../../references/workflows/client-simulation.md) |
+| 「这个图标要在界面里动起来」 | 在 [Miliastra Assets](../miliastra-assets/SKILL.md) 选定素材、动画和同屏预算，在工程内沿用生成的 Lua、挂载位置和控件映射，再预览同一个界面。 |
+| 「试玩时没反应，帮我看看日志」 | `logs_diagnose` 读取编辑器导出记录或工程 JSONL。先定位原始打印和事件。JSONL 有构建标识时，再沿对应 Lua、GIL 和源码映射查到实际脚本。 [日志诊断](../../references/workflows/log-diagnostics.md) |
+| 「改了计时或策略，结果改善了吗？」 | 有联合场景配置时用 `simulate` 核对预期行为。有种子、策略及可比较的观测指标时，用 `experiment_run` 生成两次观察报告，再用 `experiment_compare` 给出配对差异。 [联合模拟](../../references/workflows/joint-simulation.md) · [观察实验](../../references/workflows/algorithms-experiments.md) |
 
 ## 原生工程
 
@@ -24,6 +28,6 @@ description: 查原神千星奇域（UGC）的奇匠学院资料和平台规则�
 
 ## Client Lua
 
-返回 API 签名和依据。将中文整句拆成动作或术语重查，例如「按钮点击」「隐藏控件」。按资料所覆盖的版本核对参数和返回值，`derived` 类型只作检索线索。编写或修复后用 `client_check` 复检，软件预览和游戏内验证分别记录。涉及动画时素材由 [Miliastra Assets](../miliastra-assets/SKILL.md) 准备。 [Lua 运行规则](../../references/editor/lua/runtime-rules.md) · [中文查询](../../references/platform/knowledge-reliability.md#中文查询)
+只问用法时，用 `api_lookup` 查正式签名与依据。中文整句未命中，可按「按钮点击」「隐藏控件」等动作重查。报告中的 `unresolved` 表示类型或挂载尚待确认，`derived` 类型只作检索线索。检查工程声明的变量、模板和协议引用时再提供绑定正文的 `contract`。 [Lua 运行规则](../../references/editor/lua/runtime-rules.md) · [中文查询](../../references/platform/knowledge-reliability.md#中文查询)
 
 交付文件时写明变更、保存位置、用法和本次检查。 [交付反馈](../../references/workflows/validation.md#交付反馈)

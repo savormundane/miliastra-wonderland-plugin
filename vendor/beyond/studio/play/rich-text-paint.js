@@ -24,13 +24,15 @@ export function drawRichText(ctx, item, width, height, family = DEFAULT_FONT) {
   ctx.textBaseline = 'alphabetic'
   ctx.lineJoin = 'round'
   ctx.strokeStyle = cssColor(item.outlineColor ?? 0xff000000)
+  let activeFont
   for (let i = 0; i < count; i++) {
     const line = layout.richLines[i]
     const y = top + line.top
     if (y + line.height < 0 || y > height) continue
     const left = 2 + horizontal * (layout.textWidth - line.width)
     for (const run of line.runs) {
-      ctx.font = richFont(run, family || DEFAULT_FONT)
+      const font = richFont(run, family || DEFAULT_FONT)
+      if (font !== activeFont) ctx.font = activeFont = font
       ctx.fillStyle = cssColor(run.color ?? item.fontColor ?? 0xffffffff)
       if (item.enableOutline) {
         ctx.lineWidth = Math.max(2, run.fontSize * 0.12)

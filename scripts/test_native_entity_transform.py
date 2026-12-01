@@ -6,11 +6,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from authoring_io import DiagnosticError, PLUGIN, read_json, sha, sha_file, write_json
 from level_authoring import flt, initial_level, integer, msg, pack, set_section, text, vi
 from level_inventory import container, fields, unique, vals
-from miliastra.native.changes import apply_plan, difference, fingerprint, plan
+from miliastra.native.changes import apply_plan, difference, fingerprint, plan, save_reviewed_copy
 from miliastra.native.core import get
 from project_index import build, consumers
 
@@ -66,6 +67,24 @@ def patch(data, entity_id, **vectors):
 
 
 class EntityTransformTests(unittest.TestCase):
+    def test_reviewed_copy_reads_disk_and_preserves_existing_files(self):
+        sample = PLUGIN / 'samples/creator-demos/gil'
+        data = (sample / 'entrance.gil').read_bytes()
+        review = read_json(sample / 'review/plan.json')
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / 'copy.gil'
+            report = save_reviewed_copy(data, review, sample / 'review', destination)
+            self.assertEqual(report['readback']['sha256'], sha_file(sample / 'edited/level.gil'))
+            with self.assertRaises(FileExistsError):
+                save_reviewed_copy(data, review, sample / 'review', destination)
+            self.assertEqual(destination.read_bytes(), (sample / 'edited/level.gil').read_bytes())
+            failed_copy = destination.with_name('failed.gil')
+            with mock.patch('miliastra.native.changes.sha_file', return_value='0' * 64):
+                with self.assertRaises(DiagnosticError) as error:
+                    save_reviewed_copy(data, review, sample / 'review', failed_copy)
+            self.assertEqual(error.exception.diagnostics[0]['code'], 'native.saved_copy_mismatch')
+            self.assertFalse(failed_copy.exists())
+
     def test_spaces_and_references(self):
         data, gia = fixture()
         placed = selected(data, 'entity', STATIC)

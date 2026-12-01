@@ -7,8 +7,8 @@
 1. 用 `python scripts/qianxing.py inspect 当前基底.gil` 查看节点图、信号、Lua 和工具识别出的挂载。也可传入模板目录进行只读统计。报告覆盖已识别的容器字段，未列出的内容需另行确认。原始模板只读，默认保留在原处。
 2. 写明从事件入口、条件、状态读写到动作的完整流程，以及完成、失败和重置时的处理。注明目标实体、变量类型、信号字段及顺序、权限和跨会话生命周期。明确哪些请求由客户端发出，哪些结果由服务端确认。
 3. 用 `python scripts/qianxing.py nodes "实体创建时" --scope server` 查询实际节点签名；按需要查函数/别名、输入/输出和具体端口类型，再读对应节点实现与官方说明。不从其他图的标题猜类型 ID。
-4. 编写 Graph Code 类，并在文档字符串中声明 `graph_id`、`graph_name` 和 `graph_type`。客户端图还需指定技能节点图、过滤器等类别，并使用相应的客户端事件。所需信号、结构体和复合资源先在项目资源中定义。
-5. 编辑过程中用 `graph check SOURCE.py --job JOB.json` 或 MCP `graph_check` 载入制作任务的声明，按诊断的原始文件、行号和端口修正。准备交付时用 `build` 生成 GIA/GIL 并回读。
+4. 在 .py 的文档字符串中声明 `graph_id`、`graph_name` 和 `graph_type`。客户端图默认按技能节点图检查和编译，过滤器或状态图可在同处声明 `graph_category`，也可沿用构建配置的 `category`。所需信号、结构体和复合节点在工程资源中声明。
+5. 检查一张图或一个复合节点时用 `graph_check`，按诊断里的文件、行号和端口修正。要把单图交付为 GIA，把同一份 .py 给 `graph_build`。多图或引用工程资源时传已有构建配置。结果的 `graph_artifacts` 将文件路径、SHA-256 校验值和实际读回的普通图、复合图列在一起，每张图都有 ID、名称和节点数。需要加入已有 GIL 时，用原关卡核对图 ID 及依赖，按需对相应普通图或复合图生成修改计划，审阅后另存，再核对实体挂载。
 
 ## 统一命令
 
@@ -18,11 +18,11 @@
     python scripts/qianxing.py inspect 当前基底.gil --out 新清点报告.json
     python scripts/qianxing.py nodes "打印字符串" --scope server
     python scripts/qianxing.py graph check graphs/server.py
-    python scripts/qianxing.py build build.json --out 当前项目的新交付目录
+    python scripts/qianxing.py build graphs/server.py --out 当前项目的新交付目录
 
 先由 Skill 分析需求，再用 `plan` 根据已确定的任务类型列出分工。仅修改 Lua 时选 `kind=lua`、`format=source`。制作节点图模块时选 `kind=nodes`。`inspect` 只读输入，报告必须保存到新路径。
 
-`graph check --job` 读取制作任务的 `graphs.spec`、项目资源、存档和协议声明。单图检查与完整构建使用同一套资源合并和信号常量校验。相同路径的文件内容不同，或者同 ID、同名定义发生冲突时，报告会列出双方来源。提供基底后还会核对外部绑定。编辑单张图时可先做单图检查，挂载及导出回读由完整构建完成。
+`graph check --job` 可直接读取本次编译用的构建配置，也可读取制作任务的 `graphs.spec`、项目资源、存档和协议声明。单图检查与完整构建使用同一套资源合并和信号常量校验。相同路径的文件内容不同，或者同 ID、同名定义发生冲突时，报告会列出双方来源。提供基底后还会核对外部绑定。
 
 省略 `--job` 时，无法解析的项目专用信号或事件处理器显示 `not_checked`，已确认的语法和端口错误仍会失败。需要本轮制作分配的具名 ID 显示待绑定。
 

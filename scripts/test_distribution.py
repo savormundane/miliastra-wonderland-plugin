@@ -84,6 +84,10 @@ class ReleaseTests(unittest.TestCase):
             (backend / 'bundle.json').write_text(
                 json.dumps({'files': lock['files']}), encoding='utf-8'
             )
+            (source / 'public-files.txt').write_text(
+                'plugin.json\npublic-files.txt\nskills/fixture/SKILL.md\n'
+                'vendor/beyond/bundle.json\nvendor/beyond/native-canvas.json\n', encoding='utf-8',
+            )
             offline = root / 'offline.zip'
             with patch(
                 'beyond_native.download_native_archive',
@@ -94,7 +98,7 @@ class ReleaseTests(unittest.TestCase):
                     for name, contents in payload.items():
                         self.assertEqual(archive.read(f'plugin/vendor/beyond/{name}'), contents)
                 self.assertFalse(any((backend / name).exists() for name in payload))
-                self.assertEqual(result['files'], 6)
+                self.assertEqual(result['files'], 7)
                 corrupt = root / 'corrupt.zip'
                 corrupt.write_bytes(asset.read_bytes() + b'tampered')
                 invalid = root / 'invalid.zip'
@@ -117,6 +121,7 @@ class ReleaseTests(unittest.TestCase):
                 file = backend / name
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(contents)
+            (backend / native_package / 'unlisted.dat').write_bytes(b'local only')
             with patch(
                 'beyond_native.download_native_archive',
                 side_effect=AssertionError('Unexpected download'),
