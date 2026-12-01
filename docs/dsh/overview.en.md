@@ -10,8 +10,9 @@ Look for a `nodes_lookup` call that lists Target GUID as an input and Flow out a
 
 ## Work with your project
 
-- **Inspect a level.** Give the assistant a GIL or GIA file and the object you want to find. Review any edit plan before saving a separate copy.
-- **Build gameplay and interfaces.** Check node ports and Lua, create static scenes, or fit an image to primitives and preview the generated script in Beyond.
+- **Edit a level.** Select a GIL and an object. Review the current value, references and proposed changes, then save a separate copy and inspect what was read back.
+- **Build a graph.** Supply Graph Code, check its ports and arguments, and compile a standalone GIA. To mount it in an existing level, review a level edit plan.
+- **Work on a UI.** Select a Lua file or a named script in a GIL, find the failing line and check the fix against the API catalogue. To make an icon or animation, supply an image and a control budget and preview the output of the mountable script.
 
 ## Local tools
 

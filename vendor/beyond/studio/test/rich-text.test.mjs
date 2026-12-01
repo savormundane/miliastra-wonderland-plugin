@@ -76,6 +76,30 @@ test('tag-free wrapping, absolute sizes and mixed-height autosizing use measured
   assert.equal(textLayout(base, 80, 100), plain, 'unchanged text keeps its per-control cache')
 })
 
+test('changing only text color reuses the font and glyph width, while shaping whole runs', t => {
+  const ctx = createCanvas(1, 1).getContext('2d')
+  const proto = Object.getPrototypeOf(ctx)
+  const measure = proto.measureText
+  const measured = []
+  t.mock.method(proto, 'measureText', function (text) {
+    measured.push(text)
+    return measure.call(this, text)
+  })
+  const item = { kind: 'textbox', fontSize: 32,
+    text: '<color=red>█</color><color=green>█</color><color=red>█</color><b>AVA</b>' }
+  item.textLayout = textLayout(item, 400, 90)
+  assert.equal(measured.filter(text => text === 'Mg').length, 2)
+  assert.equal(measured.filter(text => text === '█').length, 1)
+  ctx.font = `bold 32px ${localFontStack()}`
+  assert.equal(item.textLayout.richLines[0].runs.at(-1).width, measure.call(ctx, 'AVA').width)
+
+  const fonts = [], words = []
+  drawRichText({ save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+    set font(value) { fonts.push(value) }, fillText(word) { words.push(word) } }, item, 400, 90)
+  assert.equal(fonts.length, 2)
+  assert.deepEqual(words, ['█', '█', '█', 'AVA'])
+})
+
 function fixture(t, kind = 'textbox') {
   const runtime = createRuntime({ canvasWidth: 240, canvasHeight: 160 })
   t.after(() => runtime.destroy())

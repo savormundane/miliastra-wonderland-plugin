@@ -11,6 +11,33 @@
 
 ## 分层图元与拟L2D
 
+### 图层平移关键帧
+
+将要一起移动的图元放在同一层，在 schema 2 拟合配置中指定 `mount` 和 `motion`。每个关键帧依次写入秒数、相对起点的横向和纵向位移，以源图像素计，向右、向下为正。轨道名对应输入清单中的层名。
+
+```json
+{"motion":{"loop":true,"tracks":{"glint":[[0,0,0],[0.5,-3,2],[1,0,0]]}}}
+```
+
+此轨道让高光用半秒移到左边 3 像素、下方 2 像素，再用半秒回到原位。关键帧从 `[0,0,0]` 开始，时间严格递增，循环轨道在末帧回到零位移。各帧之间线性插值，短轨道播完后停在末帧，直到最长轨道结束。省略 `loop` 时只播放一次。禁用时暂停，重新启用后从原位继续播放。
+
+填写 `motion.container_template_index` 时，每个非空运动层会多用一个空容器控件。Lua 在启动时建好整层，运动时每层只写一次父容器坐标。省略这个索引也可以播放，位移有变化时会逐个更新该层的图片。两种方式都复用同一批控件。
+
+[翠鸟翼缘动画](../../samples/creator-demos/png/README.md#让翼缘的金线动起来)保留 PNG 底图，把高光挂在运动容器下。用 `asset_fit(preview=true)` 或从插件根目录运行以下命令，即可取得同一件胸针的取样帧和挂载脚本。教程附完整一轮的播放实录和实际写入次数。
+
+```powershell
+$sample = 'samples/creator-demos/png'
+python scripts/qianxing.py assets fit "$sample/kingfisher-layers.json" --spec "$sample/kingfisher-motion/fit.json" --preview --out kingfisher-fit
+```
+
+若底座和装饰均由图元构成，可对照两层信标。挂到关卡时，将样例中的图片、空容器模板和圆形资源换成工程实际绑定。[图层清单](../../samples/creator-demos/png/beacon-motion/layers.json) · [底座](../../samples/creator-demos/png/beacon-motion/base.json) · [星芒](../../samples/creator-demos/png/beacon-motion/glint.json) · [动画与模板配置](../../samples/creator-demos/png/beacon-motion/fit.json)
+
+![信标的素材预览。星芒在半秒时向左下移动，一秒回到起点](../../samples/creator-demos/png/beacon-motion/preview.png)
+
+上图取自信标挂载脚本的三个时刻，裁取相同区域并加浅色底。32 × 32 源画布显示为 128 × 128，底座用 5 个图片控件，星芒用 3 个，再加 1 个运动容器，共 9 个。半秒时星芒向左 12、向下 8 个显示像素，底座保持原位，一秒时画面与首帧相同。移除圆形图片绑定后，在同一预算 96 下实测生成 48 + 22 个矩形和 1 个运动容器，共 71 个控件。游戏内贴图、交互和设备帧耗时需在实际关卡检查。
+
+### 准备部件与接入关卡
+
 1. **准备并拟合。** 按 [分层输入检查](geimg/l2d/01-前置-拆分.md) 核对各部件的遮挡、公共画布、坐标和共同锚点。用 [`assets fit`](asset-fit.md) 处理显式分层输入，查看每层误差、透明轮廓、总控件数和停止原因。需要时按检查点续算，细化 [透明边缘与画质](geimg/l2d/06-边缘与画质.md)。
 2. **核对输出。** 对照预览检查图层顺序、透明区域外溢和内部细节，确认缩放后的坐标和半径符合目标界面的坐标系。交付时注明源图摘要、坐标、尺寸、图层顺序、锚点、控件预算和所选方案。旧图元记录和导出结构见 [格式参考](geimg/l2d/03-数据格式-图元与导出.md)。
 3. **接入 Lua 播放。** 按 [客户端 API](../platform/client-api.md) 和 [客户端装配](../editor/lua/client-assembly.md) 确认脚本与模板，再装配数据和实现动作。父容器处理共同变换，局部形变可用连续位移场减轻接缝。呼吸、眨眼、视点和动作切换完成后应恢复至预期状态。补间字段以对应 API 为准，父级旋转、裁剪和透明度传递在目标宿主核对。格式与实现参考见 [游戏重建](geimg/l2d/04-在游戏里重建.md) · [动作与骨骼](geimg/l2d/05-动作与骨骼.md) · [Tween](geimg/l2d/10-补间动画-Tween.md) · [父容器](geimg/l2d/11-层级与骨骼-父容器.md)。

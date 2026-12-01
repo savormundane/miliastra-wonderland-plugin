@@ -10,6 +10,12 @@ const positiveSize = (value, fallback) => Math.max(1, Math.trunc(Number.isFinite
 function wrapRich(parsed, fontSize, textWidth, family, kind, height) {
   const richLines = []
   let runs = [], width = 0, emptySize = fontSize, top = 0
+  let activeFont, ascent, descent
+  const glyphWidths = new Map()
+  const glyphWidth = char => {
+    if (!glyphWidths.has(char)) glyphWidths.set(char, context.measureText(char).width)
+    return glyphWidths.get(char)
+  }
   const finish = () => {
     const size = runs.length ? runs.reduce((max, run) => Math.max(max, run.fontSize), 0) : emptySize
     const lineHeight = size * 1.2
@@ -26,20 +32,26 @@ function wrapRich(parsed, fontSize, textWidth, family, kind, height) {
     // Explicit <size> remains absolute during autosizing; only untagged text
     // uses the candidate base size. This is a simulator fitting policy.
     const style = { fontSize: source.size ?? fontSize, bold: source.bold, italic: source.italic, color: source.color }
-    context.font = richFont(style, family)
-    const metrics = context.measureText('Mg')
-    const ascent = metrics.fontBoundingBoxAscent ?? metrics.emHeightAscent ?? style.fontSize * 0.8
-    const descent = metrics.fontBoundingBoxDescent ?? metrics.emHeightDescent ?? style.fontSize * 0.2
+    const font = richFont(style, family)
+    if (font !== activeFont) {
+      context.font = activeFont = font
+      glyphWidths.clear()
+      const metrics = context.measureText('Mg')
+      ascent = metrics.fontBoundingBoxAscent ?? metrics.emHeightAscent ?? style.fontSize * 0.8
+      descent = metrics.fontBoundingBoxDescent ?? metrics.emHeightDescent ?? style.fontSize * 0.2
+    }
     emptySize = style.fontSize
     for (const char of source.text) {
       if (char === '\n') { finish(); continue }
       let previous = runs.at(-1)
       const same = previous && ['fontSize', 'bold', 'italic', 'color'].every(key => previous[key] === style[key])
-      let measured = context.measureText((same ? previous.text : '') + char).width
+      // A color change starts a new run in the same font. Whole prefixes still
+      // go through the shaper so kerning and ligatures keep their real widths.
+      let measured = same ? context.measureText(previous.text + char).width : glyphWidth(char)
       let nextWidth = width + measured - (same ? previous.width : 0)
       if (runs.length && nextWidth > textWidth) {
         finish(); previous = null
-        measured = context.measureText(char).width
+        measured = glyphWidth(char)
         nextWidth = measured
       }
       if (previous && same) { previous.text += char; previous.width = measured }

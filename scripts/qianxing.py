@@ -3,8 +3,7 @@ from pathlib import Path
 import argparse,json,os,subprocess,sys
 from importlib import import_module
 from authoring_io import PLUGIN, missing_input, read_json
-from node_build import route,catalog,build
-from level_inventory import inspect_file
+from capability_index import TASK_ENTRYPOINTS, route
 
 DELEGATED = {
     'assets': ('miliastra.assets.pipeline', 'Preview, generate, fit, inspect, or import assets'),
@@ -40,12 +39,12 @@ def main(argv=None):
             print(f'[runtime.env.deprecated] {old} 已停用，请使用 {current}。', file=sys.stderr)
             del os.environ[old]
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='command',required=True)
-    plan=sub.add_parser('plan');plan.add_argument('--kind',choices=['game','nodes','lua','gil','assets','animation','editor','diagnosis','storage','protocol'],default='game');plan.add_argument('--interface',choices=['lua','html','native','none'],default='lua');plan.add_argument('--multiplayer',action='store_true');plan.add_argument('--format',choices=['gia','gil','both','source'],default='gil')
+    plan=sub.add_parser('plan');plan.add_argument('--kind',choices=TASK_ENTRYPOINTS,default='game');plan.add_argument('--interface',choices=['lua','html','native','none'],default='lua');plan.add_argument('--multiplayer',action='store_true');plan.add_argument('--format',choices=['gia','gil','both','source'],default='gil')
     plan.add_argument('--task-mode',choices=['feature','fix','ui','assets','delivery'])
     plan.add_argument('--target-domain', choices=['editor','graph','client','gil','assets'], help='Object domain for shared diagnosis')
     find=sub.add_parser('nodes');find.add_argument('query',nargs='?',default='');find.add_argument('--scope',choices=['all','client','server'],default='all');find.add_argument('--limit',type=int,default=20)
     view=sub.add_parser('inspect');view.add_argument('input');view.add_argument('--out')
-    make=sub.add_parser('build');make.add_argument('spec');make.add_argument('--out',required=True)
+    make=sub.add_parser('build');make.add_argument('spec',help='节点图 .py 或构建配置 JSON');make.add_argument('--out',required=True)
     production=sub.add_parser('produce');production.add_argument('spec');production.add_argument('--out',required=True)
     search=sub.add_parser('api');search.add_argument('query');search.add_argument('--limit',type=int,default=20)
     production.add_argument('--next',action='store_true',dest='next_output')
@@ -82,9 +81,14 @@ def main(argv=None):
             from knowledge import search_api_text
             value=search_api_text(a.query,a.limit)
         elif a.command=='plan':value=route(a.kind,a.interface,a.multiplayer,a.format,a.task_mode,a.target_domain)
-        elif a.command=='nodes':value=catalog(a.query,a.scope,a.limit)
-        elif a.command=='build':value=build(a.spec,a.out)
+        elif a.command=='nodes':
+            from node_build import catalog
+            value=catalog(a.query,a.scope,a.limit)
+        elif a.command=='build':
+            from node_build import build
+            value=build(a.spec,a.out)
         else:
+            from level_inventory import inspect_file
             path=Path(a.input)
             paths=sorted(path.glob('*.gil'))+sorted(path.glob('*.gia')) if path.is_dir() else [path]
             try:

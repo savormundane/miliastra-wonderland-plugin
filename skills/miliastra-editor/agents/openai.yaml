@@ -1,4 +1,4 @@
 interface:
   display_name: "Miliastra Editor"
-  short_description: "工程配置、原生 3D 场景和客户端 Lua"
-  default_prompt: "用 $miliastra-editor 检查这段客户端 Lua 的报错，给出修改后的代码。"
+  short_description: "查平台规则、定位关卡对象、排查 Lua 和预览界面"
+  default_prompt: "用 $miliastra-editor 找出这个按钮脚本的错误，给我修复代码，再检查它能否正常启动。"

@@ -14,8 +14,10 @@ python scripts/qianxing.py native apply BEFORE.gil --plan PLAN.json --out NEW.gi
 
 1. 用 `project_inspect` 按名称查找。遇到同名对象时先列出候选，再用完整对象键或明确的 `selector` 核对目标和引用。保存 `inputs_sha256.input` 返回的原文件 SHA-256 校验值。
 2. 调用 `native_plan`，传原文件 `input`、上述 `sha256` 和新的 `output`。内联 `patch` 使用 schema 2，声明 `allowed_top_level_fields` 和 `operations`。服务从已校验的输入填入原文件的校验值。使用补丁文件时传 `spec` 和 `spec_sha256`。
-3. 审阅 `result.difference`，核对计划操作和保护字段。确认后调用 `native_apply`，传同一原文件及其校验值、审阅目录中的 `plan.json`、`outputs_sha256["plan.json"]` 所示的 `plan_sha256` 和新的输出目录。
-4. 用 `native_diff` 比较原文件和另存的 `level.gil`，复用同一允许字段范围。核对应用报告中的实际操作、审计结果和输出文件的校验值。需要静态核对交付清单时，向 `verify` 传入 `manifest.json` 及其校验值。
+3. 审阅 `result.difference`，核对计划操作和保护字段。确认后，取同一响应中的 `result.apply_arguments`，补上新的 `output` 调用 `native_apply`。这些参数已绑定基底和实际保存的计划文件，创作者只需确认修改内容。
+4. 应用报告的 `operations` 记录执行结果，`difference` 给出实际变动。输出 GIL 写完关闭后，工具重新读取磁盘文件，确认 SHA-256 与计划中的预期结果相同。`readback` 给出文件名、校验值、变化字段、保护范围及已识别引用的检查结论。副本、`native-report.json` 和交付清单保存在同一目录。
+
+独立比较两个已有文件或编辑器再导出的版本时，使用 `native_diff`。需要以后复核整份交付时，向 `verify` 传入 `manifest.json` 及其校验值。
 
 原文件或补丁来源变化后重新生成并审阅计划。分别记录写入后重新读取 GIL 的校验结果和编辑器导入结果。 [从样例操作](../../samples/creator-demos/gil/README.md#审阅并另存)
 
@@ -40,7 +42,7 @@ MCP 内联 `native_plan` 可省略 `patch.base_sha256`，服务用已验证的 `
 PLAN的schema为2、kind为native-change-plan，包含：
 
 - patch：补丁内容，来源文件改为稳定的@input:N令牌。
-- inputs：令牌对应的source路径与内容sha256。路径相对PLAN文件。
+- `inputs` 将每个令牌绑定到来源文件和 SHA-256。CLI 优先使用相对计划文件的路径；MCP 记录当前工程中经校验的来源路径，供确认后复查。
 - result_sha256：执行已审阅补丁后必须得到的完整GIL摘要。
 - difference：同一基底、来源和补丁实际产生的差异与保护核验。
 - plan_sha256：补丁、来源内容摘要、预期结果及差异报告的共同摘要。

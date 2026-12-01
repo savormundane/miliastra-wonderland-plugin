@@ -172,6 +172,11 @@ class Analysis:
 
     def diagnostic(self,target,node,reason,**details):
         item={'line':node['loc']['start']['line'],'range':node['range'],'reason':reason,**details}
+        if reason == 'value_type' and 'symbol' in details:
+            item['hint'] = (f"{details['symbol']} 的第 {details['index']} 个参数实际为 {details['actual']}，"
+                            f"资料标注为 {details['expected']}。")
+        elif reason == 'unknown_receiver_type':
+            item['hint'] = '从源码无法确定这个对象的类型，请核对脚本挂载对象或控件类型。'
         if item not in target:target.append(item)
 
     def value(self,sid):
@@ -368,7 +373,14 @@ class Analysis:
                 if index>=len(values):break
                 if ':'not in parameter:
                     self.diagnostic(self.unresolved,node,'undocumented_parameter_type',owner=owner,name=name,parameter=parameter)
-                else:self.check_type(values[index],parameter.split(':',1)[1].strip(),node,'argument',index=index+1,knowledge_basis=signature['parameter_basis'][index],enforced=signature['parameter_enforced'][index],source_line=signature['line'],type_source_lines=signature.get('type_source_lines',[]))
+                else:
+                    self.check_type(
+                        values[index], parameter.split(':', 1)[1].strip(), node, 'argument',
+                        index=index + 1, symbol=owner + signature['indexer'] + name,
+                        knowledge_basis=signature['parameter_basis'][index],
+                        enforced=signature['parameter_enforced'][index], source_line=signature['line'],
+                        type_source_lines=signature.get('type_source_lines', []),
+                    )
             record={'line':node['loc']['start']['line'],'range':node['range'],'owner':owner,'name':name,'source_line':signature['line'],
                     'type_source_lines':signature.get('type_source_lines',[]),'parameter_basis':signature['parameter_basis'],
                     'parameter_enforced':signature['parameter_enforced'],'return_basis':signature['return_basis'],'arguments':values,

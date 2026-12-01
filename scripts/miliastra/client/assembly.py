@@ -36,11 +36,20 @@ def build(path,out):
 def main(argv=None):
     p=argparse.ArgumentParser();s=p.add_subparsers(dest='op',required=True);a=s.add_parser('assemble');a.add_argument('spec');a.add_argument('--out',required=True)
     a=s.add_parser('locate');a.add_argument('mapping');a.add_argument('line',type=int);a.add_argument('--gil');a.add_argument('--script-mapping')
-    a=s.add_parser('check');a.add_argument('input');a.add_argument('--mapping');a.add_argument('--source-map');a.add_argument('--contract');a.add_argument('--out');a=p.parse_args(argv)
+    a=s.add_parser('check')
+    a.add_argument('input')
+    a.add_argument('--mapping')
+    a.add_argument('--source-map')
+    a.add_argument('--contract')
+    a.add_argument('--check-api', action='store_true', help='同时按随包 API 说明检查调用')
+    a.add_argument('--out')
+    a=p.parse_args(argv)
     if a.op=='assemble':result=build(a.spec,a.out)
     elif a.op=='check':
         from miliastra.client.check import inspect
-        result=inspect(a.input,mapping=a.mapping,source_map=read_json(a.source_map)if a.source_map else None,contract=read_json(a.contract)if a.contract else None)
+        result=inspect(a.input, mapping=a.mapping, check_api=a.check_api,
+                       source_map=read_json(a.source_map) if a.source_map else None,
+                       contract=read_json(a.contract) if a.contract else None)
         if a.out:
             with Path(a.out).open('x',encoding='utf-8')as f:json.dump(result,f,ensure_ascii=False);f.write('\n')
     else:

@@ -99,9 +99,12 @@ def prepare_check_context(job_path, workspace, inputs):
     graphs = {}
     roots = []
     generated = workspace / 'generated'
-    if 'graphs' in job:
+    if isinstance(job.get('graphs'), list):
+        graph_path, graph = job_path, job
+    elif 'graphs' in job:
         graph_path = resolve(job_path.parent, job['graphs']['spec'])
         graph = configuration(graph_path)
+    if graph is not None:
         if graph.get('schema') not in (1,2):
             raise ValueError('Unknown graph build schema')
         for row in graph['graphs']:

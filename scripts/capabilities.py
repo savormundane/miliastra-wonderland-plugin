@@ -60,9 +60,10 @@ SUPPORT = {
             'diff',
             'RGBA_statistics',
             'rectangle_reconstruction',
+            'native_ellipse_reference',
             'text_cost_statistics',
         ],
-        'formats': ['image', 'shape_schema1', 'miliastra-wonderland-assets_schema1'],
+        'formats': ['image', 'shape_schema1', 'miliastra-wonderland-assets_schema1', 'native-ellipses_schema2'],
         'host_rendering': 'not_checked',
     },
     'asset_batch': {
@@ -440,8 +441,8 @@ SUPPORT = {
     'asset_fit': {
         'entry': 'assets fit',
         'schemas': [1, 2],
-        'schema2_algorithm': 'residual-budget-2',
-        'delivery_budget': 'per-layer and batch rectangle limits; not a platform limit',
+        'schema2_algorithm': 'residual-budget-3',
+        'delivery_budget': 'per-layer and total new controls, including text, images and motion containers',
         'shapes': ['circle', 'ellipse', 'axis_aligned_line', 'rect'],
         'error': 'premultiplied RGBA MSE',
         'operations': [
@@ -449,6 +450,11 @@ SUPPORT = {
             'regional_refinement',
             'digest_bound_resume',
             'layer_batch',
+            'geimg_shapes_v1_layers',
+            'native_ellipse_mount',
+            'mixed_text_image_layers',
+            'mounted_asset_preview',
+            'layer_translation_keyframes',
             'lossless_rectangle_lowering',
             'Lua',
             'calibrated_rectangle_GIA',
@@ -816,6 +822,7 @@ def capabilities_summary():
         'version': read_json(PLUGIN / 'plugin.json')['version'],
         'platform_versions': list(read_json(CATALOGUE)['profiles']),
         'tasks': tasks,
+        'task_labels': {name: task['label'] for name, task in TASK_ENTRYPOINTS.items()},
         'other_tools': [tool for tool in OPERATIONS if tool not in routed],
         'validation': {
             'offline_evidence': 'not_checked',

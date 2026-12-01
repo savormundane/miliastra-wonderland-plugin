@@ -9,20 +9,164 @@ def _inline_png(data, caption):
     return {'caption': caption, 'data': b64encode(data).decode('ascii')}
 
 
-def _asset_thumbnail(path, name, controls, *, role, within_budget, has_foreground):
+def _comparison_font_path():
+    if os.name == 'nt':
+        fonts = Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'Fonts'
+        names = [fonts / 'msyh.ttc', fonts / 'simhei.ttf']
+    else:
+        names = [Path('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'),
+                 Path('/System/Library/Fonts/PingFang.ttc')]
+    return next((path for path in names if path.is_file()), None)
+
+
+def _chat_image_size(width, height):
+    longest = max(width, height)
+    if longest < 48:
+        scale = 96 // longest
+        note = f'放大 {scale} 倍'
+    elif longest > 224:
+        scale = 224 / longest
+        note = '长边缩略至 224 像素'
+    else:
+        scale = 1
+        note = '按显示尺寸 1:1 绘制'
+    return (max(1, round(width * scale)), max(1, round(height * scale))), note
+
+
+def asset_comparison(output, report):
+    """Compare the rasterized source and candidates on the same display canvas."""
+    from io import BytesIO
+    from PIL import Image, ImageDraw, ImageFont
+    from miliastra.assets.pipeline import candidate_is_usable
+
+    candidates = report['candidates']
+    foreground = report['has_foreground']
+    picks = report['recommendations']
+    budget_check = report['checks']['budget']
+    budget = budget_check['limit']
+    instances = (budget_check.get('context') or {}).get('instances', 1)
+    best = next(row for row in candidates if row['name'] == picks[0]) if picks else candidates[0]
+    best_label = ('Best match', '首选推荐') if picks else ('Reference', '网格参考')
+    if budget is None:
+        best_label = ('Offline preview', '离线参考')
+    panels = [('Source', '输入原图', output / report['display_source'], None),
+              (*best_label, output / best['display_preview'], best)]
+    if report['target'] == 'compare' and picks:
+        panels = panels[:1]
+        for kind, en, zh in [('image','Image template','图片模板'), ('textbox','Text data','文本编码参考')]:
+            name = report['by_template'].get(kind)
+            if name:
+                row = next(row for row in candidates if row['name'] == name)
+                panels.append((en, zh, output / row['display_preview'], row))
+    elif picks:
+        cheaper = min(
+            (row for row in candidates if row['controls'] < best['controls'] and candidate_is_usable(row, foreground)
+             and ('text_mode' not in best['parameters'] or 'text_mode' in row['parameters'])),
+            key=lambda row: (row['controls'] * 4 > best['controls'] * 3, row['error'], row['controls'], row['name']),
+            default=None,
+        )
+        if cheaper:
+            role = '离线参考（更省控件）' if budget is None else '更省控件'
+            panels.append(('Compact', role, output / cheaper['display_preview'], cheaper))
+
+    padding, gap = 14, 1
+    width, height = report['display_size']
+    size, scale_note = _chat_image_size(width, height)
+    panel_width = max(144, size[0] + padding * 2)
+    board = Image.new('RGB', ((panel_width + gap) * len(panels) - gap, size[1] + 74), '#26323b')
+    draw = ImageDraw.Draw(board)
+    font_path = _comparison_font_path()
+    try:
+        title = ImageFont.FreeTypeFont(str(font_path), size=17) if font_path else ImageFont.load_default(size=17)
+        small = title.font_variant(size=14) if font_path else ImageFont.load_default(size=14)
+    except OSError:
+        font_path = None
+        title, small = ImageFont.load_default(size=17), ImageFont.load_default(size=14)
+    captions = []
+    for i, (label, role, path, row) in enumerate(panels):
+        left = i * (panel_width + gap)
+        draw.rectangle((left, 0, left + panel_width - 1, board.height - 1), fill='#152129')
+        draw.text((left + padding, 9), role if font_path else label, font=title, fill='#f5f8f8')
+        canvas = Image.new('RGB', size, '#c5cdce')
+        squares = ImageDraw.Draw(canvas)
+        tile = 14
+        for y in range(0, size[1], tile):
+            for x in range((y // tile % 2) * tile, size[0], tile * 2):
+                squares.rectangle((x, y, x + tile - 1, y + tile - 1), fill='#b9c2c3')
+        with Image.open(path) as image:
+            method = Image.Resampling.BOX if max(image.size) > max(size) else Image.Resampling.NEAREST
+            layer = image.convert('RGBA').resize(size, method)
+            canvas.paste(layer, (0, 0), layer)
+        board.paste(canvas, (left + (panel_width - size[0]) // 2, 37))
+        if row is None:
+            w, h = report['source_size']
+            detail = f'显示 {width} × {height}' if font_path else f'{width} x {height} px'
+            caption = f'{role}（{w} × {h}）'
+            if not foreground:
+                caption += ' · 全透明'
+        else:
+            count = row['controls']
+            unit = '个控件' if font_path else 'controls'
+            detail = f'{count} {unit}' if budget is None else f'{count} / {budget} {unit}'
+            caption = f'{role} · {row["name"]} · {count} 个控件'
+            if instances > 1:
+                detail = f'每份 {count} · 共 {instances * count}' if font_path else f'{instances} x {count} = {instances * count}'
+                caption = f'{role} · {row["name"]} · 每份 {count} 个控件 · 同屏 {instances} 份共新增 {instances * count} 个控件'
+            if budget is not None:
+                caption += ' · 预算内' if row['within_budget'] else ' · 超预算'
+            if 'text_utf8_bytes' in row:
+                caption += f' · 富文本 {row["text_utf8_bytes"]:,} 字节'
+            if not foreground:
+                caption += ' · 全透明'
+            elif not count:
+                caption += ' · 未保留前景'
+        draw.text((left + padding, size[1] + 47), detail, font=small, fill='#c9d7d8')
+        captions.append(caption)
+    with BytesIO() as data:
+        board.save(data, format='PNG')
+        caption = f'目标 {width} × {height}，{scale_note}。从左到右依次为' + '、'.join(captions) + '。方格表示透明区域。'
+        if report['target'] in ('compare', 'text'):
+            caption += '文本候选展示编码像素。带文本框模板生成时设 preview=true，可直接查看实际字形绘制的成品。'
+        if budget is None:
+            caption += f'本次按每份 {budget_check["trial_limit"]} 个控件离线试算。挂载前请填写剩余预算或当前界面用量，重新试算。'
+        elif not picks:
+            caption += ('当前每份可新增 0 个控件，无法绘制可见素材。请先腾出额度或减少同屏份数。'
+                        if budget == 0 and foreground else '当前约束下没有可交付的候选。请调整尺寸、网格或可用额度后重新试算。')
+        return data.getvalue(), caption
+
+
+def _asset_thumbnail(path, name, controls, *, role, within_budget, has_foreground, display=None, instances=1):
     from io import BytesIO
     from PIL import Image
 
     budget = {True: '预算内', False: '超预算', None: '未设预算'}[within_budget]
     caption = f'{role} · {name} · {controls} 个控件 · {budget}'
+    if instances > 1:
+        caption = f'{role} · {name} · 每份 {controls} 个控件 · 同屏 {instances} 份共新增 {instances * controls} 个控件 · {budget}'
     if not has_foreground:
         caption += ' · 全透明'
     elif controls == 0:
         caption += ' · 未保留前景'
     with Image.open(path) as image, BytesIO() as thumbnail:
-        image.thumbnail((256, 256), Image.Resampling.NEAREST)
-        image.save(thumbnail, format='PNG')
+        display = tuple(display or image.size)
+        raster = image.convert('RGBa').resize(display, Image.Resampling.BOX).convert('RGBA') if display != image.size else image
+        size, scale_note = _chat_image_size(*display)
+        method = Image.Resampling.BOX if max(display) > max(size) else Image.Resampling.NEAREST
+        raster.resize(size, method).save(thumbnail, format='PNG')
+        caption += f' · {scale_note}'
+        if within_budget is None:
+            caption += '。挂载前请填写剩余预算或当前界面用量，重新试算。'
         return _inline_png(thumbnail.getvalue(), caption)
+
+
+def _rendered_asset_images(output, result):
+    preview = result['asset_preview']
+    screenshot = preview['screenshot']
+    if not screenshot:
+        return []
+    mount = result['mount']
+    label = '素材成品预览' if preview['status'] == 'passed' else '素材预览失败时的画面'
+    return [_inline_png((output / screenshot).read_bytes(), f"{label} · 挂载 Lua 实绘 · 新增 {mount['controls']} 个控件")]
 
 
 def main():
@@ -37,12 +181,14 @@ def main():
                  and (project is None or not Path(p).resolve().is_relative_to(project)))
     native_cache = None
     read_only_files = set()
+    if op == 'asset_preview' and (font := _comparison_font_path()):
+        read_only_files.add(font.resolve())
     if op == 'produce' or (op == 'verify' and args.get('rebuild')):
         # Portable production and rebuild fingerprint the executables selected by this worker.
         read_only_files.add(Path(sys.executable).resolve())
         if node := shutil.which('node'):
             read_only_files.add(Path(node).resolve())
-    if op == 'produce' or (op == 'simulate' and args.get('preview')):
+    if op == 'produce' or (op in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
         from beyond_native import NATIVE_FILES, native_cache_root
         if override := os.environ.get('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'):
             root = Path(override)
@@ -107,26 +253,21 @@ def main():
             from authoring_io import finish
             from node_build import build
 
-            spec = read_json(args['spec'])
-            if (not isinstance(spec, dict) or type(spec.get('schema')) is not int
-                    or spec['schema'] != 1 or spec.get('formats', ['gia']) != ['gia']):
-                raise ValueError('graph_build 使用 schema 1 构建配置，输出格式为 ["gia"]。写入 GIL 请审阅修改计划后执行。')
             output = Path(args['output'])
-            build_result = build(args['spec'], output)
+            build_result = build(args['spec'], output, gia_only=True)
             report = read_json(output / 'build-report.json')
-            gia_files = sorted(name for name in report['files_sha256']
-                               if name.startswith('gia/') and name.endswith('.gia'))
             result = finish(output, report['inputs_sha256'], kind='graph-build',
                             graphs=build_result['graphs'], stored_nodes=build_result['stored_nodes'],
-                            gia=gia_files, report='build-report.json')
+                            gia=sorted(item['path'] for item in report['graph_artifacts']),
+                            graph_artifacts=report['graph_artifacts'], report='build-report.json')
         elif op in('native_inspect','native_audit','project_inspect'):
             path=Path(args['input'])
             if op=='project_inspect':
                 from project_index import build,consumers,inspect,inspect_summary,search
                 if path.suffix.lower()=='.json' or 'scope'in args:
-                    result=inspect(path,scope=args.get('scope'))
+                    result=inspect(path,scope=args.get('scope'),include_defaults=True)
                 else:
-                    result=build(path.read_bytes())
+                    result=build(path.read_bytes(),include_defaults=True)
                     result['inputs']={str(path):result['artifacts']['level']['sha256']}
                 if 'query' in args:
                     result=search(result,args['query'],args.get('kind'),args.get('limit',20))
@@ -138,7 +279,11 @@ def main():
                 result=(native_core.inspect if op=='native_inspect'else native_core.audit)(path.read_bytes())
         elif op=='client_check':
             from miliastra.client.check import inspect
-            result=inspect(args['input'],mapping=args.get('mapping'),contract=read_json(args['contract'])if 'contract'in args else None)
+            result = inspect(
+                args['input'], mapping=args.get('mapping'), check_api=args.get('check_api', False),
+                contract=read_json(args['contract']) if 'contract' in args else None,
+                source_map=read_json(args['source_map']) if 'source_map' in args else None,
+            )
         elif op=='native_diff':
             from miliastra.native.changes import difference
             result=difference(Path(args['input']).read_bytes(),Path(args['other']).read_bytes(),args.get('allowed_top_level_fields'))
@@ -158,44 +303,23 @@ def main():
             result = capture_catalogue_bundle(args['input'], args['output'], args['version'],
                                               args['mode'], reference_directory=request['destination'])
         elif op == 'asset_preview':
-            from miliastra.assets.pipeline import candidate_is_usable, preview
+            from miliastra.assets.pipeline import preview
             output = Path(args['output'])
+            settings = {key: args[key] for key in ('max_controls', 'display', 'alpha_min', 'control_context', 'target', 'max_bytes') if key in args}
             try:
-                result = preview(args['input'], output, image_format='PNG', explore=True,
-                                 max_controls=args.get('max_controls'), step=args.get('step', 1))
+                image_format = None if Path(args['input']).suffix.lower() == '.json' else 'PNG'
+                result = preview(args['input'], output, image_format=image_format, explore=True,
+                                 step=args.get('step'), **settings)
             except (OSError, ValueError) as exc:
                 raise DiagnosticError('asset.preview_invalid', str(exc), phase=op, source=args['input']) from exc
-            candidates = result['candidates']
-            original = candidates[0]
-            has_foreground = result['has_foreground']
-            reference = '原尺寸参考' if original['grid_size'] == result['source_size'] else '指定网格参考'
-            selected = [(original, reference)]
-            if result['recommendations']:
-                first_name = result['recommendations'][0]
-                first = next(row for row in candidates if row['name'] == first_name)
-                if first_name == original['name']:
-                    selected[0] = (original, f'{reference}／首选推荐')
-                else:
-                    selected.append((first, '首选推荐'))
-                cheaper = min(
-                    (row for row in candidates if row['name'] != original['name']
-                     and row['controls'] < first['controls'] and candidate_is_usable(row, has_foreground)),
-                    key=lambda row: (row['controls'], row['error'], row['name']),
-                    default=None,
-                )
-                if cheaper is not None:
-                    selected.append((cheaper, '更省控件'))
-            result['_inline_previews'] = [
-                _asset_thumbnail(
-                    output / row['display_preview'], row['name'], row['controls'],
-                    role=role, within_budget=row['within_budget'], has_foreground=has_foreground,
-                )
-                for row, role in selected
-            ]
+            data, caption = asset_comparison(output, result)
+            result['_inline_previews'] = [_inline_png(data, caption)]
         elif op == 'asset_generate':
             from miliastra.assets.pipeline import generate
+            output = Path(args['output'])
             try:
-                result = generate(args['input'], args['output'], from_preview=args['report'], candidate=args['candidate'])
+                result = generate(args['input'], output, from_preview=args['report'], candidate=args['candidate'],
+                                  template_index=args.get('template_index'), preview=args.get('preview', False))
             except DiagnosticError:
                 raise
             except (OSError, ValueError, TypeError, KeyError) as exc:
@@ -203,24 +327,38 @@ def main():
                     'asset.generate_invalid', '素材生成失败。请核对源图对应的试算报告、候选名称和预算后重试。',
                     phase=op, source=args['input'], report=args['report'], candidate=args['candidate'], detail=str(exc),
                 ) from exc
-            result['_inline_previews'] = [
+            result['_inline_previews'] = _rendered_asset_images(output, result) if args.get('preview') else [
                 _asset_thumbnail(
-                    Path(args['output']) / 'preview.png', args['candidate'], result['controls'],
-                    role='生成结果',
-                    within_budget=True if result['parameters']['max_controls'] is not None else None,
+                    output / 'preview.png', args['candidate'], result['controls'],
+                    role=('文本编码参考' if result['target'] == 'text' else '生成数据重绘')
+                    if result['control_budget']['limit'] is not None else '离线参考',
+                    within_budget=True if result['control_budget']['limit'] is not None else None,
                     has_foreground=result.get('has_foreground', True),
+                    display=result['display_size'],
+                    instances=(result['control_budget'].get('context') or {}).get('instances', 1),
                 )
             ]
         elif op == 'asset_fit':
             from miliastra.assets.fit import build
             output = Path(args['output'])
             result = build(args['input'], args['spec'], output, args.get('resume'),
-                           args.get('steps'), args.get('initial'))
-            result['_inline_previews'] = [
-                _asset_thumbnail(output / row['name'] / 'preview.png', row['name'], row['controls'],
-                                 role='拟合结果', within_budget=True, has_foreground=row['controls'] > 0)
-                for row in result['layers'][:3]
-            ]
+                           args.get('steps'), args.get('initial'), preview=args.get('preview', False))
+            if args.get('preview'):
+                result['_inline_previews'] = _rendered_asset_images(output, result)
+            elif result.get('composite_preview'):
+                result['_inline_previews'] = [_asset_thumbnail(
+                    output / result['composite_preview'], f"{len(result['layers'])} 层",
+                    sum(row['controls'] + row.get('container_controls', 0) for row in result['layers']), role='图层叠放参考',
+                    within_budget=True, has_foreground=any(row['controls'] for row in result['layers']),
+                )]
+            else:
+                result['_inline_previews'] = [
+                    _asset_thumbnail(output / row['name'] / 'preview.png', row['name'],
+                                     row['controls'] + row.get('container_controls', 0),
+                                     role={'native-ellipses': '源几何参考', 'text': '文本编码参考'}.get(row.get('target'), '拟合结果'),
+                                     within_budget=True, has_foreground=row['controls'] > 0)
+                    for row in result['layers'][:3]
+                ]
         elif op=='native_plan':
             from miliastra.native.changes import plan,plan_summary
             from authoring_io import output_directory,finish
@@ -241,6 +379,19 @@ def main():
                 write_json(stage/'plan.json',result)
                 finish(stage,inputs,kind='native-plan')
             if args.get('summary'):result=plan_summary(result)
+        elif op == 'simulate' and Path(args['spec']).suffix.lower() in ('.lua', '.gil'):
+            from authoring_io import finish, output_directory
+            from client_simulator import check_startup
+
+            if args.get('preview'):
+                raise ValueError('直接检查脚本启动时无需 preview。要看画面，请提供界面预览配置。')
+            result = check_startup(args['spec'], args.get('mapping'))
+            if result['status'] == 'passed':
+                with output_directory(args['output']) as stage:
+                    write_json(stage / 'simulation.json', result)
+                    finish(stage, request['inputs'], kind='simulation')
+        elif op == 'simulate' and 'mapping' in args:
+            raise ValueError('mapping 仅用于选择 GIL 内要运行的脚本，场景配置由配置文件指定挂载。')
         elif op=='simulate' and args.get('preview'):
             from beyond_backend import run
             result = run(args['spec'], None, args['output'], preview=True)
@@ -248,7 +399,7 @@ def main():
             diagnostics = result.pop('diagnostics_output', None)
             directory = output or diagnostics
             if directory and result['preview_generated']:
-                caption = 'Beyond 软件预览' if output else 'Beyond 失败时的画面'
+                caption = '界面软件预览' if output else '界面预览失败时的画面'
                 result['_inline_previews'] = [_inline_png((Path(directory) / 'preview.png').read_bytes(), caption)]
         elif op=='simulate':
             from joint_simulator import evaluate,load_scenario
@@ -282,11 +433,12 @@ def main():
                 result={'status':'failed','error':str(exc),'evidence':exc.production_evidence,
                         'diagnostics':getattr(exc,'diagnostics',[])}
         elif op=='native_apply':
-            from miliastra.native.changes import apply_plan
+            from miliastra.native.changes import save_reviewed_copy
             from authoring_io import output_directory,finish
-            raw,result=apply_plan(Path(args['input']).read_bytes(),read_json(args['plan']),Path(args['plan']).parent)
             with output_directory(args['output'])as stage:
-                (stage/'level.gil').write_bytes(raw);write_json(stage/'native-report.json',result)
+                result = save_reviewed_copy(Path(args['input']).read_bytes(), read_json(args['plan']),
+                                            Path(args['plan']).parent, stage / 'level.gil')
+                write_json(stage/'native-report.json',result)
                 if 'layout_bindings' in result:write_json(stage/'layout-bindings.json',result['layout_bindings'])
                 finish(stage,{**request['inputs'],**result['inputs']},kind='native-apply')
         else:raise ValueError('Unknown worker operation')
@@ -297,3 +449,10 @@ if __name__=='__main__':
         main()
     except DiagnosticError as exc:
         write_json(sys.argv[2],{'status':'failed','error':str(exc),'diagnostics':exc.diagnostics})
+    except ValueError as exc:
+        detail = str(exc)
+        message = f'工具未能处理本次输入。请核对文件、参数或所用的配置版本。{detail}'
+        diagnostics = getattr(exc, 'diagnostics', None) or [
+            {'code': 'mcp.invalid_input', 'message': message, 'detail': detail}
+        ]
+        write_json(sys.argv[2], {'status': 'failed', 'error': message, 'diagnostics': diagnostics})

@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageChops, ImageStat, __version__ as PILLOW_V
 from authoring_io import sha, canonical
 from miliastra.assets.fit import MAX_FIT_PIXELS, paint, render, rectangle_data
 
-ALGORITHM = 'residual-budget-2'
+ALGORITHM = 'residual-budget-3'
 
 
 def residual_index(cumulative, fraction):
@@ -51,7 +51,7 @@ def fit(image, cfg, binding, state=None, steps=None, initial=None):
 
     rng = random.Random(cfg['seed'])
     algorithm = state.get('identity', {}).get('algorithm') if state else ALGORITHM
-    if algorithm not in ('residual-budget-1', ALGORITHM):
+    if algorithm not in ('residual-budget-1', 'residual-budget-2', ALGORITHM):
         raise ValueError('Resume algorithm identity mismatch')
     identity = {
         'algorithm': algorithm,
@@ -97,6 +97,24 @@ def fit(image, cfg, binding, state=None, steps=None, initial=None):
         raise ValueError('Invalid resume error/cost history')
     cumulative = None
     limit = cfg['work'] if steps is None else min(cfg['work'], done + steps)
+    # Evaluate an entire lossless tiling as one candidate before spending work
+    # approximating a sprite that the destination rectangles can already carry.
+    if (algorithm == ALGORITHM and not shapes and done == 0 and current > cfg['target_error']
+            and 'rect' in cfg['shapes'] and not cfg['regions']
+            and not any(image.getchannel('A').histogram()[1:cfg['alpha_min']])):
+        exact = rectangle_data(image, limit=min(cfg['budget'], cfg['max_controls']))
+        if exact is not None:
+            shapes = [
+                {'kind': 'rect', 'box': [x, y, x + w, y + h], 'color': exact['palette'][index - 1]}
+                for x, y, w, h, index in exact['rects']
+            ]
+            canvas = render(size, shapes)
+            controls = len(shapes)
+            current = score_image(canvas)
+            history.append([current, controls])
+            stats['renders'] += 1
+            stats['cost_evaluations'] += 1
+            done += 1
     while done < limit and current > cfg['target_error'] and points:
         if cumulative is None:
             residual = ImageChops.difference(canvas.convert('RGBa'), target)
@@ -127,7 +145,7 @@ def fit(image, cfg, binding, state=None, steps=None, initial=None):
         color = list(pixels[x, y])
         # Spend one existing proposal, not extra work: a coherent source region avoids
         # building flat translucent areas from many overlapping alpha composites.
-        if algorithm == ALGORITHM and not local and done % 4 == 0 and 'rect' in cfg['shapes']:
+        if algorithm != 'residual-budget-1' and not local and done % 4 == 0 and 'rect' in cfg['shapes']:
             kind = 'rect'
             red, green, blue, alpha = pixels[x, y]
 
@@ -189,6 +207,12 @@ def fit(image, cfg, binding, state=None, steps=None, initial=None):
             and ImageChops.subtract(paint(size, shapes[index]).getchannel('A'), region).getbbox()
         ):
             continue
+        # An opaque rectangle replaces its entire footprint. Its least-squares
+        # colour is the mean of those source pixels, including for one-pixel lines.
+        if algorithm == ALGORITHM and not local and kind in ('rect', 'line') and color[3] == 255:
+            patch = image.crop(tuple(box))
+            if patch.getchannel('A').getextrema() == (255, 255):
+                color = [round(value) for value in ImageStat.Stat(patch).mean]
         proposal = {'kind': kind, 'box': box, 'color': color}
         layer = paint(size, proposal)
         if ImageChops.subtract(

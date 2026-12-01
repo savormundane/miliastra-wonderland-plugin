@@ -18,7 +18,8 @@ class GraphBuildError(ValueError):
 
 
 def check(source, bindings_path=None, job_path=None):
-    from node_build import metadata
+    from ayaya_bridge import prepare_workspace
+    from node_build import graph_folder, metadata
     from miliastra.native.bindings import Bindings, expand_graph, read_bindings
 
     source = Path(source).resolve()
@@ -33,32 +34,30 @@ def check(source, bindings_path=None, job_path=None):
         digest = sha(original)
         inputs.bind(source,digest,'graph_check')
         code = original.decode('utf-8-sig')
-        meta = metadata(source,code,inputs=inputs)
-        with tempfile.TemporaryDirectory(prefix='qianxing-graph-check-') as cache:
+        meta = metadata(source,code,inputs=inputs,allow_composite=True)
+        with tempfile.TemporaryDirectory(prefix='gc-') as cache:
             cache = Path(cache)
-            workspace = None
-            workspace_args = []
+            workspace = cache/'w'
+            graphs = {}
             baseline_path = None
             if job_path is not None:
                 from graph_resources import prepare_check_context
 
-                workspace = cache/'project'
                 project, graphs, job_bindings, baseline_path, pending_bindings = prepare_check_context(
                     Path(job_path).resolve(),workspace,inputs)
-                declared = graphs.get(source,{})
-                scope = declared.get('scope',meta['graph_type'])
-                if scope != meta['graph_type']:
-                    raise ValueError('Scope does not match Graph Code metadata')
-                category = declared.get('category','技能节点图' if scope=='client' else '')
-                if category not in ('','技能节点图','布尔过滤器节点图','整数过滤器节点图','状态节点图'):
-                    raise ValueError('Unsupported graph category')
-                compiled = project/'节点图'/scope/category/source.name
-                compiled.parent.mkdir(parents=True)
-                workspace_args = [str(workspace)]
                 if bindings_path is None:
                     bindings_path = job_bindings
             else:
-                compiled = cache/source.name
+                project = prepare_workspace(workspace)
+            if 'graph_id' in meta:
+                compiled = project / graph_folder(meta, graphs.get(source, {})) / source.name
+            else:
+                library = next((parent for parent in source.parents if parent.name == '复合节点库'), source.parent)
+                relative = source.relative_to(library)
+                compiled = project / '复合节点库' / relative
+                if compiled.exists() and compiled.read_bytes() != original:
+                    raise ValueError(f'复合节点与工程声明中的同路径文件不同：{relative}')
+            compiled.parent.mkdir(parents=True, exist_ok=True)
             bindings = Bindings()
             if bindings_path is not None:
                 bindings_path = Path(bindings_path).resolve()
@@ -70,20 +69,16 @@ def check(source, bindings_path=None, job_path=None):
                 inputs.bind(bindings_path,binding_digest,'graph_bindings')
                 if baseline is not None:binding_identity='passed'
             expanded = expand_graph(code,source,bindings)
-            if workspace is None and expanded == code:
-                compiled = source
-            else:
-                compiled.write_bytes(expanded.encode('utf-8'))
+            compiled.write_bytes(expanded.encode('utf-8'))
             proc = compiler_process(__file__, '--worker', compiled, RUNTIME, cache,
-                                    *workspace_args, cwd=RUNTIME)
+                                    workspace, cwd=RUNTIME)
             if not proc.stdout.strip():
                 raise ValueError(proc.stderr.strip()[-3000:].replace(str(compiled),str(source)) or
                                  'Graph validator did not return a report')
             report = json.loads(proc.stdout)
             for diagnostic in report['diagnostics']:
-                if compiled != source:
-                    diagnostic['source'] = str(source)
-                    diagnostic['message'] = diagnostic['message'].replace(str(compiled),str(source))
+                diagnostic['source'] = str(source)
+                diagnostic['message'] = diagnostic['message'].replace(str(compiled),str(source))
                 if job_path is None and diagnostic['code'] in ('CODE_SIGNAL_UNKNOWN_ID','CODE_ON_METHOD_NAME_UNKNOWN'):
                     diagnostic.update(severity='info',status='not_checked')
             if job_path is None:
@@ -115,10 +110,10 @@ def check(source, bindings_path=None, job_path=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='qianxing.py graph',description=__doc__)
     sub = parser.add_subparsers(dest='operation',required=True)
-    action=sub.add_parser('check',help='Validate one Graph Code file without exporting')
+    action=sub.add_parser('check',help='检查单个节点图或复合节点定义')
     action.add_argument('source')
     action.add_argument('--bindings',help='Use the typed names from a bindings.json file')
-    action.add_argument('--job',help='Read the declarations from a production job')
+    action.add_argument('--job',help='读取图构建配置或制作任务中的工程声明')
     bind=sub.add_parser('bind',help='Bind typed names to exact GIL object keys')
     bind.add_argument('baseline')
     bind.add_argument('--spec',help='JSON map from typed names to project object keys')

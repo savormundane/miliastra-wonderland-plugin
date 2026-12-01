@@ -1,0 +1,11 @@
+{
+  "format": "geimg-shapes",
+  "format_version": 1,
+  "space": "source_image_pixels",
+  "count": 3,
+  "shapes": [
+    {"t":"circle","x":19,"y":12,"r":2.75,"rgba":[255,217,131,190]},
+    {"t":"circle","x":19,"y":12,"r":1.6,"rgba":[255,249,213,255]},
+    {"t":"circle","x":22,"y":8,"r":0.9,"rgba":[255,248,215,200]}
+  ]
+}

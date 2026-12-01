@@ -119,6 +119,19 @@ function OnUpdate() print("duration frame") end
   }
 })
 
+test('a fixed-step run stops at the first frame reaching the requested time', () => {
+  const studio = createStudio()
+  try {
+    for (const [duration, frames] of [[0.5, 15], [1, 30], [0.51, 16]]) {
+      const report = studio.playRunCase({ duration })
+      assert.equal(report.snapshot.frame, frames)
+      assert.ok(Math.abs(report.snapshot.time - frames / 30) < 1e-8)
+    }
+  } finally {
+    studio.playStop()
+  }
+})
+
 test('duration normalization accepts optional nonnegative seconds for object cases', () => {
   for (const form of [{}, { queue: [] }, { steps: [] }]) {
     assert.equal(normalizeCase(form).duration, undefined)

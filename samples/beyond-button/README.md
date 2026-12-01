@@ -1,8 +1,8 @@
-# Beyond 按钮预览
+# 按钮点击预览
 
 把 [preview.json](preview.json)、[project.json](project.json) 和 [button.lua](button.lua) 复制到已授权的工程目录，准备新的输出位置，然后发送下面的请求。 [工程绑定](../../docs/runtime-environment.md#连接-mcp-或切换工程)
 
-> 请用当前工程的 preview.json 做 Beyond 预览，模拟点击 Action，把画面、点击断言和 Lua 日志给我看。
+> 请用当前工程的 preview.json 预览这个按钮，模拟点击 Action，把画面、点击断言和 Lua 日志给我看。
 
 助手计算配置文件的 SHA-256，调用 `simulate` 并设 `preview=true`。配置把 Lua 挂到根容器，模拟点击 `Action`。正常时断言通过，日志记录 `Button clicked`。
 
@@ -14,7 +14,7 @@
 
 ## 命令行复现
 
-从插件根目录用[已配置的 Python](../../docs/runtime-environment.md#只用-cli)执行。预览使用随包的 Beyond 后端和 Node。 [Beyond 运行要求](../../docs/compatibility.md#运行要求)
+从插件根目录用[已配置的 Python](../../docs/runtime-environment.md#只用-cli)执行。内置预览使用 Node 运行界面脚本。[运行要求](../../docs/compatibility.md#运行要求)
 
 ```text
 python scripts/qianxing.py simulate preview samples/beyond-button/preview.json --out NEW_PREVIEW

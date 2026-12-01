@@ -1,10 +1,13 @@
-# 客户端API检查
+# 核对客户端 Lua API 调用
 
 `client-api-check` 使用随包锁定的 luaparse 0.3.1 解析 Lua 5.3，按包内客户端 API 整理稿检查词法作用域、宿主成员、字段权限、枚举、调用方式、参数数量和已明确声明的类型。检查时只解析源码。解析器使用 Node.js，最终语法检查还需 `lupa.lua53`。解析器原文、MIT 许可证及来源摘要保存在 `vendor/luaparse`。 [API 来源及核验范围](../../platform/knowledge-reliability.md)
 
-## 接口与合同
+## 检查脚本与工程约定
+
+检查一段脚本里的 API 调用，直接在 `client_check` 传 `check_api=true`，或在命令行运行第一条示例。参数类型与随包签名冲突时，结果给出实际类型、期望类型及资料行号。工程还需要声明局部变量类型、校验信号或核对模板时，再提供 `contract`。
 
 ```text
+python scripts/qianxing.py client check client.lua --check-api
 python scripts/qianxing.py client check client.lua --contract check.json
 python scripts/qianxing.py client check level.gil --contract check.json --source-map source-map.json
 ```

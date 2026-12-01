@@ -212,7 +212,7 @@ def plan_summary(record, destination='plan.json'):
             'plan_sha256':record['plan_sha256'],'inputs':record['inputs'],
             'checks':{'protected_bytes':diff['protected']['unchanged'],
                       'project_references':diff['validation']['after']['status']},
-            'changed_top_level_fields':[int(change['key']) for change in diff['top_level_fields']],
+            'changed_top_level_fields':sorted(int(change['key']) for change in diff['top_level_fields']),
             'diagnostics':diff['validation']['after']['issues']+diff['validation']['after']['unresolved']}
     if 'arrangements' in record:result['arrangements']=record['arrangements']
     return result
@@ -252,3 +252,34 @@ def apply_plan(data,record,base):
         if sha_file(source)!=digest:raise ValueError('Native plan input changed during apply')
     report.update(plan_sha256=record['plan_sha256'],inputs=inputs,difference=actual)
     return output,report
+
+
+def save_reviewed_copy(data, record, base, destination):
+    """Write a new GIL and bind its on-disk bytes to the reviewed difference."""
+    from authoring_io import DiagnosticError
+
+    output, report = apply_plan(data, record, base)
+    destination = Path(destination)
+    stream = destination.open('xb')
+    try:
+        with stream:
+            stream.write(output)
+        digest = sha_file(destination)
+        if digest != record['result_sha256']:
+            raise DiagnosticError(
+                'native.saved_copy_mismatch',
+                '重新读取的 GIL 与审阅计划中的结果不一致。请检查输出位置后重试。',
+                phase='readback', expected=record['result_sha256'], actual=digest,
+            )
+    except BaseException:
+        destination.unlink(missing_ok=True)
+        raise
+    diff = report['difference']
+    report['readback'] = {
+        'file': destination.name,
+        'sha256': digest,
+        'changed_top_level_fields': sorted(int(row['key']) for row in diff['top_level_fields']),
+        'protected_bytes_unchanged': diff['protected']['unchanged'],
+        'known_references': diff['validation']['after']['status'],
+    }
+    return report

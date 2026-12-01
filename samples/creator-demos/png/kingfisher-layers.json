@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "layers": [
+    {"name": "enamel", "source": "kingfisher.png", "render": "rgba-rows"},
+    {"name": "wing-glint", "source": "kingfisher-motion/glint.json", "canvas": [192, 192]}
+  ]
+}

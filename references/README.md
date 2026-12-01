@@ -12,6 +12,6 @@
 | 把图片转成可用素材 | [图元转换](assets/image-to-primitives.md) · [分层拟合](assets/asset-fit.md) · [动画](assets/animation.md) |
 | 从玩法目标开始 | [阶段式制作](workflows/staged-production.md) · [领域分工](workflows/skill-map.md) · [跨领域交接](workflows/capability-contract.md) |
 | 接入信号、会话和持久化 | [协议](workflows/protocol-v2.md) · [多人会话](workflows/multiplayer-sessions.md) · [存储与成就](workflows/storage-authoring.md) · [显式迁移](workflows/storage-migration.md) |
-| 观察离线行为或预览画面 | [联合模拟](workflows/joint-simulation.md) · [Beyond 软件预览](workflows/beyond-backend.md) · [算法与实验](workflows/algorithms-experiments.md) |
+| 观察离线行为或预览画面 | [素材成品与动效](../samples/creator-demos/png/README.md#让翼缘的金线动起来) · [界面与 Lua 预览](workflows/beyond-backend.md) · [联合模拟](workflows/joint-simulation.md) · [算法与实验](workflows/algorithms-experiments.md) |
 | 组装、重建与验收 | [组合制作](workflows/produce.md) · [可迁移交付](workflows/portable-delivery.md) · [验证和交付记录](workflows/validation.md) · [游玩检查](workflows/playability-workflow.md) |
 | 定位故障或证据缺口 | [工程排障](workflows/debugging-workflow.md) · [日志诊断](workflows/log-diagnostics.md) · [能力与验证结果](workflows/validation-evidence.md) |

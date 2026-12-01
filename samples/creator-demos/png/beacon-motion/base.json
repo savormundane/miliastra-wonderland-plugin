@@ -1,0 +1,13 @@
+{
+  "format": "geimg-shapes",
+  "format_version": 1,
+  "space": "source_image_pixels",
+  "count": 5,
+  "shapes": [
+    {"t":"ellipse","x":16,"y":25,"rx":11,"ry":2.5,"a":0,"rgba":[20,51,69,100]},
+    {"t":"circle","x":16,"y":15,"r":10,"rgba":[15,50,71,255]},
+    {"t":"ellipse","x":16,"y":15,"rx":8,"ry":6,"a":-0.65,"rgba":[33,130,146,255]},
+    {"t":"ellipse","x":16,"y":14,"rx":6,"ry":4,"a":-0.65,"rgba":[78,196,193,255]},
+    {"t":"line","x":15,"y":15,"rx":10,"ry":0.75,"a":-0.65,"rgba":[222,255,225,180]}
+  ]
+}

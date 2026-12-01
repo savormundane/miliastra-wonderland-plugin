@@ -5,33 +5,35 @@ import argparse,asyncio,json,os,re,sys,tempfile,math
 from authoring_io import DiagnosticError,PLUGIN,sha_file,schema,read_json,write_json,missing_input,require_new_output
 from miliastra.mcp.workspace import data_directory, mounted_path, workspace as project_context
 
-OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'api_lookup':('symbol',),'nodes_lookup':(),'resources_lookup':('version',),'diagnose':('spec','sha256'),
+OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'api_lookup':('symbol',),'nodes_lookup':(),'resources_lookup':('version',),'diagnose':('spec',),
             'native_inspect':('input',),'native_audit':('input',),
             'project_inspect':('input',),'client_check':('input',),'graph_check':('input',),'graph_build':('spec','output'),
             'native_diff':('input','other'), 'scene_preview':('input','output'), 'asset_preview':('input','output'),
-            'scene_catalogue':('input','sha256','version','mode','output'),
+            'scene_catalogue':('input','version','mode','output'),
             'scene_build':('spec','sha256','output'), 'asset_fit':('input','spec','output'),
             'asset_generate':('input','sha256','report','report_sha256','candidate','output'),
             'native_plan':('input','sha256','output'),
             'simulate':('spec','sha256','output'),'experiment_run':('spec','sha256','output'),
-            'experiment_compare':('input','sha256','other','other_sha256'),
-            'logs_diagnose':('spec','sha256'),'verify':('input','sha256'),
+            'experiment_compare':('input','other'),
+            'logs_diagnose':('spec',),'verify':('input','sha256'),
             'produce':('spec','sha256','output'),'native_apply':('input','sha256','plan','plan_sha256','output')}
 
 READ_FILE_OPERATIONS={
     'native_inspect':('sha256',),'native_audit':('sha256',),
     'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit'),
     'native_diff':('sha256','other_sha256','allowed_top_level_fields'),
-    'client_check':('sha256','contract','contract_sha256','mapping'),
+    'client_check':('sha256','contract','contract_sha256','mapping','check_api','source_map','source_map_sha256'),
+    'diagnose':('sha256',), 'logs_diagnose':('sha256',),
+    'scene_catalogue':('sha256',), 'experiment_compare':('sha256','other_sha256'),
     'graph_check':('sha256','job','job_sha256','bindings','bindings_sha256'),
     'graph_build':('sha256',),
     'resources_lookup':('query','mode','limit','catalogue','catalogue_sha256','resource_type'),
     'scene_preview':('sha256','before','before_sha256'),
-    'asset_preview':('sha256','max_controls','step'),
-    'asset_fit':('sha256','spec_sha256','resume','resume_sha256','initial','initial_sha256','steps'),
+    'asset_preview':('sha256','max_controls','step','display','alpha_min','control_context','target','max_bytes'),
+    'asset_fit':('sha256','spec_sha256','resume','resume_sha256','initial','initial_sha256','steps','preview'),
 }
 OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,'native_plan':('patch','spec','spec_sha256','summary'),'produce':('summary',),
-                 'simulate':('preview',),
+                 'simulate':('preview','mapping'), 'asset_generate':('template_index','preview'),
                  'nodes_lookup':('query','scope','limit'),'verify':('rebuild','portable','trusted_inputs_sha256','artifacts_only')}
 BUILTIN_OPERATIONS = ('doctor', 'capabilities', 'docs_search', 'api_lookup', 'nodes_lookup', 'resources_lookup')
 TIMEOUT_SETTINGS = {
@@ -178,6 +180,8 @@ class Bridge:
             if 'query' not in args and ('limit' in args or 'kind' in args):
                 raise ValueError('Project search kind and limit require a query')
         if 'contract_sha256'in args and 'contract'not in args:raise ValueError('Contract path required')
+        if 'check_api' in args and type(args['check_api']) is not bool:
+            raise ValueError('check_api 必须是布尔值')
         if 'mapping'in args and (not isinstance(args['mapping'],str) or not args['mapping']):
             raise ValueError('Nonempty Lua mapping required')
         if 'catalogue_sha256' in args and 'catalogue' not in args:raise ValueError('Catalogue path required')
@@ -191,10 +195,10 @@ class Bridge:
                        ('spec','spec_sha256' if operation in ('native_plan','asset_fit') else 'sha256'),
                        ('resume','resume_sha256'),('initial','initial_sha256'),('other','other_sha256'),
                        ('plan','plan_sha256'),('report','report_sha256'),('contract','contract_sha256'),('job','job_sha256'),
-                       ('bindings','bindings_sha256'),('before','before_sha256'))
+                       ('bindings','bindings_sha256'),('before','before_sha256'),('source_map','source_map_sha256'))
         for field,digest_field in digest_fields:
             if field not in args:
-                if field in ('job','bindings','resume','initial') and digest_field in args:raise ValueError(field+' path required')
+                if field in ('job','bindings','resume','initial','source_map') and digest_field in args:raise ValueError(field+' path required')
                 continue
             path=self.path(args[field],project,output_root);actual=sha_file(path)
             if not automatic or digest_field in args:
@@ -255,7 +259,7 @@ class Bridge:
                 try:
                     from portable_trust import child_environment
                     env={**child_environment(),'PYTHONDONTWRITEBYTECODE':'1'}
-                    if operation == 'produce' or (operation == 'simulate' and args.get('preview')):
+                    if operation == 'produce' or (operation in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
                         env.update({
                             name: value for name, value in os.environ.items()
                             if name.upper() in ('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY')
@@ -281,6 +285,12 @@ class Bridge:
             result=read_json(result_path)
             if operation == 'doctor':
                 result['project_context'] = context
+            if operation == 'client_check' and len(result.get('scripts', [])) == 1:
+                script = result['scripts'][0]
+                if script['status'] in ('passed', 'not_checked'):
+                    result['startup_arguments'] = {'spec': args['input'], 'sha256': input_hashes['input']}
+                    if script['mapping'] is not None:
+                        result['startup_arguments']['mapping'] = script['mapping']
             for path,digest in bound.items():
                 actual=sha_file(path)
                 if actual!=digest:
@@ -297,14 +307,19 @@ class Bridge:
                 response={'schema':2,'operation':operation,'status':status,'result':result,'output':None}
                 if 'error' in result:response['error']=result['error']
                 if 'diagnostics' in result:response['diagnostics']=result['diagnostics']
-                if operation == 'simulate' and args.get('preview'):
-                    delivery = scratch / 'delivery.diagnostics'
+                asset_preview_failed = (operation in ('asset_generate', 'asset_fit') and
+                                        result.get('asset_preview', {}).get('status') == 'failed')
+                if asset_preview_failed:
+                    response['diagnostics'] = list(result['asset_preview']['diagnostics'])
+                if asset_preview_failed or (operation == 'simulate' and args.get('preview')):
+                    delivery = scratch / ('delivery' if asset_preview_failed else 'delivery.diagnostics')
                     manifest = delivery / 'manifest.json'
                     if manifest.is_file():
                         diagnostics = destination.with_name(destination.name + '.diagnostics')
                         try:
                             self.path(str(diagnostics), project, output_root, output=True)
-                            hashes = {**read_json(manifest)['files'], 'manifest.json': sha_file(manifest)}
+                            field = 'files_sha256' if operation == 'asset_generate' else 'files'
+                            hashes = {**read_json(manifest)[field], 'manifest.json': sha_file(manifest)}
                             os.rename(delivery, diagnostics)
                         except (ValueError, FileExistsError) as error:
                             response.setdefault('diagnostics', []).append({
@@ -336,9 +351,16 @@ class Bridge:
                     output_hashes = {**read_json(manifest)[field], 'manifest.json': sha_file(manifest)}
                 self.path(str(destination),project,output_root,output=True)
                 os.rename(delivery,destination)
+                if operation == 'native_plan':
+                    result['apply_arguments'] = {
+                        'input': args['input'], 'sha256': input_hashes['input'],
+                        'plan': str(destination / 'plan.json'), 'plan_sha256': output_hashes['plan.json'],
+                    }
                 if operation=='produce' and 'output_directory' in result:result['output_directory']=str(destination)
             response={'schema':2,'operation':operation,'status':status,
                       'result':result,'output':str(destination)if destination else None}
+            if status == 'failed':
+                response.update({key: result[key] for key in ('error', 'diagnostics') if key in result})
             if automatic:response['inputs_sha256']=input_hashes
             if output_hashes is not None:response['outputs_sha256']=output_hashes
             return response

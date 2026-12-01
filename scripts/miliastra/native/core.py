@@ -1454,6 +1454,11 @@ def apply(data, spec, base, *, bindings=None):
                     lambda w: put(w, 1, graph) if get(w, 1) == matches[0]['raw'] else w,
                 )
             data = set_section(data, 10, section)
+            detail = {
+                'graph_kind': graph_kind,
+                'graph_id': ref(get(graph, 1, default=b'')),
+                'graph_name': get(graph, 2, default=b'').decode('utf-8'),
+            }
         elif kind == 'mount':
             section_id = op.get('section', 5)
             if section_id not in (4, 5):
@@ -1492,8 +1497,9 @@ def apply(data, spec, base, *, bindings=None):
             if len(found) != 1:
                 raise ValueError('Entity selector must match exactly once')
             data = set_section(data, section_id, section)
+            detail = {'section': section_id, 'entity_id': op['entity_id'], 'graph_id': op['graph_id']}
             if op['graph_id'] in m['graph_library']:
-                logs.append({'op': kind})
+                logs.append({'op': kind, **detail})
                 continue
             library = get(data[20:-4], 6, default=b'')
             registered = []
@@ -1520,9 +1526,10 @@ def apply(data, spec, base, *, bindings=None):
             if value is None:
                 raise ValueError('Source section absent')
             data = set_section(data, op['field'], value)
+            detail = {'field': op['field']}
         else:
             raise ValueError('Unsupported native operation ' + str(kind))
-        logs.append({'op': kind})
+        logs.append({'op': kind, **detail})
     after = container(data)[1]
     if [r for n, w, v, r in before if n not in allowed] != [
         r for n, w, v, r in after if n not in allowed
@@ -1599,13 +1606,13 @@ def main(argv=None):
         if Path(a.out).exists():
             raise ValueError('Output exists')
         if a.plan:
-            from miliastra.native.changes import apply_plan
+            from miliastra.native.changes import save_reviewed_copy
 
-            output, report = apply_plan(data, read_json(a.plan), Path(a.plan).resolve().parent)
+            report = save_reviewed_copy(data, read_json(a.plan), Path(a.plan).resolve().parent, a.out)
         else:
             output, report = apply(data, read_json(a.spec), Path(a.spec).resolve().parent)
-        with Path(a.out).open('xb') as f:
-            f.write(output)
+            with Path(a.out).open('xb') as f:
+                f.write(output)
     elif a.op in ('diff', 'plan'):
         from miliastra.native.changes import difference, plan
 

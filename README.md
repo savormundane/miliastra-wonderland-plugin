@@ -8,10 +8,14 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 | Skill | 适用任务 |
 | --- | --- |
-| [Miliastra Editor](skills/miliastra-editor/SKILL.md) | 查平台规则和 Lua API，定位关卡对象、制作布景、检查 [Client Lua](skills/miliastra-editor/SKILL.md#client-lua)。 |
-| [Miliastra Graph Code](skills/miliastra-graph-code/SKILL.md) | 查询节点端口，编写、检查和编译节点图。 |
-| [Miliastra GIL](skills/miliastra-gil/SKILL.md) | 对导出的关卡文件（GIL）审阅修改计划，另存并回读核对。 |
-| [Miliastra Assets](skills/miliastra-assets/SKILL.md) | 比较 PNG 转图元的预览和控件数，生成素材或拟合得到可挂载的 Lua。 |
+| [Miliastra Editor](skills/miliastra-editor/SKILL.md) | 查平台规则和 Lua API，定位关卡对象、制作布景、找出[界面脚本](skills/miliastra-editor/SKILL.md#client-lua)的报错行。 |
+| [Miliastra Graph Code](skills/miliastra-graph-code/SKILL.md) | 查询节点端口，检查节点图或复合节点，直接把图源码编译成 GIA。 |
+| [Miliastra GIL](skills/miliastra-gil/SKILL.md) | 查看关卡对象的原值和引用，审阅修改后另存副本，核对写入结果。 |
+| [Miliastra Assets](skills/miliastra-assets/SKILL.md) | 按控件预算把 PNG 做成界面图标或分层动画，预览效果，生成可挂载的 Lua。 |
+
+[![同一枚翠鸟胸针的三种做法。左为 3350 个矩形逐像素还原，中为 240 个矩形拟合，右为 115 个文本框运行挂载脚本的素材预览。下排放大同一处羽翼。](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针)
+
+[从翠鸟原图做到翼缘动画](samples/creator-demos/png/README.md#翠鸟胸针) · [查询节点端口](docs/installation.md#首次工具验证) · [审阅并另存 GIL](samples/creator-demos/gil/README.md#审阅并另存) · [排查 Lua 报错](samples/creator-demos/lua/README.md)
 
 ## 安装
 
@@ -27,7 +31,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 完整本地工具面向 Windows x64。 [运行要求](docs/compatibility.md#运行要求) · [安装自检](docs/installation.md#安装自检)
 
-**当前版本 `1.3.3`**。 [发行与下载](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.3.3) · [版本记录](CHANGELOG.md)
+**当前版本 `1.4.0`**。 [发行与下载](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.4.0) · [版本记录](CHANGELOG.md)
 
 ## 快速开始
 
@@ -67,7 +71,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 ## 致谢
 
-- Ayaya 为节点图工具链提供了基础，Beyond 提供离线模拟和界面预览。[Ayaya](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor) · [Beyond](https://github.com/1475505/miliastra-beyond-simulator)
+- Ayaya 为节点图工具链提供了基础，内置软件预览沿用了 Beyond 的 Lua 执行与控件绘制机制。[Ayaya](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor) · [Beyond](https://github.com/1475505/miliastra-beyond-simulator)
 - 感谢 Miliastra-knowledge 整理平台资料。[Miliastra-knowledge](https://github.com/1475505/Miliastra-knowledge)
 - 感谢没空放肆分享 GEIMG 的图元处理资料和拟 L2D 案例，并授权随插件分发。[GEIMG Wiki](https://docs.lumkfs.cn/GEIMG-WIKI/) · [拟 L2D 案例](https://docs.lumkfs.cn/GEIMG-WIKI/EG-L2D/)
 - 感谢 8itlab 及贡献者整理音效、特效资料和场景样例。[genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)

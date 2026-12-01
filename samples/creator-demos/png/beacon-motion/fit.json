@@ -1,0 +1,12 @@
+{
+  "schema": 2,
+  "budget": 64,
+  "max_total_controls": 96,
+  "work": 700,
+  "mount": {"template_index": 1073744001, "circle_image_id": 100002, "width": 128, "height": 128},
+  "motion": {
+    "loop": true,
+    "container_template_index": 1073744002,
+    "tracks": {"glint": [[0, 0, 0], [0.5, -3, 2], [1, 0, 0]]}
+  }
+}

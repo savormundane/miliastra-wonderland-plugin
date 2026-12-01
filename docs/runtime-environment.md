@@ -40,9 +40,11 @@ $miliastraPython = Join-Path $miliastraVenv 'Scripts\python.exe'
 
 安装成功后，将 `$miliastraPython` 的实际路径填入[运行绑定](#桌面端首次绑定本机工程)的 `python`，或在客户端给 MCP 启动器设置 `MILIASTRA_WONDERLAND_PYTHON`。镜像须提供锁定的版本和对应的 Windows wheel。
 
-### Beyond 首次下载代理
+<a id="beyond-首次下载代理"></a>
 
-已装好 Python 后，Beyond 首次预览仍可能需要单独下载 Canvas。可在启动客户端前设置 `HTTPS_PROXY`、`HTTP_PROXY` 或 `NO_PROXY`，由客户端传给 MCP。若已解包对应版本的 Canvas 文件，可将 `MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT` 设为其绝对路径。目录内的相对路径和 SHA-256 以[锁定清单](../vendor/beyond/native-canvas.json)为准。
+### 预览组件首次下载
+
+首次运行挂载脚本的预览时，插件会查找本地 Canvas 组件，缺少时按版本下载。可在启动客户端前设置 `HTTPS_PROXY`、`HTTP_PROXY` 或 `NO_PROXY`，由客户端传给 MCP。若已解包对应版本的 Canvas 文件，可将 `MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT` 设为其绝对路径。目录内的相对路径和 SHA-256 以[锁定清单](../vendor/beyond/native-canvas.json)为准。
 
 ## 复用 PowerShell 安装器配置的环境
 

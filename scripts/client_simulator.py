@@ -166,11 +166,18 @@ def check_startup(path, mapping=None, timeout=10):
   from joint_simulator import script_from_gil
   bindings=inspect_bindings(raw)
   names=[s['name'] for s in bindings['scripts']]
+  if not names and not bindings['diagnostics'] and mapping is None:
+   report.update(status='not_applicable',diagnostics=[{
+    'code':'lua_no_scripts','message':'这份关卡没有内嵌的客户端 Lua，可直接用客户端 Lua 文件检查启动。',
+    'source':str(path),
+   }])
+   report['checks']['startup']['status']='not_applicable'
+   return report
   if mapping is None and len(names)==1:
    mapping=names[0]
   if names.count(mapping)!=1:
    report.update(status='failed',diagnostics=[{
-    'code':'lua_mapping_required','message':'Choose one exact embedded script using --mapping.',
+    'code':'lua_mapping_required','message':'请按关卡内实际存在的脚本名称指定 mapping；可用名称见 available_mappings。',
     'source':str(path),'expected':mapping,'available_mappings':names,
    }])
    return report
@@ -178,7 +185,7 @@ def check_startup(path, mapping=None, timeout=10):
  elif path.suffix.lower()=='.lua' and mapping is None:
   source=raw.decode('utf-8-sig')
  else:
-  raise ValueError('Startup check accepts .lua or .gil; --mapping requires a GIL')
+  raise ValueError('启动检查接受 Lua 或 GIL 文件；只有 GIL 使用 mapping 选择内嵌脚本。')
  report['mapping']=mapping
  report['source_sha256']=hashlib.sha256(source.encode('utf-8')).hexdigest()
  try:
