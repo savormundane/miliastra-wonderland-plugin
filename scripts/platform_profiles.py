@@ -1,7 +1,7 @@
 """Versioned document selection and explicit platform configuration checks."""
 from pathlib import Path
 from unicodedata import normalize
-import argparse,difflib,json,math,re
+import argparse,difflib,json,math,re,sys
 from authoring_io import DiagnosticError,PLUGIN,read_json,sha,schema,canonical
 
 CATALOGUE=PLUGIN/'scripts/platform-sources.json'
@@ -54,6 +54,11 @@ def selection(version):
                        'knowledge_status':'documented','editor':'not_checked','host':'not_checked',
                        'applicability':'inherited_source_not_revalidated' if selected!=version else 'selected_document_profile',
                        'inherited':selected!=version,'update_entry':ident in index['update_documents']}
+        usage = row.get('verified_api_usage', {}).get(source['source_sha256'], {})
+        if usage:
+            result[ident]['notes'] = [
+                *source.get('notes', ()), *(f"{symbol} — {rule['usage']}" for symbol, rule in usage.items())
+            ]
     return index,lineage,result,catalogue_evidence['sha256']
 
 
@@ -80,6 +85,7 @@ def _content(record, source_root=None):
     if notes:
         result['notes'] = notes
     else:
+        result['knowledge_status'] = 'index_only'
         result['content_hint'] = '此条仅提供索引。请打开 official_url 查阅原文，无法访问时请说明未查到规则依据。'
     return {**result, 'content_kind': 'bundled_index', 'content_scope': 'rule_notes' if notes else 'index_only',
             'content': body}
@@ -157,7 +163,16 @@ def search(version, query, limit=20, *, source_root=None):
     source_root = Path(source_root).resolve(strict=True) if source_root else None
     terms = folded.split()
     records, matches = [], []
-    for source in documents(version).values():
+    catalogue = documents(version)
+    selected = catalogue.get(folded)
+    if selected is None and query.strip().startswith('https://'):
+        selected = next((row for row in catalogue.values() if row.get('official_url') == query.strip()), None)
+    if selected is not None:
+        record = _content(selected, source_root)
+        lines = record.pop('content').splitlines()
+        record['excerpts'] = [line[:500] for line in lines if line.strip() and not line.startswith('# ')][:3]
+        return {'schema': 2, 'version': version, 'query': query, 'matches': 1, 'documents': [record]}
+    for source in catalogue.values():
         record = _content(source, source_root)
         body = record.pop('content')
         # Search visible index lines or explicitly supplied, digest-verified source lines.
@@ -232,6 +247,30 @@ def profile(version,mode):
     return _profile(version,mode)[0]
 
 
+def timer_number(value):
+    return type(value) in (int, float) and 0 <= value <= sys.float_info.max
+
+
+def timer_sequence_checks(sequence, limits):
+    """Time points are measured from startup, including on each new loop."""
+    maximum = limits['timer_sequence']
+    minimum = limits['timer_interval_seconds']
+    short_gap = next((i for i in range(1, len(sequence))
+                      if sequence[i] - sequence[i - 1] < minimum - 1e-12), None)
+    size = {'rule': 'timer.sequence_limit', 'status': 'passed' if len(sequence) <= maximum else 'failed',
+            'detail': {'actual': len(sequence), 'maximum': maximum}, 'source_ids': [DOCUMENTS['creature']]}
+    gap = {'rule': 'timer.interval', 'status': 'passed' if short_gap is None else 'failed',
+           'detail': {'minimum_seconds': minimum}, 'source_ids': [DOCUMENTS['timer']]}
+    if size['status'] == 'failed':
+        size['message'] = f'单个定时器最多 {maximum} 个时间点，当前有 {len(sequence)} 个。请缩短序列。'
+    if short_gap is not None:
+        previous, current = sequence[short_gap - 1:short_gap + 1]
+        gap['detail'].update(previous=previous, current=current)
+        gap['message'] = (f'第 {short_gap}、{short_gap + 1} 个时间点为 {previous} 和 {current} 秒。'
+                          f'请按启动后的累计秒数递增填写，相邻至少间隔 {minimum} 秒。')
+    return [size, gap]
+
+
 def check(spec):
     schema(spec,('schema','version','mode','objects','native_bindings'),('schema','version','mode','objects'))
     context,rules,mover_conflicts,dependencies,docs=_profile(spec['version'],spec['mode']);limits=context['limits']
@@ -242,7 +281,7 @@ def check(spec):
             'prefab_group':('members',)}
     from platform_rules72 import FIELDS,check as check72
     fields.update(FIELDS)
-    checks=[];seen=set();sources={};timers={};photos=[]
+    checks=[];seen=set();sources={};timers={};photos=[];object_kinds={}
     def result(obj,rule,passed,detail):
         checks.append({'object':obj['id'],'rule':rule,'status':'passed'if passed else'failed','detail':detail})
     for obj in objects:
@@ -250,14 +289,16 @@ def check(spec):
         kind=obj['kind'];schema(obj,('id','kind',*fields[kind]),('id','kind',*fields[kind]))
         if not isinstance(obj['id'],str)or not obj['id'].strip()or obj['id']in seen:raise ValueError('Unique nonempty platform object IDs required')
         seen.add(obj['id'])
+        object_kinds[obj['id']] = kind
+        for ident in dependencies[kind]:
+            if ident in docs and ident not in sources:
+                sources[ident] = {k: v for k, v in docs[ident].items() if k not in ('notes', 'section_labels')}
         if rules.get(kind)!='enabled':
             detail='Rule requires review for the selected source version' if rules.get(kind)=='review_required' else 'Rule unavailable in selected profile'
             checks.append({'object':obj['id'],'rule':kind,'status':'not_checked','detail':detail})
             continue
         for ident in dependencies[kind]:
             if ident not in docs:raise ValueError('Platform rule source absent: '+ident)
-            if ident not in sources:
-                sources[ident] = {k: v for k, v in docs[ident].items() if k not in ('notes', 'section_labels')}
         if kind in FIELDS:
             checks.extend(check72(obj,context['mode']))
             continue
@@ -281,12 +322,10 @@ def check(spec):
         elif kind=='timer':
             entity=obj['entity'];sequence=obj['sequence']
             if not isinstance(entity,str)or not entity:raise ValueError('Timer entity identity required')
-            if not isinstance(sequence,list)or not sequence or any(type(v)not in(int,float)or not math.isfinite(v)or v<0 for v in sequence):
+            if not isinstance(sequence,list)or not sequence or not all(map(timer_number, sequence)):
                 raise ValueError('Timer sequence needs finite nonnegative numbers')
             timers.setdefault(entity,[]).append(obj)
-            result(obj,'timer.sequence_limit',len(sequence)<=limits['timer_sequence'],{'actual':len(sequence),'maximum':limits['timer_sequence']})
-            minimum=limits['timer_interval_seconds']
-            result(obj,'timer.interval',all(b>a and b-a>=minimum-1e-12 for a,b in zip(sequence,sequence[1:])),{'minimum_seconds':minimum})
+            checks.extend({'object': obj['id'], **row} for row in timer_sequence_checks(sequence, limits))
         elif kind=='photo_button':
             photos.append(obj)
             result(obj,'photo_button.trigger',obj['trigger']=='photo_close',{'required':'photo_close'})
@@ -312,6 +351,14 @@ def check(spec):
     for entity,items in timers.items():result(items[0],'timer.entity_limit',len(items)<=limit,{'entity':entity,'actual':len(items),'maximum':limit})
     limit=limits['classic_photo_buttons']
     if photos and limit is not None:result(photos[0],'photo_button.classic_limit',len(photos)<=limit,{'actual':len(photos),'maximum':limit})
+    for row in checks:
+        if row['rule'] == 'timer.entity_limit':
+            row['source_ids'] = [DOCUMENTS['creature']]
+            if row['status'] == 'failed':
+                detail = row['detail']
+                row['message'] = f"实体 {detail['entity']} 声明了 {detail['actual']} 个定时器，上限为 {detail['maximum']} 个。"
+        elif 'source_ids' not in row:
+            row['source_ids'] = [ident for ident in dependencies[object_kinds[row['object']]] if ident in sources]
     if 'native_bindings'in spec:
         bindings=spec['native_bindings']
         if not isinstance(bindings,dict)or not bindings:raise ValueError('Nonempty native_bindings object required')

@@ -1,7 +1,7 @@
 """Lexical Lua binding and source-located host API checks."""
 from pathlib import Path
 import base64,json,re,subprocess,shutil
-from knowledge import REGISTRY,client_catalogue
+from knowledge import REGISTRY,client_catalogue,official_api_usage
 from authoring_io import PLUGIN,sha,schema,read_json
 
 API_PATH=PLUGIN/read_json(REGISTRY)['sources']['client_api']['path']
@@ -12,7 +12,9 @@ PARSER_FILES={'luaparse.js':'1c70940a6e46be63c84c285036925715f110bf06cbf05892237
 
 def analyze(code,bindings=()):
     """Analyze UTF-8 Lua without running it; unknown facts remain unverified."""
-    raw=code.encode('utf-8');api,source=client_catalogue()
+    raw = code.encode('utf-8')
+    rules = official_api_usage()
+    api, source = client_catalogue(official_rules=rules)
     if api['unparsed']:raise ValueError('Unparsed client API signatures: '+str(api['unparsed']))
     provenance=json.loads((PARSER/'SOURCE.json').read_text('utf-8'))
     if provenance['version']!='0.3.1':raise ValueError('Unexpected Lua parser version')
@@ -35,6 +37,11 @@ def analyze(code,bindings=()):
     process=subprocess.run([node,'--preserve-symlinks','--preserve-symlinks-main',str(PLUGIN/'scripts/client_ast.cjs')],input=raw,capture_output=True)
     if process.returncode:raise ValueError('Lua AST parsing failed: '+process.stderr.decode('utf-8',errors='replace')[-1800:])
     analysis=Analysis(json.loads(process.stdout),api,bindings)
+    for error in analysis.errors:
+        if error['reason'] == 'readonly_field':
+            rule = rules.get(error['owner'] + '.' + error['name'])
+            if rule and 'setter' in rule:
+                error.update(official_rule=rule, hint=rule['usage'])
     derived_types=any('derived' in call['parameter_basis'] or call['return_basis']=='derived' for call in analysis.calls)
     return {'status':'failed'if analysis.errors else'not_checked'if analysis.unresolved else'passed',
             'scope':'lexical_host_members_permissions_calls_and_declared_types','source_sha256':sha(raw),

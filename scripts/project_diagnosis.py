@@ -5,7 +5,20 @@ from authoring_io import schema,read_json,resolve,sha
 from evidence_report import finding,manual_records,LAYERS
 
 def diagnose(path):
-    path=Path(path).resolve();spec=read_json(path)
+    path = Path(path).resolve()
+    spec = read_json(path)
+    if isinstance(spec, dict) and spec.get('schema') == 2:
+        if not {'version', 'mode', 'objects'} <= spec.keys():
+            raise ValueError('诊断可读取 schema 1 检查清单，或含 version、mode 和 objects 的 schema 2 平台配置。')
+        from platform_profiles import check
+
+        report = check(spec)
+        if 'native_bindings' in spec:
+            report['native'] = {
+                'status': 'not_checked',
+                'message': '已检查配置中的绑定声明。要核对关卡内的实际节点，请运行 platform check 并用 --gil 指定对应的 GIL。',
+            }
+        return report
     schema(spec,('schema','checks','manual_evidence'),('checks',),version=1)
     if not isinstance(spec['checks'],list) or not spec['checks']:raise ValueError('Explicit nonempty checks required')
     rows=[];details=[];inputs={str(path):sha(path.read_bytes())}
@@ -72,4 +85,20 @@ def diagnose(path):
 
 def main(argv=None):
     p=argparse.ArgumentParser();p.add_argument('spec');p.add_argument('--format',choices=('json','text'),default='json');a=p.parse_args(argv)
-    r=diagnose(a.spec);print(json.dumps(r,ensure_ascii=False,indent=2) if a.format=='json' else r['summary']);return 2 if r['status']=='failed' else 0
+    report = diagnose(a.spec)
+    if a.format == 'json':
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    elif report['schema'] == 1:
+        print(report['summary'])
+    else:
+        print(f"平台配置 {report['profile']['version']}（{report['profile']['mode']}） [{report['status']}]")
+        for row in report['checks']:
+            detail = row.get('message', row['detail'])
+            if not isinstance(detail, str):
+                detail = json.dumps(detail, ensure_ascii=False)
+            print(f"{row['object']}  {row['rule']} [{row['status']}]  {detail}")
+        for source in report['sources'].values():
+            print(f"{source['title']}  {source['official_url']}")
+        if 'native' in report:
+            print(report['native']['message'])
+    return 2 if report['status'] == 'failed' or (report['schema'] == 2 and report['status'] == 'not_checked') else 0

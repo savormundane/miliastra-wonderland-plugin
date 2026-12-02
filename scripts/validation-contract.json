@@ -14,7 +14,8 @@
     "knowledge": {
       "cases": [
         "test_chinese_lookup.py::ChineseLookupTests.test_chinese_api_returns_top_three_with_source_evidence",
-        "test_chinese_lookup.py::ChineseLookupTests.test_formal_symbols_catalogue_and_digest_stay_compatible"
+        "test_chinese_lookup.py::ChineseLookupTests.test_formal_symbols_catalogue_and_digest_stay_compatible",
+        "test_chinese_lookup.py::ChineseLookupTests.test_official_usage_tracks_reviewed_member_and_revision"
       ],
       "gap": "新增和变更的 API 签名、权限及生命周期仍需对照资料原文。"
     },
@@ -49,7 +50,12 @@
       "cases": [
         "test_chinese_lookup.py::ChineseLookupTests.test_versioned_documents_found_after_keyword_retry",
         "test_chinese_lookup.py::ChineseLookupTests.test_document_questions_keep_relevant_passages_and_version_evidence",
-        "test_chinese_lookup.py::ChineseLookupTests.test_compiler_calibration_and_document_provenance"
+        "test_chinese_lookup.py::ChineseLookupTests.test_compiler_calibration_and_document_provenance",
+        "test_chinese_lookup.py::ChineseLookupTests.test_official_usage_tracks_reviewed_member_and_revision",
+        "test_chinese_lookup.py::ChineseLookupTests.test_documented_graph_nodes_distinguish_creation_removal_and_event_mounts",
+        "test_release_behaviors.py::ReleaseBehaviorTests.test_graph_timer_boundaries_and_readback",
+        "test_release_behaviors.py::ReleaseBehaviorTests.test_declared_timer_costs_identify_the_official_table_and_timing_guide",
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_diagnose_platform_configuration_over_stdio_and_cli"
       ],
       "gap": "用例覆盖已收录版本与已校准节点。新增版本的资料和行为仍需核对。"
     },

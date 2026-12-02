@@ -20,6 +20,89 @@ from delivery_verify import verify
 
 
 class ReleaseBehaviorTests(unittest.TestCase):
+    def test_declared_timer_costs_identify_the_official_table_and_timing_guide(self):
+        from platform_profiles import check
+        from production_core import ProductionError, produce
+
+        objects = [{'kind': 'timer', 'id': str(i), 'entity': 'boss', 'sequence': [0.1]} for i in range(101)]
+        objects[0]['sequence'] = [0.1, 0.11]
+        spec = {'schema': 2, 'version': '7.2', 'mode': 'beyond', 'objects': objects}
+        report = check(spec)
+        failures = {r['rule']: r for r in report['checks'] if r['status'] == 'failed'}
+        for rule, title in [('timer.interval', '定时器'), ('timer.entity_limit', '编辑项范围限制')]:
+            ident, = failures[rule]['source_ids']
+            self.assertEqual(report['sources'][ident]['title'], title)
+            self.assertTrue(report['sources'][ident]['official_url'].endswith(ident))
+            self.assertTrue(failures[rule]['message'])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write_json(root / 'platform.json', spec)
+            write_json(root / 'job.json', {'schema': 2, 'platform': {'spec': 'platform.json'}})
+            with self.assertRaises(ProductionError) as failure:
+                produce(root / 'job.json', root / 'out')
+            diagnostic, = failure.exception.diagnostics
+            self.assertEqual({c['rule'] for c in diagnostic['checks']}, set(failures))
+            self.assertFalse((root / 'out').exists())
+
+    def test_graph_timer_boundaries_and_readback(self):
+        import ast
+        from graph_validation import check, check_timer_calls
+        from node_build import build as compile_graph
+        from production_core import ProductionError, produce
+
+        template = '''"""
+graph_id: official_timer_test
+graph_name: TimerFixture
+graph_type: server
+"""
+from app.runtime.engine.graph_prelude_server import *
+class TimerFixture:
+    def __init__(self, game, owner_entity):
+        self.game = game
+        self.owner_entity = owner_entity
+    def on_实体创建时(self, 事件源实体, 事件源GUID):
+        启动定时器(self.game, 目标实体=事件源实体, 定时器名称="clock", 是否循环=True, 定时器序列=SEQUENCE)
+    def register_handlers(self):
+        return
+'''
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / 'timer.py'
+            def checked(literal):
+                return check_timer_calls(ast.parse(template.replace('SEQUENCE', literal)), source, None)
+
+            for literal in ('[]', '[-1]', '[True]', '[1e999]', '[' + '9' * 400 + ']'):
+                with self.subTest(literal=literal):
+                    d, = checked(literal)['diagnostics']
+                    self.assertEqual((d['code'], d['sources']), ('graph.timer.input', []))
+            self.assertEqual(checked('变量')['status'], 'not_checked')
+            self.assertEqual(checked('[0.01]')['status'], 'passed')
+            self.assertEqual(checked('[0]')['status'], 'not_checked')
+            shadow = ast.parse(template.replace('SEQUENCE', '[0.1, 0.11]') + '\n启动定时器 = other\n')
+            self.assertEqual(check_timer_calls(shadow, source, None)['status'], 'not_checked')
+            long_list = checked(str(list(range(101))))
+            self.assertEqual(long_list['diagnostics'][0]['code'], 'graph.timer.sequence_limit')
+            source.write_text(template.replace('SEQUENCE', '[0.1, 0.11]'), encoding='utf-8')
+            report = check(source)
+            self.assertEqual(report['status'], 'failed')
+            d, = report['diagnostics']
+            self.assertEqual((d['code'], d['port'], d['line']), ('graph.timer.interval', '定时器序列', 12))
+            self.assertEqual({s['source_version'] for s in d['sources']}, {'7.1', '7.2'})
+            self.assertTrue(all(s['official_url'].endswith('mhufb90zbnts') for s in d['sources']))
+            write_json(root / 'graphs.json', {'schema': 1, 'graphs': [{'source': source.name}], 'formats': ['gia']})
+            write_json(root / 'job.json', {'schema': 2, 'graphs': {'spec': 'graphs.json'}})
+            with self.assertRaises(ProductionError) as failure:
+                produce(root / 'job.json', root / 'out')
+            self.assertEqual(failure.exception.diagnostics[0]['code'], 'graph.timer.interval')
+            self.assertFalse((root / 'out').exists())
+            source.write_text(template.replace('SEQUENCE', '[0.0, 0.03, 0.10]'), encoding='utf-8')
+            result = compile_graph(source, root / 'accepted', gia_only=True)
+            self.assertEqual(result['graphs'], 1)
+            report = read_json(root / 'accepted/build-report.json')
+            self.assertEqual(report['timer_sequences']['official_timer_test']['status'], 'passed')
+            self.assertTrue(read_json(root / 'accepted/models/model_0.json'))
+            self.assertTrue(list((root / 'accepted/gia').glob('*.gia')))
+
     def test_shape_drawing_as_fit_input_and_animated_layer(self):
         from miliastra.assets.pipeline import procedural
         from portable_delivery import collect

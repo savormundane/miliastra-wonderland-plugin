@@ -668,6 +668,14 @@ def run_project_export_to_gia(
 
     return {
         "project_archive": str(project_root),
+        "composite_sources": {
+            ident: {
+                "scope": composite.scope,
+                "resource": (composite_mgr.composite_index[ident].relative_to(project_root).as_posix()
+                             if composite_mgr.composite_index[ident].is_relative_to(project_root) else None),
+            }
+            for ident, composite in sorted(composite_loaded.items())
+        },
         "graphs_total": int(len(specs)),
         "output_dir": str(output_dir),
         "graphs_dir": str(graphs_dir),

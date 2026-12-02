@@ -12,7 +12,7 @@ description: 查原神千星奇域（UGC）节点图的节点签名、端口和�
 | 把这张图编成 GIA | `graph_build` 的 `spec` 可直接使用同一个节点图 .py。多图或引用工程资源时用构建配置。根据 `graph_artifacts` 告诉用户每个文件里有哪些图、节点数和保存位置。 [构建参数](../../references/graph-code/node-graph-workflow.md) |
 | 查试玩中的节点图打印 | 用 `logs_diagnose` 读取编辑器调试日志，按图 ID 和已知输入定位。 [导出日志读取](../../references/workflows/log-diagnostics.md#读取编辑器调试日志) |
 
-可以直接问「服务端的创建实体节点有哪些输入」。整句匹配不到时，工具会识别其中已有的中文节点名或别名，返回命中名称。仍无结果时改查短词，再核对作用域。端口以节点定义为依据，`port_evidence` 只支持已校准的版本和端口。涉及平台规则时查目标版本。 [中文查询](../../references/platform/knowledge-reliability.md#中文查询)
+可以直接问「服务端的创建实体节点有哪些输入」。整句匹配不到时，工具会识别其中已有的中文节点名或别名，返回命中名称。仍无结果时改查短词，再核对作用域。有 `port_evidence` 时按其中的官方版本、章节和值端口编写。确定实体销毁事件的监听位置、定时器的时间序列时一起核对官方用法。其余节点的签名用于编译；涉及游戏行为时用 `docs_search` 查目标版本。 [中文查询](../../references/platform/knowledge-reliability.md#中文查询)
 
 编写时按实际类型、端口和事件连接，检查图变量、结构体与复合引脚。 [编写规则](../../references/graph-code/graph-authoring.md) · [语法与完整文件示例](../../references/graph-code/graph-code-syntax.md#完整文件示例) · [编译错误](../../references/graph-code/validation-fixes.md)
 

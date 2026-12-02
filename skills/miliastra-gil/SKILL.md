@@ -14,7 +14,7 @@ description: 查原神千星奇域（UGC）关卡 GIL 或资源 GIA 的对象、
 | “把这张图或这套布景放进我的关卡。” | [Graph Code](../miliastra-graph-code/SKILL.md) 提供编译后的 GIA 与图标识，按实际目标替换或追加图，需要时挂到模板或实例。布景用同版本、同模式的原生样本建立目录，按已生成的布景 GIA 和基底的实例原型审阅放置计划。 [图挂载](../../references/gil/native-maintenance.md) · [原生布景](../../references/editor/native-scene.md) |
 | “把界面和素材挂上，在现有关卡里用。” | [Editor](../miliastra-editor/SKILL.md) 提供待挂载的 Lua 或界面要求，[Assets](../miliastra-assets/SKILL.md) 提供素材数据或针对这个 GIL 拟合的 Lua。核对实际容器、模板和映射名，按需用 `append_client_ui` 追加界面或 `bind_client_lua` 挂脚本，给出另存文件里的实际挂载位置。 [界面与挂载](../../references/gil/native-authoring.md#追加客户端界面模块) |
 
-只读任务在找到对象或给出比较结果时结束。写入现有关卡须使用样本已校准的 GIL；把只读定位返回的原文件校验值带入计划，保留未知字段和保护范围。样本或目标不明确时，请创作者指定文件或对象。 [审阅并另存](../../references/gil/native-changes.md#审阅并另存已有工程) · [容器诊断](../../references/gil/gil-format-diagnostics.md)
+修改已发布关卡的玩家存档前，用 `docs_search` 查目标版本的「局内存档」，将旧模板和结构体与目标逐项比较。若改动可能让老玩家读档重置，先向创作者说明受影响的字段，再决定是否写入。只读任务在找到对象或给出比较结果时结束。写入现有关卡须使用样本已校准的 GIL；把只读定位返回的原文件校验值带入计划，保留未知字段和保护范围。样本或目标不明确时，请创作者指定文件或对象。 [审阅并另存](../../references/gil/native-changes.md#审阅并另存已有工程) · [容器诊断](../../references/gil/gil-format-diagnostics.md)
 
 已有来源文件的单次挂载可直接审阅并另存。编译、挂载和模拟需在同一次制作中共用最终 GIL 时，使用 [produce](../../references/workflows/produce.md)。
 

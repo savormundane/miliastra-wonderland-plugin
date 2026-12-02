@@ -38,6 +38,7 @@ def port_evidence(scope, call):
         'source_section': contract['section'],
         'source_line': contract['source_line'],
         'scope': 'documented_value_ports',
+        'usage': contract['usage'],
         'contract': dict(contract['contract']),
         'documented_inputs': [{'name': name, 'type': kind} for name, kind in contract['inputs']],
         'documented_outputs': [{'name': name, 'type': kind} for name, kind in contract['outputs']],
@@ -50,6 +51,7 @@ def calibrated_ports(scope, call, directions):
         return directions
     return {
         **directions,
+        'description': contract['usage'],
         **{
             side: [
                 *[pin for pin in directions.get(side, ()) if pin[1] == '流程'],

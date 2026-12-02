@@ -232,7 +232,7 @@ def main():
             result = capabilities_summary()
         elif op=='api_lookup':
             from knowledge import api
-            result=api(args['symbol'])
+            result=api(**args)
         elif op=='diagnose':
             from project_diagnosis import diagnose
             result=diagnose(args['spec'])
@@ -256,7 +256,8 @@ def main():
             result = finish(output, report['inputs_sha256'], kind='graph-build',
                             graphs=build_result['graphs'], stored_nodes=build_result['stored_nodes'],
                             gia=sorted(item['path'] for item in report['graph_artifacts']),
-                            graph_artifacts=report['graph_artifacts'], report='build-report.json')
+                            graph_artifacts=report['graph_artifacts'], report='build-report.json',
+                            **{key: report[key] for key in ('official_node_references', 'timer_sequences', 'composite_source_checks') if key in report})
         elif op in('native_inspect','native_audit','project_inspect'):
             path=Path(args['input'])
             if op=='project_inspect':

@@ -3039,7 +3039,7 @@
       "source_sha256": "f11ab4cc0a819e806e1e6b7c519b1ccfc75dce86fc5f8b96ec6cd634118b8475"
     },
     "private_extensions/ugc_file_tools/pipelines/project_export_gia_parts/pipeline.py": {
-      "sha256": "4323891ecbe6bcadd045e986d328c7177dd37a989299b930e7548efc2ed41664",
+      "sha256": "adf1caebc345079f243d4e49fdd5463ed34b3bf403ab750bd89707fd9fc2371b",
       "source_sha256": "8df5f5c9a93486669c4772282e42a939f629af39cb65b0c30513d49cf58ecdab"
     },
     "private_extensions/ugc_file_tools/pipelines/project_export_gia_parts/signals_collect.py": {

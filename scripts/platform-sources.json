@@ -723,7 +723,10 @@
           "source_path": "references/platform/official/概念介绍/客户端控件和客户端脚本__mhbgxf0nynww.md",
           "source_sha256": "90b752ab09d29f8b35fe78f7e148034d8088ab4539b9bf7e8cdb047eed4acc29",
           "notes": [
-            "Lua 脚本需要挂载到客户端控件；排查时查看客户端脚本日志。"
+            "Lua 脚本需要挂载到客户端控件；排查时查看客户端脚本日志。",
+            "运行中的界面依赖服务器侧客户端控件容器。隐藏或销毁这个外层容器时，里面的客户端控件会被销毁。隐藏普通子控件则要看调用的 Lua API。",
+            "传送后界面如何恢复？玩家传送或断线重连会销毁客户端控件，重新创建时回到初始状态。要延续先前的界面，需要重新取得控件并按玩法状态重绘。",
+            "服务器节点图可用「发送客户端脚本信号」通知 Lua。联机时此方向的信号延迟最低为 100 毫秒，设计确认反馈时要考虑等待。"
           ]
         }
       }
@@ -736,7 +739,10 @@
         "7.1": {
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/客户端控件容器__mhlz2lrly3dq.md",
-          "source_sha256": "3d938b0e474c650d308789d7d7bd6981a7f895eec6858ba26b7241c544f6865c"
+          "source_sha256": "3d938b0e474c650d308789d7d7bd6981a7f895eec6858ba26b7241c544f6865c",
+          "notes": [
+            "先把客户端控件容器放入实际使用的界面布局，再从容器的画布添加控件。布局缺少容器时，控件和挂载脚本无法正常显示或运行。"
+          ]
         }
       }
     },
@@ -787,7 +793,8 @@
           "source_sha256": "caad96715efd8c011cf72628a19e6df38e4ff4338bb38b11d42af342fd588a30",
           "notes": [
             "一个关卡可以定义多个局内存档模板，同一时间只启用一个。启用后，每个玩家实体会获得由模板定义的同名变量，节点图可用自定义变量节点读写。",
-            "玩家进场时恢复局内存档，玩家实体创建时即可读取。离场时保存，列表超出配置长度的尾部元素会被截掉。"
+            "玩家进场时恢复局内存档，玩家实体创建时即可读取。离场时保存，列表超出配置长度的尾部元素会被截掉。",
+            "存档升级时，已发布的局内存档可以新增结构体或成员。删除成员、改类型、缩减模板长度都可能使旧档读取失败并重置玩家数据。"
           ]
         }
       }
@@ -1338,7 +1345,10 @@
         "7.1": {
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/界面控件组__mhg1700h8bug.md",
-          "source_sha256": "27431fd3ec24b86ca166815173afcb8965c2a415a333de95212248e0a2df32cf"
+          "source_sha256": "27431fd3ec24b86ca166815173afcb8965c2a415a333de95212248e0a2df32cf",
+          "notes": [
+            "界面控件组临时隐藏后再显示会保留其动态状态。关闭后重新打开则恢复初始状态。处理客户端控件容器时还应查阅客户端脚本的生命周期。"
+          ]
         }
       }
     },
@@ -4268,6 +4278,54 @@
           "notes": [
             "控件可见性由 SetVisible 调整。查按钮点击时可用 api_lookup 核对 CursorClick 及对应的监听方法。"
           ]
+        }
+      },
+      "verified_api_usage": {
+        "501705133bac927f440d141dcdd8d098a280ab919b91e0906a47294470b82772": {
+          "ClientUIBaseControl.active": {
+            "source_line": 619,
+            "section": "13.ClientUIBaseControl",
+            "usage": "active 是只读布尔属性。需要停用控件及挂载脚本时调用 SetActive(false)。",
+            "setter": "SetActive",
+            "writable": false
+          },
+          "ClientUIBaseControl.visible": {
+            "source_line": 621,
+            "section": "13.ClientUIBaseControl",
+            "usage": "visible 是只读布尔属性。只想隐藏控件并让脚本继续运行时，调用 SetVisible(false)。",
+            "setter": "SetVisible",
+            "writable": false
+          },
+          "ClientUIBaseControl.SetActive": {
+            "source_line": 642,
+            "section": "13.ClientUIBaseControl",
+            "usage": "停用这个客户端控件会同时隐藏控件并停止其挂载脚本。"
+          },
+          "ClientUIBaseControl.SetVisible": {
+            "source_line": 643,
+            "section": "13.ClientUIBaseControl",
+            "usage": "只改变这个客户端控件的显示状态。隐藏后挂载脚本仍可运行。"
+          },
+          "ClientUIBaseControl.SetAnchoredPosition": {
+            "source_line": 656,
+            "section": "13.ClientUIBaseControl",
+            "usage": "无父控件时从画布左下定位；有父控件时，相对父控件中心设置偏移。"
+          },
+          "OnUpdate": {
+            "source_line": 83,
+            "section": "1.脚本生命周期",
+            "usage": "每帧收到数值参数 dt，关卡时停期间仍会调用，可用来更新暂停界面。"
+          },
+          "OnLevelUpdate": {
+            "source_line": 84,
+            "section": "1.脚本生命周期",
+            "usage": "每帧收到数值参数 dt，需要让动画或倒计时随关卡时停一起暂停时使用。"
+          },
+          "Script.RegisterServerSignalHandler": {
+            "source_line": 163,
+            "section": "5.Script",
+            "usage": "用 script:RegisterServerSignalHandler 注册服务端发给客户端的信号。回调的第一个参数是信号名，第二个是参数数组。"
+          }
         }
       }
     },
