@@ -43,11 +43,28 @@ if(job.gil){
  visit(job.project.root);
  if(job.gil.guids.length!==byGuid.size || job.gil.guids.some(g=>!byGuid.has(g)))throw Error('Converted GUID inventory differs');
  for(const script of job.scripts){script.controlId=byGuid.get(script.control_guid).id;script.controlAsset='server-control-template';delete script.control_guid}
+ if (job.gil.templates_envelope) {
+  const templates = importGia(Buffer.from(job.gil.templates_envelope, 'base64'));
+  const client = templates.project;
+  const indices = new Set(client.root.children.map(node => node.guid));
+  const expected = Object.values(job.gil.template_indices);
+  if (templates.warnings.length !== 1 || indices.size !== expected.length || expected.some(guid => !indices.has(guid))) {
+   throw Error('动态模板的 GUID 与关卡绑定不一致。');
+  }
+  client.canvasId = job.gil.canvas;
+  job.project = {format: 'qxqy-simulator-save', version: 4, activeAssetType: 'server-control-template',
+   assets: {server: job.project, client}};
+ }
  writeFileSync(join(directory,'converted-project.json'),JSON.stringify(job.project,null,2));
 }
 const studio=createStudio(job.project);
 try {
  for(const script of job.scripts) studio.patch({op:'addScript',...script});
+ if (process.argv[4] === '--play') {
+  const {playFrames} = await import('./preview_player.mjs');
+  const {renderPaintPng} = await import(new URL('./host-png.js', studioEntry));
+  await playFrames(studio, renderPaintPng);
+ } else {
  const diagnostics=[];
  let result;
  try {
@@ -124,4 +141,5 @@ try {
  result.checks={assertions,lua,render_assertions:{status:rendering},preview:{generated:previewGenerated}};
  result.logs??=result.snapshot?.logs||[];
  writeFileSync(process.argv[3],JSON.stringify(result),{flag:'wx'});
+ }
 } finally {studio.playStop();}

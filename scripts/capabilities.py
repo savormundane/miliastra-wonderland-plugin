@@ -571,6 +571,8 @@ CAPABILITY_GROUPS = {
         'scripts/beyond-revision.json',
         'scripts/beyond_gil.py',
         'scripts/beyond_worker.mjs',
+        'scripts/preview_player.py',
+        'scripts/preview_player.mjs',
         'vendor/beyond/bundle.json',
     ),
     'gil': (
@@ -768,6 +770,8 @@ def doctor(compare=None):
         'scripts/beyond_gil.py',
         'scripts/beyond_backend.py',
         'scripts/beyond_worker.mjs',
+        'scripts/preview_player.py',
+        'scripts/preview_player.mjs',
         'scripts/node_build.py',
         'scripts/graph_validation.py',
         'scripts/miliastra/native/build.py',

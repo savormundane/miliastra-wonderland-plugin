@@ -8,11 +8,32 @@ import re
 import shutil
 import tempfile
 from typing import Any
-from authoring_io import PLUGIN, read_json as load, require_fields as keys, sha
+from authoring_io import PLUGIN, output_directory, read_json as load, require_fields as keys, sha
 from knowledge import search_api_text as api  # compatibility import
 from level_authoring import replace_lua
 from miliastra.assets.core import ASSET_GENERATORS
 from protocol_types import validate_protocol as protocol
+
+
+def start_project(starter, out, *, destination=None):
+    """Materialize the four editable inputs used by the bundled board game."""
+    if starter != 'board':
+        raise ValueError('当前可用的起步工程是 board（同屏井字棋）。')
+    sample = PLUGIN / 'samples/creator-demos/board'
+    files = {}
+    with output_directory(out) as stage:
+        for name in ('board.lua', 'level.json', 'play.json', 'job.json'):
+            content = (sample / name).read_bytes()
+            (stage / name).write_bytes(content)
+            files[name] = sha(content)
+    directory = Path(destination or out).resolve()
+    return {
+        'status': 'passed', 'starter': starter, 'project_directory': str(directory),
+        'editable_files': files,
+        'produce_arguments': {'spec': str(directory / 'job.json'), 'sha256': files['job.json'],
+                              'output': str(directory / 'first')},
+    }
+
 
 def positive(v):
     if type(v) not in (int, float) or not math.isfinite(v) or v <= 0:

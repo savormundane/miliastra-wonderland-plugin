@@ -154,6 +154,12 @@ samples/beyond-button/button.lua
 samples/beyond-button/preview.json
 samples/beyond-button/project.json
 samples/creator-demos/README.md
+samples/creator-demos/board/README.md
+samples/creator-demos/board/board.lua
+samples/creator-demos/board/job.json
+samples/creator-demos/board/level.json
+samples/creator-demos/board/play.json
+samples/creator-demos/board/preview.png
 samples/creator-demos/gil/README.md
 samples/creator-demos/gil/diff.json
 samples/creator-demos/gil/edited/level.gil
@@ -305,6 +311,8 @@ scripts/portable_delivery.py
 scripts/portable_trust.py
 scripts/prepare_beyond_revision.py
 scripts/prepare_release.py
+scripts/preview_player.mjs
+scripts/preview_player.py
 scripts/production_core.py
 scripts/production_runtime.lua
 scripts/project_diagnosis.py

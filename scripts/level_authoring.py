@@ -265,10 +265,11 @@ LUA_KEYWORDS=set('and break do else elseif end false for function goto if in loc
 def with_template_alias(code,alias,indices):
  if not isinstance(alias,str) or not re.fullmatch(r'[A-Za-z_]\w*',alias) or alias in LUA_KEYWORDS:raise ValueError('templates_as需要有效Lua变量名，不能是关键字')
  from miliastra.assets.pipeline import lua
+ code=code.decode('utf-8-sig').encode('utf-8')
  prefix=('-- qianxing-template-alias: '+alias+'\nlocal '+alias+' = '+lua(indices)+'\n').encode('utf-8')
  if code.startswith(prefix):return code
  if code.startswith(b'-- qianxing-template-alias:'):raise ValueError('源码含不同或过期模板前缀，请使用未生成的原始Lua输入')
- return prefix+code.decode('utf-8-sig').encode('utf-8')
+ return prefix+code
 
 def compile_spec(spec,base):
  if not isinstance(spec,dict) or set(spec)-{'schema','id','scripts','root_script','templates','map_size'} or spec.get('schema')!=SCHEMA:raise ValueError('需要qianxing-level-spec/v1，存在未知或缺失字段')
@@ -307,14 +308,21 @@ def compile_spec(spec,base):
  layout_record=integer(501,layout)+msg(502,self_meta(layout))+msg(502,msg(15)+integer(501,5)+integer(502,7))+msg(503,vi(layout_group))+msg(505,msg(12,text(501,'Layout'))+integer(501,2)+integer(502,15))+msg(505,component(layout,1,11,11,msg(11)+integer(501,1),4,13,msg(11)+integer(501,1)))
  records += [layout_record,client_group(root_template,root_actual,[kind_meta(8),reverse_meta([layout_group,library_group])]),client_group(layout_group,root_actual,[kind_meta(8),template_meta(root_template)],layout),root_control,client_group(library_group,library_actual,[kind_meta(8),template_meta(root_template)],library),library_control]
  registry=[root_template,layout,library]
+ used_slots = {8}  # The client root template and its entries share this registry slot.
+ next_slot = max(8, *KINDS.values()) + 1
  for t in templates:
   if not isinstance(t,dict) or set(t)-{'name','kind','size'} or not {'name','kind'}<=set(t):raise ValueError('模板项需要name/kind，可选size')
   n=t['name'];k=t['kind'];size=t.get('size',[100,100])
   if not isinstance(n,str) or not n.strip() or n in names or k not in KINDS:raise ValueError('模板名称重复或类型不支持')
   if not isinstance(size,list) or len(size)!=2 or any(type(x) not in (int,float) or not math.isfinite(x) or x<=0 for x in size):raise ValueError('模板size需要两个正数')
   names.add(n);template=alloc();entry=alloc();registry.insert(0,template);indices[n]=template
-  records.append(group_record(template,n,k,*size,[kind_meta(KINDS[k]),reverse_meta([entry])]))
-  records.append(group_record(entry,n,k,*size,[kind_meta(KINDS[k]),template_meta(template)],library))
+  slot = KINDS[k]
+  if slot in used_slots:
+   slot = next_slot
+   next_slot += 1
+  used_slots.add(slot)
+  records.append(group_record(template,n,k,*size,[kind_meta(slot),reverse_meta([entry])]))
+  records.append(group_record(entry,n,k,*size,[kind_meta(slot),template_meta(template)],library))
  # A prototype hierarchy root records entries; records hold actual GUID indices, never list ordinals.
  children=[unique(fields(rec),501,0) for rec in records if unique(fields(rec),504,0)==library]
  library_record=integer(501,library)+msg(502,self_meta(library))+msg(502,msg(21)+integer(501,11)+integer(502,88))+msg(503,b''.join(vi(g) for g in children))+msg(505,msg(12,text(501,'ClientUIPrototypeHierarchyRoot'))+integer(501,2)+integer(502,15))

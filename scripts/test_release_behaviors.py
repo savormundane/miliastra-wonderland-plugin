@@ -20,6 +20,26 @@ from delivery_verify import verify
 
 
 class ReleaseBehaviorTests(unittest.TestCase):
+    def test_board_preview_resolves_templates_from_the_selected_level(self):
+        from beyond_gil import convert
+        from level_authoring import bind_script, compile_spec, inspect_bindings
+
+        sample = PLUGIN / 'samples/creator-demos/board'
+        data, _ = compile_spec(read_json(sample / 'level.json'), sample)
+        config = {**read_json(sample / 'play.json')['gil'], 'sha256': sha(data)}
+        converted = convert(data, config)
+        bindings = inspect_bindings(data)
+        expected = {row['name']: row['instantiation_index'] for row in bindings['templates']
+                    if row['name'] in config['template_names']}
+        self.assertEqual(converted['template_indices'], expected)
+        self.assertTrue(converted['templates_envelope'])
+        for names in (['Missing'], ['BoardHit', 'BoardHit'], 'BoardLabel'):
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                convert(data, {**config, 'template_names': names})
+        scripted = bind_script(data, expected['BoardHit'], bindings['scripts'][0]['id'])
+        with self.assertRaisesRegex(ValueError, '动态模板挂有脚本'):
+            convert(scripted, {**config, 'sha256': sha(scripted)})
+
     def test_declared_timer_costs_identify_the_official_table_and_timing_guide(self):
         from platform_profiles import check
         from production_core import ProductionError, produce

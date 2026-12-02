@@ -173,6 +173,38 @@ class NativeWorkflowTests(unittest.TestCase):
             extract_native_archive(lock, Path(archive), cache / lock['sha256'])
         return True
 
+    def test_board_live_pointer_uses_the_delivered_lua_and_keeps_idle_frame(self):
+        from beyond_backend import run
+        from level_authoring import compile_spec
+
+        if not self.configure_canvas():
+            self.skipTest('需要锁定的 Canvas 运行库')
+        sample = PLUGIN / 'samples/creator-demos/board'
+        data, _ = compile_spec(read_json(sample / 'level.json'), sample)
+        level = self.project / 'level.gil'
+        level.write_bytes(data)
+
+        def drive(command, env):
+            def click(x, y):
+                return [['down', x, y], ['up', x, y]]
+
+            # Empty board, idle frame, upper-left move, ignored duplicate, restart.
+            events = [[], [], click(650, 588), click(650, 588), click(800, 148)]
+            requests = ''.join(json.dumps({'events': frame}) + '\n' for frame in events)
+            played = subprocess.run(command, input=requests, env=env, text=True, encoding='utf-8',
+                                    capture_output=True, timeout=45, check=True)
+            start, idle, move, duplicate, restart = map(json.loads, played.stdout.splitlines())
+            self.assertEqual((idle, duplicate), ({}, {}))
+            self.assertEqual((start['width'], start['height']), (1600, 900))
+            with Image.open(BytesIO(b64decode(start['png']))) as before, Image.open(BytesIO(b64decode(move['png']))) as after:
+                self.assertNotEqual(before.crop((600, 260, 700, 360)).tobytes(), after.crop((600, 260, 700, 360)).tobytes())
+            self.assertEqual(start['png'], restart['png'])
+
+        with patch('os.environ', {**os.environ, **self.server.env}), patch('preview_player.play_window', side_effect=drive):
+            result = run(sample / 'play.json', None, None, preview=True, interactive=True, final_gil=level)
+        self.assertEqual(result['status'], 'closed')
+        self.assertEqual(result['gil_binding']['source'], 'level.gil')
+
     def assert_mounted_preview(self, outcome):
         self.assertFalse(outcome.is_error, outcome)
         response = outcome.structured_content
@@ -195,6 +227,49 @@ class NativeWorkflowTests(unittest.TestCase):
         self.assertFalse(outcome.is_error, outcome)
         self.assertEqual(outcome.structured_content["status"], status, outcome)
         return outcome.structured_content
+
+    def test_start_board_from_empty_workspace_and_continue_over_stdio(self):
+        (self.project / 'entrance.gil').unlink()
+        sample = PLUGIN / 'samples/creator-demos/board'
+        files = {name: sha_file(sample / name) for name in ('board.lua', 'job.json', 'level.json', 'play.json')}
+        canvas = self.configure_canvas()
+
+        async def run():
+            async with Client(self.server) as client:
+                create = {'starter': 'board', 'output': 'board-project'}
+                outside = await client.call_tool('project_start', {**create, 'output': str(self.project / 'outside')})
+                self.assertTrue(outside.is_error)
+                self.assertFalse((self.project / 'outside').exists())
+                unknown = await client.call_tool('project_start', {**create, 'starter': '../elsewhere'})
+                self.assertTrue(unknown.is_error)
+                started = await self.call(client, 'project_start', create)
+                editable = self.outputs / 'board-project'
+                self.assertEqual(Path(started['output']), editable)
+                self.assertEqual(started['result']['editable_files'], files)
+                self.assertEqual({p.name: sha_file(p) for p in editable.iterdir()}, files)
+                args = started['result']['produce_arguments']
+                self.assertEqual(args, {'spec': str(editable / 'job.json'), 'sha256': files['job.json'],
+                                        'output': str(editable / 'first')})
+                duplicate = await client.call_tool('project_start', create)
+                self.assertTrue(duplicate.is_error)
+                self.assertEqual(list(self.project.iterdir()), [])
+                if not canvas:
+                    return
+                first = await self.call(client, 'produce', {**args, 'summary': True})
+                continuation = first['result']['continuation']
+                self.assertEqual(continuation['project_inputs']['board.lua'], files['board.lua'])
+                self.assertEqual(Path(continuation['project_root']), editable)
+                original = Path(continuation['level']['path'])
+                checksum = sha_file(original)
+                lua = editable / 'board.lua'
+                lua.write_bytes(lua.read_bytes().replace(b'FIRST_PLAYER = "X"', b'FIRST_PLAYER = "O"'))
+                second = await self.call(client, 'produce', {**args, 'output': str(editable / 'revised'), 'summary': True})
+                updated = second['result']['continuation']
+                self.assertEqual(updated['project_inputs']['board.lua'], sha_file(lua))
+                self.assertNotEqual(updated['level']['sha256'], checksum)
+                self.assertEqual(sha_file(original), checksum)
+
+        asyncio.run(run())
 
     def test_tool_metadata_and_compact_capabilities(self):
         async def run():
@@ -303,6 +378,78 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertEqual(rebuilt["rebuild_differences"], [])
                 self.assertGreater(rebuilt["rebuild_artifacts"], 0)
                 self.assertEqual(sha_file(manifest), digest)
+
+        asyncio.run(run())
+
+    def test_continue_production_from_editable_inputs_and_known_preview(self):
+        from level_authoring import compile_spec
+
+        source = self.project / 'game.lua'
+        source.write_text('function OnStart() print("Round A") end\n', encoding='utf-8')
+        layout = self.project / 'layout.json'
+        write_json(layout, {
+            'schema': 'qianxing-level-spec/v1', 'id': 'continue-game',
+            'scripts': [{'name': 'game.lua', 'source': source.name}], 'root_script': 'game.lua',
+            'templates': [{'name': 'Tag', 'kind': 'text'}],
+        })
+        _, bindings = compile_spec(read_json(layout), self.project)
+        control = bindings['script_bindings'][0]['control_guid']
+        canvas = self.configure_canvas()
+        preview = self.project / 'preview.json'
+        scene = {
+            'schema': 2, 'gil': {'source': '@level', 'sha256': '@level', 'root_guid': control, 'canvas': 'pc-16-9'},
+            'scripts': [{'source': '@level', 'sha256': '@level', 'mapping': 'game.lua', 'control_guid': control, 'path': 'main'}],
+            'case': {'format': 'qxqy-autotest', 'version': 1, 'events': [], 'asserts': [{'kind': 'log', 'contains': 'Round'}]},
+            'render': True,
+        }
+        if canvas:
+            write_json(preview, scene)
+        job = self.project / 'game.json'
+        write_json(job, {'schema': 2, 'level': {'spec': layout.name}, **({'beyond': {'spec': preview.name}} if canvas else {})})
+
+        async def run():
+            async with Client(self.server) as client:
+                params = {'spec': job.name, 'sha256': sha_file(job)}
+                produced = []
+                for name in ('first', 'edited'):
+                    response = await client.call_tool('produce', {**params, 'output': name, 'summary': name == 'first'})
+                    self.assertFalse(response.is_error, response)
+                    delivery = response.structured_content
+                    self.assertEqual(delivery['status'], 'passed', delivery.get('error'))
+                    result = delivery['result']['continuation']
+                    self.assertEqual((result['spec'], result['sha256']), (str(job), sha_file(job)))
+                    self.assertEqual(result['project_inputs'][layout.name], sha_file(layout))
+                    self.assertEqual(result['project_inputs'][source.name], sha_file(source))
+                    self.assertEqual(set(result['project_inputs']), {layout.name, source.name} | ({preview.name} if canvas else set()))
+                    gil = Path(result['level']['path'])
+                    self.assertEqual(gil, self.outputs / name / 'level.gil')
+                    produced.append((gil, result['level']['sha256']))
+                    if canvas:
+                        image, = [x for x in response.content if isinstance(x, types.ImageContent)]
+                        self.assertEqual(Path(result['preview']['path']).read_bytes(), b64decode(image.data))
+                        self.assertEqual(result['preview']['artifact_scope'], 'final_gil')
+                        self.assertEqual(result['preview']['artifact_sha256'], sha_file(gil))
+                        self.assertEqual(result['preview']['config'], {'path': str(preview), 'sha256': sha_file(preview)})
+                    else:
+                        self.assertNotIn('preview', result)
+                    if name == 'first':
+                        params = {k: result[k] for k in ('spec', 'sha256')}
+                        editable = Path(result['project_root']) / source.name
+                        editable.write_text('function OnStart() print("Round B") end\n', encoding='utf-8')
+                self.assertNotEqual(produced[0][1], produced[1][1])
+                self.assertTrue(all(sha_file(gil) == digest for gil, digest in produced))
+                if canvas:
+                    button = PLUGIN / 'samples/beyond-button'
+                    for path in ('project.json', 'button.lua'):
+                        shutil.copyfile(button / path, self.project / path)
+                    write_json(preview, {**read_json(button / 'preview.json'), 'render': True})
+                    response = await client.call_tool('produce', {**params, 'output': 'independent', 'summary': True})
+                    self.assertFalse(response.is_error, response)
+                    self.assertEqual(response.structured_content['status'], 'passed', response.structured_content.get('error'))
+                    independent = response.structured_content['result']['continuation']['preview']
+                    self.assertEqual(independent['artifact_scope'], 'external_or_mixed')
+                    self.assertIsNone(independent['artifact_sha256'])
+                    self.assertEqual(len([x for x in response.content if isinstance(x, types.ImageContent)]), 1)
 
         asyncio.run(run())
 
@@ -1314,6 +1461,85 @@ class NativeWorkflowTests(unittest.TestCase):
                 failed = await self.call(client, "graph_check", {"input": module}, "failed")
                 self.assertTrue(failed["result"]["diagnostics"])
                 self.assertEqual(Path(failed["result"]["diagnostics"][0]["source"]), source)
+
+        asyncio.run(run())
+
+    def test_rebinds_named_ui_templates_when_moving_a_prototype(self):
+        from joint_simulator import script_from_gil
+        from level_authoring import compile_spec, inspect_bindings, ui_records, with_template_alias
+        from level_inventory import fields, unique, vals
+
+        mapping = 'round.lua'
+        source = self.project / mapping
+        source.write_text('function OnStart() print(Widgets.Label, Widgets.Hit) end\n', encoding='utf-8')
+        templates = [{'name': 'Label', 'kind': 'text'}, {'name': 'Hit', 'kind': 'area', 'size': [160, 80]}]
+        original, prototype = compile_spec({
+            'schema': 'qianxing-level-spec/v1', 'id': 'prototype',
+            'scripts': [{'name': mapping, 'source': mapping, 'templates_as': 'Widgets'}],
+            'root_script': mapping, 'templates': templates,
+        }, self.project)
+        (self.project / 'lobby.lua').write_text('function OnStart() print("lobby") end\n', encoding='utf-8')
+        destination, existing = compile_spec({
+            'schema': 'qianxing-level-spec/v1', 'id': 'lobby',
+            'root_script': 'lobby.lua', 'scripts': [{'name': 'lobby.lua', 'source': 'lobby.lua'}],
+            'templates': [{'name': 'LobbyTitle', 'kind': 'text'}, {'name': 'LobbyScore', 'kind': 'text'}],
+        }, self.project)
+        target = self.project / 'lobby.gil'
+        target.write_bytes(destination)
+
+        async def run():
+            async with Client(self.server) as client:
+                request = {'input': target.name, 'sha256': sha_file(target)}
+                indexed = (await self.call(client, 'project_inspect', request))['result']
+                objects = {obj['key']: obj for obj in indexed['objects']}
+                layout, = (key for key, obj in objects.items() if obj['name'] == 'Layout')
+                group, = (row['target'] for row in indexed['references']
+                          if row['source'] == layout and row['relation'] == 'ui_child')
+                root, = (row['target'] for row in indexed['references']
+                         if row['source'] == group and row['relation'] == 'ui_root_control')
+                mount = objects[root]['id']
+                operation = {'op': 'append_client_ui', 'source': mapping, 'mapping': mapping,
+                             'mount_guid': mount, 'templates': templates, 'templates_as': 'Widgets'}
+                patch = {'schema': 2, 'allowed_top_level_fields': [9, 50], 'operations': [operation]}
+                for changes in ({'mapping': 'lobby.lua'}, {'templates': [{'name': 'LobbyTitle', 'kind': 'text'}]}):
+                    rejected = await self.call(client, 'native_plan', {
+                        **request, 'output': 'conflict', 'patch': {**patch, 'operations': [{**operation, **changes}]},
+                    }, 'failed')
+                    self.assertIn('lobby.lua' if 'mapping' in changes else 'LobbyTitle', rejected['error'])
+                    self.assertFalse((self.outputs / 'conflict').exists())
+                reviewed = await self.call(client, 'native_plan', {**request, 'output': 'review', 'patch': patch})
+                applied = await self.call(client, 'native_apply', {**reviewed['result']['apply_arguments'], 'output': 'installed'})
+                data = (Path(applied['output']) / 'level.gil').read_bytes()
+                self.assertEqual(target.read_bytes(), destination)
+                report = applied['result']
+                self.assertEqual(report['readback']['changed_top_level_fields'], [9, 50])
+                self.assertTrue(report['readback']['protected_bytes_unchanged'])
+                detail, = report['operations']
+                ids = {t['name']: detail['templates'][t['name']]['template_guid'] for t in templates}
+                self.assertEqual(set(ids), {'Label', 'Hit'})
+                self.assertTrue(all(ids[name] != prototype['template_indices'][name] for name in ids))
+                mounted = script_from_gil(data, mapping)[0].encode('utf-8')
+                self.assertEqual(mounted, with_template_alias(source.read_bytes(), 'Widgets', ids))
+                old_mounted = script_from_gil(original, mapping)[0].encode('utf-8')
+                self.assertNotEqual(mounted, old_mounted)
+                with self.assertRaisesRegex(ValueError, '原始Lua'):
+                    with_template_alias(b'\xef\xbb\xbf' + old_mounted, 'Widgets', ids)
+                self.assertEqual(detail['source_sha256'], sha_file(source))
+                self.assertEqual(detail['mounted_lua_sha256'], sha(mounted))
+                after = inspect_bindings(data)
+                slots = {}
+                for record in ui_records(data):
+                    for meta in map(fields, vals(record, 502)):
+                        if (unique(meta, 501, 0), unique(meta, 502, 0)) == (2, 6):
+                            slots[unique(record, 501, 0)] = unique(fields(unique(meta, 12)), 501, 0)
+                standalone = [row for row in after['templates'] if row['name'] in ('LobbyTitle', 'LobbyScore', 'Label', 'Hit')]
+                self.assertEqual(len({slots[row['template_guid']] for row in standalone}), 4)
+                self.assertTrue(all(slots[row['template_guid']] == slots[row['entry_guid']] for row in standalone))
+                for category in ('templates', 'scripts', 'script_bindings'):
+                    for item in existing[category]:
+                        self.assertIn(item, after[category])
+                self.assertIn({'control_guid': mount, 'control_name': objects[root]['name'],
+                               'script_guid': detail['script_guid'], 'mapping_found': True}, after['script_bindings'])
 
         asyncio.run(run())
 

@@ -1,0 +1,10 @@
+{
+  "schema": "qianxing-level-spec/v1",
+  "id": "local-board",
+  "scripts": [{"name": "board.lua", "source": "board.lua", "templates_as": "BOARD_TEMPLATES"}],
+  "root_script": "board.lua",
+  "templates": [
+    {"name": "BoardLabel", "kind": "text", "size": [142, 142]},
+    {"name": "BoardHit", "kind": "area", "size": [142, 142]}
+  ]
+}

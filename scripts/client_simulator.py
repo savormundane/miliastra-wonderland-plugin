@@ -203,7 +203,7 @@ def check_startup(path, mapping=None, timeout=10):
 
 def main(argv=None):
  args=list(sys.argv[1:] if argv is None else argv)
- commands=('check','run','replay','preview')
+ commands=('check','run','replay','preview','play')
  # Retain the positional-source form, including a file whose name is a command.
  if args and args[0] not in ('-h','--help') and (
      args[0] not in commands or any(a=='--scenario' or a.startswith('--scenario=') for a in args[1:])):
@@ -219,11 +219,17 @@ def main(argv=None):
  replay.add_argument('input');replay.add_argument('--out');replay.add_argument('--timeout',type=float,default=10)
  preview=sub.add_parser('preview',help='Render a Beyond scene, optionally with assertions')
  preview.add_argument('input');preview.add_argument('--out',required=True);preview.add_argument('--backend')
+ play=sub.add_parser('play',help='打开单人界面软件试玩窗口，用鼠标操作实际挂载的 Lua')
+ play.add_argument('input',help='界面预览配置的 JSON 路径')
+ play.add_argument('--level',help='配置使用 @level 时，指定本轮生成的最终 GIL')
  parsed=parser.parse_args(args)
  path=Path(parsed.input).resolve()
  try:
   if parsed.operation=='check':
    result=check_startup(path,parsed.mapping,parsed.timeout)
+  elif parsed.operation=='play':
+   from beyond_backend import run as run_beyond
+   result=run_beyond(path,None,None,preview=True,interactive=True,final_gil=parsed.level)
   elif parsed.operation=='preview':
    from beyond_backend import run as run_beyond
    result=run_beyond(path,parsed.backend,parsed.out,preview=True)
@@ -244,7 +250,7 @@ def main(argv=None):
    {'code':'simulation_input_or_runtime','message':str(exc),'source':str(path)}
   ]}
  print(json.dumps(result,ensure_ascii=False,indent=2))
- return 0 if result['status']=='passed' else 2
+ return 0 if result['status'] in ('passed','closed') else 2
 
 
 if __name__=='__main__':
