@@ -595,8 +595,10 @@ def inspect_summary(report):
 
 def main(argv=None):
     parser=argparse.ArgumentParser();commands=parser.add_subparsers(dest='operation',required=True)
-    starter = commands.add_parser('start', help='从内置样例创建可编辑工程')
-    starter.add_argument('starter', choices=('board',))
+    starter = commands.add_parser('start', help='根据玩法描述创建或另存可编辑工程')
+    starter.add_argument('starter', choices=('custom', 'board'))
+    starter.add_argument('--game', help='玩法输入 JSON，修订时只需提供改变的字段')
+    starter.add_argument('--from-project', help='project start 或 project inspect --scope source 输出的 JSON 收据')
     starter.add_argument('--out', required=True)
     for name in('inspect','check','consumers','search'):
         command=commands.add_parser(name);command.add_argument('input')
@@ -607,7 +609,7 @@ def main(argv=None):
             command.add_argument('--limit', type=int, default=20)
             command.add_argument('--out')
         if name in ('inspect','consumers'):
-            command.add_argument('--scope',choices=['scene','gameplay'])
+            command.add_argument('--scope', choices=['scene','gameplay','source'] if name == 'inspect' else ['scene','gameplay'])
             command.add_argument('--summary',action='store_true')
             command.add_argument('--out')
             choice=command.add_mutually_exclusive_group(required=name=='consumers')
@@ -615,11 +617,26 @@ def main(argv=None):
             command.add_argument('--kind');command.add_argument('--transitive',action='store_true')
     args=parser.parse_args(argv)
     if args.operation == 'start':
+        from authoring_io import read_json
         from production_core import start_project
-
-        print(json.dumps(start_project(args.starter, args.out), ensure_ascii=False, indent=2))
+        revision = {}
+        if args.from_project:
+            receipt = read_json(args.from_project)
+            revision = receipt.get('revision_arguments', {})
+            if not isinstance(revision, dict) or revision.get('starter') != args.starter or set(revision) != {'starter','spec','sha256','expected_files'}:
+                parser.error('请选择同类型起步工程的完整 project start 收据')
+            revision = {k: v for k, v in revision.items() if k != 'starter'}
+        print(json.dumps(start_project(args.starter, args.out, game=read_json(args.game) if args.game else None,
+                                       **revision), ensure_ascii=False, indent=2))
         return 0
-    result=inspect(args.input,scope=getattr(args,'scope',None),include_defaults=True)
+    source_view = getattr(args, 'scope', None) == 'source'
+    if source_view:
+        from production_core import inspect_client_project
+        if any(getattr(args, k, None) is not None for k in ('key','name','id','kind')) or args.transitive:
+            parser.error('读取可编辑工程时不使用对象筛选参数')
+        result = inspect_client_project(Path(args.input), summary=args.summary)
+    else:
+        result=inspect(args.input,scope=getattr(args,'scope',None),include_defaults=True)
     selector = {k:getattr(args,k) for k in ('key','kind','name','id') if getattr(args,k,None) is not None}
     if args.operation == 'search':
         result = search(result,args.query,args.kind,args.limit)
@@ -630,7 +647,7 @@ def main(argv=None):
     if output := getattr(args,'out',None):
         with Path(output).open('x',encoding='utf-8') as stream:
             json.dump(result,stream,ensure_ascii=False,indent=2)
-    if getattr(args,'summary',False):
+    if getattr(args,'summary',False) and not source_view:
         result=inspect_summary(result)
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 0 if result['status']=='passed'else 2

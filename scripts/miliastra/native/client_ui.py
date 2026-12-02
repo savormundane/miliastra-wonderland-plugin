@@ -92,7 +92,7 @@ def append_client_ui(data, op, base):
     source = resolve(base, op['source'])
     raw = source.read_bytes()
     alias = op.get('templates_as', 'qx_templates')
-    code = with_template_alias(raw, alias, {key: item['template_guid'] for key, item in templates.items()})
+    code = raw if alias is None else with_template_alias(raw, alias, {key: item['template_guid'] for key, item in templates.items()})
     asset_info = {}
     if 'asset_data' in op:
         from miliastra.assets.pipeline import lua

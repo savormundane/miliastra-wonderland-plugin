@@ -1261,6 +1261,13 @@ def produce(
             preview = read_json(stage / 'beyond/external-simulation.json')
             binding = preview['gil_binding']
             bound = bool(final_gil_sha256 and binding and binding['sha256'] == final_gil_sha256)
+            if bound and 'backend' not in job['beyond']:
+                # The UI and every selected script were read from the same verified GIL.
+                # Keep this round playable after the editable project is moved or changed.
+                playable = json.loads(read_input(external, 'beyond'))
+                for mount in [playable['gil'], *playable['scripts']]:
+                    mount.update(source='level.gil', sha256=final_gil_sha256)
+                write_json(stage / 'play.json', playable)
             attribution = {
                 'artifact_scope': 'final_gil' if bound else 'external_or_mixed',
                 'artifact_sha256': final_gil_sha256 if bound else None,

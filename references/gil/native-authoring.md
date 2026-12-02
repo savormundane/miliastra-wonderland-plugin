@@ -70,7 +70,15 @@ python scripts/qianxing.py level bind CURRENT.gil --control CONTROL_GUID --scrip
 }
 ```
 
-要移入已有原型，可直接沿用原型的 `templates`（具名的容器、文字、图片或点击区域）、`templates_as` 和可编辑 Lua。用 `templates` 替换上例的 `container` 与 `button` 两项；`mount_guid` 取自目标关卡。名称或脚本映射冲突会在审阅前指出。独立模板分配各自的注册槽，与对应库条目使用同一槽。此结构已对照原生样本；同一关卡追加多个文字模板的组合目前经过软件试玩，编辑器导入与游戏内显示仍待核对。应用后用新关卡里的实际模板和挂载复测。[井字棋接入大厅](../../samples/creator-demos/board/README.md#接进另一个关卡)
+**接入已试玩的客户端原型。** 如果同一份根容器 Lua、控件模板和回放已通过最终 GIL 的制作检查，助手从 `produce` 结果的 `continuation.integration_report` 取报告路径与 SHA-256。读取目标 GIL 的界面索引后，把选定容器的 GUID 交给 `native_plan`。例如：
+
+```json
+{"schema": 2, "prototype": {"report": "原型制作目录/production-report.json", "sha256": "该报告的 SHA-256", "mount_guid": 12345}}
+```
+
+把示例 GUID 换成目标文件里的实际值。计划复核已试玩的关卡和工程源，展示脚本、模板与挂载位置。确认后调用 `native_apply`，副本旁的 `play.json` 绑定本轮关卡。用 `result.play_arguments` 加新输出目录调用 `simulate`，检查移入的玩法和目标界面。目标已有脚本动态使用其他模板时，可用 `prototype.target_template_names` 补充实际名称。如果原型还包含服务端图、场景或存档，按各自的引用另行审阅。 [三轮制作实例](../../samples/creator-demos/board/README.md#接进另一个关卡)
+
+单独追加可编辑 Lua 时，也可将原型的 `templates`（具名容器、文字、图片或点击区域）和 `templates_as` 交给 `append_client_ui`，替换上例的 `container` 和 `button`。名称或脚本映射冲突会在审阅前指出。每个模板分配独立注册槽，与对应的库条目使用同一槽。此结构已对照原生样本；同一关卡追加多个文字模板的组合已通过软件试玩，编辑器和游戏内显示待核对。
 
 上例的两个模板分别注册到现有客户端原型库。脚本可用 `game.InstantiateClientUIControl(qx_templates.container, script.object)` 和 `qx_templates.button` 创建界面实例。可用 `templates_as` 更换模板表名称。可选的 `asset_data` 接受[批量素材](../assets/image-to-primitives.md#多素材共用控件预算)生成的 `data.json`，在脚本中通过 `qx_assets.<素材键>` 使用。Lua 源和素材数据都纳入密封计划。应用报告给出新模板和脚本映射，可用 `simulate check RESULT.gil --mapping panel.lua` 验证启动。
 

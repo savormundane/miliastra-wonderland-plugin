@@ -196,6 +196,10 @@ def production_continuation(report, request):
     }
     if 'level.gil' in files:
         continuation['level'] = {'path': str(output / 'level.gil'), 'sha256': files['level.gil']}
+    if 'production-report.json' in files:
+        from production_core import project_revision_arguments
+        if revision := project_revision_arguments(spec, inputs):
+            continuation['revision_arguments'] = revision
     if 'beyond/preview.png' in files:
         preview = report['evidence']['external_software_preview']
         continuation['preview'] = {
@@ -204,7 +208,11 @@ def production_continuation(report, request):
         }
         job_bytes = spec.read_bytes()
         if sha(job_bytes) == continuation['sha256']:
-            scene_path = (spec.parent / json.loads(job_bytes)['beyond']['spec']).resolve()
+            job = json.loads(job_bytes)
+            if 'play.json' in files and set(job) == {'schema', 'level', 'beyond'}:
+                continuation['integration_report'] = {'path': str(output / 'production-report.json'),
+                                                      'sha256': files['production-report.json']}
+            scene_path = (spec.parent / job['beyond']['spec']).resolve()
             if str(scene_path) in inputs and scene_path.is_relative_to(project):
                 continuation['preview']['config'] = {'path': str(scene_path), 'sha256': inputs[str(scene_path)]}
     return continuation
@@ -273,7 +281,9 @@ def main():
             result = capabilities_summary()
         elif op == 'project_start':
             from production_core import start_project
-            result = start_project(args['starter'], args['output'], destination=request['destination'])
+            result = start_project(args['starter'], args['output'], destination=request['destination'],
+                                   game=args.get('game'), spec=args.get('spec'), sha256=args.get('sha256'),
+                                   expected_files=args.get('expected_files'))
         elif op=='api_lookup':
             from knowledge import api
             result=api(**args)
@@ -306,7 +316,11 @@ def main():
             path=Path(args['input'])
             if op=='project_inspect':
                 from project_index import build,consumers,inspect,inspect_summary,search
-                if path.suffix.lower()=='.json' or 'scope'in args:
+                if args.get('scope') == 'source':
+                    from production_core import inspect_client_project
+                    result = inspect_client_project(path, args.get('expected_files'), summary=args.get('summary', False),
+                                                    checksum=request['inputs'][str(path)])
+                elif path.suffix.lower()=='.json' or 'scope'in args:
                     result=inspect(path,scope=args.get('scope'),include_defaults=True)
                 else:
                     result=build(path.read_bytes(),include_defaults=True)
@@ -315,7 +329,7 @@ def main():
                     result=search(result,args['query'],args.get('kind'),args.get('limit',20))
                 elif 'selector' in args:
                     result=consumers(result,args['selector'],args.get('transitive',False))
-                if args.get('summary'):result=inspect_summary(result)
+                if args.get('summary') and args.get('scope') != 'source':result=inspect_summary(result)
             else:
                 from miliastra.native import core as native_core
                 result=(native_core.inspect if op=='native_inspect'else native_core.audit)(path.read_bytes())
@@ -412,7 +426,7 @@ def main():
                 patch=read_json(source)
                 base=source.parent
             with output_directory(args['output'])as stage:
-                result=plan(Path(args['input']).read_bytes(),patch,base,stage)
+                result=plan(Path(args['input']).read_bytes(),patch,base,stage,source_roots=mounted)
                 # Absolute project paths survive the private-stage directory commit.
                 inputs=dict(request['inputs'])
                 for item in result['inputs'].values():
@@ -485,7 +499,7 @@ def main():
             from authoring_io import output_directory,finish
             with output_directory(args['output'])as stage:
                 result = save_reviewed_copy(Path(args['input']).read_bytes(), read_json(args['plan']),
-                                            Path(args['plan']).parent, stage / 'level.gil')
+                                            Path(args['plan']).parent, stage / 'level.gil', source_roots=mounted)
                 write_json(stage/'native-report.json',result)
                 if 'layout_bindings' in result:write_json(stage/'layout-bindings.json',result['layout_bindings'])
                 finish(stage,{**request['inputs'],**result['inputs']},kind='native-apply')

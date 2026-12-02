@@ -33,6 +33,8 @@ python scripts/qianxing.py beyond SPEC.json --out NEW_DIRECTORY
 
 脚本按模板创建控件时，在 `gil.template_names` 列出要加载的模板名。预览从同一份 GIL 核对模板的双向引用和实际索引，再将其注册给 Lua。仅支持能完整读取的控件类型，所选动态模板须无挂载脚本。 [井字棋预览配置](../../samples/creator-demos/board/play.json)
 
+用内置预览制作且界面和脚本都来自最终关卡时，成品目录中的 `play.json` 已绑定相邻的 `level.gil` 和它的 SHA-256。保留这两个文件即可在安装了插件的电脑上用 `node scripts/mcp_launcher.cjs --play 成品目录/play.json` 试玩。修改玩法使用工程里的源文件，旧成品仍可单独回放。
+
 随包 Beyond 的 `case.duration` 是可选的最短运行时间，单位为秒，须为非负有限数字。预览按固定步长推进到 `duration`、最后一个事件时间和最后一个断言时间中最晚的一项。没有事件和断言时，也可仅凭 `duration` 观察逐帧变化。断言在 `at` 指定的秒数到达后的首个时间步执行，省略 `at` 时在启动时检查。断言失败会提前结束。
 
 `canvas` 支持 `pc-16-9` 和 `mobile-16-9`。`scripts` 须精确覆盖选中树下的全部原生挂载，按映射名从同一份 GIL 提取脚本。未知组件、重复或缺失 GUID、父子关系不符、变换缺项及当前未校准的非空旋转字段会拒绝转换。`converted-project.json` 是只读转换的中间结果，编辑器交付仍用原生文件流程。

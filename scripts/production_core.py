@@ -15,21 +15,177 @@ from miliastra.assets.core import ASSET_GENERATORS
 from protocol_types import validate_protocol as protocol
 
 
-def start_project(starter, out, *, destination=None):
-    """Materialize the four editable inputs used by the bundled board game."""
-    if starter != 'board':
-        raise ValueError('当前可用的起步工程是 board（同屏井字棋）。')
-    sample = PLUGIN / 'samples/creator-demos/board'
-    files = {}
+PROJECT_JOB = {'schema': 2, 'level': {'spec': 'level.json'}, 'beyond': {'spec': 'play.json'}}
+
+
+def _client_project(path, expected_files=None):
+    """Read only the four roles owned by a single-script, final-GIL starter."""
+    from level_authoring import SCHEMA
+    from miliastra.mcp.workspace import directory, linked
+
+    if path.name != 'job.json':
+        raise ValueError('请选择客户端玩法起步工程的 job.json。')
+    directory(path.parent)
+    if expected_files is not None and not isinstance(expected_files, dict):
+        raise ValueError('expected_files 需要四个文件名及对应的 SHA-256。')
+
+    def read(name):
+        member = path.parent / name
+        if linked(member) or not member.is_file():
+            raise ValueError(f'工程缺少 {name} 或该文件是链接，请选择原工程文件。')
+        data = member.read_bytes()
+        if expected_files is not None and sha(data) != expected_files.get(name):
+            raise ValueError(f'{name} 的 SHA-256 与上一版不符。请先按当前工程重新制作，再用新的校验值修改。')
+        return data
+
+    contents = {n: read(n) for n in ('job.json', 'level.json', 'play.json')}
+    if json.loads(contents['job.json']) != PROJECT_JOB:
+        raise ValueError('此工程含自定义制作阶段。请沿用原制作配置和源文件修改。')
+    level, play = (json.loads(contents[n]) for n in ('level.json', 'play.json'))
+    if not isinstance(play, dict) or 'project' in play:
+        raise ValueError('此回放使用独立场景；请沿用原工程配置修改。客户端起步工程要求回放本次生成的 GIL。')
+    keys(level, ('schema','id','scripts','root_script','templates','map_size'), ('schema','id','scripts','root_script','templates'))
+    keys(play, ('schema','gil','scripts','case','render','render_checks'), ('schema','gil','scripts','case','render'))
+    if (level['schema'] != SCHEMA or play['schema'] != 2 or play['render'] is not True
+            or not isinstance(level['scripts'], list) or len(level['scripts']) != 1
+            or not isinstance(play['scripts'], list) or len(play['scripts']) != 1):
+        raise ValueError('可续改的客户端起步工程需要单脚本及其实际关卡回放。请沿用原工程的独立配置修改。')
+    script, mount, gil = level['scripts'][0], play['scripts'][0], play['gil']
+    keys(script, ('name','source','templates_as'), ('name','source'))
+    keys(mount, ('source','sha256','mapping','control_guid','path'), ('source','sha256','mapping','control_guid','path'))
+    keys(gil, ('source','sha256','root_guid','canvas','template_names'), ('source','sha256','root_guid','canvas'))
+    source = script['source']
+    if (source not in ('game.lua', 'board.lua') or script['name'] != level['root_script']
+            or mount['mapping'] != script['name'] or mount['control_guid'] != gil['root_guid']
+            or (mount['source'], mount['sha256'], gil['source'], gil['sha256']) != ('@level',) * 4):
+        raise ValueError('此配置未将同目录玩法 Lua 挂载和回放在同一最终 GIL。请沿用原配置修改。')
+    if gil['canvas'] not in ('pc-16-9', 'mobile-16-9'):
+        raise ValueError('当前可续改的试玩画布支持 pc-16-9 和 mobile-16-9。')
+    contents[source] = read(source)
+    if expected_files is not None and set(expected_files) != set(contents):
+        raise ValueError('请提供该玩法四份可编辑文件的完整校验值。')
+    return contents, level, play
+
+
+def inspect_client_project(path, expected_files=None, *, summary=False, checksum=None):
+    path = Path(path)
+    contents, level, play = _client_project(path, expected_files)
+    files = {n: sha(v) for n, v in contents.items()}
+    if checksum is not None and files['job.json'] != checksum:
+        raise ValueError('job.json 的 SHA-256 与本次读取依据不一致。')
+    script = level['scripts'][0]
+    starter = 'custom' if script['source'] == 'game.lua' else 'board'
+    result = {'status': 'passed', 'id': level['id'], 'template_alias': script.get('templates_as'),
+              'source_bytes': sum(map(len, contents.values())),
+              'revision_arguments': {'starter': starter, 'spec': str(path.resolve()),
+                                     'sha256': files['job.json'], 'expected_files': files}}
+    if not summary:
+        result['game'] = {'id': level['id'], 'lua': contents[script['source']].decode('utf-8-sig'),
+                          'templates': level['templates'], 'canvas': play['gil']['canvas'],
+                          'case': play['case'], 'render_checks': play.get('render_checks', [])}
+    return result
+
+
+def project_revision_arguments(spec, inputs):
+    """Identify the fixed editable roles using only files bound by this build."""
+    if spec.name != 'job.json':
+        return None
+    for source in ('game.lua', 'board.lua'):
+        names = (source, 'level.json', 'play.json', 'job.json')
+        hashes = {n: inputs[str(spec.parent / n)] for n in names if str(spec.parent / n) in inputs}
+        if len(hashes) != len(names):
+            continue
+        try:
+            return inspect_client_project(spec, hashes, summary=True)['revision_arguments']
+        except (ValueError, OSError):
+            continue  # Other production recipes can use the same filenames.
+    return None
+
+
+def start_project(starter, out, *, destination=None, game=None, spec=None, sha256=None, expected_files=None):
+    """Write or revise a self-contained client game in a fresh directory."""
+    from level_authoring import SCHEMA, compile_spec
+
+    if starter not in ('custom', 'board'):
+        raise ValueError('自定义玩法使用 custom，井字棋样例使用 board。')
+    if game is None:
+        game = {}
+    keys(game, ('id', 'lua', 'templates', 'case', 'render_checks', 'canvas'))
+    source = 'board.lua' if starter == 'board' else 'game.lua'
+    names = (source, 'level.json', 'play.json', 'job.json')
+    contents = {}
+    if spec is not None:
+        path = Path(spec)
+        if path.name != 'job.json' or not isinstance(expected_files, dict) or set(expected_files) != set(names) or sha256 != expected_files['job.json']:
+            raise ValueError('请使用上一版返回的 revision_arguments 和完整的四个文件校验值。')
+        if not game:
+            raise ValueError('请在 game 中提供这次要修改的内容。')
+        contents, level, play = _client_project(path, expected_files)
+    elif sha256 is not None or expected_files is not None:
+        raise ValueError('修订需要提供原工程的 job.json 路径和校验值。')
+    elif starter == 'board':
+        contents, level, play = _client_project(PLUGIN / 'samples/creator-demos/board/job.json')
+    else:
+        if not {'id', 'lua', 'templates', 'case'} <= game.keys():
+            raise ValueError('新建自定义玩法需要 game.id、lua、templates 和包含验收断言的 case。')
+        if not isinstance(game['id'], str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*', game['id']):
+            raise ValueError('game.id 用英文字母开头，可包含字母、数字、下划线和连字符。')
+
+    if contents:
+        if 'id' in game and game['id'] != level['id']:
+            raise ValueError('修订时保留原玩法 id；新玩法请另行创建工程。')
+    else:
+        mapping = game['id'] + '.lua'
+        level = {'schema': SCHEMA, 'id': game['id'], 'root_script': mapping,
+                 'scripts': [{'name': mapping, 'source': source, 'templates_as': 'TEMPLATES'}]}
+        play = {}
+    if 'lua' in game:
+        if not isinstance(game['lua'], str) or not game['lua'].strip():
+            raise ValueError('game.lua 需要非空的千星客户端 Lua 正文。')
+        contents[source] = game['lua'].encode('utf-8')
+    if 'templates' in game:
+        level['templates'] = game['templates']
+    case = game.get('case', play.get('case'))
+    if not isinstance(case, dict) or not isinstance(case.get('asserts'), list) or not case['asserts']:
+        raise ValueError('game.case.asserts 至少要有一个能观察玩法结果的回放断言。')
     with output_directory(out) as stage:
-        for name in ('board.lua', 'level.json', 'play.json', 'job.json'):
-            content = (sample / name).read_bytes()
-            (stage / name).write_bytes(content)
-            files[name] = sha(content)
+        (stage / source).write_bytes(contents[source])
+        # Compile the declared primitives and select the root actually allocated for this level.
+        _, bindings = compile_spec(level, stage)
+        mapping = level['root_script']
+        root = bindings['root_guid']
+        preview = play or {'schema': 2, 'gil': {'source': '@level', 'sha256': '@level', 'root_guid': root,
+                     'canvas': 'pc-16-9'},
+                   'scripts': [{'source': '@level', 'sha256': '@level', 'mapping': mapping,
+                                'control_guid': root, 'path': mapping.removesuffix('.lua')}],
+                   'render': True}
+        if preview['gil']['root_guid'] != root:
+            raise ValueError('原回放的挂载根与生成器实际根不同，请先核对原回放配置。')
+        if 'templates' in game:
+            preview['gil']['template_names'] = [item['name'] for item in level['templates']]
+        if 'canvas' in game:
+            preview['gil']['canvas'] = game['canvas']
+        if preview['gil']['canvas'] not in ('pc-16-9','mobile-16-9'):
+            raise ValueError('画布支持 pc-16-9 和 mobile-16-9。')
+        preview['case'] = case
+        checks = game.get('render_checks', play.get('render_checks', []))
+        if not isinstance(checks, list):
+            raise ValueError('render_checks 需要一组控件画面检查。')
+        if checks:
+            preview['render_checks'] = checks
+        else:
+            preview.pop('render_checks', None)
+        for name, value in (('level.json', level), ('play.json', preview), ('job.json', PROJECT_JOB)):
+            if name not in contents or json.loads(contents[name]) != value:
+                contents[name] = (json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode('utf-8')
+            (stage / name).write_bytes(contents[name])
+    files = {name: sha(contents[name]) for name in names}
     directory = Path(destination or out).resolve()
     return {
         'status': 'passed', 'starter': starter, 'project_directory': str(directory),
         'editable_files': files,
+        'revision_arguments': {'starter': starter, 'spec': str(directory / 'job.json'),
+                               'sha256': files['job.json'], 'expected_files': files},
         'produce_arguments': {'spec': str(directory / 'job.json'), 'sha256': files['job.json'],
                               'output': str(directory / 'first')},
     }

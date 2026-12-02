@@ -20,6 +20,136 @@ from delivery_verify import verify
 
 
 class ReleaseBehaviorTests(unittest.TestCase):
+    def test_editable_source_read_and_revision_preserve_the_selected_canvas_and_mount(self):
+        from authoring_io import sha_file
+        from production_core import inspect_client_project, start_project
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            project = root / 'editable'
+            start_project('board', project)
+            spec = project / 'job.json'
+            play = read_json(project / 'play.json')
+            play['gil']['canvas'] = 'mobile-16-9'
+            play['scripts'][0]['path'] = 'my-scene/my-script'
+            write_json(project / 'play.json', play)
+            saved = inspect_client_project(spec)
+            args = saved['revision_arguments']
+            self.assertEqual(saved['template_alias'], 'BOARD_TEMPLATES')
+            self.assertEqual(saved['game']['canvas'], 'mobile-16-9')
+            self.assertNotIn('game', inspect_client_project(spec, args['expected_files'], summary=True))
+            next_project = root / 'next'
+            start_project(out=next_project, game={'lua': saved['game']['lua'] + '\n-- edit\n'}, **args)
+            self.assertEqual((next_project / 'play.json').read_bytes(), (project / 'play.json').read_bytes())
+            self.assertEqual(sha_file(next_project / 'level.json'), args['expected_files']['level.json'])
+            (project / 'board.lua').write_bytes(b'-- changed after inspection')
+            with self.assertRaisesRegex(ValueError, 'board.lua'):
+                inspect_client_project(spec, args['expected_files'])
+            with patch('miliastra.mcp.workspace.linked', side_effect=lambda path: path.name == 'board.lua'):
+                with self.assertRaisesRegex(ValueError, '链接'):
+                    inspect_client_project(spec)
+            play['scripts'][0]['source'] = '../external.lua'
+            write_json(project / 'play.json', play)
+            with self.assertRaisesRegex(ValueError, '最终 GIL'):
+                inspect_client_project(spec)
+
+    def test_reviewed_client_prototype_reuses_recipe_and_binds_the_target_replay(self):
+        from authoring_io import sha_file
+        from level_authoring import compile_spec, inspect_bindings, set_section, vi
+        from level_inventory import container, unique
+        from miliastra.native.changes import plan, plan_summary, save_reviewed_copy
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            work, built, review, copied = [root / name for name in ('sources', 'built', 'review', 'copy')]
+            for path in (work, built, review, copied):
+                path.mkdir()
+            lua = work / 'counter.lua'
+            lua.write_text('function OnStart() print("counter") end\n', encoding='utf-8')
+            layout = {'schema': 'qianxing-level-spec/v1', 'id': 'counter', 'root_script': lua.name,
+                      'scripts': [{'name': lua.name, 'source': lua.name, 'templates_as': 'Labels'}],
+                      'templates': [{'kind': 'text', 'name': 'Value'}]}
+            original, bindings = compile_spec(layout, work)
+            mount = next(b['control_guid'] for b in bindings['script_bindings'])
+            write_json(work / 'layout.json', layout)
+            write_json(work / 'play.json', {'schema': 2, 'gil': {'source': '@level', 'sha256': '@level',
+                       'root_guid': mount, 'canvas': 'pc-16-9', 'template_names': ['Value']},
+                       'scripts': [{'mapping': lua.name, 'path': 'counter', 'source': '@level',
+                                    'sha256': '@level', 'control_guid': mount}],
+                       'case': {'name': 'counter', 'duration': 0.25}, 'render': True})
+            job = {'schema': 2, 'level': {'spec': 'layout.json'}, 'beyond': {'spec': 'play.json'}}
+            write_json(work / 'job.json', job)
+            (built / 'level.gil').write_bytes(original)
+            image = built / 'beyond/preview.png'
+            image.parent.mkdir()
+            Image.new('RGB', (2, 2)).save(image)
+            screenshot = sha_file(image)
+            receipt = built / 'production-report.json'
+            # A minimal recorded production receipt for testing input binding; preview rendering is separate.
+            target_mount = 0x40001764
+            def write_receipt(replay_status='passed', render_status='not_checked'):
+                bound = {'artifact_scope': 'final_gil', 'artifact_sha256': sha(original)}
+                write_json(receipt, {'schema': 2, 'kind': 'production', 'specification': str(work / 'job.json'),
+                           'inputs': {str(p): sha_file(p) for p in work.iterdir()},
+                           'files': {'level.gil': sha(original), 'beyond/preview.png': screenshot},
+                           'evidence': {
+                               'external_simulation': {**bound, 'status': 'passed', 'final_gil_status': replay_status},
+                               'external_software_preview': {**bound, 'status': render_status, 'final_gil_status': render_status}}})
+                return {'schema': 2, 'prototype': {'report': str(receipt), 'sha256': sha_file(receipt),
+                        'mount_guid': target_mount}}
+            spec = write_receipt()
+            (root / 'old.lua').write_text('function OnStart() print("hall") end', encoding='utf-8')
+            target, _ = compile_spec({**layout, 'id': 'hall', 'root_script': 'old.lua',
+                      'scripts': [{'name': 'old.lua', 'source': 'old.lua', 'templates_as': 'OldUI'}],
+                      'templates': [{'name': 'Heading', 'kind': 'text'}]}, root)
+            # Give the synthetic target's real layout root its own ID, including its UI references.
+            section = unique(container(target)[1], 9)
+            self.assertNotIn(vi(target_mount), section)
+            target = set_section(target, 9, section.replace(vi(mount), vi(target_mount)))
+            self.assertIn(target_mount, [s['control_guid'] for s in inspect_bindings(target)['script_bindings']])
+            with self.assertRaisesRegex(ValueError, '已绑定'):
+                plan(target, spec, work, review, source_roots=[work, review])
+            for status in [{'render_status': 'failed'}, {'replay_status': 'failed'}]:
+                with self.subTest(status=status), self.assertRaisesRegex(ValueError, '回放通过'):
+                    plan(target, write_receipt(**status), work, review)
+            self.assertEqual(plan(target, write_receipt(render_status='passed'), work, review)
+                             ['prototype']['source_preview']['render_assertions'], 'passed')
+            spec = write_receipt()
+            raster = image.read_bytes()
+            image.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, '截图'):
+                plan(target, spec, work, review)
+            image.unlink()
+            with self.assertRaisesRegex(ValueError, '截图'):
+                plan(target, spec, work, review)
+            image.write_bytes(raster)
+            record = plan(target, spec, work, review, source_roots=[root])
+            self.assertEqual(record['prototype']['source_preview'],
+                             {'replay': 'passed', 'render_assertions': 'not_checked', 'sha256': screenshot})
+            self.assertEqual(plan_summary(record)['prototype']['mapping'], 'counter.lua')
+            self.assertEqual(record['prototype']['replay']['gil']['template_names'], ['Value', 'Heading'])
+            report = save_reviewed_copy(target, record, review, copied / 'level.gil', source_roots=[root])
+            replay = read_json(copied / 'play.json')
+            self.assertEqual(replay['gil']['root_guid'], target_mount)
+            self.assertEqual({s['control_guid'] for s in replay['scripts']}, {target_mount})
+            self.assertEqual(report['preview']['sha256'], sha_file(copied / 'play.json'))
+            self.assertEqual(replay['case'], read_json(work / 'play.json')['case'])
+            self.assertEqual({s['mapping'] for s in replay['scripts']}, {'old.lua', 'counter.lua'})
+            for item in [replay['gil'], *replay['scripts']]:
+                self.assertEqual((item['source'], item['sha256']), ('level.gil', record['result_sha256']))
+            self.assertTrue(report['readback']['protected_bytes_unchanged'])
+            backup = (copied / 'play.json').read_bytes()
+            (copied / 'level.gil').unlink()
+            with self.assertRaises(FileExistsError):
+                save_reviewed_copy(target, record, review, copied / 'level.gil')
+            self.assertEqual((copied / 'play.json').read_bytes(), backup)
+            self.assertFalse((copied / 'level.gil').exists())
+            write_json(work / 'job.json', {**job, 'graphs': {'spec': 'graphs.json'}})
+            with self.assertRaisesRegex(ValueError, '已改变'):
+                save_reviewed_copy(target, record, review, copied / 'level.gil')
+            with self.assertRaisesRegex(ValueError, '节点图'):
+                plan(target, write_receipt(), work, review)
+
     def test_board_preview_resolves_templates_from_the_selected_level(self):
         from beyond_gil import convert
         from level_authoring import bind_script, compile_spec, inspect_bindings

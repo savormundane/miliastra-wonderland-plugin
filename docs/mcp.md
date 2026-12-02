@@ -34,13 +34,13 @@ python scripts/qianxing.py mcp serve --project PATH_TO_PROJECT --output-root PAT
 | asset_preview | input 接收 PNG 或[基础图形 JSON](../references/assets/image-to-primitives.md#无需位图的基础图形)，output 指定新目录。可选 sha256、display（显示宽高）、step、alpha_min。用 max_controls 或 control_context 分配预算。target 选 compare 可从 by_template 比较图片控件和文本框。max_bytes 限制单个文本框的 UTF-8 字节数，含颜色标签 |
 | asset_generate | input、sha256、report、report_sha256、candidate、output。按选定方案生成素材数据。传入图片或文本框模板的 template_index 可生成挂载 Lua。加 preview=true 即可运行它并返回成品截图 |
 | asset_fit | input、spec、output。将 PNG 或分层图元做成界面素材，共用一份控件预算。配置 mount 后设 preview=true，可同时取得挂载脚本和截图。有 motion 时按动画配置取样。可用 sha256、spec_sha256 绑定输入。[翠鸟翼缘动画](../samples/creator-demos/png/README.md#让翼缘的金线动起来) |
-| project_inspect | input，可选 sha256、scope。用 query、kind、limit 搜索对象，用 selector、transitive 查目标和引用。自定义变量可从 target.default_value 读出已识别的标量默认值。summary 查看对象数，scope 可选 scene 或 gameplay |
+| project_inspect | 对 GIL/GIA 可选 scene 或 gameplay，用 query、kind、limit 搜索对象，用 selector、transitive 查引用；target.default_value 给出已识别的标量默认值。对起步工程的 job.json 用 scope=source 读回玩法源码、控件和回放，summary=true 只取概览，expected_files 可核对上次的文件校验值。 |
 | client_check | input 可传 Lua 或 GIL，用 mapping 选择内嵌脚本。check_api=true 核对随包 API 签名，source_map 定位原片段，contract 绑定工程专用检查。可用 sha256、source_map_sha256、contract_sha256 分别绑定这些输入。单个可继续检查的脚本返回 startup_arguments |
-| project_start | 用 `starter=board` 在新的 `output` 目录建立可编辑的井字棋工程。用返回的制作参数调用 `produce`。 |
+| project_start | 传 `game` 和新的 `output`，将本轮编写的玩法保存为可编辑工程。`produce_arguments` 用于制作，`revision_arguments` 用于另存修改。可选 `starter=board` 打开井字棋样例。 |
 | produce | spec、sha256、output，可选 summary。`result.continuation` 给出本轮配置、可编辑输入及成品路径；生成了预览时直接附图。可用 `outputs_sha256` 中的清单校验值调用 `verify`。 |
 | native_diff | input、other，可选 sha256、other_sha256、allowed_top_level_fields。给出允许范围时，核对其余字段的原始字节 |
 | experiment_compare | input、other，可选 sha256、other_sha256。读取两份观察报告，按相同种子和策略配对比较，返回实际读取的文件校验值 |
-| native_plan | input、sha256、output 加一个 patch 对象，或加 spec 和 spec_sha256 文件参数。可选 summary。输出待审阅的 plan.json，并返回已绑定原文件和计划的 result.apply_arguments |
+| native_plan | input、sha256、output 加一个 patch 对象，或加 spec 和 spec_sha256 文件参数。可选 summary。移入已试玩的原型时，patch 可直接引用[本轮制作报告和目标容器](../references/gil/native-authoring.md#追加客户端界面模块)。返回待审的 plan.json 和 result.apply_arguments。 |
 | simulate | spec、sha256、output。给 Lua 或 GIL 可直接检查启动，GIL 可加 mapping；给 JSON 则运行联合场景或复跑此前失败。对界面预览配置传 preview=true 可取得画面和断言。失败时返回诊断 |
 | experiment_run | spec、sha256、output。按配置中的种子和策略运行 Lua 模拟，保存观察报告并返回其校验值。完成的观察报告会保留失败案例，仍可用 `experiment_compare` 对照 |
 | logs_diagnose | spec，可选 sha256。只读解析 JSONL 或支持的编辑器调试日志，并返回可核对的关联证据 |
@@ -53,7 +53,7 @@ python scripts/qianxing.py mcp serve --project PATH_TO_PROJECT --output-root PAT
 
 ## 文件路径和校验值
 
-连续修改玩法时，从 `produce` 的 `result.continuation` 找到原配置和源文件。再次制作时使用新的输出目录。`preview.artifact_scope` 为 `final_gil` 时，脚本及控件取自本次关卡。打开本地试玩窗口时，使用 `preview.config.path` 指向的工程预览配置和 `level.path` 指向的关卡。 [一局玩法的三轮对话](../samples/creator-demos/board/README.md)
+连续修改玩法时，从 `produce` 的 `result.continuation` 找到原配置和源文件。使用内置预览且脚本、控件都来自成品关卡时，`produce` 在副本旁交付 `play.json`。用返回的 `result.play_arguments` 加一个新 `output` 调用 `simulate`，或在插件根目录用 `node scripts/mcp_launcher.cjs --play 配置路径` 打开鼠标试玩。原工程继续修改后，旧版仍运行自己目录里的 GIL。 [玩法制作与修订](../references/workflows/staged-production.md#从一句话到可试玩的客户端原型)
 
 输入可以使用相对工程根目录的路径，或工程根、输出根内的绝对路径。Windows 路径比较会统一同一文件夹的长短名称。`output` 指向输出根内尚不存在的目录，其父目录须存在。工具可创建按工程生成的默认输出根。若目录经过 Windows 目录联接或符号链接，请改用文件夹的实际位置。 [工程与输出根目录](runtime-environment.md#连接-mcp-或切换工程)
 
