@@ -331,7 +331,8 @@ class BeyondNativeTests(unittest.TestCase):
         request = scratch / 'request.json'
         request.write_text(json.dumps({
             'operation': 'produce', 'scratch': str(scratch), 'project': str(project),
-            'output_root': str(scratch), 'arguments': {'spec': str(self.backend), 'output': str(archive)},
+            'output_root': str(scratch), 'destination': str(scratch / 'delivery'),
+            'arguments': {'spec': str(self.backend / LOCK_NAME), 'output': str(archive)},
             'inputs': {},
         }), encoding='utf-8')
         probe = """
@@ -341,20 +342,21 @@ from unittest.mock import patch
 import shutil, sys
 
 sys.path.insert(0, sys.argv.pop(1))
+from authoring_io import sha_file
 from beyond_native import native_library_path
 import mcp_worker
 
 def produce(backend, archive):
     with patch('beyond_native.download_native_archive',
                side_effect=lambda _lock, path: shutil.copyfile(archive, path)):
-        binding = native_library_path(Path(backend))
+        binding = native_library_path(Path(backend).parent)
     try:
         Path(archive).with_suffix('.forbidden').write_text('refuse')
     except ValueError as error:
         assert 'MCP write outside request output' in str(error)
     else:
         raise AssertionError('Project write was accepted')
-    return {'binding': str(binding)}
+    return {'binding': str(binding), 'source_sha256': {str(backend): sha_file(backend)}, 'files_sha256': {}}
 
 sys.modules['production_core'] = SimpleNamespace(produce=produce, produce_summary=None, ProductionError=RuntimeError)
 mcp_worker.main()

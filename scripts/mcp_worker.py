@@ -2,7 +2,7 @@
 from base64 import b64encode
 from pathlib import Path
 import contextlib,json,os,shutil,sys
-from authoring_io import input_failure,DiagnosticError,PLUGIN,sha_file,read_json,write_json,resolve
+from authoring_io import input_failure,DiagnosticError,PLUGIN,sha,sha_file,read_json,write_json,resolve
 
 
 def _inline_png(data, caption):
@@ -169,6 +169,47 @@ def _rendered_asset_images(output, result):
     return [_inline_png((output / screenshot).read_bytes(), f"{label} · 挂载 Lua 实绘 · 新增 {mount['controls']} 个控件")]
 
 
+def production_continuation(report, request):
+    spec = Path(request['arguments']['spec'])
+    project = Path(request['project'])
+    if not spec.is_relative_to(project) and spec.is_relative_to(request['output_root']):
+        # Editable starters may live in a separately bound output directory.
+        project = spec.parent
+    output = Path(request['destination'])
+    inputs = report.get('inputs', report.get('source_sha256', {}))
+    files = report.get('files', report.get('files_sha256', {}))
+    bundled_example = spec.parent != PLUGIN and spec.parent.is_relative_to(PLUGIN)
+    sources = {}
+    for name, digest in inputs.items():
+        path = Path(name)
+        if path == spec or not path.is_relative_to(project) or path.is_relative_to(request['scratch']):
+            continue
+        # Opening a workspace containing the plugin also makes its runtime visible.
+        # A creator may legitimately open a sample inside the plugin as their project.
+        if path.is_relative_to(PLUGIN) and not (bundled_example and path.is_relative_to(spec.parent)):
+            continue
+        sources[path.relative_to(project).as_posix()] = digest
+    names = sorted(sources, key=lambda name: (Path(name).suffix.lower() not in ('.lua', '.py'), name))
+    continuation = {
+        'spec': str(spec), 'sha256': inputs[str(spec)], 'project_root': str(project),
+        'project_inputs': {name: sources[name] for name in names[:24]}, 'project_input_count': len(names),
+    }
+    if 'level.gil' in files:
+        continuation['level'] = {'path': str(output / 'level.gil'), 'sha256': files['level.gil']}
+    if 'beyond/preview.png' in files:
+        preview = report['evidence']['external_software_preview']
+        continuation['preview'] = {
+            'path': str(output / 'beyond/preview.png'), 'sha256': files['beyond/preview.png'],
+            'artifact_scope': preview['artifact_scope'], 'artifact_sha256': preview['artifact_sha256'],
+        }
+        job_bytes = spec.read_bytes()
+        if sha(job_bytes) == continuation['sha256']:
+            scene_path = (spec.parent / json.loads(job_bytes)['beyond']['spec']).resolve()
+            if str(scene_path) in inputs and scene_path.is_relative_to(project):
+                continuation['preview']['config'] = {'path': str(scene_path), 'sha256': inputs[str(scene_path)]}
+    return continuation
+
+
 def main():
     request=read_json(sys.argv[1]);result_path=Path(sys.argv[2]);args=request['arguments'];op=request['operation']
     scratch=Path(request['scratch']).resolve()
@@ -230,6 +271,9 @@ def main():
         elif op == 'capabilities':
             from capabilities import capabilities_summary
             result = capabilities_summary()
+        elif op == 'project_start':
+            from production_core import start_project
+            result = start_project(args['starter'], args['output'], destination=request['destination'])
         elif op=='api_lookup':
             from knowledge import api
             result=api(**args)
@@ -426,7 +470,13 @@ def main():
             from production_core import produce,produce_summary,ProductionError
             try:
                 result=produce(args['spec'],args['output'])
+                continuation = production_continuation(result, request)
                 if args.get('summary'):result=produce_summary(result)
+                result['continuation'] = continuation
+                if preview := continuation.get('preview'):
+                    caption = '本次关卡的软件预览' if preview['artifact_scope'] == 'final_gil' else '独立场景的软件预览'
+                    png = Path(args['output']) / 'beyond/preview.png'
+                    result['_inline_previews'] = [_inline_png(png.read_bytes(), caption)]
             except ProductionError as exc:
                 result={'status':'failed','error':str(exc),'evidence':exc.production_evidence,
                         'diagnostics':getattr(exc,'diagnostics',[])}

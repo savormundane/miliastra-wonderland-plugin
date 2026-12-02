@@ -4,12 +4,17 @@
 
 ```text
 python scripts/qianxing.py simulate preview samples/beyond-button/preview.json --out NEW_PREVIEW
+python scripts/qianxing.py simulate play samples/beyond-button/preview.json
 python scripts/qianxing.py beyond SPEC.json --out NEW_DIRECTORY
 ```
 
 [按钮示例](../../samples/beyond-button/README.md)可用来检查 PNG、控件树和点击日志。`simulate preview` 始终请求画面，可只观察结果。`beyond` 和 `produce` 的 Beyond 阶段要求非空的 `case.asserts`，用来做场景检查。断言或 Lua 执行失败时，预览命令返回非零退出码，已生成的画面、控件树和日志会保存到 `NEW_PREVIEW.diagnostics`。Lua 挂载和运行错误记录在 `checks.lua`。
 
 在 MCP 中预览已有界面，用 `simulate(preview=true)`。制作新素材时，直接向 `asset_generate` 或 `asset_fit` 请求 `preview=true`，可在本次交付中看到挂载脚本实际绘出的素材。[MCP 工具参数](../../docs/mcp.md) · [翠鸟素材预览](../../samples/creator-demos/png/README.md#让翼缘的金线动起来)
+
+`simulate play` 在本地桌面从初始状态运行同一份界面和 Lua，响应鼠标输入。配置使用 `@level` 时加 `--level PATH_TO_LEVEL.gil`。该命令需要 Python 的 Tcl/Tk 和插件运行环境，关窗即结束。回放预设操作和检查断言用 `simulate preview` 或制作配置。多人、键盘、触摸及设备表现须在相应环境中检查。
+
+市场安装的用户可让助手运行 `node scripts/mcp_launcher.cjs --play SPEC.json`，启动器会查找插件已配置的 Python。传入的文件路径相对启动命令所在目录。
 
 ## GIL 控件转换及渲染
 
@@ -25,6 +30,8 @@ python scripts/qianxing.py beyond SPEC.json --out NEW_DIRECTORY
   "render_checks": [{"name": "Label", "width": 180, "height": 60, "text": "READY"}]
 }
 ```
+
+脚本按模板创建控件时，在 `gil.template_names` 列出要加载的模板名。预览从同一份 GIL 核对模板的双向引用和实际索引，再将其注册给 Lua。仅支持能完整读取的控件类型，所选动态模板须无挂载脚本。 [井字棋预览配置](../../samples/creator-demos/board/play.json)
 
 随包 Beyond 的 `case.duration` 是可选的最短运行时间，单位为秒，须为非负有限数字。预览按固定步长推进到 `duration`、最后一个事件时间和最后一个断言时间中最晚的一项。没有事件和断言时，也可仅凭 `duration` 观察逐帧变化。断言在 `at` 指定的秒数到达后的首个时间步执行，省略 `at` 时在启动时检查。断言失败会提前结束。
 

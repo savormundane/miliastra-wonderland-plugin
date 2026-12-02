@@ -10,7 +10,7 @@ from level_authoring import msg,integer,pack,stream,inspect_bindings,text
 from miliastra.native.core import get
 
 def convert(data,config):
-    schema(config,('source','sha256','root_guid','canvas'),('source','sha256','root_guid','canvas'))
+    schema(config,('source','sha256','root_guid','canvas','template_names'),('source','sha256','root_guid','canvas'))
     if sha(data)!=config['sha256']:raise ValueError('GIL digest mismatch')
     header,root=container(data)
     if header[3]!=2:raise ValueError('GIL required')
@@ -23,9 +23,13 @@ def convert(data,config):
         guid=get(raw,501,0)
         if guid in records:raise ValueError('Duplicate UI GUID')
         records[guid]=raw
-    selected=[];seen=set()
+    names = config.get('template_names', [])
+    if (not isinstance(names, list) or any(not isinstance(n, str) or not n.strip() for n in names)
+            or len(names) != len(set(names))):
+        raise ValueError('template_names 需要不重复的模板名称。')
+    seen=set()
     allowed={(1,12),(2,15),(4,86),(63,83),(64,84),(65,85),(67,90),(68,91),(70,93)}
-    def visit(guid,parent=None):
+    def visit(guid,selected,parent=None):
         if guid in seen or guid not in records:raise ValueError('Missing or cyclic UI child')
         seen.add(guid);raw=records[guid]
         if parent is not None and get(raw,504,0)!=parent:raise ValueError('UI parent/child mismatch')
@@ -50,16 +54,38 @@ def convert(data,config):
         if len(children)!=len(set(children)):raise ValueError('Duplicate UI child')
         actual={g for g,r in records.items() if get(r,504,0)==guid}
         if actual!=set(children):raise ValueError('Incomplete UI child list')
-        for child in children:visit(child,guid)
-    visit(config['root_guid'])
-    envelope=b''
-    for index,(guid,raw) in enumerate(selected):
-        names=[get(get(c,12),501).decode('utf-8') for c in vals(fields(raw),505) if get(c,501,0)==2]
-        if len(names)!=1:raise ValueError('Unique control name required')
-        unit=msg(1,integer(2,1)+integer(3,8)+integer(4,guid))+text(3,names[0])+integer(5,70 if index==0 else 15)+msg(19,msg(1,raw))
-        envelope+=msg(1 if index==0 else 2,unit)
-    mounted=[b for b in binding['script_bindings'] if b['control_guid'] in seen]
-    return {'envelope':base64.b64encode(pack(envelope,(1,806,3))).decode(),
+        for child in children:visit(child,selected,guid)
+
+    def envelope(controls, roots):
+        result = bytearray()
+        for guid, raw in controls:
+            labels = [get(get(c,12),501).decode('utf-8') for c in vals(fields(raw),505) if get(c,501,0)==2]
+            if len(labels) != 1:
+                raise ValueError('Unique control name required')
+            is_root = guid in roots
+            unit = (msg(1,integer(2,1)+integer(3,8)+integer(4,guid)) + text(3,labels[0])
+                    + integer(5,70 if is_root else 15) + msg(19,msg(1,raw)))
+            result.extend(msg(1 if is_root else 2,unit))
+        return base64.b64encode(pack(bytes(result),(1,806,3))).decode()
+
+    selected = []
+    visit(config['root_guid'], selected)
+    mounted = [b for b in binding['script_bindings'] if b['control_guid'] in seen]
+    scene_ids = set(seen)
+    prototypes, template_indices = [], {}
+    for name in names:
+        matches = {t['instantiation_index'] for t in binding['templates'] if t['name'] == name}
+        if len(matches) != 1:
+            raise ValueError(f'关卡中找不到唯一的「{name}」客户端模板，请核对目标关卡。')
+        guid = matches.pop()
+        visit(guid, prototypes)
+        template_indices[name] = guid
+    prototype_ids = seen - scene_ids
+    if any(b['control_guid'] in prototype_ids for b in binding['script_bindings']):
+        raise ValueError('预览所选的动态模板挂有脚本，当前只支持无脚本模板。')
+    return {'envelope':envelope(selected, {config['root_guid']}),
+            **({'templates_envelope': envelope(prototypes, set(template_indices.values())),
+                'template_indices': template_indices} if prototypes else {}),
             'canvas':config['canvas'],'root_guid':config['root_guid'],'guids':[g for g,_ in selected],
             'bindings':mounted,'scripts':binding['scripts'],
-            'scope':'explicit_subtree','excluded_controls':len(records)-len(selected)}
+            'scope':'explicit_subtree','excluded_controls':len(records)-len(seen)}

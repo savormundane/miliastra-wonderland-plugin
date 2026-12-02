@@ -9,6 +9,7 @@ const pythonProbeFlags = ['-I', '-X', 'utf8', '-B'];
 const cli = path.join(__dirname, 'qianxing.py');
 const checking = process.argv[2] === '--check';
 const settingUp = process.argv[2] === '--setup';
+const playing = process.argv[2] === '--play';
 const retryCheck = '在插件目录运行 node .\\scripts\\mcp_launcher.cjs --check，按报告修正后重新打开客户端。';
 const prepareRuntime = '在插件目录运行 node .\\scripts\\mcp_launcher.cjs --setup，再重新打开客户端。';
 const mirrorRecovery = '若依赖源连接缓慢或镜像与锁文件冲突，按 docs/runtime-environment.md 用镜像预装哈希锁定的依赖并绑定 Python。';
@@ -240,7 +241,8 @@ function start() {
     if (!pathPythons.length) failures.push('PATH 上未找到可探测的 python.exe。');
     command = findLauncherPython(env, checkPython, failures);
   }
-  const runArgs = settingUp ? [...pythonProbeFlags, probe] : ['-X', 'utf8', '-B', cli, 'mcp', 'serve'];
+  const operation = playing ? ['simulate', 'play', ...process.argv.slice(3)] : ['mcp', 'serve'];
+  const runArgs = settingUp ? [...pythonProbeFlags, probe] : ['-X', 'utf8', '-B', cli, ...operation];
   let args = runArgs;
   let useUv = false;
   if (!command) {
@@ -273,12 +275,13 @@ function start() {
   }
 
   const child = spawn(command, args, {
-    cwd: plugin, env, stdio: settingUp ? ['ignore', 'ignore', 'inherit'] : 'inherit', windowsHide: true,
+    cwd: playing ? process.cwd() : plugin, env, stdio: settingUp ? ['ignore', 'ignore', 'inherit'] : 'inherit', windowsHide: true,
   });
-  const step = useUv ? 'runtime.uv' : 'runtime.mcp';
+  const step = playing ? 'runtime.play' : useUv ? 'runtime.uv' : 'runtime.mcp';
   const message = settingUp ? 'uv 准备 Python 环境失败。'
-    : useUv ? 'uv 准备环境或启动 MCP 失败。' : 'MCP 进程启动或运行失败。';
-  const next = useUv ? (settingUp ? mirrorRecovery : prepareRuntime + mirrorRecovery) : retryCheck;
+    : playing ? '本地试玩未能启动或运行。' : useUv ? 'uv 准备环境或启动 MCP 失败。' : 'MCP 进程启动或运行失败。';
+  const next = playing ? '查看上面的试玩诊断，核对配置及关卡路径后重试。'
+    : useUv ? (settingUp ? mirrorRecovery : prepareRuntime + mirrorRecovery) : retryCheck;
   child.on('error', error => fail(startupError(step, message, retryCheck, error.message)));
   child.on('exit', code => {
     if (code) fail(startupError(step, message, next, `退出码 ${code}`), code);

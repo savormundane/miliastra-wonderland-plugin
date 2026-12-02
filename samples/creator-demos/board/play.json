@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "gil": {"source": "@level", "sha256": "@level", "root_guid": 1073745924, "canvas": "pc-16-9", "template_names": ["BoardLabel", "BoardHit"]},
+  "scripts": [{"source": "@level", "sha256": "@level", "mapping": "board.lua", "control_guid": 1073745924, "path": "board"}],
+  "case": {
+    "format": "qxqy-autotest",
+    "version": 1,
+    "name": "先走成平局，重开后在第一行获胜",
+    "events": [
+      {"t": 0.1, "kind": "click", "name": "Cell1"},
+      {"t": 0.1, "kind": "click", "name": "Cell2"},
+      {"t": 0.1, "kind": "click", "name": "Cell3"},
+      {"t": 0.1, "kind": "click", "name": "Cell5"},
+      {"t": 0.1, "kind": "click", "name": "Cell4"},
+      {"t": 0.1, "kind": "click", "name": "Cell6"},
+      {"t": 0.1, "kind": "click", "name": "Cell8"},
+      {"t": 0.1, "kind": "click", "name": "Cell7"},
+      {"t": 0.1, "kind": "click", "name": "Cell9"},
+      {"t": 0.3, "kind": "click", "name": "Restart"},
+      {"t": 0.4, "kind": "click", "name": "Cell1"},
+      {"t": 0.4, "kind": "click", "name": "Cell1"},
+      {"t": 0.4, "kind": "click", "name": "Cell4"},
+      {"t": 0.4, "kind": "click", "name": "Cell2"},
+      {"t": 0.4, "kind": "click", "name": "Cell5"},
+      {"t": 0.4, "kind": "click", "name": "Cell3"},
+      {"t": 0.5, "kind": "click", "name": "Cell9"}
+    ],
+    "asserts": [
+      {"at": 0.1, "kind": "control", "name": "Status", "field": "text", "equals": "平局"},
+      {"at": 0.3, "kind": "control", "name": "Mark9", "field": "text", "equals": ""},
+      {"at": 0.4, "kind": "log", "contains": "三子连线"},
+      {"at": 0.5, "kind": "control", "name": "Mark9", "field": "text", "equals": ""}
+    ]
+  },
+  "render": true,
+  "render_checks": [{"name": "Mark1", "width": 142, "height": 142}]
+}

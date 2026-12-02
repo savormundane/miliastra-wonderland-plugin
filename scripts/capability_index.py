@@ -15,8 +15,8 @@ TASK_ENTRYPOINTS = {
             '需在同一份关卡装配多项产物时用 produce',
             '核对交付清单与已执行的检查',
         ],
-        'cli': ['level create SPEC.json --out LEVEL.gil', 'ids plan INPUT SPEC.json --out DIR', 'produce JOB.json --out DIR'],
-        'mcp': ['produce', 'verify'],
+        'cli': ['project start board --out NEW_DIR', 'level create SPEC.json --out LEVEL.gil', 'ids plan INPUT SPEC.json --out DIR', 'produce JOB.json --out DIR'],
+        'mcp': ['project_start', 'produce', 'verify'],
     },
     'editor': {
         'domain': 'editor',
@@ -139,6 +139,7 @@ TASK_ENTRYPOINTS = {
         'cli': [
             'simulate check SOURCE.lua',
             'simulate preview SPEC.json --out DIR',
+            'simulate play SPEC.json [--level LEVEL.gil]',
             'simulate run SCENE.json',
             'simulate replay REPORT.json',
         ],

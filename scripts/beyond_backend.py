@@ -42,7 +42,7 @@ def verify_bundle_files(backend, manifest, native_lock, *, allowed_changes=froze
     return changes
 
 
-def run(path,backend,out,*,final_gil=None,preview=False):
+def run(path,backend,out,*,final_gil=None,preview=False,interactive=False):
     path=Path(path).resolve();backend=Path(backend or BUNDLED).resolve()
     spec_bytes=path.read_bytes()
     spec=json.loads(spec_bytes.decode('utf-8-sig'))
@@ -50,6 +50,7 @@ def run(path,backend,out,*,final_gil=None,preview=False):
     if ('project'in spec)==('gil'in spec):raise ValueError('Choose project or gil')
     if not isinstance(spec['scripts'],list)or not spec['scripts']:raise ValueError('Explicit scripts required')
     bound=[]
+    uses_final_ui = 'gil' in spec and spec['gil'].get('source') == '@level'
     for item in ([spec['gil']] if 'gil'in spec else [])+spec['scripts']:
         if item.get('source')=='@level':
             if final_gil is None or not Path(final_gil).is_file():raise ValueError('@level requires the current production final GIL')
@@ -65,7 +66,7 @@ def run(path,backend,out,*,final_gil=None,preview=False):
         for check in spec['render_checks']:
             schema(check,('name','width','height','text'),('name',))
             if not isinstance(check['name'],str) or not check['name'] or len(check)==1:raise ValueError('Named render expectation required')
-    if Path(out).exists():raise ValueError('Output exists; use a new directory')
+    if out is not None and Path(out).exists():raise ValueError('Output exists; use a new directory')
     bundle=backend/'bundle.json';native_lock=None
     bundle_sha256 = None
     if bundle.is_file():
@@ -80,6 +81,8 @@ def run(path,backend,out,*,final_gil=None,preview=False):
         if dirty:raise ValueError('Modified backend source refused')
         if revision!=PIN:raise ValueError('Unsupported backend commit')
     if not isinstance(spec['case'],dict):raise ValueError('Beyond case must be an object')
+    if interactive and spec['case'].get('playerCount', 1) != 1:
+        raise ValueError('本地鼠标试玩使用单人会话。多人场景请用 simulate preview 执行。')
     if not preview and not spec['case'].get('asserts'):raise ValueError('Nonempty assertions required')
     inputs={str(path):sha(spec_bytes)};scripts=[]
     gil=None;gil_binding=None;project_data=None
@@ -87,7 +90,9 @@ def run(path,backend,out,*,final_gil=None,preview=False):
         from beyond_gil import convert
         source=resolve(path.parent,spec['gil']['source']);raw=source.read_bytes();inputs[str(source)]=sha(raw)
         gil=convert(raw,spec['gil'])
-        gil_binding={'source':str(source),'sha256':inputs[str(source)],'root_guid':spec['gil']['root_guid']}
+        gil_binding={'source':'level.gil' if uses_final_ui else str(source),'sha256':inputs[str(source)],'root_guid':spec['gil']['root_guid']}
+        if 'template_indices' in gil:
+            gil_binding['template_indices'] = gil['template_indices']
     else:
         project=resolve(path.parent,spec['project']);raw=project.read_bytes();inputs[str(project)]=sha(raw)
         project_data=json.loads(raw.decode('utf-8-sig'))
@@ -135,7 +140,13 @@ def run(path,backend,out,*,final_gil=None,preview=False):
         if backend != BUNDLED:
             job['entry'] = str(backend / 'studio/index.js')
         write_json(td / 'job.json', job)
-        proc=subprocess.run([node,str(Path(__file__).with_name('beyond_worker.mjs')),str(td/'job.json'),str(td/'result.json')],capture_output=True,text=True,encoding='utf-8',timeout=45,env=native_canvas_environment(native_binding))
+        command = [node, str(Path(__file__).with_name('beyond_worker.mjs')), str(td/'job.json'), str(td/'result.json')]
+        env = native_canvas_environment(native_binding)
+        if interactive:
+            from preview_player import play_window
+            play_window([*command, '--play'], env)
+            return {'status': 'closed', 'layer': 'interactive_software_preview', 'gil_binding': gil_binding}
+        proc=subprocess.run(command,capture_output=True,text=True,encoding='utf-8',timeout=45,env=env)
         if proc.returncode:raise ValueError('External simulator failed: '+proc.stderr[-3000:])
         result=read_json(td/'result.json')
         passed=result.get('passed') is True

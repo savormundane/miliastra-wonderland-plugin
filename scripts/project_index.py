@@ -595,6 +595,9 @@ def inspect_summary(report):
 
 def main(argv=None):
     parser=argparse.ArgumentParser();commands=parser.add_subparsers(dest='operation',required=True)
+    starter = commands.add_parser('start', help='从内置样例创建可编辑工程')
+    starter.add_argument('starter', choices=('board',))
+    starter.add_argument('--out', required=True)
     for name in('inspect','check','consumers','search'):
         command=commands.add_parser(name);command.add_argument('input')
         if name == 'search':
@@ -610,7 +613,13 @@ def main(argv=None):
             choice=command.add_mutually_exclusive_group(required=name=='consumers')
             choice.add_argument('--key');choice.add_argument('--name');choice.add_argument('--id',type=int)
             command.add_argument('--kind');command.add_argument('--transitive',action='store_true')
-    args=parser.parse_args(argv);result=inspect(args.input,scope=getattr(args,'scope',None),include_defaults=True)
+    args=parser.parse_args(argv)
+    if args.operation == 'start':
+        from production_core import start_project
+
+        print(json.dumps(start_project(args.starter, args.out), ensure_ascii=False, indent=2))
+        return 0
+    result=inspect(args.input,scope=getattr(args,'scope',None),include_defaults=True)
     selector = {k:getattr(args,k) for k in ('key','kind','name','id') if getattr(args,k,None) is not None}
     if args.operation == 'search':
         result = search(result,args.query,args.kind,args.limit)

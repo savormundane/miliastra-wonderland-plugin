@@ -119,6 +119,14 @@ def server(bridge):
     async def capabilities(ctx: Context) -> dict[str, Any]:
         """查看插件版本、任务分组和可用工具。详细验证报告见返回的 CLI 命令。"""
         return await call('capabilities',ctx)
+    @app.tool(structured_output=True, annotations=NEW_OUTPUT)
+    async def project_start(
+        starter: Annotated[Literal['board'], Field(description='起步玩法。board 创建可在同一屏幕轮流落子的井字棋。')],
+        output: OutputDirectory,
+        ctx: Context,
+    ) -> dict[str, Any]:
+        """创建可修改的起步工程。用返回的 produce_arguments 调用 produce，即可生成关卡和预览。"""
+        return await call('project_start', ctx, starter=starter, output=output)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def docs_search(
         version: TargetVersion,
@@ -340,12 +348,14 @@ def server(bridge):
         output: OutputDirectory,
         ctx: Context,
         summary: Annotated[bool, Field(description='只返回制作概览，详细报告仍保存到输出目录。')] = False,
-    ) -> dict[str, Any]:
+    ) -> Annotated[types.CallToolResult, dict[str, Any]]:
         """按可信的任务配置制作产物并另存。提交前取消会停止交付。
 
-        信号和结构体使用静态声明。任务包含画面预览时，可能下载并缓存渲染依赖。
+        continuation 给出原制作配置、读取的工程输入与交付关卡，供下一轮修改。任务已生成画面时会附图，
+        并标明其来自本次关卡或独立场景。首次渲染可能下载依赖。信号和结构体使用静态声明。
         """
-        return await call('produce',ctx,spec=spec,sha256=sha256,output=output,summary=summary)
+        response = await call('produce', ctx, spec=spec, sha256=sha256, output=output, summary=summary)
+        return _preview_result(response, images_first=True, error_on_failure=False)
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
     async def native_apply(
         input: Annotated[str, Field(description='审阅修改计划时使用的基底 GIL 路径。')],
@@ -382,7 +392,9 @@ def server(bridge):
     ) -> dict[str, Any]:
         """预演 GIL 修改并生成待审计划。向创作者说明目标、预期变动及影响范围，等确认后使用 result.apply_arguments 并指定新的输出目录调用 native_apply。
 
-        接入绑定 GIL 的 asset_fit 生成的 Lua 时，允许顶层字段 [9, 50]。为 bind_client_lua
+        把已有原型的界面接入另一个关卡时，用 append_client_ui 指定目标的 mount_guid，
+        传入原始 Lua、templates 与 templates_as。工具会在目标内生成模板并绑定新索引。
+        这类操作和 bind_client_lua 都允许顶层字段 [9, 50]。为拟合素材的 bind_client_lua
         提供 control_guid、source、含 .lua 的 mapping 及 fit_catalog。control_guid 取自
         result.mount.gil_binding。审阅 result.difference 后再应用计划。
         """

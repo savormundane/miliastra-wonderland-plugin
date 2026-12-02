@@ -7,7 +7,7 @@ from miliastra.mcp.workspace import data_directory, mounted_path, workspace as p
 
 OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'api_lookup':('symbol',),'nodes_lookup':(),'resources_lookup':('version',),'diagnose':('spec',),
             'native_inspect':('input',),'native_audit':('input',),
-            'project_inspect':('input',),'client_check':('input',),'graph_check':('input',),'graph_build':('spec','output'),
+            'project_start':('starter','output'),'project_inspect':('input',),'client_check':('input',),'graph_check':('input',),'graph_build':('spec','output'),
             'native_diff':('input','other'), 'scene_preview':('input','output'), 'asset_preview':('input','output'),
             'scene_catalogue':('input','version','mode','output'),
             'scene_build':('spec','sha256','output'), 'asset_fit':('input','spec','output'),
@@ -355,6 +355,8 @@ class Bridge:
                     output_hashes = {'production-report.json': sha_file(delivery / 'production-report.json')}
                     if manifest.is_file():
                         output_hashes['manifest.json'] = sha_file(manifest)
+                elif operation == 'project_start':
+                    output_hashes = result['editable_files']
                 elif operation == 'asset_preview':
                     output_hashes = {
                         'report.json': sha_file(delivery / 'report.json'),
