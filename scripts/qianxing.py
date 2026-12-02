@@ -82,7 +82,7 @@ def main(argv=None):
             value=search_api_text(a.query,a.limit)
         elif a.command=='plan':value=route(a.kind,a.interface,a.multiplayer,a.format,a.task_mode,a.target_domain)
         elif a.command=='nodes':
-            from node_build import catalog
+            from node_contracts import catalog
             value=catalog(a.query,a.scope,a.limit)
         elif a.command=='build':
             from node_build import build

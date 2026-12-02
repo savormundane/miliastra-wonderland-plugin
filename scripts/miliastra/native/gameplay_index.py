@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 
 from authoring_io import sha
-from level_inventory import container, fields, graph_records, unique, vals
+from level_inventory import container, fields, graph_records_from_container, unique, vals
 from miliastra.native.core import get, ref
 from miliastra.native.economy import RESOURCES
 from miliastra.native.gameplay import config_name, config_records
@@ -77,7 +77,7 @@ def build_gameplay(data, namespace='level', *, record_hashes=None):
         if kind is not None:
             source = object_row(kind, ident, config_name(row), serialized=row, native_kind=get(row, 2, 0))
             configs.append((source, kind, row))
-    for kind, row in graph_records(data):
+    for kind, row in graph_records_from_container(header, root):
         if kind == 'ordinary':
             locator = get(row, 1, default=b'')
             object_row('graph', ref(locator), get(row, 2, default=b'').decode('utf-8'), (kind,),

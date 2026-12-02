@@ -2,7 +2,7 @@
 from contextlib import nullcontext
 from pathlib import Path
 import argparse,asyncio,json,os,re,sys,tempfile,math
-from authoring_io import DiagnosticError,PLUGIN,sha_file,schema,read_json,write_json,missing_input,require_new_output
+from authoring_io import input_failure,DiagnosticError,PLUGIN,sha_file,schema,read_json,write_json,missing_input,require_new_output
 from miliastra.mcp.workspace import data_directory, mounted_path, workspace as project_context
 
 OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'api_lookup':('symbol',),'nodes_lookup':(),'resources_lookup':('version',),'diagnose':('spec',),
@@ -146,6 +146,20 @@ class Bridge:
         if operation not in OPERATIONS:raise ValueError('Unknown bridge operation')
         required=OPERATIONS[operation]
         schema(arguments,required+OPTIONAL_FIELDS.get(operation,()),required)
+        if operation == 'nodes_lookup':
+            from node_contracts import catalog
+
+            if progress:
+                await progress(0, 1, '查询随包节点定义')
+            try:
+                result = await asyncio.to_thread(catalog, **arguments)
+            except ValueError as exc:
+                result = input_failure(exc)
+            if progress:
+                await progress(1, 1, '节点查询完成')
+            return {'schema': 2, 'operation': operation, 'output': None, 'result': result,
+                    'status': result.get('status', 'passed'),
+                    **{key: result[key] for key in ('error', 'diagnostics') if key in result}}
         args=dict(arguments);bound={};input_hashes={}
         automatic=operation in READ_FILE_OPERATIONS
         builtin = operation in BUILTIN_OPERATIONS and 'catalogue' not in args

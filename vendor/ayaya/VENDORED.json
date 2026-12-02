@@ -22,7 +22,17 @@
     "engine.resources.definition_schema_view",
     "ugc_file_tools.signal_writeback.gia_export",
     "ugc_file_tools.project_archive_importer.ingame_save_structs_importer",
-    "ugc_file_tools.project_archive_importer.struct_definitions_importer_parts"
+    "ugc_file_tools.project_archive_importer.struct_definitions_importer_parts",
+    "app.cli.commands.ui_tools",
+    "app.cli.commands.project_tools",
+    "app.cli.commands.graph_validation",
+    "engine.configs",
+    "engine.configs.components",
+    "engine.configs.entities",
+    "engine.configs.specialized",
+    "engine",
+    "engine.configs.components.component_registry",
+    "engine.configs.specialized.ui_widget_configs"
   ],
   "excluded": [
     "GUI launcher",
@@ -31,7 +41,9 @@
     "OCR engines/models/templates",
     "keyboard/mouse automation",
     "upstream game project assets",
-    "Cursor agent CLI"
+    "Cursor agent CLI",
+    "Upstream CLI commands outside the bundled graph-tools dispatcher",
+    "Editor-only configuration presets previously loaded by package initializers"
   ],
   "files": {
     "private_extensions/ugc_file_tools/commands/parse_gia_to_graph_ir.py": {
@@ -75,7 +87,7 @@
       "source_sha256": "47cf92e76b693dbbccf8f115afd9fc17b94cb5bebe17cc76fea7b9cc809d30ea"
     },
     "app/cli/graph_tools.py": {
-      "sha256": "45a0f3ab6f6f6df423cba74191039b82dc42aff1baf5e84516a4671f982f4b19",
+      "sha256": "cdfb180551b8bd567085750440f8e18ac57f8a7fb201f243fb276056b6510515",
       "source_sha256": "2a761291a5f1aefda9b2e5d1cae3846f17dba9cad85193b68cbe8214da1e71aa"
     },
     "app/runtime/engine/graph_prelude_client.py": {
@@ -2471,15 +2483,15 @@
       "source_sha256": "63cb39a6e5eba6ea6463814996c2173f9d9092b1751b35a6f21ce5d20b9bb80d"
     },
     "app/cli/commands/ui_tools.py": {
-      "sha256": "f532a1bcf082b2f5ee4923e380b6782f7329c65b41585affa7110ac01b3d108d",
+      "sha256": "52d8629fcb044dfb9ec7afbb4f667528a025fbac1386419e741d0f4ffbddbd44",
       "source_sha256": "d72bfe1f7e1d2b34c80fdce222ada05dc2e3631912d1725f829f6b3afc9fdcc4"
     },
     "app/cli/commands/graph_validation.py": {
-      "sha256": "6f3c9df5a0d8ba7cc85f56b3f24d6b9b4991431c023a85a9bf0cd1cbd0a6947b",
+      "sha256": "9fd4db9ad8af9af22fdf3d5f054010f2622c6b72bbddce6e6c897d77fdae2f02",
       "source_sha256": "da7a816e469c90e899ae2d1f1bb57933d4fa7c426782dae93b9b25b0111c6a39"
     },
     "app/cli/commands/project_tools.py": {
-      "sha256": "438acd6cff23cff5e9ae6cc52b27975e3e3e5550ae5f84976dad29fcd9dc8a32",
+      "sha256": "10ae9aa3115febd7e547b3a828fe160588a80a26c7a8866b5915a8cd8ff7356e",
       "source_sha256": "0afee5334156f4859f37073abdcebd6062fad42f2fc7d35c79468bd4def1bec7"
     },
     "app/runtime/__init__.py": {
@@ -2615,7 +2627,7 @@
       "source_sha256": "65279428f6b22487f8b1295ff7f545947d852f46d83895544d164c968dc139f7"
     },
     "engine/__init__.py": {
-      "sha256": "9b78bb7fba39cd49af67de70aa6e5df7cc61018d1bbb96b8b6fce3b5d4e1c6e0",
+      "sha256": "c91d8aadbadd408c19185821e53649aa9edc78bab72be92f20a3c5d7c4369e2f",
       "source_sha256": "76965ca4d450d88600b7b59bc9503599cc58a8729768230497f5b7fc8d0b727a"
     },
     "engine/layout/__init__.py": {
@@ -2767,7 +2779,7 @@
       "source_sha256": "a8adae092372ac9cd53fa9a04a6a65d325f4f34c723d083d2d41c078c5141d69"
     },
     "app/cli/commands/__init__.py": {
-      "sha256": "8db69905a160eb73bc3644f1bbe53b372a1e6f2cff254b1dc8e824323d994d3d",
+      "sha256": "1cdf1753db3886cdcb62280168062c7694a4c0a6fc893d7820161134cab17d59",
       "source_sha256": "871d193dde0dd6fe377ea861b8e2699b1bd8b838954b1cf16e3e926c3a069022"
     },
     "engine/resources/__init__.py": {
@@ -2778,33 +2790,9 @@
       "sha256": "284c29997cae75fec5f6e2708d619ceb77105f75f8901d16e6afb5adf3026f10",
       "source_sha256": "cb6c9614a1173e9a33e6e1316f008e01b4aa94194b6ee717b543267ecf26b404"
     },
-    "app/cli/ui_var_query.py": {
-      "sha256": "89a3df5dde98014ccd529a224cb33d12c6d44814b5e1012007c45ee906927550",
-      "source_sha256": "6a2ea1dca8e64bcf68b8932f8cef9c39a25ff6495431c6a46410e8c20393472f"
-    },
-    "app/cli/ui_variable_defaults_extractor.py": {
-      "sha256": "cece745515bbebf3be3768e353cce56868e6179dc78a99877680f1b3476ada45",
-      "source_sha256": "ae745b9066d8e31c4aeda4f1226eb89dde1444d76ec9ca3f7be4adb703bcbdcf"
-    },
-    "app/cli/ui_variable_defaults_registry_applier.py": {
-      "sha256": "c279276976cd3d0e5052b69d821a84d43ff0e0a911aaf240b0974296fa823edf",
-      "source_sha256": "6d50b06866e8e85882fce5eb270662dbd03d302cb6d8ee04b8bf1d84282d5237"
-    },
-    "engine/validate/graph_validation_cli_runner.py": {
-      "sha256": "9625da5f85499649018296d18064bab640929f7275da2634b544d7b302918879",
-      "source_sha256": "e758e662d564a7b11627b98388a7db1ac73bfd442f0926e00e8f748ef5fc2002"
-    },
     "engine/validate/__init__.py": {
       "sha256": "956c910e24b45c1aab6f2754c24fc3c1d13e7a1a0e9e5c3b128ff0b910f8439e",
       "source_sha256": "bdd771e20c243e2858dfdd610c632cebb2710aa482a93bb81b3827397b2a1c71"
-    },
-    "engine/validate/graph_validation_quickfixes.py": {
-      "sha256": "844a847d5938538cb273d91554b8a3263422d291d8f0caa0c5a5119a3e38662e",
-      "source_sha256": "cc540a8839c9f2e282bed909ae70370c9ef6a990c44771a02a0e7215fb87a4d9"
-    },
-    "engine/validate/struct_definition_quickfixes.py": {
-      "sha256": "9155332c46f8782425977d0bce647b1f25cefd61bdc3716aa3e7f72a950872de",
-      "source_sha256": "e29446420551cfc9de3dda336378937f8005224e5b37f4e829257eea89ff3ab6"
     },
     "app/runtime/engine/trace_logging.py": {
       "sha256": "f59af638244a2dfa6c40dfe3595aeb73939b286577bb0928ab7668c418cdf9a5",
@@ -2839,7 +2827,7 @@
       "source_sha256": "50f40c383e28dc7039523a86455abc484bc49eab2e703510547594f34bb05d77"
     },
     "engine/configs/__init__.py": {
-      "sha256": "489d190febaa86e43da24371a1c23b39adc45470099dd609c18862044a06878a",
+      "sha256": "08df2e649c9915a3544fa4fe06afa2fbe8cd9f6b760b52a23aa34a9d4ac5180d",
       "source_sha256": "dae9021ab9320dffd59dabcd982069d5044c5b4974cbe664ae6e956b670b2080"
     },
     "engine/configs/rules/__init__.py": {
@@ -3410,14 +3398,6 @@
       "sha256": "106f336a1b53d42ca15c76ffd35f571718fd331eb95cf8feb7361100402f88c8",
       "source_sha256": "09a5c6c2ddced0958c4a3d1c38ceae993c5e1ec241bb967f7ac40e42b7896998"
     },
-    "app/cli/registry_declaration_editor.py": {
-      "sha256": "85ed9414f34ecd56ab9f7fe7ce34de23ccdb13c883182f81f3d29d9ed96cde6c",
-      "source_sha256": "0ad9bb08bdbf516ddeff333ca0f0835da5cb07656d310280452a90acd1d7f214"
-    },
-    "engine/validate/graph_validation_cli_reporting.py": {
-      "sha256": "fdc4545b6e1a977df12d7228c387945efee4a2783f22ba5742256b751ad76d06",
-      "source_sha256": "5154673b34d862234923e10da7e8b0956ba0b3974f3e398629768ccf7d40bc03"
-    },
     "engine/validate/graph_validation_orchestrator.py": {
       "sha256": "3abeaf4718b009f82ce262eae61ad1ed59f1efd27d9cb269a4e34b5781ac998a",
       "source_sha256": "a2fdd7b961cefdf64fe9043879fc1a964f6622d644aa8fce95b6dc3385bb3ac9"
@@ -3542,24 +3522,16 @@
       "sha256": "14013457cd7dca6904cfcdc7536dbe08b251416d61393913574417d5e3a569e1",
       "source_sha256": "91848d4879e8630df64d5227a85aa5f1ddaeb1e8ddb8498125b45e1f955e27fb"
     },
-    "engine/configs/combat/__init__.py": {
-      "sha256": "e896fa146de500f79d923b8ed6afa2f49373263d662150cfbaac7b0b269359f2",
-      "source_sha256": "e391b6c6fa869a3e86d61e428339e23212b2b0880faab532d815871033a97055"
-    },
     "engine/configs/components/__init__.py": {
-      "sha256": "52a19ab5070352b9989672a14dacbbeda2e0acfa4ceaf1c5dbba9aaf1ece7a22",
+      "sha256": "6cb2fda546b009d528e79486c382f67649955fab9200705a89a74ff0a2432d73",
       "source_sha256": "705e9b7a5d7852a3c931cfb9f2777baa35acaedec58ffcc9edbf3d62ee5305f6"
     },
     "engine/configs/entities/__init__.py": {
-      "sha256": "32134ec36237e879f5efb1788a745234481b0c1e506f042e491f914e76ee2e8b",
+      "sha256": "f985d54309cc5b3ae1e3f58f4a96f64e12a51e904a6955a637d1016414b0b010",
       "source_sha256": "4314357637e86ecb864b888225f8e5a3010cff773d56fa13f5662fd4c43b22fd"
     },
-    "engine/configs/management/__init__.py": {
-      "sha256": "fea3965393252d287ef842207421ee473e73d21090bb344353c9ad4031a61d71",
-      "source_sha256": "838d855f8548c151d8680971a2cd4239d85a85441586ec259c4b0b4ac692d0b9"
-    },
     "engine/configs/specialized/__init__.py": {
-      "sha256": "14050ad78355caaed0647153f713c24a623a94c521326c7696ab42826abeb2ad",
+      "sha256": "85475d9fa61710e1bf6c23901bb68c4ef78a6f784cd2a105d2d6d88601774027",
       "source_sha256": "7af02e73caf2d712a1e59af3ae3800f53c8abfd62c0cea523262a6ce44da21a0"
     },
     "engine/configs/rules/entity_rules.py": {
@@ -4162,160 +4134,12 @@
       "sha256": "25846fe13520d4dfc83947c4c9cdcc149864be36abd33e367c44fc3fcf26cfd7",
       "source_sha256": "e4c8d8299a10ba8ad5f2dc51e6c8395975177b86a8934d0d338cf9266c1126cc"
     },
-    "engine/configs/combat/combat_presets_model.py": {
-      "sha256": "4214355f51e3f647084f47a3e7cafd66ef5db77e0309aaff4351168198b690b3",
-      "source_sha256": "cbe6ee60513b138ea3ce7fcc28ca1c826a037d89df53bebc32734363b1a47bc2"
-    },
-    "engine/configs/combat/combat_ability_configs.py": {
-      "sha256": "3264c539dfb34b48c46cfe7df87d48b477ffffd5d3ef3fd23ac0a6b5e0e13a36",
-      "source_sha256": "a55e78243905d2bb2d14a5d59606baaec738bc2b791c6ee69b48eb932cc8f78c"
-    },
-    "engine/configs/combat/resource_system_configs.py": {
-      "sha256": "84aa9d6691337d3c05318d1e9d51a6a426a37ca1d6ef5d2acf8c8aa82cc2e203",
-      "source_sha256": "b949c8b6f00cc471352f088a752758eaed1ea7c9864995888e87b1df4c08e39b"
-    },
-    "engine/configs/components/variable_configs.py": {
-      "sha256": "384a27a72a72b98aadae0aaec7b50e5161b79d4f7d85b3dc6c81d14ca6e1aac3",
-      "source_sha256": "b5f4d5265da424ffaf551ad23e6d387dd0cb4180fea9c02f24d08c0480566b81"
-    },
-    "engine/configs/components/timer_configs.py": {
-      "sha256": "25a1482b8aae85e0978ef923a60b6a601159598ee19f8ac250802708d4cc9750",
-      "source_sha256": "112f5fbd1d91b3244d3e5fc82e583c7c9499ab4c0ec20fedcef37c2bc21297e0"
-    },
-    "engine/configs/components/collision_configs.py": {
-      "sha256": "cc08f224106ccaf2fafbd090c80bb8550f26a71b9cc5df73df3107a685982a59",
-      "source_sha256": "b94717fc1a89d3e203f47d6f453b0fea49197b25e91f233bc7fe71327ed55348"
-    },
-    "engine/configs/components/status_configs.py": {
-      "sha256": "2d73b11358c7c6499f45db0be474d4474b3ec9358253bb0fa31c2ec7dd8e57d6",
-      "source_sha256": "b8d011efc5a74a02297603fe8acd14214a9e84576fc1562858f55bf5d95ec702"
-    },
-    "engine/configs/components/minimap_configs.py": {
-      "sha256": "a88fc7d586c6e22161f58366cc511b4ab7bf610c2387450276bc54b49968a854",
-      "source_sha256": "64d001fe920bd10f957b043a9519cdcbf50b8f379330433bb1a61b8ce06b3821"
-    },
-    "engine/configs/components/backpack_configs.py": {
-      "sha256": "12c87cfe239d659a4af20e07f4c61debd878318a04529f541c300ca10121e06f",
-      "source_sha256": "a670685c3ea3f1d5c89a8c258f756916e24d0066a52338b92518759599c75c56"
-    },
-    "engine/configs/components/scan_tag_configs.py": {
-      "sha256": "6782a3a94ce029fcedab6af71325b778510e0e36fdff8b6c768ac37d96fcc8e7",
-      "source_sha256": "c519f69170bda3712922dd53d9483db7883d5341a0964614734bb526b183432c"
-    },
-    "engine/configs/components/motor_configs.py": {
-      "sha256": "41a364fdf996d9e19aed3a65f51476d4d30b2b17982a8719e08c5af8051d35a4",
-      "source_sha256": "ffb00b4de986ff0b7bd8a5dd06bb117417f4ae838d506aa0f39c22005dc0d764"
-    },
-    "engine/configs/components/shop_configs.py": {
-      "sha256": "e5b5a5a7cbdf5bf11fba30ec79e7a2967bcfc1bb0070b9bf725bf2db12d0bacb",
-      "source_sha256": "b70d8201d4add9bfc7e0f5dfecc359881cdc85f930d8c59a976f59e8d751b0e4"
-    },
-    "engine/configs/components/effect_configs.py": {
-      "sha256": "02304725c8cd2239dba6414bf1dc8dafeedea7490ae0c12fb753ef301140838e",
-      "source_sha256": "f3b67b94a4412ae75c40d87b9d8104fe6d42eba5db75f4c3aec576a798b4ceb9"
-    },
-    "engine/configs/components/hit_detection_configs.py": {
-      "sha256": "3c8d06b06c1e5e0be7d6075ca8c5ccf5eff2392a95aef5184b37f1314e20f3d0",
-      "source_sha256": "3f9b2548e7a843bc9f8f7df2159e4b43db963705b5fb065e371e43ddad551ebd"
-    },
-    "engine/configs/components/ui_configs.py": {
-      "sha256": "92664f9a1382b943b162c0261af0e0c65fb1375de6cfbf3060571001cf06600c",
-      "source_sha256": "45c75282ec25b06652e712bf0567dc58519949abfbe15594bb6b1c398d77a9ba"
-    },
-    "engine/configs/components/attach_point_configs.py": {
-      "sha256": "5c6a3542b7217989588962c004332272b80f45a3b9d16e7bad3c48721defa11d",
-      "source_sha256": "09bc54cbdf32ecf007d2450381fad13216f3305dfb4d926b801694dd4f9c5713"
-    },
-    "engine/configs/components/tab_configs.py": {
-      "sha256": "8b3fe2c326db31950b0c069ca14139e40d1a17e213ffef132d6329bf4a9ba0fe",
-      "source_sha256": "09cbbab1121368c61de19ab711a37d37f3092bf504c4235dbbd3a4aa81681e96"
-    },
-    "engine/configs/components/ui_control_group_model.py": {
-      "sha256": "908c99c65ca4d2254d3d9a35244821caa75e87110ebe4733bf08f35c1faff808",
-      "source_sha256": "ce90225713fb168850681cbe33049d65a6e6e48037808b32a158d43b035bece0"
-    },
-    "engine/configs/entities/entity_rules_complete.py": {
-      "sha256": "7dc4d035c18e1adbd74ca69fa64d422b45d05d590cea9fbe4912560da706cba6",
-      "source_sha256": "9f2ba77e58aca76f4276b94d57e3fa75a60cf1207f1bcbb49827368d9bfe6737"
-    },
-    "engine/configs/entities/revival_config.py": {
-      "sha256": "d06d18e6861a1c921d1746f94eb548a5e6dabe0d33dfa7551d2419de1e17c863",
-      "source_sha256": "3096f7e6cc6f0475d3f4d1750d5521bc6cb817dc79b750203ad745a1df8059a2"
-    },
-    "engine/configs/entities/profession_config.py": {
-      "sha256": "2449e262856770f4ab375b99c9430a39b5e1efe5805acdd39bcc8c7cb52e1117",
-      "source_sha256": "664ad766f89b4f1737ab97f66784e9dda1c3730b9c51f38814bc0b1ad4ca9eff"
-    },
-    "engine/configs/entities/skill_config.py": {
-      "sha256": "7158a21dffbb4ad17eade787abb2870518676e85187ee9b4ae4d6760a6efadac",
-      "source_sha256": "0f992d6242f2274847f1b56a000d16d43700f779be62a866de45c34bb25a615f"
-    },
-    "engine/configs/management/timer_variable_configs.py": {
-      "sha256": "c54f101f9409928e89aa6e4ce252778d60ce8c8144c294be08e45fadd154e713",
-      "source_sha256": "6c49f7443afe7d4d42c06308c26509100b7fe01543d3df9826374bbf3f5c40b6"
-    },
-    "engine/configs/management/basic_info_configs.py": {
-      "sha256": "b4af199d34048aa3727fb10d4b7a0fc12b2a00487cb57521358b1bcf92496c53",
-      "source_sha256": "5fd0a267480277f0a815b4eb985c950494ed1f0e8197a5fdb2b6c4cff812601c"
-    },
-    "engine/configs/management/camera_and_path_configs.py": {
-      "sha256": "20cf338076ca8341d93eef9ad9ccf6439ec3c97dc2a021c0762f31479b8d1fda",
-      "source_sha256": "0696086d3f500ed2d3869fcfa4724a7250ffd1c6ed355985bb02e2a2dff577d5"
-    },
-    "engine/configs/management/ingame_save_config.py": {
-      "sha256": "ae822df26a0b8dca2eb0c075ce4d88dda07fd6b6a23c3c7e5eb09afce0479c38",
-      "source_sha256": "5ff686a180ae92a3a84cc892b61b0080e07e1a8f378057d5cd8eed3bfe8ca533"
-    },
-    "engine/configs/management/audio_music_configs.py": {
-      "sha256": "791bc9953a2274f2a5d4c710f755fd3d3c8e250bf017249a271b18d3476bf2b9",
-      "source_sha256": "dce1d58dbf1d224df557e4d12922378a8088bcdada919e8d0039d8753520d082"
-    },
-    "engine/configs/management/shop_economy_configs.py": {
-      "sha256": "0044f6b0b693222a2352596677f3ed7d8ef61e449b9677e46f5c2eb56add3b08",
-      "source_sha256": "0197a23de724424c03508a06eb06fc1eea9be66e47c4b1a7749e5b6c5fe943b2"
-    },
-    "engine/configs/management/save_point_configs.py": {
-      "sha256": "6e39628b09a0d9112dc7414f608269c4f68e27d57539dd8cf8304cac3f85c91c",
-      "source_sha256": "b9d659090a0c2d6a5ecb7280ea67114d2544e1940667c080fdf73b9182b890c6"
-    },
-    "engine/configs/management/deployment_configs.py": {
-      "sha256": "ef07d660a748866af6c81cd39d8207c61ad0eb6cad7fb0793dacf3f69b28d1bc",
-      "source_sha256": "c3ff19376d99949855a68f1acf5abf8158de05b42691d381fd57bc4fd3f66101"
-    },
-    "engine/configs/management/tag_shield_configs.py": {
-      "sha256": "fd8e3e76a804e70f71c216ed23f93e6ab9331074595c5c402f80922cbf99cc4e",
-      "source_sha256": "5559d502732edc2164867145b036e568a785873bd3ffe8bfdc28553a8f563f93"
-    },
-    "engine/configs/management/chat_configs.py": {
-      "sha256": "c3b150ca135409bf0f60dad7a33a35be0cafb84dc06aef9bb99bb9470c7c462d",
-      "source_sha256": "fe1d3b6771d69ab19e91985be42bad3d4e336dc716bbe738e8409a75590a6a0c"
-    },
-    "engine/configs/management/peripheral_configs.py": {
-      "sha256": "898703afaaa82d72efba9178bc68c3f19078f1acf48ebfa636e70c59f77319e4",
-      "source_sha256": "a32735e02c5f8c676df45ff5460f8398f2a700ff342d137b9c20a488ef72d5f9"
-    },
-    "engine/configs/management/light_configs.py": {
-      "sha256": "0604373cbbeb7d4877f56fd3e52310b533fdde82b14b49e3d7fb0fce6870e6c1",
-      "source_sha256": "9a618aafc40307d1437e14681427a74d76687fc6fe26495c532cb62964889f7c"
-    },
-    "engine/configs/management/resource_language_configs.py": {
-      "sha256": "4120aa7dc864cb977c8cb046598916b53c027ef2db578b5afc3f9faa6bf1fcf7",
-      "source_sha256": "441da3ff1250d00850bebebb9b576796bed26e786ab0b7a0a37d54c2a6e72221"
-    },
-    "engine/configs/management/level_settings_configs.py": {
-      "sha256": "4e44583170bf36b3e8ea0b78564da5be87c3c489553839273ca85034eb83953e",
-      "source_sha256": "d62dae69f8ffd4782d5edff026f9afef6a4194574b02f6d66451320ed9c7e973"
-    },
-    "engine/configs/specialized/specialized_configs.py": {
-      "sha256": "87cdf0a7d5a5e0b6df5e26b5eeea8e977fdac1052cff50f8de1a579067365859",
-      "source_sha256": "d5fcfeb47d2ed358b82ed94ba591f265fce97af5a0f447eb9d741fa77b2e4c5f"
-    },
     "engine/configs/specialized/ui_widget_configs.py": {
-      "sha256": "863ae2ba1a5c3ca25c053a88a9cf84dfc36076192c106db068569fffac80c6ad",
+      "sha256": "57f7d357e86a4d803a7fc5f7935780adeeff3e84e5242827bccf06e8274187bb",
       "source_sha256": "9b6eafc0df42f138a8ff7d9cee1c3c3ac6fa48eaafdd5b1a38c77cf6397d7b14"
     },
     "engine/configs/components/component_registry.py": {
-      "sha256": "5d4253695878ba2008ddc689232b9b7ac0a9f92c601002f3f77fda53cc5a092d",
+      "sha256": "c11f93bcb0fe1c16a1cbc4573cbcf399e61a07807f8001bbcfdef51658c2e1f2",
       "source_sha256": "7b59afb0a953b760a7032c704728620b63e591c17606e52df03c39f300cdbadf"
     },
     "engine/graph/ir/branch_builder.py": {
@@ -6276,6 +6100,196 @@
     "requirements-headless.txt": {
       "sha256": "2669840f9ac6d24db8615bb6751e17b11c1771b8e9f6b3b7b07edaab179e97c1",
       "source_sha256": null
+    }
+  },
+  "excluded_files": {
+    "app/cli/registry_declaration_editor.py": {
+      "sha256": "85ed9414f34ecd56ab9f7fe7ce34de23ccdb13c883182f81f3d29d9ed96cde6c",
+      "source_sha256": "0ad9bb08bdbf516ddeff333ca0f0835da5cb07656d310280452a90acd1d7f214"
+    },
+    "app/cli/ui_var_query.py": {
+      "sha256": "89a3df5dde98014ccd529a224cb33d12c6d44814b5e1012007c45ee906927550",
+      "source_sha256": "6a2ea1dca8e64bcf68b8932f8cef9c39a25ff6495431c6a46410e8c20393472f"
+    },
+    "app/cli/ui_variable_defaults_extractor.py": {
+      "sha256": "cece745515bbebf3be3768e353cce56868e6179dc78a99877680f1b3476ada45",
+      "source_sha256": "ae745b9066d8e31c4aeda4f1226eb89dde1444d76ec9ca3f7be4adb703bcbdcf"
+    },
+    "app/cli/ui_variable_defaults_registry_applier.py": {
+      "sha256": "c279276976cd3d0e5052b69d821a84d43ff0e0a911aaf240b0974296fa823edf",
+      "source_sha256": "6d50b06866e8e85882fce5eb270662dbd03d302cb6d8ee04b8bf1d84282d5237"
+    },
+    "engine/configs/combat/__init__.py": {
+      "sha256": "e896fa146de500f79d923b8ed6afa2f49373263d662150cfbaac7b0b269359f2",
+      "source_sha256": "e391b6c6fa869a3e86d61e428339e23212b2b0880faab532d815871033a97055"
+    },
+    "engine/configs/combat/combat_ability_configs.py": {
+      "sha256": "3264c539dfb34b48c46cfe7df87d48b477ffffd5d3ef3fd23ac0a6b5e0e13a36",
+      "source_sha256": "a55e78243905d2bb2d14a5d59606baaec738bc2b791c6ee69b48eb932cc8f78c"
+    },
+    "engine/configs/combat/combat_presets_model.py": {
+      "sha256": "4214355f51e3f647084f47a3e7cafd66ef5db77e0309aaff4351168198b690b3",
+      "source_sha256": "cbe6ee60513b138ea3ce7fcc28ca1c826a037d89df53bebc32734363b1a47bc2"
+    },
+    "engine/configs/combat/resource_system_configs.py": {
+      "sha256": "84aa9d6691337d3c05318d1e9d51a6a426a37ca1d6ef5d2acf8c8aa82cc2e203",
+      "source_sha256": "b949c8b6f00cc471352f088a752758eaed1ea7c9864995888e87b1df4c08e39b"
+    },
+    "engine/configs/components/attach_point_configs.py": {
+      "sha256": "5c6a3542b7217989588962c004332272b80f45a3b9d16e7bad3c48721defa11d",
+      "source_sha256": "09bc54cbdf32ecf007d2450381fad13216f3305dfb4d926b801694dd4f9c5713"
+    },
+    "engine/configs/components/backpack_configs.py": {
+      "sha256": "12c87cfe239d659a4af20e07f4c61debd878318a04529f541c300ca10121e06f",
+      "source_sha256": "a670685c3ea3f1d5c89a8c258f756916e24d0066a52338b92518759599c75c56"
+    },
+    "engine/configs/components/collision_configs.py": {
+      "sha256": "cc08f224106ccaf2fafbd090c80bb8550f26a71b9cc5df73df3107a685982a59",
+      "source_sha256": "b94717fc1a89d3e203f47d6f453b0fea49197b25e91f233bc7fe71327ed55348"
+    },
+    "engine/configs/components/effect_configs.py": {
+      "sha256": "02304725c8cd2239dba6414bf1dc8dafeedea7490ae0c12fb753ef301140838e",
+      "source_sha256": "f3b67b94a4412ae75c40d87b9d8104fe6d42eba5db75f4c3aec576a798b4ceb9"
+    },
+    "engine/configs/components/hit_detection_configs.py": {
+      "sha256": "3c8d06b06c1e5e0be7d6075ca8c5ccf5eff2392a95aef5184b37f1314e20f3d0",
+      "source_sha256": "3f9b2548e7a843bc9f8f7df2159e4b43db963705b5fb065e371e43ddad551ebd"
+    },
+    "engine/configs/components/minimap_configs.py": {
+      "sha256": "a88fc7d586c6e22161f58366cc511b4ab7bf610c2387450276bc54b49968a854",
+      "source_sha256": "64d001fe920bd10f957b043a9519cdcbf50b8f379330433bb1a61b8ce06b3821"
+    },
+    "engine/configs/components/motor_configs.py": {
+      "sha256": "41a364fdf996d9e19aed3a65f51476d4d30b2b17982a8719e08c5af8051d35a4",
+      "source_sha256": "ffb00b4de986ff0b7bd8a5dd06bb117417f4ae838d506aa0f39c22005dc0d764"
+    },
+    "engine/configs/components/scan_tag_configs.py": {
+      "sha256": "6782a3a94ce029fcedab6af71325b778510e0e36fdff8b6c768ac37d96fcc8e7",
+      "source_sha256": "c519f69170bda3712922dd53d9483db7883d5341a0964614734bb526b183432c"
+    },
+    "engine/configs/components/shop_configs.py": {
+      "sha256": "e5b5a5a7cbdf5bf11fba30ec79e7a2967bcfc1bb0070b9bf725bf2db12d0bacb",
+      "source_sha256": "b70d8201d4add9bfc7e0f5dfecc359881cdc85f930d8c59a976f59e8d751b0e4"
+    },
+    "engine/configs/components/status_configs.py": {
+      "sha256": "2d73b11358c7c6499f45db0be474d4474b3ec9358253bb0fa31c2ec7dd8e57d6",
+      "source_sha256": "b8d011efc5a74a02297603fe8acd14214a9e84576fc1562858f55bf5d95ec702"
+    },
+    "engine/configs/components/tab_configs.py": {
+      "sha256": "8b3fe2c326db31950b0c069ca14139e40d1a17e213ffef132d6329bf4a9ba0fe",
+      "source_sha256": "09cbbab1121368c61de19ab711a37d37f3092bf504c4235dbbd3a4aa81681e96"
+    },
+    "engine/configs/components/timer_configs.py": {
+      "sha256": "25a1482b8aae85e0978ef923a60b6a601159598ee19f8ac250802708d4cc9750",
+      "source_sha256": "112f5fbd1d91b3244d3e5fc82e583c7c9499ab4c0ec20fedcef37c2bc21297e0"
+    },
+    "engine/configs/components/ui_configs.py": {
+      "sha256": "92664f9a1382b943b162c0261af0e0c65fb1375de6cfbf3060571001cf06600c",
+      "source_sha256": "45c75282ec25b06652e712bf0567dc58519949abfbe15594bb6b1c398d77a9ba"
+    },
+    "engine/configs/components/ui_control_group_model.py": {
+      "sha256": "908c99c65ca4d2254d3d9a35244821caa75e87110ebe4733bf08f35c1faff808",
+      "source_sha256": "ce90225713fb168850681cbe33049d65a6e6e48037808b32a158d43b035bece0"
+    },
+    "engine/configs/components/variable_configs.py": {
+      "sha256": "384a27a72a72b98aadae0aaec7b50e5161b79d4f7d85b3dc6c81d14ca6e1aac3",
+      "source_sha256": "b5f4d5265da424ffaf551ad23e6d387dd0cb4180fea9c02f24d08c0480566b81"
+    },
+    "engine/configs/entities/entity_rules_complete.py": {
+      "sha256": "7dc4d035c18e1adbd74ca69fa64d422b45d05d590cea9fbe4912560da706cba6",
+      "source_sha256": "9f2ba77e58aca76f4276b94d57e3fa75a60cf1207f1bcbb49827368d9bfe6737"
+    },
+    "engine/configs/entities/profession_config.py": {
+      "sha256": "2449e262856770f4ab375b99c9430a39b5e1efe5805acdd39bcc8c7cb52e1117",
+      "source_sha256": "664ad766f89b4f1737ab97f66784e9dda1c3730b9c51f38814bc0b1ad4ca9eff"
+    },
+    "engine/configs/entities/revival_config.py": {
+      "sha256": "d06d18e6861a1c921d1746f94eb548a5e6dabe0d33dfa7551d2419de1e17c863",
+      "source_sha256": "3096f7e6cc6f0475d3f4d1750d5521bc6cb817dc79b750203ad745a1df8059a2"
+    },
+    "engine/configs/entities/skill_config.py": {
+      "sha256": "7158a21dffbb4ad17eade787abb2870518676e85187ee9b4ae4d6760a6efadac",
+      "source_sha256": "0f992d6242f2274847f1b56a000d16d43700f779be62a866de45c34bb25a615f"
+    },
+    "engine/configs/management/__init__.py": {
+      "sha256": "fea3965393252d287ef842207421ee473e73d21090bb344353c9ad4031a61d71",
+      "source_sha256": "838d855f8548c151d8680971a2cd4239d85a85441586ec259c4b0b4ac692d0b9"
+    },
+    "engine/configs/management/audio_music_configs.py": {
+      "sha256": "791bc9953a2274f2a5d4c710f755fd3d3c8e250bf017249a271b18d3476bf2b9",
+      "source_sha256": "dce1d58dbf1d224df557e4d12922378a8088bcdada919e8d0039d8753520d082"
+    },
+    "engine/configs/management/basic_info_configs.py": {
+      "sha256": "b4af199d34048aa3727fb10d4b7a0fc12b2a00487cb57521358b1bcf92496c53",
+      "source_sha256": "5fd0a267480277f0a815b4eb985c950494ed1f0e8197a5fdb2b6c4cff812601c"
+    },
+    "engine/configs/management/camera_and_path_configs.py": {
+      "sha256": "20cf338076ca8341d93eef9ad9ccf6439ec3c97dc2a021c0762f31479b8d1fda",
+      "source_sha256": "0696086d3f500ed2d3869fcfa4724a7250ffd1c6ed355985bb02e2a2dff577d5"
+    },
+    "engine/configs/management/chat_configs.py": {
+      "sha256": "c3b150ca135409bf0f60dad7a33a35be0cafb84dc06aef9bb99bb9470c7c462d",
+      "source_sha256": "fe1d3b6771d69ab19e91985be42bad3d4e336dc716bbe738e8409a75590a6a0c"
+    },
+    "engine/configs/management/deployment_configs.py": {
+      "sha256": "ef07d660a748866af6c81cd39d8207c61ad0eb6cad7fb0793dacf3f69b28d1bc",
+      "source_sha256": "c3ff19376d99949855a68f1acf5abf8158de05b42691d381fd57bc4fd3f66101"
+    },
+    "engine/configs/management/ingame_save_config.py": {
+      "sha256": "ae822df26a0b8dca2eb0c075ce4d88dda07fd6b6a23c3c7e5eb09afce0479c38",
+      "source_sha256": "5ff686a180ae92a3a84cc892b61b0080e07e1a8f378057d5cd8eed3bfe8ca533"
+    },
+    "engine/configs/management/level_settings_configs.py": {
+      "sha256": "4e44583170bf36b3e8ea0b78564da5be87c3c489553839273ca85034eb83953e",
+      "source_sha256": "d62dae69f8ffd4782d5edff026f9afef6a4194574b02f6d66451320ed9c7e973"
+    },
+    "engine/configs/management/light_configs.py": {
+      "sha256": "0604373cbbeb7d4877f56fd3e52310b533fdde82b14b49e3d7fb0fce6870e6c1",
+      "source_sha256": "9a618aafc40307d1437e14681427a74d76687fc6fe26495c532cb62964889f7c"
+    },
+    "engine/configs/management/peripheral_configs.py": {
+      "sha256": "898703afaaa82d72efba9178bc68c3f19078f1acf48ebfa636e70c59f77319e4",
+      "source_sha256": "a32735e02c5f8c676df45ff5460f8398f2a700ff342d137b9c20a488ef72d5f9"
+    },
+    "engine/configs/management/resource_language_configs.py": {
+      "sha256": "4120aa7dc864cb977c8cb046598916b53c027ef2db578b5afc3f9faa6bf1fcf7",
+      "source_sha256": "441da3ff1250d00850bebebb9b576796bed26e786ab0b7a0a37d54c2a6e72221"
+    },
+    "engine/configs/management/save_point_configs.py": {
+      "sha256": "6e39628b09a0d9112dc7414f608269c4f68e27d57539dd8cf8304cac3f85c91c",
+      "source_sha256": "b9d659090a0c2d6a5ecb7280ea67114d2544e1940667c080fdf73b9182b890c6"
+    },
+    "engine/configs/management/shop_economy_configs.py": {
+      "sha256": "0044f6b0b693222a2352596677f3ed7d8ef61e449b9677e46f5c2eb56add3b08",
+      "source_sha256": "0197a23de724424c03508a06eb06fc1eea9be66e47c4b1a7749e5b6c5fe943b2"
+    },
+    "engine/configs/management/tag_shield_configs.py": {
+      "sha256": "fd8e3e76a804e70f71c216ed23f93e6ab9331074595c5c402f80922cbf99cc4e",
+      "source_sha256": "5559d502732edc2164867145b036e568a785873bd3ffe8bfdc28553a8f563f93"
+    },
+    "engine/configs/management/timer_variable_configs.py": {
+      "sha256": "c54f101f9409928e89aa6e4ce252778d60ce8c8144c294be08e45fadd154e713",
+      "source_sha256": "6c49f7443afe7d4d42c06308c26509100b7fe01543d3df9826374bbf3f5c40b6"
+    },
+    "engine/configs/specialized/specialized_configs.py": {
+      "sha256": "87cdf0a7d5a5e0b6df5e26b5eeea8e977fdac1052cff50f8de1a579067365859",
+      "source_sha256": "d5fcfeb47d2ed358b82ed94ba591f265fce97af5a0f447eb9d741fa77b2e4c5f"
+    },
+    "engine/validate/graph_validation_cli_reporting.py": {
+      "sha256": "fdc4545b6e1a977df12d7228c387945efee4a2783f22ba5742256b751ad76d06",
+      "source_sha256": "5154673b34d862234923e10da7e8b0956ba0b3974f3e398629768ccf7d40bc03"
+    },
+    "engine/validate/graph_validation_cli_runner.py": {
+      "sha256": "9625da5f85499649018296d18064bab640929f7275da2634b544d7b302918879",
+      "source_sha256": "e758e662d564a7b11627b98388a7db1ac73bfd442f0926e00e8f748ef5fc2002"
+    },
+    "engine/validate/graph_validation_quickfixes.py": {
+      "sha256": "844a847d5938538cb273d91554b8a3263422d291d8f0caa0c5a5119a3e38662e",
+      "source_sha256": "cc540a8839c9f2e282bed909ae70370c9ef6a990c44771a02a0e7215fb87a4d9"
+    },
+    "engine/validate/struct_definition_quickfixes.py": {
+      "sha256": "9155332c46f8782425977d0bce647b1f25cefd61bdc3716aa3e7f72a950872de",
+      "source_sha256": "e29446420551cfc9de3dda336378937f8005224e5b37f4e829257eea89ff3ab6"
     }
   }
 }

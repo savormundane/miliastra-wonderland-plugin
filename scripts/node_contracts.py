@@ -1,8 +1,12 @@
 """The plugin's evidence-bound value port contracts."""
+from copy import deepcopy
 from functools import lru_cache
+from unicodedata import normalize
+import re
 import json
 
 from authoring_io import PLUGIN, sha
+from ayaya_bridge import compiler_nodes
 
 
 REGISTRY = PLUGIN / 'scripts/node-contracts.json'
@@ -54,3 +58,71 @@ def calibrated_ports(scope, call, directions):
             for side in ('inputs', 'outputs')
         },
     }
+
+
+@lru_cache(maxsize=2)
+def _node_index(scope):
+    """Parse only bundled node specifications, once per scope and process."""
+    records = []
+    fields = ('name', 'category', 'semantic_id', 'inputs', 'outputs', 'description', 'aliases', 'dynamic_port_type')
+    for folder, call, signature, metadata, path, line, digest in compiler_nodes(scope, include_digest=True):
+        meta = calibrated_ports(folder, call, metadata)
+        text = normalize('NFKC', json.dumps(meta, ensure_ascii=False) + ' ' + call).casefold()
+        names = tuple(normalize('NFKC', name).casefold() for name in (str(meta.get('name', '')), call))
+        aliases = meta.get('aliases') or []
+        if isinstance(aliases, str):
+            aliases = [aliases]
+        labels = (*names, *(normalize('NFKC', alias).casefold() for alias in aliases if isinstance(alias, str)))
+        embedded = [label for label in labels if len(label) >= 2 and re.search(r'[\u3400-\u9fff]', label)]
+        entry = {
+            'scope': folder, 'call': call, 'signature': signature,
+            **{key: meta[key] for key in fields if key in meta},
+            'implementation': path.relative_to(PLUGIN).as_posix(), 'implementation_line': line,
+        }
+        records.append((entry, digest, text, names, labels, embedded))
+    return records
+
+
+def _matches(query, scope):
+    normalized = normalize('NFKC', query).casefold().strip()
+    terms = normalized.split()
+    direct, embedded = [], []
+    for folder in ('client', 'server') if scope == 'all' else (scope,):
+        for entry, digest, text, names, labels, chinese_labels in _node_index(folder):
+            if all(term in text for term in terms):
+                if normalized in names:
+                    rank = 0
+                elif normalized and any(label.startswith(normalized) for label in labels):
+                    rank = 1
+                else:
+                    rank = 2
+                direct.append((rank, entry, digest))
+            else:
+                matched = max((name for name in chinese_labels if name in normalized), key=len, default=None)
+                if matched:
+                    embedded.append((-len(matched), {**entry, 'matched_name': matched}, digest))
+    return sorted(direct or embedded, key=lambda row: row[0])
+
+
+def node_definitions(query='', scope='all'):
+    return [deepcopy(entry) for _, entry, _ in _matches(query, scope)]
+
+
+def catalog(query='', scope='all', limit=20):
+    if not isinstance(query, str) or scope not in ('all', 'client', 'server') or type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError('Node query requires a string, all/client/server scope and a limit from 1 to 100')
+    matches = _matches(query, scope)
+    nodes = []
+    for _, entry, digest in matches[:limit]:
+        node = deepcopy(entry)
+        node.update(source={'source_kind': 'bundled_graph_code_node_spec', 'path': node['implementation'],
+                            'line': node['implementation_line'], 'sha256': digest},
+                    platform_version=None, platform_applicability='not_checked', editor='not_checked', host='not_checked')
+        key = node['scope'], node['call']
+        if key in node_contracts():
+            node['port_evidence'] = port_evidence(*key)
+        nodes.append(node)
+    result = {'matches': len(matches), 'nodes': nodes}
+    if not nodes:
+        result['hint'] = '可换用节点名称中的短词或别名，也可用 scope=all 同时查客户端和服务端。'
+    return result

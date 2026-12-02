@@ -8,7 +8,7 @@ Miliastra Wonderland 将千星奇域创作中的资料检索、工程检查、�
 | --- | --- | --- |
 | 任务指引 | Editor 负责平台语义、工程定位、界面和 Client Lua。Graph Code 负责节点图。GIL 负责容器检查和编辑。Assets 负责素材与资源。 | [四个 Skill](../../skills/) · [任务流程](../../references/README.md) |
 | 客户端接入 | 各客户端清单启动同一个 Node 启动器。启动器核对本机解释器和依赖，用 CLI 的 MCP 入口启动 stdio 服务 | [启动器](../../scripts/mcp_launcher.cjs) · [CLI](../../scripts/qianxing.py) · [部署说明](../installation.md) |
-| MCP 请求 | 服务定义参数和结果。会话绑定确定工程根和输出根，转发层处理路径、输入校验值和时限，独立工作进程执行已登记的操作 | [服务与工作区](../../scripts/miliastra/mcp/) · [工作进程](../../scripts/mcp_worker.py) · [工具约定](../mcp.md) |
+| MCP 请求 | 服务定义参数和结果。会话绑定确定工程根和输出根，转发层处理路径、输入校验值和时限，节点查询复用随包索引，工程读写和编译在独立工作进程执行 | [服务与工作区](../../scripts/miliastra/mcp/) · [工作进程](../../scripts/mcp_worker.py) · [工具约定](../mcp.md) |
 | 领域实现 | 源码、素材、关卡和平台资料分别由所属领域处理。终端命令及 MCP 的单项工具可直接调用这些实现 | [实现索引](../../scripts/README.md) |
 | 组合与交付 | `produce` 顺序装配任务配置中声明的阶段，由各阶段生成或校验产物。共享 I/O 逻辑跟踪输入，输出经过检查后再提交到指定位置。便携重建另核对包内原始输入、运行环境与授权校验值 | [组合制作](../../references/workflows/produce.md) · [便携交付](../../references/workflows/portable-delivery.md) |
 

@@ -67,6 +67,31 @@ def patch(data, entity_id, **vectors):
 
 
 class EntityTransformTests(unittest.TestCase):
+    def test_new_level_preserves_calibrated_wire_layout(self):
+        # Golden file hashes of the calibrated baseline include field order, omitted
+        # zeroes, player slots and all 200 levels of each built-in resource.
+        for size, digest in [
+            ((1, 1), 'e5dc6609f30f771dbe5b09d5a4eff958b18b05dc2de451809396d7e4e627ce45'),
+            ((20, 20), '84cc0067ec6be11e8532efaa91998358a989d10afbe18364233a8d1015137b76'),
+        ]:
+            with self.subTest(size=size):
+                data = initial_level('fixture', size)
+                self.assertEqual(sha(data), digest)
+                _, root = container(initial_level('second', list(size)))
+                self.assertEqual(unique(root, 2, 2), b'second')
+
+    def test_project_manifest_preserves_text_error_locations(self):
+        import json
+        from project_index import inspect
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'manifest.json'
+            for newline in (b'\n', b'\r\n', b'\r'):
+                path.write_bytes(b'\xef\xbb\xbf' + newline.join([b'{', b'"a":2,', b'}']))
+                with self.subTest(newline=newline), self.assertRaises(json.JSONDecodeError) as error:
+                    inspect(path)
+                self.assertEqual((error.exception.lineno, error.exception.colno, error.exception.pos), (3, 1, 9))
+
     def test_reviewed_copy_reads_disk_and_preserves_existing_files(self):
         sample = PLUGIN / 'samples/creator-demos/gil'
         data = (sample / 'entrance.gil').read_bytes()

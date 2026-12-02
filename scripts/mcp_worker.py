@@ -2,7 +2,7 @@
 from base64 import b64encode
 from pathlib import Path
 import contextlib,json,os,shutil,sys
-from authoring_io import DiagnosticError,PLUGIN,sha_file,read_json,write_json,resolve
+from authoring_io import input_failure,DiagnosticError,PLUGIN,sha_file,read_json,write_json,resolve
 
 
 def _inline_png(data, caption):
@@ -243,9 +243,6 @@ def main():
             from resource_catalogue import search
             result=search(args['version'],args.get('query',''),args.get('resource_type','model'),args.get('mode','beyond'),
                           [args['catalogue']] if 'catalogue' in args else (),args.get('limit',20))
-        elif op=='nodes_lookup':
-            from node_build import catalog
-            result=catalog(**args)
         elif op=='graph_check':
             from graph_validation import check
             result=check(args['input'],args.get('bindings'),args.get('job'))
@@ -447,12 +444,5 @@ def main():
 if __name__=='__main__':
     try:
         main()
-    except DiagnosticError as exc:
-        write_json(sys.argv[2],{'status':'failed','error':str(exc),'diagnostics':exc.diagnostics})
     except ValueError as exc:
-        detail = str(exc)
-        message = f'工具未能处理本次输入。请核对文件、参数或所用的配置版本。{detail}'
-        diagnostics = getattr(exc, 'diagnostics', None) or [
-            {'code': 'mcp.invalid_input', 'message': message, 'detail': detail}
-        ]
-        write_json(sys.argv[2], {'status': 'failed', 'error': message, 'diagnostics': diagnostics})
+        write_json(sys.argv[2], input_failure(exc))

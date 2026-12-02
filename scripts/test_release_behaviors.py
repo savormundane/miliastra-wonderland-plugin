@@ -329,6 +329,26 @@ class ReleaseBehaviorTests(unittest.TestCase):
                 generate(source, root / 'changed', from_preview=report_path, candidate='original')
             self.assertFalse((root / 'changed').exists())
 
+    def test_compiler_settings_load_without_loading_graph_validators(self):
+        probe = """
+import sys
+import engine
+from engine.configs.settings import settings
+
+assert "engine.validate.api" not in sys.modules
+assert engine.settings is settings
+assert set(engine.__all__).issubset(dir(engine))
+from engine import *
+from engine.validate.api import validate_files as implementation
+assert validate_files is implementation
+"""
+        result = subprocess.run(
+            [sys.executable, '-B', '-X', 'utf8', '-c', probe],
+            cwd=PLUGIN / 'vendor/ayaya', capture_output=True, text=True, encoding='utf-8',
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_static_project_resources_compile_and_write_back(self):
         from miliastra.native.core import get, model
         from miliastra.native.signals import audit_gia_signals, declared_ports

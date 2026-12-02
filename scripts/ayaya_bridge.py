@@ -3,6 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 import ast
 import argparse
+import hashlib
 from contextlib import redirect_stdout
 import json
 import os
@@ -93,10 +94,12 @@ def compiler_worker(workspace, action, *args):
     return 0
 
 
-def compiler_nodes(scope):
+def compiler_nodes(scope, *, include_digest=False):
     for folder in ('client', 'server') if scope == 'all' else (scope,):
         for path in sorted((RUNTIME / NODE_IMPLEMENTATIONS / folder).rglob('*.py')):
-            parsed = ast.parse(path.read_text(encoding='utf-8-sig'))
+            raw = path.read_bytes()
+            parsed = ast.parse(raw.decode('utf-8-sig'))
+            evidence = (hashlib.sha256(raw).hexdigest(),) if include_digest else ()
             for function in parsed.body:
                 if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     continue
@@ -109,7 +112,7 @@ def compiler_nodes(scope):
                             metadata[keyword.arg] = ast.literal_eval(keyword.value)
                         except (ValueError, TypeError):
                             continue
-                    yield folder, function.name, ast.unparse(function.args), metadata, path, declaration.lineno
+                    yield (folder, function.name, ast.unparse(function.args), metadata, path, declaration.lineno, *evidence)
 
 
 @lru_cache(maxsize=1)

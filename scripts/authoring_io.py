@@ -28,6 +28,17 @@ class DiagnosticError(ValueError):
         self.diagnostics = [{'code': code, 'message': message, **details}]
 
 
+def input_failure(exc: ValueError) -> dict:
+    detail = str(exc)
+    if isinstance(exc, DiagnosticError):
+        return {'status': 'failed', 'error': detail, 'diagnostics': exc.diagnostics}
+    message = f'工具未能处理本次输入。请核对文件、参数或所用的配置版本。{detail}'
+    diagnostics = getattr(exc, 'diagnostics', None) or [
+        {'code': 'mcp.invalid_input', 'message': message, 'detail': detail}
+    ]
+    return {'status': 'failed', 'error': message, 'diagnostics': diagnostics}
+
+
 def missing_input(path: str | Path, detail: str = 'Input file missing') -> DiagnosticError:
     return DiagnosticError(
         'io.input_missing',

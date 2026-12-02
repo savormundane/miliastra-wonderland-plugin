@@ -15,6 +15,7 @@ from level_inventory import (
     container,
     graph_summary,
     graph_records,
+    graph_records_from_container,
     entity_graph_ids,
     graph_component_field,
     graph_library_ids,
@@ -144,7 +145,10 @@ def graph_blobs(data):
 
 
 def model(data: bytes) -> dict[str, Any]:
-    header, root = container(data)
+    return model_from_container(*container(data))
+
+
+def model_from_container(header, root) -> dict[str, Any]:
     definitions = {}
     graphs = []
     composites = []
@@ -201,7 +205,7 @@ def model(data: bytes) -> dict[str, Any]:
         structs += vals(fields(section), 6)
         for registry in vals(fields(section), 5):
             signals += vals(fields(registry), 3)
-    for kind, raw in graph_records(data):
+    for kind, raw in graph_records_from_container(header, root):
         nodes = {}
         for n in vals(fields(raw), 3):
             ident = get(n, 1, 0)
@@ -676,6 +680,10 @@ def audited_port_type(graph, n, kind, index, definitions, *, conflicts=None):
 
 
 def audit(data: bytes, strict: bool = True) -> dict[str, Any]:
+    return audit_model(model(data), sha(data), strict)
+
+
+def audit_model(m, digest, strict=True) -> dict[str, Any]:
     from miliastra.native.ports import (
         client_contract,
         client_node,
@@ -687,7 +695,6 @@ def audit(data: bytes, strict: bool = True) -> dict[str, Any]:
         structure_update,
     )
 
-    m = model(data)
     issues = []
     unknown = []
     edges = 0
@@ -1041,7 +1048,7 @@ def audit(data: bytes, strict: bool = True) -> dict[str, Any]:
     issues.extend(conflicts.values())
     result = {
         'schema': 2,
-        'sha256': sha(data),
+        'sha256': digest,
         'status': 'failed' if issues or strict and unknown else 'passed',
         'edges': edges,
         'issues': issues,

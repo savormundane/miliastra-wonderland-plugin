@@ -16,7 +16,7 @@ from authoring_io import PLUGIN, read_json, sha, write_json
 from miliastra.client.api import analyze
 import knowledge
 from miliastra.native.scene import OBJECT_ID_START, read_gia, static_gia
-from node_build import catalog
+from node_contracts import catalog
 from platform_profiles import difference, documents, search, show
 from resource_catalogue import catalogue, check as check_resources, search as search_resources
 from scene_authoring import build as build_scene, capture_catalogue
@@ -343,6 +343,21 @@ class ChineseLookupTests(unittest.TestCase):
         self.assertEqual(changed['status'], 'changed')
         self.assertEqual(changed['diff_scope'], 'available_content')
         self.assertNotEqual(changed['before']['source_sha256'], changed['after']['source_sha256'])
+
+    def test_node_queries_share_only_bundled_definitions_within_each_scope(self):
+        import node_contracts
+
+        node_contracts._node_index.cache_clear()
+        self.addCleanup(node_contracts._node_index.cache_clear)
+        with patch.object(node_contracts, 'compiler_nodes', wraps=node_contracts.compiler_nodes) as parse:
+            first = catalog('创建实体', 'server', 1)['nodes'][0]
+            first['source']['path'] = ''
+            first['inputs'].clear()
+            catalog('定时器', 'all', 2)
+            second = catalog('创建实体', 'server', 1)['nodes'][0]
+            self.assertEqual([call.args for call in parse.call_args_list], [('server',), ('client',)])
+        self.assertTrue(second['inputs'])
+        self.assertEqual(second['source']['sha256'], sha((PLUGIN / second['source']['path']).read_bytes()))
 
     def test_chinese_node_questions_keep_the_selected_scope(self):
         for question, term, scope, expected in NODE_CASES:
