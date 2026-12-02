@@ -1,12 +1,11 @@
 """Unified, isolated Graph Code build pipeline. Python 3.10-3.12; standard library."""
 from pathlib import Path
-from unicodedata import normalize
 import ast,collections,hashlib,json,os,re,shutil,sys,tempfile
 from level_inventory import inspect_file,container,fields,vals,unique
 from graph_validation import GraphBuildError
 from capability_index import route
-from ayaya_bridge import COMPILER_ENTRY, compiler_nodes, compiler_process, prepare_workspace
-from node_contracts import calibrated_ports, node_contracts, port_evidence
+from ayaya_bridge import COMPILER_ENTRY, compiler_process, prepare_workspace
+from node_contracts import catalog, node_definitions, node_contracts, port_evidence
 
 PLUGIN=Path(__file__).resolve().parents[1]
 SCHEMA=1
@@ -16,65 +15,6 @@ def resolve_input(value,base):
     p=Path(value).expanduser();return (p if p.is_absolute() else base/p).resolve()
 def json_new(path,value):
     with Path(path).open('x',encoding='utf-8') as f:json.dump(value,f,ensure_ascii=False,indent=2)
-
-def node_definitions(query='',scope='all'):
-    normalized=normalize('NFKC', query).casefold().strip()
-    items=[];embedded=[];terms=normalized.split()
-    for folder, call, signature, metadata, source, line in compiler_nodes(scope):
-        meta = calibrated_ports(folder, call, metadata)
-        text = normalize('NFKC', json.dumps(meta, ensure_ascii=False) + ' ' + call).casefold()
-        names = tuple(normalize('NFKC', name).casefold() for name in (str(meta.get('name', '')), call))
-        aliases = meta.get('aliases') or []
-        if isinstance(aliases, str):
-            aliases = [aliases]
-        labels = [normalize('NFKC', name).casefold() for name in (*names, *aliases) if isinstance(name, str)]
-        matched = None
-        if terms and not all(term in text for term in terms):
-            matched = max((name for name in labels if len(name) >= 2 and re.search(r'[\u3400-\u9fff]', name)
-                           and name in normalized), key=len, default=None)
-            if not matched:
-                continue
-            rank = -len(matched)
-        elif normalized in names:
-            rank = 0
-        elif normalized and any(name.startswith(normalized) for name in labels):
-            rank = 1
-        else:
-            rank = 2
-        selected_fields = ('name', 'category', 'semantic_id', 'inputs', 'outputs',
-                           'description', 'aliases', 'dynamic_port_type')
-        entry = {
-            'scope': folder, 'call': call, 'signature': signature,
-            **{key: meta[key] for key in selected_fields if key in meta},
-            'implementation': source.relative_to(PLUGIN).as_posix(),
-            'implementation_line': line,
-        }
-        if matched:
-            entry['matched_name'] = matched
-            embedded.append((rank, entry))
-        else:
-            items.append((rank, entry))
-    return [item for _,item in sorted(items or embedded, key=lambda match:match[0])]
-
-
-def catalog(query='',scope='all',limit=20):
-    if not isinstance(query,str) or scope not in ('all','client','server') or type(limit)!=int or not 1<=limit<=100:
-        raise ValueError('Node query requires a string, all/client/server scope and a limit from 1 to 100')
-    items=node_definitions(query,scope)
-    nodes=items[:limit]
-    for node in nodes:
-        source=node['implementation']
-        node.update(source={'source_kind':'bundled_graph_code_node_spec','path':source,
-                            'line':node['implementation_line'],'sha256':digest(PLUGIN/source)},
-                    platform_version=None, platform_applicability='not_checked',
-                    editor='not_checked', host='not_checked')
-        key = node['scope'], node['call']
-        if key in node_contracts():
-            node['port_evidence'] = port_evidence(*key)
-    result={'matches':len(items),'nodes':nodes}
-    if not items:
-        result['hint']='可换用节点名称中的短词或别名，也可用 scope=all 同时查客户端和服务端。'
-    return result
 
 def metadata(path, code=None, *, inputs=None, allow_composite=False):
     try:

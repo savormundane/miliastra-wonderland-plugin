@@ -3,10 +3,10 @@ from pathlib import Path
 from collections import Counter,defaultdict,deque
 from urllib.parse import quote, unquote
 import argparse,json
-from authoring_io import DiagnosticError,sha,read_json,schema,resolve
-from level_inventory import container,fields,vals,unique,graph_records,entity_graph_ids,graph_library_ids
+from authoring_io import DiagnosticError,sha,schema,resolve
+from level_inventory import container,fields,vals,unique,graph_records_from_container,entity_graph_ids,graph_library_ids
 from level_authoring import inspect_bindings,ui_records,stream
-from miliastra.native.core import model,audit,get,ref,slot,definition_id,node_catalog
+from miliastra.native.core import model_from_container, audit_model, get, ref, slot, definition_id, node_catalog
 
 
 def key(*parts):return '/'.join(quote(str(p),safe='')for p in parts)
@@ -72,7 +72,20 @@ def write_audit_error(report, phase, message, *, code='native.audit_failed'):
 
 
 def build(data,namespace='level',*,include_scene=True,include_gameplay=True,include_defaults=False,validation=None):
-    m=model(data);validation=audit(data) if validation is None else validation;header,root=container(data)
+    report, _, _ = index_with_records(
+        data, namespace, include_scene=include_scene, include_gameplay=include_gameplay,
+        include_defaults=include_defaults, validation=validation,
+    )
+    return report
+
+
+def index_with_records(data, namespace='level', *, include_scene, include_gameplay, include_defaults=False, validation=None):
+    """Build the index once and retain the decoded records for callers comparing raw fields."""
+    header, root = container(data)
+    m = model_from_container(header, root)
+    digest = sha(data)
+    if validation is None:
+        validation = audit_model(m, digest)
     objects=[];references=[];variable_accesses=[];issues=list(validation['issues']);unknown=list(validation['unresolved'])
     def obj(kind,ident,name='',scope=(),**details):
         ident_key=key(namespace,kind,*scope,ident)
@@ -81,7 +94,7 @@ def build(data,namespace='level',*,include_scene=True,include_gameplay=True,incl
         return ident_key
     def link(source,target,relation,**location):
         references.append({'source':source,'target':target,'relation':relation,'location':location})
-    document=obj('document','root',m['format'],sha256=sha(data))
+    document=obj('document','root',m['format'],sha256=digest)
     definitions=m['definitions'];builtin,_=node_catalog();builtin_used=set()
     from miliastra.native.signals import declarations,legacy_client_senders
     from miliastra.native.ports import client_contract,declared_kernel_matches,resolve_dynamic
@@ -354,10 +367,10 @@ def build(data,namespace='level',*,include_scene=True,include_gameplay=True,incl
         {'mapping':o['name'],'id':o['id'],'key':o['key'],'artifact':o['artifact'],'sha256':o['sha256']}
         for o in objects if o['kind']=='script'
     ]
-    return {'schema':2,'status':'failed'if issues else'not_checked'if unknown else'passed','artifacts':{namespace:{'format':m['format'],'sha256':sha(data)}},
+    return {'schema':2,'status':'failed'if issues else'not_checked'if unknown else'passed','artifacts':{namespace:{'format':m['format'],'sha256':digest}},
             'objects':objects,'script_mappings':script_mappings,'references':references,'graph_variable_accesses':variable_accesses,'issues':issues,'unresolved':unknown,'scope':'calibrated native and client object references',
             'complete_reference_index':False,'unindexed':['arbitrary_component_payloads','custom_variable_access_and_literal_targets','graph_variable_dynamic_access_and_overrides','implicit_graph_structure_identity','untyped_numeric_constants','dynamic_Lua_identifiers','platform_resource_catalogue'],
-            'editor':'not_checked','host':'not_checked'}
+            'editor':'not_checked','host':'not_checked'}, m, root
 
 
 def build_scene(data, namespace='level'):
@@ -392,7 +405,7 @@ def build_scene(data, namespace='level'):
             obj('gia_resource', ident, detail['name'], scope=(1,), spatial=detail)
     else:
         try:
-            for graph_kind, raw in graph_records(data):
+            for graph_kind, raw in graph_records_from_container(header, root):
                 locator = get(raw, 1, default=b'')
                 identity = ref(locator)
                 obj('graph', identity, get(raw, 2, default=b'').decode('utf-8'), (graph_kind,),
@@ -471,9 +484,12 @@ def inspect(path,level=None,*,scope=None,include_defaults=False):
         report['inputs']={str(path):report['artifacts']['level']['sha256']};return report
     if scope:
         raise ValueError(f'{scope} scope requires a native file')
-    spec=read_json(path);schema(spec,('schema','artifacts','required_references'),('schema','artifacts'))
+    config_bytes = path.read_bytes()
+    # Preserve text-mode line endings for JSONDecodeError locations on Windows manifests.
+    spec = json.loads(config_bytes.decode('utf-8-sig').replace('\r\n', '\n').replace('\r', '\n'))
+    schema(spec,('schema','artifacts','required_references'),('schema','artifacts'))
     if not isinstance(spec['artifacts'],list)or not spec['artifacts']:raise ValueError('Explicit nonempty project artifacts required')
-    reports=[];seen=set();inputs={str(path):sha(path.read_bytes())}
+    reports=[];seen=set();inputs={str(path):sha(config_bytes)}
     for entry in spec['artifacts']:
         schema(entry,('name','source','sha256'),('name','source'))
         name=entry['name']

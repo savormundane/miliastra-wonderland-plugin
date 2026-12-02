@@ -4,7 +4,7 @@
 
 | 任务 | CLI | 核心源码 |
 | --- | --- | --- |
-| 查询节点、平台与 Lua API | `nodes`、`docs`、`platform`、`knowledge` | [node_build.py](node_build.py)、[platform_profiles.py](platform_profiles.py)、[knowledge.py](knowledge.py) |
+| 查询节点、平台与 Lua API | `nodes`、`docs`、`platform`、`knowledge` | [node_contracts.py](node_contracts.py)、[platform_profiles.py](platform_profiles.py)、[knowledge.py](knowledge.py) |
 | 阅读工程和定位对象 | `project`、`resources`、`ids` | [project_index.py](project_index.py)、[resource_catalogue.py](resource_catalogue.py)、[id_registry.py](id_registry.py) |
 | 编译节点图 | `build` | [node_build.py](node_build.py)、[ayaya_bridge.py](ayaya_bridge.py) |
 | 维护已校准的节点规则 | `nodes`、`graph check` | [版本证据](node-contracts.json)、[规则加载](node_contracts.py) |

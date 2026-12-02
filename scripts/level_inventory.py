@@ -88,8 +88,12 @@ def graph_summary(blob):
             'sha256':hashlib.sha256(blob).hexdigest()}
 
 def graph_records(data):
+    return graph_records_from_container(*container(data))
+
+
+def graph_records_from_container(header, root):
     """Read ordinary and composite bodies without treating dependencies as roots."""
-    header,root=container(data);records=[]
+    records = []
     if header[3]==3:
         for unit in vals(root,1)+vals(root,2):
             uf=fields(unit);wrapper=unique(uf,13)
@@ -149,7 +153,7 @@ def graph_library_ids(root):
 
 def inspect_file(path):
     path=Path(path);data=path.read_bytes();header,root=container(data)
-    records=graph_records(data)
+    records=graph_records_from_container(header, root)
     graphs=[graph_summary(raw)for kind,raw in records if kind=='ordinary']
     composites=[graph_summary(raw)for kind,raw in records if kind=='composite']
     signals=[];mounts=[];diagnostics=[]

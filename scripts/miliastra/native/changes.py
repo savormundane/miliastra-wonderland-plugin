@@ -5,13 +5,13 @@ from copy import deepcopy
 import os
 from authoring_io import sha,sha_file,canonical,schema,resolve
 from level_inventory import calibrated_container,container,fields,vals
-from miliastra.native.core import model,get,slot,ref,apply
-from project_index import build,key
+from miliastra.native.core import get,slot,ref,apply
+from project_index import index_with_records, key
 
 
 def snapshot(data):
     # Keep the stored plan difference contract stable for existing scene objects.
-    index=build(data,include_scene=False,include_gameplay=False);m=model(data);_,root=container(data)
+    index, m, root = index_with_records(data, include_scene=False, include_gameplay=False)
     objects={o['key']:{k:v for k,v in o.items()if k!='sha256'or o['kind']!='document'}for o in index['objects']}
     raw={}
     for g in m['graphs']+m['composite_graphs']:

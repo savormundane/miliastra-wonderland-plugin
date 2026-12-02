@@ -1,4 +1,5 @@
 """Generate Qianxing structures from typed inputs; never clone a complete game."""
+from functools import lru_cache
 from pathlib import Path
 import argparse,hashlib,json,math,re,struct
 from level_inventory import GIL_HEADER,calibrated_container,fields,vals,unique,container
@@ -232,18 +233,33 @@ def bind_script(data,control_guid,script_id):
  if report['diagnostics']:raise ValueError('挂载回读失败：'+repr(report['diagnostics']))
  return result
 
-def initial_level(identifier,map_size=(20,20)):
- if not isinstance(identifier,str) or not identifier.strip():raise ValueError('存档标识不能为空')
- if not isinstance(map_size,(list,tuple)) or len(map_size)!=2:raise ValueError('map_size需要宽高两个整数')
- width,height=map_size
- if any(type(v)!=int or not 1<=v<=20 for v in map_size):raise ValueError('当前已校准地图范围为1..20格')
- sections={n:encode(getattr(platform,name)) for n,name in platform.PLATFORM_SECTIONS.items()}
- map_record=integer(1,0x40000001)+msg(2,text(1,'Map'))+msg(3,msg(1,flt(1,-547.5)+flt(2,-2.5)+flt(3,-547.5))+msg(2))
- map_record+=b''.join(msg(4,integer(1,((100+x)<<16)|(100+z))+integer(2,1)) for x in range(width) for z in range(height))
- sections[7]=msg(1,map_record);sections[10]=b'';sections[9]=b''
- root=text(2,identifier)
- for n in [3,4,5,6,7,8,9,10,11,12,14,15,16,17,18,19,20,21,22,23,25,27,29,30,31,32,33,35,36,37,38,43,44,45,46,48,49,50]:root+=msg(n,sections.get(n,b''))
- return pack(root+integer(40,0)+integer(41,2))
+@lru_cache(maxsize=4)
+def _initial_level_fields(width, height):
+    # Each map size shares the same immutable payload between GIL creations.
+    sections = {n: encode(getattr(platform, name)) for n, name in platform.PLATFORM_SECTIONS.items()}
+    origin = msg(1, flt(1, -547.5) + flt(2, -2.5) + flt(3, -547.5)) + msg(2)
+    enabled = integer(2, 1)
+    cells = b''.join(
+        msg(4, integer(1, ((100 + x) << 16) | (100 + z)) + enabled)
+        for x in range(width) for z in range(height)
+    )
+    map_record = integer(1, 0x40000001) + msg(2, text(1, 'Map')) + msg(3, origin) + cells
+    sections[7] = msg(1, map_record)
+    field_order = (
+        3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+        25, 27, 29, 30, 31, 32, 33, 35, 36, 37, 38, 43, 44, 45, 46, 48, 49, 50,
+    )
+    return b''.join(msg(n, sections.get(n, b'')) for n in field_order) + integer(40, 0) + integer(41, 2)
+
+
+def initial_level(identifier, map_size=(20, 20)):
+    if not isinstance(identifier, str) or not identifier.strip():
+        raise ValueError('存档标识不能为空')
+    if not isinstance(map_size, (list, tuple)) or len(map_size) != 2:
+        raise ValueError('map_size需要宽高两个整数')
+    if any(type(value) != int or not 1 <= value <= 20 for value in map_size):
+        raise ValueError('当前已校准地图范围为1..20格')
+    return pack(text(2, identifier) + _initial_level_fields(*map_size))
 
 LUA_KEYWORDS=set('and break do else elseif end false for function goto if in local nil not or repeat return then true until while'.split())
 def with_template_alias(code,alias,indices):

@@ -180,7 +180,7 @@ def flow_catalog():
     # Read declarations as data through the existing AST catalogue; never execute
     # third-party node implementations. The bundled writer uses these ordinals
     # when no NodeEditorPack index override is present.
-    from node_build import node_definitions
+    from node_contracts import node_definitions
     declarations={}
     for entry in node_definitions():
         key=(entry['scope'],entry['name'])
