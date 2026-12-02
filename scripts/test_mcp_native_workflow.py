@@ -397,6 +397,55 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_diagnose_platform_configuration_over_stdio_and_cli(self):
+        from platform_profiles import check
+
+        source = self.project / 'platform.json'
+        timer = {'id': 'round-clock', 'kind': 'timer', 'entity': 'arena', 'sequence': [0.1, 0.3]}
+        binding = {'graph': 5, 'node': 1, 'entity': 10, 'name': 'round-clock'}
+        valid = {'schema': 2, 'version': '7.2', 'mode': 'classic', 'objects': [timer]}
+        cases = [
+            (valid, 'passed'),
+            ({**valid, 'objects': [{**timer, 'sequence': [0.1, 0.11]}]}, 'failed'),
+            ({**valid, 'objects': []}, 'not_checked'),
+            ({**valid, 'native_bindings': {timer['id']: binding}}, 'passed'),
+        ]
+        cli = [sys.executable, '-B', '-X', 'utf8', str(PLUGIN / 'scripts/qianxing.py'), 'diagnose', str(source)]
+
+        async def run():
+            async with Client(self.server) as client:
+                for spec, status in cases:
+                    with self.subTest(status=status, native='native_bindings' in spec):
+                        write_json(source, spec)
+                        response = await self.call(client, 'diagnose', {'spec': source.name}, status)
+                        self.assertEqual(response['inputs_sha256'], {'spec': sha_file(source)})
+                        direct = subprocess.run(cli, capture_output=True, encoding='utf-8', timeout=30)
+                        self.assertEqual(direct.returncode, 0 if status == 'passed' else 2, direct.stderr)
+                        report = json.loads(direct.stdout)
+                        self.assertEqual(report, response['result'])
+                        expected = check(spec)
+                        if 'native_bindings' in spec:
+                            native = report.pop('native')
+                            self.assertEqual(native['status'], 'not_checked')
+                            self.assertIn('--gil', native['message'])
+                        self.assertEqual(report, expected)
+                        self.assertFalse(report['artifact_verified'])
+                rendered = subprocess.run([*cli, '--format', 'text'], capture_output=True, encoding='utf-8', timeout=30)
+                self.assertEqual(rendered.returncode, 0, rendered.stderr)
+                self.assertIn('timer.interval', rendered.stdout)
+                self.assertIn('--gil', rendered.stdout)
+                self.assertIn('https://act.mihoyo.com/', rendered.stdout)
+                for other in ({'schema': 2, 'logs': []}, {**valid, 'gil': 'entrance.gil'}):
+                    write_json(source, other)
+                    wrong = await self.call(client, 'diagnose', {'spec': source.name}, 'failed')
+                    self.assertIn('mcp.invalid_input', wrong['diagnostics'][0]['code'])
+                outside = self.root / 'platform.json'
+                write_json(outside, valid)
+                unbound = await client.call_tool('diagnose', {'spec': str(outside)})
+                self.assertIn('io.outside_allowed_roots', str(unbound))
+
+        asyncio.run(run())
+
     def test_joint_simulation_returns_checksums_for_verification(self):
         source = self.project / "score.lua"
         source.write_text("function UpdateScore(value) Score = value end\n", encoding="utf-8")
@@ -1169,6 +1218,8 @@ class NativeWorkflowTests(unittest.TestCase):
                 checked = await self.call(client, "graph_check", {"input": source.name, "job": "build.json"})
                 self.assertEqual(checked["result"]["checks"]["project_resources"]["status"], "passed")
                 compiled = await self.call(client, "graph_build", {"spec": source.name, "output": "compiled"})
+                refs = compiled["result"]["official_node_references"]
+                self.assertIn("实体创建时", {row["call"] for rows in refs.values() for row in rows})
                 gia, = compiled["result"]["gia"]
                 self.assertEqual(Path(compiled["output"]), output_root / "compiled")
                 compiled_file = output_root / "compiled" / gia
@@ -1219,6 +1270,13 @@ class NativeWorkflowTests(unittest.TestCase):
         library.mkdir(parents=True)
         source = library / "加法模块.py"
         source.write_text(composite, encoding="utf-8")
+        timer = ('        启动定时器(self.game, 目标实体=self.owner_entity, 定时器名称="clock", '
+                 '是否循环=False, 定时器序列=[0.1, 0.11])\n')
+        invalid_timer = composite.replace('        结果: ', timer + '        结果: ')
+        (library / 'unused.py').write_text(
+            invalid_timer.replace('composite_add_integers', 'composite_unused').replace('整数求和', '未调用复合'),
+            encoding='utf-8',
+        )
         module = source.relative_to(self.project).as_posix()
         caller = self.project / "计数.py"
         graph = syntax.split("### 节点图文件结构", 1)[1].split("```python\n", 1)[1].split("\n```", 1)[0]
@@ -1241,8 +1299,17 @@ class NativeWorkflowTests(unittest.TestCase):
                 report = read_json(Path(compiled["output"]) / compiled["result"]["report"])
                 self.assertEqual([g["name"] for g in report["graphs"]], ["计数示例"])
                 self.assertEqual([g["name"] for g in report["composite_graphs"]], ["整数求和"])
+                self.assertEqual(set(report['composite_source_checks']), {'composite_add_integers'})
+                self.assertEqual(report['composite_source_checks']['composite_add_integers']['resource'],
+                                 '复合节点库/加法模块.py')
                 artifact, = compiled["result"]["graph_artifacts"]
                 self.assertEqual(artifact["composite_graphs"][0]["id"], report["composite_graphs"][0]["id"])
+                source.write_text(invalid_timer, encoding='utf-8')
+                failed = await self.call(client, 'graph_build', {'spec': 'graphs.json', 'output': 'bad-module'}, 'failed')
+                diagnostic, = failed['diagnostics']
+                self.assertEqual(diagnostic['code'], 'graph.timer.interval')
+                self.assertEqual(Path(diagnostic['source']).as_posix(), '复合节点库/加法模块.py')
+                self.assertFalse((self.outputs / 'bad-module').exists())
                 source.write_text(composite.replace('pin_type="整数"', 'pin_type="泛型"'), encoding="utf-8")
                 failed = await self.call(client, "graph_check", {"input": module}, "failed")
                 self.assertTrue(failed["result"]["diagnostics"])

@@ -2,7 +2,7 @@
 from pathlib import Path
 import ast,collections,hashlib,json,os,re,shutil,sys,tempfile
 from level_inventory import inspect_file,container,fields,vals,unique
-from graph_validation import GraphBuildError
+from graph_validation import GraphBuildError, check_timer_calls
 from capability_index import route
 from ayaya_bridge import COMPILER_ENTRY, compiler_process, prepare_workspace
 from node_contracts import catalog, node_definitions, node_contracts, port_evidence
@@ -42,15 +42,29 @@ def metadata(path, code=None, *, inputs=None, allow_composite=False):
     if scope not in ('server','client'):
         message='graph_type 应为 server（服务端）或 client（客户端）。'
         raise GraphBuildError(message+': '+str(path),[{'code':'graph_scope','severity':'error','message':message,'source':str(path)}])
+    result.update(check_node_calls(tree, path, scope, inputs))
+    return result
+
+
+def check_node_calls(tree, path, scope, inputs):
+    result = {}
+    if scope == 'server':
+        timer_checks = check_timer_calls(tree, path, inputs)
+        if timer_checks:
+            result['timer_sequences'] = timer_checks
     contracts = node_contracts()
     verified = {}
     parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
-    for call in ast.walk(tree):
-        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
+    for item in ast.walk(tree):
+        if isinstance(item, ast.Call) and isinstance(item.func, ast.Name):
+            name = item.func.id
+        elif isinstance(item, ast.FunctionDef) and item.name.startswith('on_') and isinstance(parents.get(item), ast.ClassDef):
+            name = item.name.removeprefix('on_')
+        else:
             continue
-        key = scope, call.func.id
+        key = scope, name
         contract = contracts.get(key)
-        if contract is None:
+        if contract is None or isinstance(item, ast.FunctionDef) and not contract.get('event_handler'):
             continue
         if key not in verified:
             evidence = verified[key] = port_evidence(*key)
@@ -60,18 +74,24 @@ def metadata(path, code=None, *, inputs=None, allow_composite=False):
                 inputs.bind(PLUGIN / source['path'], source['sha256'], 'graph_node_contract')
         else:
             evidence = verified[key]
-        if evidence['documented_outputs'] or isinstance(parents.get(call), ast.Expr):
+        if not isinstance(item, ast.Call) or evidence['documented_outputs'] or isinstance(parents.get(item), ast.Expr):
             continue
-        message = (f"{call.func.id} has no value output in the bundled {evidence['source_version']} "
-                   'node reference; call it as a statement')
-        raise GraphBuildError(f'{message}: {path}:{call.lineno}', [{
-            'code': contract['value_output_diagnostic'],
+        message = f"奇匠学院 {evidence['source_version']} 记载「{name}」没有值输出。请单独调用该节点。"
+        raise GraphBuildError(f'{message}: {path}:{item.lineno}', [{
+            'code': contract.get('value_output_diagnostic', 'graph.no_value_output'),
             'severity': 'error',
             'message': message,
             'source': str(path),
-            'line': call.lineno,
+            'line': item.lineno,
             'port_evidence': evidence,
         }])
+    if verified:
+        result['official_node_references'] = [
+            {'call': key[1], **{field: evidence[field] for field in (
+                'source_version', 'official_url', 'source_section', 'source_line', 'source_sha256', 'usage',
+            )}}
+            for key, evidence in verified.items()
+        ]
     return result
 
 def graph_folder(meta, descriptor):
@@ -168,12 +188,18 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
         path=resolve_input(job['bindings'],base)
         bindings,inputs[str(path)]=read_bindings(path,baseline.read_bytes() if baseline else None)
     sources=[];source_texts={};ids=set();names=set()
+    official_references = {}
+    timer_sequences = {}
     for item in graphs:
         if not isinstance(item,dict) or set(item)-{'source','scope','category'}:raise ValueError('Invalid graph descriptor')
         source=resolve_input(item['source'],base)
         if source.is_symlink() or not source.is_file():raise ValueError('Graph source must be a regular file')
         raw=spec_bytes if source==spec_path else source.read_bytes();code=raw.decode('utf-8-sig')
         meta=metadata(source,code,inputs=inputs)
+        if 'timer_sequences' in meta:
+            timer_sequences[meta['graph_id']] = meta['timer_sequences']
+        if 'official_node_references' in meta:
+            official_references[meta['graph_id']] = meta['official_node_references']
         folder=graph_folder(meta,item)
         if meta['graph_id'] in ids or meta['graph_name'] in names:raise ValueError('Graph IDs and names must be unique')
         ids.add(meta['graph_id']);names.add(meta['graph_name']);sources.append((source,folder));inputs[str(source)]=sha(raw)
@@ -181,10 +207,16 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
     logs=[]
     with tempfile.TemporaryDirectory(prefix='g-') as td:
         work=Path(td);workspace=work/'workspace';project=prepare_workspace(workspace)
+        composite_sources = {}
         if job.get('project_resources'):
             resources=resolve_input(job['project_resources'],base)
             from graph_resources import merge_resources
-            inputs.update(merge_resources([resources],project))
+            receipt = merge_resources([resources],project)
+            inputs.update(receipt)
+            for name in receipt:
+                original = Path(name)
+                if original.suffix == '.py' and original.is_relative_to(resources / '复合节点库'):
+                    composite_sources[original.relative_to(resources).as_posix()] = original
         stage=work/'delivery';stage.mkdir();(stage/'sources').mkdir();(stage/'models').mkdir();(stage/'gia').mkdir();(stage/'logs').mkdir()
         paths=[]
         for index,(source,folder) in enumerate(sources):
@@ -224,10 +256,30 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
                  '--graph-code',path,'--graph-generater-root',workspace,
                  '--output-json','model_'+str(index)+'.json')
             shutil.copyfile(up_out/('model_'+str(index)+'.json'),stage/'models'/('model_'+str(index)+'.json'))
-        args=['tool','export_project_graphs_to_gia','--project-root',project,'--out-dir','build_gia']
+        timer_errors = [error for check in timer_sequences.values() for error in check.get('diagnostics', ())]
+        if timer_errors:
+            raise GraphBuildError(timer_errors[0]['message'], timer_errors)
+        export_report = workspace / 'graph-export.json'
+        args=['tool','export_project_graphs_to_gia','--project-root',project,'--out-dir','build_gia','--report',export_report]
         for path in paths:args+=['--graph-code',path]
         if baseline:args+=['--base-gil-for-signal-defs',baseline,'--id-ref-gil',baseline]
         call('gia-export', 'native-gia' if preserve_container_order else 'export', *args)
+        composite_checks = {}
+        for ident, binding in json.loads(export_report.read_bytes())['composite_sources'].items():
+            relative = binding['resource']
+            original = composite_sources.get(relative)
+            if original is None:
+                composite_checks[ident] = {'status': 'not_checked', 'reason': '没有已登记的工程复合节点源码。'}
+                continue
+            raw = original.read_bytes()
+            inputs.bind(original, sha(raw), 'graph_composite_source')
+            tree = ast.parse(raw, filename=relative)
+            checks = check_node_calls(tree, Path(relative), binding['scope'], inputs)
+            timer_errors = checks.get('timer_sequences', {}).get('diagnostics', [])
+            if timer_errors:
+                raise GraphBuildError(timer_errors[0]['message'], timer_errors)
+            composite_checks[ident] = {'resource': relative, 'scope': binding['scope'],
+                                      'coverage': 'graph_code_source_calls', **checks}
         exported=list((up_out/'build_gia').rglob('*.gia'))
         if not exported:raise ValueError('No GIA was generated')
         summaries=[];composite_summaries={};signal_audits=[];gia_structures=[];gia_variable_types=[]
@@ -390,6 +442,12 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
                 'gia_variable_type_bindings':gia_variable_types,
                 'editor_expanded_nodes':None,'editor_imported':False,'host_tested':False,
                 'playable_level_verified':False,'note':'GIA node modules and GIL containers still require editor/runtime acceptance; unconfigured mounts are not fabricated.'}
+        if official_references:
+            report['official_node_references'] = official_references
+        if timer_sequences:
+            report['timer_sequences'] = timer_sequences
+        if composite_checks:
+            report['composite_source_checks'] = composite_checks
         if job.get('bindings'):
             report['binding_identity']='passed' if baseline else 'not_checked'
             if gil_result is not None and bindings.ids:

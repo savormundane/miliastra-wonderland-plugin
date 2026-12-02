@@ -20,9 +20,9 @@ python scripts/qianxing.py mcp serve --project PATH_TO_PROJECT --output-root PAT
 | --- | --- |
 | doctor | 返回依赖状态、当前加载路径、版本和 `plugin.capability_groups` 的分组校验值。用 CLI `doctor --compare PLUGIN_ROOT` 定位同版本的文件差异 |
 | capabilities | 返回插件版本、任务中文名称和每类任务可调用的工具。用 CLI `plan --kind 任务名` 查看该任务的终端入口与操作顺序 |
-| api_lookup | symbol。接受客户端 Lua 的正式符号、英文片段或中文用途。返回正式符号、索引中的说明、来源与推导状态 |
-| diagnose | spec，可选 sha256。按配置执行只读的环境、Lua、GIL 和素材检查 |
-| docs_search | version、query。接受中文问题或关键词，返回[规则要点或索引](../references/platform/platform-profiles.md#资料查询和版本选择)、来源版本和官方链接 |
+| api_lookup | symbol，可选 version。按正式符号或中文用途检索。已核对的成员带官方用法、来源版本和章节，签名中推导的类型单独标记 |
+| diagnose | spec，可选 sha256。可直接传平台配置 JSON，按其目标版本和模式检查声明。也可传诊断清单检查环境、Lua、GIL 和素材 |
+| docs_search | version、query。接受中文提问、文档 ID 或官方文章链接，返回[规则要点或索引](../references/platform/platform-profiles.md#资料查询和版本选择)、来源版本和官方链接 |
 | nodes_lookup | query、scope、limit 均可选。查询 Graph Code 调用、作用域、签名和端口。scope 为 all、client 或 server，limit 默认 20，范围 1 到 100 |
 | graph_check | input 指向节点图或复合节点 .py。job 可读取图构建配置或制作任务，bindings 可提供具名绑定。返回诊断和实际读取文件的校验值 |
 | graph_build | spec 可直接给一张图的 .py；多图或带工程资源时给 schema 1 配置。output 为新目录。graph_artifacts 将每个 GIA 的路径、校验值与回读到的图名、图 ID、节点数列在一起。加入已有 GIL 时交给 native_plan 审阅，再用 native_apply 另存 |

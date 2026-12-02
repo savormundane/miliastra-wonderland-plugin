@@ -24,6 +24,8 @@ API_ALIASES = {
         '显示隐藏',
     ),
     'ClientUIBaseControl.SetActive': ('停用控件', '禁用控件', '激活控件'),
+    'OnUpdate': ('时停时仍更新', '暂停界面', '暂停菜单'),
+    'OnLevelUpdate': ('随关卡暂停', '随关卡时停'),
     'ClientUIBaseControl.SetAnchoredPosition': (
         '设置位置',
         '设置控件位置',
@@ -61,7 +63,7 @@ def sources():
     return result
 
 
-def client_catalogue(source=None, *, include_search_details=False):
+def client_catalogue(source=None, *, include_search_details=False, official_rules=None):
     from miliastra.client.api_catalogue import catalogue
 
     if source is None:
@@ -71,6 +73,12 @@ def client_catalogue(source=None, *, include_search_details=False):
     parsed = catalogue(PLUGIN / source['path'], include_search_details=include_search_details)
     if parsed['sha256'] != source['sha256']:
         raise ValueError('Client API source changed during parsing')
+    if official_rules is None:
+        official_rules = official_api_usage()
+    for symbol, rule in official_rules.items():
+        if 'writable' in rule:
+            owner, field = symbol.rsplit('.', 1)
+            parsed['fields'][owner][field]['writable'] = rule['writable']
     return parsed, source
 
 
@@ -117,10 +125,29 @@ def search_api_text(query, limit=20):
     }
 
 
-def api(symbol):
+def official_api_usage(version=None):
+    """Only expose guidance reviewed against this exact source revision."""
+    from platform_profiles import selection
+
+    sources = read_json(REGISTRY)['sources']
+    pinned = sources['client_api']['related_official_document']
+    index, _, selected, digest = selection(pinned['source_version'] if version is None else version)
+    if digest != sources['platform_catalogue']['sha256']:
+        raise ValueError('平台资料索引的 SHA-256 校验值与登记值不一致，请核对插件安装文件。')
+    ident = pinned['id']
+    document = selected.get(ident)
+    if document is None:
+        return {}
+    rules = index['documents'][ident].get('verified_api_usage', {}).get(document['source_sha256'], {})
+    source = {key: document[key] for key in ('id', 'official_url', 'source_version', 'source_sha256', 'inherited')}
+    return {name: {**source, 'requested_version': version, **rule} for name, rule in rules.items()}
+
+
+def api(symbol, *, version=None):
     if not isinstance(symbol, str) or not symbol.strip():
         raise ValueError('Nonempty API query required')
-    cat, source = client_catalogue(include_search_details=True)
+    guidance = official_api_usage(version)
+    cat, source = client_catalogue(include_search_details=True, official_rules=guidance)
     query = normalize('NFKC', symbol).strip().casefold().replace(':', '.')
     han = HAN.findall(query)
     names = set(FORMAL_NAME.findall(query))
@@ -177,7 +204,9 @@ def api(symbol):
 
     ranked = []
     for name, row in entries.items():
-        rank = score(name, row.get('description'))
+        rule = guidance.get(name)
+        description = row.get('description') or ''
+        rank = score(name, description + ' ' + rule['usage'] if rule else description)
         if name in cat['enum_members']:
             members = cat['enum_members'][name]
             hits = []
@@ -204,6 +233,7 @@ def api(symbol):
                     {
                         **row,
                         'symbol': name,
+                        **({'official_rule': rule} if rule else {}),
                         'source': source,
                         'description': None if description in ('', '-', '—') else description,
                         'match_basis': MATCH_BASES[rank[0]],
@@ -351,6 +381,7 @@ def main(argv=None):
     q.add_argument(
         'symbol', metavar='QUERY', help='Formal symbol, English fragment, or Chinese purpose'
     )
+    q.add_argument('--version', help='要制作的关卡面向的平台版本')
     sub.add_parser('sources')
     sub.add_parser('snapshot')
     diff = sub.add_parser('diff')
@@ -358,7 +389,7 @@ def main(argv=None):
     diff.add_argument('after')
     a = p.parse_args(argv)
     result = (
-        api(a.symbol)
+        api(a.symbol, version=a.version)
         if a.operation == 'api'
         else snapshot()
         if a.operation == 'snapshot'

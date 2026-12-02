@@ -4,6 +4,8 @@
 
 `match_basis` 说明候选为何匹配。可直接粘贴 `ClientUIBaseControl:SetVisible(false)` 这类调用来查正式签名。枚举结果保留正式枚举名，匹配的成员及其索引行号见 `matched_values`。查不到匹配项时，`retry_hint` 提供重新查询的建议。
 
+对照官方正文的 API 成员另有 `official_rule`。可用 `knowledge api OnLevelUpdate --version 7.2` 或向 MCP 的 `api_lookup` 传相同的版本。先读 `usage` 判断用途，再用 `source_version`、章节、行号和官方链接追溯。未指定版本时列出已核对的来源版本。目标版本沿用较早资料时会标出 `inherited`。方法表没有标注的参数类型仍按原来的推导状态处理。
+
 ## 中文查询
 
 - 查平台规则用 `docs_search`。指定目标版本后，可直接查「怎么暂停定时器」这类中文问题。结果不够具体时，用「定时器 暂停」重查。按[资料范围](platform-profiles.md#资料查询和版本选择)判断条目能否支持回答，再核对来源版本和继承状态。

@@ -203,9 +203,16 @@ def produce(
                 'scope': 'declared_configuration',
                 'report': platform_report,
             }
-            raise ValueError(
-                'Platform configuration acceptance incomplete: '
-                + canonical(platform_report['checks'])
+            blockers = [row for row in platform_report['checks'] if row['status'] != 'passed']
+            first = next((row for row in blockers if row['status'] == 'failed'), blockers[0] if blockers else None)
+            message = '请提供要检查的平台对象。'
+            if first:
+                message = first.get('message') or f"请核对对象 {first['object']} 的 {first['rule']} 配置。"
+            source_ids = {ident for row in blockers for ident in row['source_ids']}
+            raise DiagnosticError(
+                'platform.configuration_incomplete', message, phase='platform_configuration',
+                detail='Platform configuration acceptance incomplete', checks=blockers,
+                sources={ident: row for ident, row in platform_report['sources'].items() if ident in source_ids},
             )
     if 'client' in job:
         c = job['client']

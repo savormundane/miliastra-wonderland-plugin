@@ -28,6 +28,6 @@ description: 查原神千星奇域（UGC）的奇匠学院资料和平台规则�
 
 ## Client Lua
 
-只问用法时，用 `api_lookup` 查正式签名与依据。中文整句未命中，可按「按钮点击」「隐藏控件」等动作重查。报告中的 `unresolved` 表示类型或挂载尚待确认，`derived` 类型只作检索线索。检查工程声明的变量、模板和协议引用时再提供绑定正文的 `contract`。 [Lua 运行规则](../../references/editor/lua/runtime-rules.md) · [中文查询](../../references/platform/knowledge-reliability.md#中文查询)
+设计需要处理传送、断线重连或多人信号的界面时，先用 `docs_search` 查目标版本的「客户端控件和客户端脚本」。按容器重建和信号方向设计状态恢复，再用节点图或 Lua 实现。只问 Lua 用法时，用 `api_lookup` 查正式符号；已知目标版本时传 `version`，优先用 `official_rule` 解释该成员已核对的行为。中文整句未命中，可按「按钮点击」「隐藏控件」等动作重查。报告中的 `unresolved` 表示类型或挂载尚待确认，`derived` 类型只作检索线索。检查工程声明的变量、模板和协议引用时再提供绑定正文的 `contract`。 [Lua 运行规则](../../references/editor/lua/runtime-rules.md) · [中文查询](../../references/platform/knowledge-reliability.md#中文查询)
 
 交付文件时写明变更、保存位置、用法和本次检查。 [交付反馈](../../references/workflows/validation.md#交付反馈)

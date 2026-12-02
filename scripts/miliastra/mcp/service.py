@@ -99,16 +99,17 @@ def server(bridge):
     async def api_lookup(
         symbol: Annotated[str, Field(description='API 正式名称、英文片段或中文用途。')],
         ctx: Context,
+        version: Annotated[str | None, Field(description='可选的目标平台版本，用于选择对应的官方用法依据。')] = None,
     ) -> dict[str, Any]:
-        """查客户端 Lua API 的正式名称、签名和来源依据。"""
-        return await call('api_lookup',ctx,symbol=symbol)
+        """查客户端 Lua API 签名。已核对的成员给出官方用法、章节和来源版本。"""
+        return await call('api_lookup',ctx,symbol=symbol,version=version)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def diagnose(
-        spec: Annotated[str, Field(description='列出待查文件和检查项的诊断配置 JSON 路径。')],
+        spec: Annotated[str, Field(description='诊断清单或平台配置 JSON 的路径。')],
         ctx: Context,
         sha256: OptionalSpecChecksum = None,
     ) -> dict[str, Any]:
-        """按诊断配置检查工程文件，报告定位依据与各项检查结果。"""
+        """检查工程文件，或直接用平台配置检查目标版本和模式的官方规则。"""
         return await call('diagnose',ctx,spec=spec,sha256=sha256)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def doctor(ctx: Context) -> dict[str, Any]:
@@ -121,7 +122,7 @@ def server(bridge):
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def docs_search(
         version: TargetVersion,
-        query: Annotated[str, Field(description='中文提问、术语或关键词。')],
+        query: Annotated[str, Field(description='中文提问、术语、文档 ID 或奇匠学院文章链接。')],
         ctx: Context,
     ) -> dict[str, Any]:
         """查询随包规则要点及官方链接。结果标为 index_only 时需查原文，无法访问时说明未查到规则依据。"""

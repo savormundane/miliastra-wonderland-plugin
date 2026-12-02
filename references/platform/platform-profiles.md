@@ -12,7 +12,7 @@ python scripts/qianxing.py docs diff --from 7.1 --to 7.2 --id mhnmcmipncrg
 python scripts/qianxing.py platform profile --version 7.2 --mode classic
 ```
 
-显式选择已登记的平台版本，目前有 7.1 和 7.2。模式为 `classic`（经典）或 `beyond`（超限）。`search` 先匹配空格分隔的词，全角拉丁字母和数字可按半角形式匹配。未命中时，再按中文词片、标题匹配和相关度查找。`--limit` 接受 1 至 100。`show` 返回索引条目与可用的随包说明。`diff` 比较原文校验值，指定 `--id` 时也可查看两侧可读文本的差异。
+显式选择已登记的平台版本，目前有 7.1 和 7.2。模式为 `classic`（经典）或 `beyond`（超限）。`search` 先匹配空格分隔的词，全角拉丁字母和数字可按半角形式匹配。未命中时，再按中文词片、标题匹配和相关度查找。`--limit` 接受 1 至 100。凭结果中的文档 ID 或官方文章链接再次调用 `docs_search`，可直接定位同一版本的条目。`show` 返回索引条目与可用的随包说明。`diff` 比较原文校验值，指定 `--id` 时也可查看两侧可读文本的差异。
 
 `scripts/platform-sources.json` 记录文档 ID、来源类型、官方链接、原文校验值及所需技术事实。资料沿 `base` 逐级回溯，取最近版本的声明；结果提供 `requested_version`、`source_version` 和 `inherited`。`path` 和 `sha256` 对应随包索引，`source_sha256` 对应登记的原文。
 
@@ -129,4 +129,4 @@ python scripts/qianxing.py capabilities --platform 7.2 --mode classic --evidence
 | translations | languages非空语言列表、entries每项唯一id、origin（text/graph_variable/instance_override）、translations语言到文本映射；检查所需语言的空白或遗漏，不验证译文质量。 |
 | arrival | radius非负有限数、accept_precise_sliding布尔；零半径触发精准移动／滑步，未明确接受则not_checked，不当作非法字段。 |
 
-用 `platform check` 单独检查配置，在 `produce` 声明同一配置可复用检查。违反规则返回 `failed`，缺少适用依据返回 `not_checked`。必需阶段未通过时不提交正式输出。
+用 MCP `diagnose(spec=平台配置路径)` 或 CLI `platform check` 单独检查配置。声明的对象与限制可以在制作前检查，实际 GIL 中的绑定另用 `platform check 配置 --gil 关卡文件` 核对。在 `produce` 声明同一配置可复用检查。违反规则返回 `failed`，缺少适用依据返回 `not_checked`。必需阶段未通过时不提交正式输出。

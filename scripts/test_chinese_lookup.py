@@ -204,6 +204,37 @@ class ChineseLookupTests(unittest.TestCase):
             ):
                 knowledge.api('隐藏控件')
 
+    def test_official_usage_tracks_reviewed_member_and_revision(self):
+        field = knowledge.api('ClientUIBaseControl.visible', version='7.2')['matches'][0]
+        evidence = field['official_rule']
+        self.assertEqual((evidence['source_version'], evidence['requested_version'], evidence['inherited']),
+                         ('7.1', '7.2', True))
+        self.assertEqual(evidence['setter'], 'SetVisible')
+        archived = show('7.2', evidence['id'])
+        self.assertEqual(archived['source_sha256'], evidence['source_sha256'])
+        for query in (evidence['id'], evidence['official_url']):
+            matched, = search('7.2', query)['documents']
+            self.assertEqual(matched['notes'], archived['notes'])
+        setter = knowledge.api('ClientUIBaseControl.SetVisible')['matches'][0]
+        self.assertIsNone(setter['official_rule']['requested_version'])
+        self.assertEqual(setter['parameter_enforced'], [False])
+        self.assertNotIn('official_rule', knowledge.api('game.GetUICanvasSize')['matches'][0])
+        self.assertEqual(show('7.2', 'mh6rh59iil2i')['knowledge_status'], 'index_only')
+        from platform_profiles import selection
+        index, lineage, docs, digest = selection('7.2')
+        docs[evidence['id']]['source_sha256'] = '0' * 64
+        with patch('platform_profiles.selection', return_value=(index, lineage, docs, digest)):
+            self.assertEqual(knowledge.official_api_usage('7.2'), {})
+        with patch('platform_profiles.selection', return_value=(index, lineage, docs, '0' * 64)):
+            with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                knowledge.official_api_usage('7.2')
+        parsed, _ = knowledge.client_catalogue()
+        parsed['fields']['ClientUIBaseControl']['visible']['writable'] = True
+        with patch('miliastra.client.api_catalogue.catalogue', return_value=parsed):
+            bad = analyze('local c = game.GetClientUIControl(1)\nc.visible = false')
+        readonly = [error for error in bad['errors'] if error['reason'] == 'readonly_field']
+        self.assertEqual([err['official_rule']['setter'] for err in readonly], ['SetVisible'])
+
     def test_versioned_documents_found_after_keyword_retry(self):
         for question, terms, expected, source_version in DOCUMENT_CASES:
             with self.subTest(question=question, terms=terms):
@@ -375,7 +406,7 @@ class ChineseLookupTests(unittest.TestCase):
         self.assertIn('创建实体', {row['call'] for row in catalog('目标ＧＵＩＤ', 'server')['nodes']})
 
     def test_compiler_calibration_and_document_provenance(self):
-        compiler = catalog('启动定时器', 'server', 1)['nodes'][0]
+        compiler = catalog('打印字符串', 'server', 1)['nodes'][0]
         self.assertEqual(compiler['source']['source_kind'], 'bundled_graph_code_node_spec')
         self.assertEqual(
             compiler['source']['sha256'], sha((PLUGIN / compiler['implementation']).read_bytes())
@@ -408,7 +439,7 @@ class ChineseLookupTests(unittest.TestCase):
         with patch('platform_profiles.documents', return_value=documents71):
             with self.assertRaisesRegex(ValueError, 'port evidence differs'):
                 catalog('创建实体', 'server', 1)
-            self.assertEqual(catalog('启动定时器', 'server', 1)['nodes'][0]['name'], '启动定时器')
+            self.assertEqual(catalog('打印字符串', 'server', 1)['nodes'][0]['name'], '打印字符串')
 
         for version in ('7.1', '7.2'):
             with self.subTest(version=version):
@@ -423,6 +454,41 @@ class ChineseLookupTests(unittest.TestCase):
                     'commit',
                 ):
                     self.assertEqual(source.get(key), document.get(key))
+
+    def test_documented_graph_nodes_distinguish_creation_removal_and_event_mounts(self):
+        from graph_validation import check
+        from node_build import metadata
+
+        prefab = catalog('创建元件', 'server', 1)['nodes'][0]
+        self.assertEqual(prefab['port_evidence']['documented_outputs'], [{'name': '创建后实体', 'type': '实体'}])
+        self.assertIn('没有 GUID', prefab['description'])
+        destroyed = catalog('实体销毁时', 'server', 1)['nodes'][0]
+        self.assertEqual(destroyed['description'], destroyed['port_evidence']['usage'])
+        self.assertIn('关卡实体', destroyed['description'])
+        self.assertNotIn('普通实体', destroyed['description'])
+        self.assertEqual((destroyed['port_evidence']['id'], destroyed['port_evidence']['source_line']),
+                         ('mhn7ko01v3yw', 104))
+        self.assertEqual(catalog('实体移除/销毁时', 'server', 1)['nodes'][0]['port_evidence']['documented_outputs'],
+                         [{'name': '事件源GUID', 'type': 'GUID'}])
+
+        source = (
+            '"""\ngraph_id: official_ports\ngraph_name: OfficialPorts\ngraph_type: server\n"""\n'
+            'class Demo:\n'
+            '    def on_实体创建时(self, 事件源实体, 事件源GUID):\n'
+            '        新实体 = 创建元件(self.game, 元件ID=1, 位置=(0.0, 0.0, 0.0))\n'
+            '        移除实体(self.game, 目标实体=新实体)\n'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'demo.py'
+            refs = metadata(path, source)['official_node_references']
+            self.assertEqual({r['call'] for r in refs}, {'实体创建时', '创建元件', '移除实体'})
+            self.assertTrue(all(r['official_url'].startswith('https://act.mihoyo.com/') for r in refs))
+            path.write_text(source.replace('        移除实体(', '        错误结果 = 移除实体('), encoding='utf-8')
+            failure = check(path)
+            self.assertEqual(failure['status'], 'failed')
+            diag, = failure['diagnostics']
+            self.assertEqual(diag['code'], 'graph.no_value_output')
+            self.assertEqual(diag['port_evidence']['source_version'], '7.1')
 
     def test_media_lookup_preserves_version_and_read_only_evidence(self):
         for query in ('10000002', ' １００００００２ '):
@@ -615,6 +681,9 @@ class ChineseLookupTests(unittest.TestCase):
                 ],
             )
             async with Client(server) as client:
+                result = await client.call_tool('api_lookup', {'symbol': 'OnLevelUpdate', 'version': '7.2'})
+                self.assertFalse(result.is_error, result)
+                self.assertEqual(result.structured_content['result'], cli('knowledge', 'api', 'OnLevelUpdate', '--version', '7.2'))
                 for question in (COMBINED_QUESTION, 'ClientUIBaseControl:SetVisible(false)', 'game.LoadAnyLocalPNG'):
                     response = await client.call_tool('api_lookup', {'symbol': question})
                     self.assertFalse(response.is_error, response)

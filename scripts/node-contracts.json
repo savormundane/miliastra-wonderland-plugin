@@ -7,20 +7,222 @@
       "platform_version": "7.1",
       "document_id": "mhw66orrrfkm",
       "section": "## **2. 创建实体**",
+      "source_line": 262,
+      "source_sha256": "f236a87a0d7f07e8e11a0204c522b6ed69cd34ab3087ae13631b4846ba140977",
+      "usage": "需要预先布设场景对象，再用该对象的 GUID 创建。该节点没有可接出的实体值。",
       "inputs": [
-        [
-          "目标GUID",
-          "GUID"
-        ],
-        [
-          "单位标签索引列表",
-          "整数列表"
-        ]
+        ["目标GUID", "GUID"],
+        ["单位标签索引列表", "整数列表"]
       ],
       "outputs": [],
-      "value_output_diagnostic": "graph_entity_create_output",
-      "source_line": 262,
-      "source_sha256": "f236a87a0d7f07e8e11a0204c522b6ed69cd34ab3087ae13631b4846ba140977"
+      "value_output_diagnostic": "graph_entity_create_output"
+    },
+    {
+      "scope": "server",
+      "call": "创建元件",
+      "platform_version": "7.1",
+      "document_id": "mhw66orrrfkm",
+      "section": "## **3. 创建元件**",
+      "source_line": 277,
+      "source_sha256": "f236a87a0d7f07e8e11a0204c522b6ed69cd34ab3087ae13631b4846ba140977",
+      "usage": "按元件 ID 在指定位置创建，可从输出端口继续操作新实体。这样创建的实体没有 GUID。",
+      "inputs": [
+        ["元件ID", "元件ID"],
+        ["位置", "三维向量"],
+        ["旋转", "三维向量"],
+        ["拥有者实体", "实体"],
+        ["是否覆写等级", "布尔值"],
+        ["等级", "整数"],
+        ["单位标签索引列表", "整数列表"]
+      ],
+      "outputs": [
+        ["创建后实体", "实体"]
+      ]
+    },
+    {
+      "scope": "server",
+      "call": "创建元件组",
+      "platform_version": "7.1",
+      "document_id": "mhw66orrrfkm",
+      "section": "## **6. 创建元件组**",
+      "source_line": 329,
+      "source_sha256": "f236a87a0d7f07e8e11a0204c522b6ed69cd34ab3087ae13631b4846ba140977",
+      "usage": "按元件组索引放置整组实体，输出是创建后的实体列表。列表中的实体没有 GUID。",
+      "inputs": [
+        ["元件组索引", "整数"],
+        ["位置", "三维向量"],
+        ["旋转", "三维向量"],
+        ["归属者实体", "实体"],
+        ["等级", "整数"],
+        ["单位标签索引列表", "整数列表"],
+        ["是否覆写等级", "布尔值"]
+      ],
+      "outputs": [
+        ["创建后实体列表", "实体列表"]
+      ]
+    },
+    {
+      "scope": "server",
+      "call": "销毁实体",
+      "platform_version": "7.1",
+      "document_id": "mhw66orrrfkm",
+      "section": "## **1. 销毁实体**",
+      "source_line": 246,
+      "source_sha256": "f236a87a0d7f07e8e11a0204c522b6ed69cd34ab3087ae13631b4846ba140977",
+      "usage": "销毁会播放销毁表现，并可触发销毁后的逻辑。关卡实体可监听销毁和移除两类事件。",
+      "inputs": [
+        ["目标实体", "实体"]
+      ],
+      "outputs": []
+    },
+    {
+      "scope": "server",
+      "call": "移除实体",
+      "platform_version": "7.1",
+      "document_id": "mhw66orrrfkm",
+      "section": "## **5. 移除实体**",
+      "source_line": 313,
+      "source_sha256": "f236a87a0d7f07e8e11a0204c522b6ed69cd34ab3087ae13631b4846ba140977",
+      "usage": "直接移除不会触发销毁表现与销毁后逻辑。要监听这种情况，请在关卡实体上使用「实体移除/销毁时」。",
+      "inputs": [
+        ["目标实体", "实体"]
+      ],
+      "outputs": []
+    },
+    {
+      "scope": "server",
+      "call": "启动定时器",
+      "platform_version": "7.1",
+      "document_id": "mhw66orrrfkm",
+      "section": "## **1. 启动定时器**",
+      "source_line": 1123,
+      "source_sha256": "f236a87a0d7f07e8e11a0204c522b6ed69cd34ab3087ae13631b4846ba140977",
+      "usage": "在指定实体上按名称启动计时。序列填写各次触发的秒数，必须非负、严格递增，最多 100 项。到达末点后，循环会从零秒开始下一轮。",
+      "inputs": [
+        ["目标实体", "实体"],
+        ["定时器名称", "字符串"],
+        ["是否循环", "布尔值"],
+        ["定时器序列", "浮点数列表"]
+      ],
+      "outputs": []
+    },
+    {
+      "scope": "server",
+      "call": "暂停定时器",
+      "platform_version": "7.1",
+      "document_id": "mhw66orrrfkm",
+      "section": "## **2. 暂停定时器**",
+      "source_line": 1148,
+      "source_sha256": "f236a87a0d7f07e8e11a0204c522b6ed69cd34ab3087ae13631b4846ba140977",
+      "usage": "用实体和定时器名称暂停计时。之后可以在同一实体上恢复该定时器。",
+      "inputs": [
+        ["目标实体", "实体"],
+        ["定时器名称", "字符串"]
+      ],
+      "outputs": []
+    },
+    {
+      "scope": "server",
+      "call": "恢复定时器",
+      "platform_version": "7.1",
+      "document_id": "mhw66orrrfkm",
+      "section": "## **3. 恢复定时器**",
+      "source_line": 1163,
+      "source_sha256": "f236a87a0d7f07e8e11a0204c522b6ed69cd34ab3087ae13631b4846ba140977",
+      "usage": "指定实体和名称，继续已经暂停的定时器。",
+      "inputs": [
+        ["目标实体", "实体"],
+        ["定时器名称", "字符串"]
+      ],
+      "outputs": []
+    },
+    {
+      "scope": "server",
+      "call": "终止定时器",
+      "platform_version": "7.1",
+      "document_id": "mhw66orrrfkm",
+      "section": "## **4. 终止定时器**",
+      "source_line": 1178,
+      "source_sha256": "f236a87a0d7f07e8e11a0204c522b6ed69cd34ab3087ae13631b4846ba140977",
+      "usage": "彻底结束指定实体上的具名定时器。若还需要继续原来的计时，应先暂停。",
+      "inputs": [
+        ["目标实体", "实体"],
+        ["定时器名称", "字符串"]
+      ],
+      "outputs": []
+    },
+    {
+      "scope": "server",
+      "call": "实体创建时",
+      "platform_version": "7.1",
+      "document_id": "mhn7ko01v3yw",
+      "section": "## **1. 实体创建时**",
+      "source_line": 71,
+      "source_sha256": "a247953ffe36a2580591cc5222c70138bb0a243b4933354e517fcd492886b154",
+      "usage": "实体创建时触发。进入关卡时，关卡实体、角色实体和玩家实体也会触发该事件。",
+      "inputs": [],
+      "outputs": [
+        ["事件源实体", "实体"],
+        ["事件源GUID", "GUID"]
+      ],
+      "event_handler": true
+    },
+    {
+      "scope": "server",
+      "call": "实体移除销毁时",
+      "platform_version": "7.1",
+      "document_id": "mhn7ko01v3yw",
+      "section": "## **2. 实体移除/销毁时**",
+      "source_line": 88,
+      "source_sha256": "a247953ffe36a2580591cc5222c70138bb0a243b4933354e517fcd492886b154",
+      "usage": "把监听图挂在关卡实体上，可同时接收移除和销毁通知。值输出只提供事件源 GUID。",
+      "inputs": [],
+      "outputs": [
+        ["事件源GUID", "GUID"]
+      ],
+      "event_handler": true
+    },
+    {
+      "scope": "server",
+      "call": "实体销毁时",
+      "platform_version": "7.1",
+      "document_id": "mhn7ko01v3yw",
+      "section": "## **3. 实体销毁时**",
+      "source_line": 104,
+      "source_sha256": "a247953ffe36a2580591cc5222c70138bb0a243b4933354e517fcd492886b154",
+      "usage": "7.1 文档规定在关卡实体上监听关卡内物件或造物的销毁。可从事件输出读取被销毁的实体及其自定义变量快照。",
+      "inputs": [],
+      "outputs": [
+        ["事件源实体", "实体"],
+        ["事件源GUID", "GUID"],
+        ["位置", "三维向量"],
+        ["朝向", "三维向量"],
+        ["实体类型", "枚举"],
+        ["阵营", "阵营"],
+        ["伤害来源", "实体"],
+        ["归属者实体", "实体"],
+        ["自定义变量组件快照", "自定义变量快照"]
+      ],
+      "event_handler": true
+    },
+    {
+      "scope": "server",
+      "call": "定时器触发时",
+      "platform_version": "7.1",
+      "document_id": "mhn7ko01v3yw",
+      "section": "## **1. 定时器触发时**",
+      "source_line": 470,
+      "source_sha256": "a247953ffe36a2580591cc5222c70138bb0a243b4933354e517fcd492886b154",
+      "usage": "定时器到达一个预定时间点时触发，可从事件端口取得名称、序列序号和循环次数。",
+      "inputs": [],
+      "outputs": [
+        ["事件源实体", "实体"],
+        ["事件源GUID", "GUID"],
+        ["定时器名称", "字符串"],
+        ["定时器序列序号", "整数"],
+        ["循环次数", "整数"]
+      ],
+      "event_handler": true
     }
   ]
 }
