@@ -170,8 +170,14 @@ def arrangements(report):
     return [operation for operation in report['operations'] if operation['op']=='arrange_instances']
 
 
-def plan(data,spec,base,destination):
+def plan(data,spec,base,destination,*,source_roots=None):
     calibrated_container(data)
+    replay = None
+    if isinstance(spec, dict) and 'prototype' in spec:
+        from miliastra.native.prototype import prepare
+
+        spec, replay, prototype_inputs, source_preview = prepare(spec, base, source_roots)
+        spec.setdefault('base_sha256', sha(data))
     operations=spec.get('operations') if isinstance(spec,dict) else None
     if not isinstance(operations,list) or any(not isinstance(op,dict) for op in operations):
         raise ValueError('Native patch must specify operations as a list of objects')
@@ -200,6 +206,21 @@ def plan(data,spec,base,destination):
         if sha_file(resolve(destination,item['source']))!=item['sha256']:raise ValueError('Plan input changed while reading')
     result={'schema':2,'kind':'native-change-plan','patch':bound,'inputs':inputs,
             'result_sha256':sha(output),'difference':diff}
+    if replay is not None:
+        from miliastra.native.prototype import target_replay
+
+        lua_path, expected = prototype_inputs.pop('lua')
+        if inputs['@input:0']['sha256'] != expected:
+            raise ValueError(f'原型脚本 {lua_path.name} 在生成计划时已改变，请重新制作。')
+        for role, (path, digest) in prototype_inputs.items():
+            if sha_file(path) != digest:
+                raise ValueError(f'原型输入 {path.name} 在生成计划时已改变，请重新制作。')
+            location = os.path.relpath(path, destination) if path.drive == destination.drive else str(path)
+            inputs[f'@input:prototype:{role}'] = {'source': Path(location).as_posix(), 'sha256': digest}
+        operation, = applied['operations']
+        result['prototype'] = {'mount_guid': operation['mount_guid'], 'mapping': operation['mapping'],
+                               'templates': operation['templates'], 'source_preview': source_preview,
+                               'replay': target_replay(output, replay)}
     if changes:=arrangements(applied):result['arrangements']=changes
     result['plan_sha256']=fingerprint(result)
     return result
@@ -215,13 +236,15 @@ def plan_summary(record, destination='plan.json'):
             'changed_top_level_fields':sorted(int(change['key']) for change in diff['top_level_fields']),
             'diagnostics':diff['validation']['after']['issues']+diff['validation']['after']['unresolved']}
     if 'arrangements' in record:result['arrangements']=record['arrangements']
+    if 'prototype' in record:
+        result['prototype'] = {k: v for k, v in record['prototype'].items() if k != 'replay'}
     return result
 
 
-def apply_plan(data,record,base):
+def apply_plan(data,record,base,*,source_roots=None):
     calibrated_container(data)
     required=('schema','kind','patch','inputs','result_sha256','difference','plan_sha256')
-    schema(record,(*required,'arrangements'),required)
+    schema(record,(*required,'arrangements','prototype'),required)
     if record['kind']!='native-change-plan':raise ValueError('Unknown native plan kind')
     if not isinstance(record['inputs'],dict):raise ValueError('Plan inputs must be a token map')
     for token,item in record['inputs'].items():
@@ -230,12 +253,26 @@ def apply_plan(data,record,base):
             raise ValueError('Invalid plan input token/path')
     if fingerprint(record)!=record['plan_sha256']:raise ValueError('Native plan digest mismatch')
     spec=deepcopy(record['patch']);used=set();inputs={}
+    if 'prototype' in record:
+        from miliastra.native.prototype import input_path
+
+        for role in ('report', 'gil', 'job', 'layout', 'replay'):
+            token = '@input:prototype:' + role
+            item = record['inputs'].get(token)
+            if item is None:
+                raise ValueError('原型计划缺少已核对的输入：' + role)
+            path = input_path(base, item['source'], source_roots)
+            if sha_file(path) != item['sha256']:
+                raise ValueError('原型输入已改变，请重新制作并审阅：' + path.name)
+            inputs[str(path)] = item['sha256']
+            used.add(token)
     if spec.get('strict_audit',True)is not True:raise ValueError('Modification plans require strict audit')
     for op in spec['operations']:
         for field in operation_sources(op):
             token=op[field]
             if token not in record['inputs']:raise ValueError('Unbound native plan input')
-            item=record['inputs'][token];source=resolve(base,item['source'])
+            item=record['inputs'][token]
+            source = input_path(base, item['source'], source_roots) if 'prototype' in record else resolve(base, item['source'])
             if sha_file(source)!=item['sha256']:raise ValueError('Native plan input digest changed: '+token)
             used.add(token);inputs[str(source)]=item['sha256'];op[field]=str(source)
     if used!=set(record['inputs']):raise ValueError('Unused native plan input')
@@ -254,11 +291,11 @@ def apply_plan(data,record,base):
     return output,report
 
 
-def save_reviewed_copy(data, record, base, destination):
+def save_reviewed_copy(data, record, base, destination, *, source_roots=None):
     """Write a new GIL and bind its on-disk bytes to the reviewed difference."""
     from authoring_io import DiagnosticError
 
-    output, report = apply_plan(data, record, base)
+    output, report = apply_plan(data, record, base, source_roots=source_roots)
     destination = Path(destination)
     stream = destination.open('xb')
     try:
@@ -271,6 +308,22 @@ def save_reviewed_copy(data, record, base, destination):
                 '重新读取的 GIL 与审阅计划中的结果不一致。请检查输出位置后重试。',
                 phase='readback', expected=record['result_sha256'], actual=digest,
             )
+        if 'prototype' in record:
+            import json
+
+            replay = deepcopy(record['prototype']['replay'])
+            for item in [replay['gil'], *replay['scripts']]:
+                item.update(source=destination.name, sha256=digest)
+            sidecar = destination.with_name('play.json') if destination.name == 'level.gil' else destination.with_suffix('.play.json')
+            file = sidecar.open('x', encoding='utf-8', newline='\n')
+            try:
+                with file:
+                    file.write(json.dumps(replay, ensure_ascii=False, indent=2) + '\n')
+                report['preview'] = {'file': sidecar.name, 'sha256': sha_file(sidecar),
+                                     'level_sha256': digest, 'root_guid': replay['gil']['root_guid']}
+            except BaseException:
+                sidecar.unlink(missing_ok=True)
+                raise
     except BaseException:
         destination.unlink(missing_ok=True)
         raise

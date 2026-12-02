@@ -9,7 +9,7 @@ description: 从一句玩法需求开始做原神千星奇域（UGC）原型，�
 
 | 任务 | 入口 |
 | --- | --- |
-| 「做出来给我玩。」「把刚才的规则改一下。」 | 先交付能操作、能结算和重开的玩法。同屏井字棋可从 `project_start` 起步，再按返回的配置调用 `produce`。后续沿用 `result.continuation` 指向的工程源，另存一版，用相同操作验证变化。支持本地终端的会话可用 `simulate play` 打开软件试玩。[三轮制作实例](../../samples/creator-demos/board/README.md) |
+| 「做出来给我玩。」「把刚才的规则改一下。」 | 从玩家的操作、反馈和结算条件编写玩法。客户端界面用 `project_start` 传入本轮写的 Lua、控件定义及回放，再用 `produce` 运行生成的关卡。支持本地终端的会话可打开鼠标试玩。继续修改时沿用工程源，另存后用同一组操作比较两版。涉及多人共享状态、场景实体或服务端计时时，按实际需要接入节点图及协议。[从空工程开始与接续修改](../../references/workflows/staged-production.md#从一句话到可试玩的客户端原型) |
 | 找出生点、变量、模板或引用 | `project_inspect` 传 `query`。同名候选先列出，再按所选对象键追引用。 |
 | 查奇匠学院资料、平台规则或资源 | 用 `docs_search` 查规则要点。仅有索引时打开官方链接，打不开就说明未查到规则依据。模型和模板用 `resources_lookup`。 [资料范围](../../references/platform/platform-profiles.md#资料查询和版本选择) · [资源目录](../../references/platform/resource-catalogue.md) |
 | 「我的按钮脚本为什么报错？」 | 对手里的 Lua 或 GIL 调 `client_check`，检查参数、写法时设 `check_api=true`。先给出出错行、原因和修改后的代码，用相同选项复检。若参数错误带有正式符号，可直接用 `api_lookup` 核对签名。 [修复示例](../../samples/creator-demos/lua/README.md) |

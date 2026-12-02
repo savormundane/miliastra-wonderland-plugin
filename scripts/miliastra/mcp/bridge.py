@@ -7,7 +7,7 @@ from miliastra.mcp.workspace import data_directory, mounted_path, workspace as p
 
 OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'api_lookup':('symbol',),'nodes_lookup':(),'resources_lookup':('version',),'diagnose':('spec',),
             'native_inspect':('input',),'native_audit':('input',),
-            'project_start':('starter','output'),'project_inspect':('input',),'client_check':('input',),'graph_check':('input',),'graph_build':('spec','output'),
+            'project_start':('output',),'project_inspect':('input',),'client_check':('input',),'graph_check':('input',),'graph_build':('spec','output'),
             'native_diff':('input','other'), 'scene_preview':('input','output'), 'asset_preview':('input','output'),
             'scene_catalogue':('input','version','mode','output'),
             'scene_build':('spec','sha256','output'), 'asset_fit':('input','spec','output'),
@@ -20,7 +20,7 @@ OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'a
 
 READ_FILE_OPERATIONS={
     'native_inspect':('sha256',),'native_audit':('sha256',),
-    'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit'),
+    'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit','expected_files'),
     'native_diff':('sha256','other_sha256','allowed_top_level_fields'),
     'client_check':('sha256','contract','contract_sha256','mapping','check_api','source_map','source_map_sha256'),
     'diagnose':('sha256',), 'logs_diagnose':('sha256',),
@@ -32,7 +32,8 @@ READ_FILE_OPERATIONS={
     'asset_preview':('sha256','max_controls','step','display','alpha_min','control_context','target','max_bytes'),
     'asset_fit':('sha256','spec_sha256','resume','resume_sha256','initial','initial_sha256','steps','preview'),
 }
-OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,'api_lookup':('version',),'native_plan':('patch','spec','spec_sha256','summary'),'produce':('summary',),
+OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,'project_start':('starter','game','spec','sha256','expected_files'),
+                 'api_lookup':('version',),'native_plan':('patch','spec','spec_sha256','summary'),'produce':('summary',),
                  'simulate':('preview','mapping'), 'asset_generate':('template_index','preview'),
                  'nodes_lookup':('query','scope','limit'),'verify':('rebuild','portable','trusted_inputs_sha256','artifacts_only')}
 BUILTIN_OPERATIONS = ('doctor', 'capabilities', 'docs_search', 'api_lookup', 'nodes_lookup', 'resources_lookup')
@@ -179,6 +180,11 @@ class Bridge:
             raise DiagnosticError(problem.get('code', code), message, phase=operation,
                                   context=context, detail=detail, **fields)
         if 'summary' in args and type(args['summary']) is not bool:raise ValueError('summary must be a boolean')
+        if operation == 'project_start':
+            args.setdefault('starter', 'custom')
+            version = set(args) & {'spec', 'sha256', 'expected_files'}
+            if version and len(version) != 3:
+                raise ValueError('续改时请传入完整的 revision_arguments。')
         if operation=='native_plan':
             supplied=set(args)&{'patch','spec','spec_sha256'}
             if supplied not in ({'patch'}, {'spec','spec_sha256'}):
@@ -189,6 +195,13 @@ class Bridge:
             if 'selector' not in args or type(args['transitive']) is not bool:
                 raise ValueError('transitive requires a selector and a boolean value')
         if operation == 'project_inspect':
+            if args.get('scope') == 'source':
+                if set(args) & {'selector','query','transitive','limit','kind'}:
+                    raise ValueError('读取可编辑工程时可选择 summary，不使用对象筛选参数。')
+                if 'expected_files' in args and not isinstance(args['expected_files'], dict):
+                    raise ValueError('expected_files 需要四个文件名及对应的 SHA-256。')
+            elif 'expected_files' in args:
+                raise ValueError('四文件校验值仅用于 scope=source。')
             if 'query' in args and ('selector' in args or args.get('summary')):
                 raise ValueError('Project search cannot be combined with a selector or summary')
             if 'query' not in args and ('limit' in args or 'kind' in args):
@@ -350,11 +363,12 @@ class Bridge:
                 delivery=scratch/'delivery'
                 manifest = delivery / 'manifest.json'
                 if operation == 'produce':
-                    # Portable deliveries can list thousands of files. Return the two
-                    # entry points for follow-up verification without copying the list.
+                    # Portable deliveries can list thousands of files. Keep the handoff compact.
                     output_hashes = {'production-report.json': sha_file(delivery / 'production-report.json')}
                     if manifest.is_file():
                         output_hashes['manifest.json'] = sha_file(manifest)
+                    if (delivery / 'play.json').is_file():
+                        output_hashes['play.json'] = sha_file(delivery / 'play.json')
                 elif operation == 'project_start':
                     output_hashes = result['editable_files']
                 elif operation == 'asset_preview':
@@ -373,6 +387,10 @@ class Bridge:
                         'plan': str(destination / 'plan.json'), 'plan_sha256': output_hashes['plan.json'],
                     }
                 if operation=='produce' and 'output_directory' in result:result['output_directory']=str(destination)
+                if operation in ('produce', 'native_apply') and 'play.json' in output_hashes:
+                    result['play_arguments'] = {
+                        'spec': str(destination / 'play.json'), 'sha256': output_hashes['play.json'], 'preview': True,
+                    }
             response={'schema':2,'operation':operation,'status':status,
                       'result':result,'output':str(destination)if destination else None}
             if status == 'failed':

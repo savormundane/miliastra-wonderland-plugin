@@ -16,7 +16,7 @@
 
 助手从上次制作结果的 `continuation` 找到工程源，只改 [board.lua](board.lua) 的 `FIRST_PLAYER`，使用同一份 [制作配置](job.json) 另存第二版。不要改写已经嵌入 GIL 的正文。两版都按「左上、左中、上中、正中、右上」落子，首版显示「X 获胜」，第二版显示「O 获胜」。两版的 13 个绘制对象位置、尺寸和类型相同。
 
-这一步需要客户端能编辑工程里的 Lua。如果会话只开放了插件的 MCP 工具，可自行将文件第一行改成 `local FIRST_PLAYER = "O"`，保存后在原对话里让助手再制作一版。
+只开放插件 MCP 工具的客户端，也可以用 `project_inspect(scope="source")` 读到当前棋盘脚本，再将改过一行的 Lua 和 `revision_arguments` 交给 `project_start`，指定新目录。两版可分别试玩。 [自定义玩法与续改](../../../references/workflows/staged-production.md#从一句话到可试玩的客户端原型)
 
 ## 接进另一个关卡
 
@@ -33,7 +33,7 @@
 ```powershell
 python scripts/qianxing.py project start board --out my-board
 python scripts/qianxing.py produce my-board/job.json --out my-board/first
-node scripts/mcp_launcher.cjs --play my-board/play.json --level my-board/first/level.gil
+node scripts/mcp_launcher.cjs --play my-board/first/play.json
 ```
 
 关窗后，编辑 `my-board/board.lua`，下一次将制作和试玩命令中的 `first` 改为 `revised`。自动回放先走成平局、重开，再走出三连线，检查重复点击和结算后落子。 [回放操作及断言](play.json)

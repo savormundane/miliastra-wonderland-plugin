@@ -271,6 +271,80 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_author_and_revise_custom_game_through_stdio(self):
+        (self.project / 'entrance.gil').unlink()
+        canvas = self.configure_canvas()
+        lua = 'function OnStart() print("round", 2) end\n'
+        blueprint = {
+            'id': 'echo-round', 'lua': lua,
+            'templates': [{'name': 'EchoLabel', 'kind': 'text'}],
+            'case': {'format': 'qxqy-autotest', 'version': 1, 'events': [],
+                     'asserts': [{'kind': 'log', 'contains': 'round'}]},
+        }
+
+        async def run():
+            async with Client(self.server) as client:
+                created = (await self.call(client, 'project_start', {'output': 'source', 'game': blueprint}))['result']
+                sources = self.outputs / 'source'
+                self.assertEqual(set(created['editable_files']), {'game.lua', 'level.json', 'play.json', 'job.json'})
+                self.assertEqual((sources / 'game.lua').read_text(encoding='utf-8'), lua)
+                layout = read_json(sources / 'level.json')
+                scene = read_json(sources / 'play.json')
+                self.assertEqual(layout['root_script'], 'echo-round.lua')
+                self.assertEqual(scene['gil']['template_names'], ['EchoLabel'])
+                self.assertEqual(scene['scripts'][0]['control_guid'], scene['gil']['root_guid'])
+                revision = created['revision_arguments']
+                inspected = (await self.call(client, 'project_inspect', {
+                    'input': revision['spec'], 'scope': 'source', 'sha256': revision['sha256'],
+                    'expected_files': revision['expected_files'],
+                }))['result']
+                self.assertEqual(inspected['game']['lua'], lua)
+                self.assertEqual(inspected['game']['case'], blueprint['case'])
+                self.assertEqual(inspected['revision_arguments'], revision)
+                if canvas:
+                    built = (await self.call(client, 'produce', created['produce_arguments']))['result']
+                    delivery = built['continuation']
+                    self.assertEqual(delivery['revision_arguments'], revision)
+                    self.assertEqual(delivery['preview']['artifact_sha256'], delivery['level']['sha256'])
+                    play = built['play_arguments']
+                    sealed = read_json(play['spec'])
+                    for mount in [sealed['gil'], *sealed['scripts']]:
+                        self.assertEqual((mount['source'], mount['sha256']), ('level.gil', delivery['level']['sha256']))
+                    await self.call(client, 'simulate', {**play, 'output': 'fresh-replay'})
+                    receipt = delivery['integration_report']
+                    self.assertEqual(sha_file(receipt['path']), receipt['sha256'])
+                    # A real replay passed with only a log assertion; pixel checks are optional.
+                    from level_authoring import compile_spec
+                    host, bindings = compile_spec({
+                        'schema': 'qianxing-level-spec/v1', 'id': 'target',
+                        'templates': [{'name': 'TargetTitle', 'kind': 'text'}],
+                    }, self.outputs)
+                    target = self.outputs / 'target.gil'
+                    target.write_bytes(host)
+                    planned = await self.call(client, 'native_plan', {
+                        'input': str(target), 'sha256': sha(host), 'output': 'proposal',
+                        'patch': {'schema': 2, 'prototype': {
+                            'report': receipt['path'], 'sha256': receipt['sha256'], 'mount_guid': bindings['root_guid'],
+                        }},
+                    })
+                    self.assertTrue(Path(planned['result']['apply_arguments']['plan']).is_file())
+                edited = {'lua': lua.replace('2', '5')}
+                params = {**revision, 'game': edited}
+                changed = (await self.call(client, 'project_start', {**params, 'output': 'revision'}))['result']
+                changed_files = {name for name, digest in created['editable_files'].items()
+                                 if digest != changed['editable_files'][name]}
+                self.assertEqual(changed_files, {'game.lua'})
+                self.assertEqual((sources / 'game.lua').read_text(encoding='utf-8'), lua)
+                later = self.outputs / 'revision'
+                self.assertEqual((later / 'game.lua').read_text(encoding='utf-8'), edited['lua'])
+                (sources / 'game.lua').write_text('-- edit after review\n', encoding='utf-8')
+                stale = await client.call_tool('project_start', {**params, 'output': 'stale'})
+                self.assertTrue(stale.is_error or stale.structured_content['status'] == 'failed')
+                self.assertFalse((self.outputs / 'stale').exists())
+                self.assertEqual(list(self.project.iterdir()), [])
+
+        asyncio.run(run())
+
     def test_tool_metadata_and_compact_capabilities(self):
         async def run():
             async with Client(self.server) as client:
@@ -449,6 +523,8 @@ class NativeWorkflowTests(unittest.TestCase):
                     independent = response.structured_content['result']['continuation']['preview']
                     self.assertEqual(independent['artifact_scope'], 'external_or_mixed')
                     self.assertIsNone(independent['artifact_sha256'])
+                    self.assertNotIn('integration_report', response.structured_content['result']['continuation'])
+                    self.assertNotIn('play_arguments', response.structured_content['result'])
                     self.assertEqual(len([x for x in response.content if isinstance(x, types.ImageContent)]), 1)
 
         asyncio.run(run())

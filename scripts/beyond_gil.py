@@ -4,12 +4,13 @@ This intermediate envelope is internal, not an editor-importable deliverable.
 Original control bytes and child order are retained; no native fields are written.
 """
 import base64
+import re
 from authoring_io import schema,sha
 from level_inventory import container,fields,vals,unique
 from level_authoring import msg,integer,pack,stream,inspect_bindings,text
 from miliastra.native.core import get
 
-def convert(data,config):
+def convert(data,config,*,include_mounted_templates=False):
     schema(config,('source','sha256','root_guid','canvas','template_names'),('source','sha256','root_guid','canvas'))
     if sha(data)!=config['sha256']:raise ValueError('GIL digest mismatch')
     header,root=container(data)
@@ -71,6 +72,27 @@ def convert(data,config):
     selected = []
     visit(config['root_guid'], selected)
     mounted = [b for b in binding['script_bindings'] if b['control_guid'] in seen]
+    if include_mounted_templates:
+        # Only the literal alias emitted by level_authoring.with_template_alias carries template IDs.
+        # Resolve each ID against the target's own reciprocal registry; arbitrary Lua is never evaluated.
+        from joint_simulator import script_from_gil
+
+        issued = {t['instantiation_index']: t['name'] for t in binding['templates']
+                  if t['reciprocal_reference_verified']}
+        script_names = {s['id']: s['name'] for s in binding['scripts']}
+        names = list(names)
+        entry = r'\["(?:\\.|[^"\\])*"\]=([0-9]+)'
+        for script_id in dict.fromkeys(b['script_guid'] for b in mounted):
+            code, _ = script_from_gil(data, script_names[script_id], bindings=binding)
+            header = re.match(r'^-- qianxing-template-alias: ([A-Za-z_]\w*)\nlocal \1 = \{([^\n]*)\}\n', code)
+            if not header or not re.fullmatch(entry + '(?:,' + entry + ')*', header[2]):
+                continue
+            for match in re.finditer(entry, header[2]):
+                ident = int(match[1])
+                if ident not in issued:
+                    raise ValueError(f'目标界面脚本 {script_names[script_id]} 已绑定的模板 {ident} 在此 GIL 中没有对应登记。')
+                if issued[ident] not in names:
+                    names.append(issued[ident])
     scene_ids = set(seen)
     prototypes, template_indices = [], {}
     for name in names:

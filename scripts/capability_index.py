@@ -11,12 +11,12 @@ TASK_ENTRYPOINTS = {
         'domain': 'editor',
         'label': '组合制作玩法原型',
         'steps': [
-            '按玩法选择所需的界面、节点或素材',
-            '需在同一份关卡装配多项产物时用 produce',
-            '核对交付清单与已执行的检查',
+            '按玩家操作和结算条件编写玩法；客户端界面用 project_start，涉及服务端时编写相应节点和协议',
+            '用 produce 装配关卡，运行交付关卡中的脚本并试玩',
+            '从同一份工程源修改；接入已有 GIL 时先生成并审阅修改计划',
         ],
-        'cli': ['project start board --out NEW_DIR', 'level create SPEC.json --out LEVEL.gil', 'ids plan INPUT SPEC.json --out DIR', 'produce JOB.json --out DIR'],
-        'mcp': ['project_start', 'produce', 'verify'],
+        'cli': ['project start custom --game GAME.json --out NEW_DIR', 'level create SPEC.json --out LEVEL.gil', 'ids plan INPUT SPEC.json --out DIR', 'produce JOB.json --out DIR'],
+        'mcp': ['project_start', 'produce', 'native_plan', 'native_apply', 'verify'],
     },
     'editor': {
         'domain': 'editor',

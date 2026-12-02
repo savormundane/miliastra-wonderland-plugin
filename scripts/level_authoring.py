@@ -332,7 +332,7 @@ def compile_spec(spec,base):
   data=replace_lua(data,mapping,with_template_alias(script_sources[mapping],alias,indices))
  report=inspect_bindings(data)
  if report['diagnostics']:raise ValueError('生成关联不闭合：'+repr(report['diagnostics']))
- report.update(template_indices=indices,template_aliases=aliases)
+ report.update(root_guid=root_actual,template_indices=indices,template_aliases=aliases)
  report.update(generator='miliastra-wonderland-native-authoring',whole_game_template_used=False,source_sha256=sources,sha256=hashlib.sha256(data).hexdigest(),structural_generation=True,playable_level_verified=False)
  return data,report
 

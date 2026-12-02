@@ -30,6 +30,17 @@ OutputDirectory = Annotated[str, Field(description='已授权输出目录下的�
 AssetRender = Annotated[bool, Field(description='运行本次生成的挂载 Lua，把素材实际绘制的画面直接返回对话。首次渲染可能下载画布依赖。')]
 
 
+class ClientGame(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    id: Annotated[str | None, Field(description='新玩法的唯一标识，以英文字母开头，可含字母、数字、连字符和下划线。')] = None
+    lua: Annotated[str | None, Field(description='按玩法编写的完整千星客户端 Lua。自定义玩法通过 TEMPLATES[名称] 取得本工程的控件模板索引。')] = None
+    templates: Annotated[list[dict] | None, Field(description='游戏要使用的界面控件模板。每项含唯一 name、kind（text、area、image 或 container）和可选 size=[宽,高]。')] = None
+    case: Annotated[dict | None, Field(description='实际操作与验收条件。填写 qxqy-autotest 的 events 和非空 asserts，检查本轮玩法结果。')] = None
+    render_checks: Annotated[list[dict] | None, Field(description='可选画面检查，每项给出控件 name 与期望的 text、width 或 height。')] = None
+    canvas: Annotated[Literal['pc-16-9', 'mobile-16-9'] | None, Field(description='试玩画布预设。新建默认 pc-16-9，续改时保留上版设置。')] = None
+
+
 class ControlContext(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -121,12 +132,17 @@ def server(bridge):
         return await call('capabilities',ctx)
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
     async def project_start(
-        starter: Annotated[Literal['board'], Field(description='起步玩法。board 创建可在同一屏幕轮流落子的井字棋。')],
         output: OutputDirectory,
         ctx: Context,
+        starter: Annotated[Literal['custom', 'board'], Field(description='custom 按本次需求创建玩法；board 可直接体验井字棋样例。')] = 'custom',
+        game: Annotated[ClientGame | None, Field(description='新建 custom 需要 id、lua、templates、case；修订时只填写想改动的字段。')] = None,
+        spec: Annotated[str | None, Field(description='续改时使用 revision_arguments 返回的原工程 job.json。')] = None,
+        sha256: OptionalSpecChecksum = None,
+        expected_files: Annotated[dict[str, str] | None, Field(description='上一轮 revision_arguments 返回的四份可编辑文件及其 SHA-256。')] = None,
     ) -> dict[str, Any]:
-        """创建可修改的起步工程。用返回的 produce_arguments 调用 produce，即可生成关卡和预览。"""
-        return await call('project_start', ctx, starter=starter, output=output)
+        """根据需求创建可试玩的客户端界面玩法，或按 revision_arguments 另存修改。用返回的 produce_arguments 生成关卡与预览。"""
+        return await call('project_start', ctx, starter=starter, output=output, spec=spec, sha256=sha256,
+                          expected_files=expected_files, game=game.model_dump(exclude_none=True) if game else None)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def docs_search(
         version: TargetVersion,
@@ -311,12 +327,13 @@ def server(bridge):
         return await call('native_audit',ctx,input=input,sha256=sha256)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def project_inspect(
-        input: Annotated[str, Field(description='待查看的 GIL、GIA 或工程索引配置 JSON 路径。')],
+        input: Annotated[str, Field(description='待查看的 GIL、GIA、工程索引配置，或 scope=source 时起步工程的 job.json 路径。')],
         ctx: Context,
         sha256: OptionalInputChecksum = None,
         selector: Annotated[dict[str, str | StrictInt] | None, Field(description='定位已知对象的选择器。与 query 二选一。')] = None,
         transitive: Annotated[bool | None, Field(description='给出 selector 时，可包含间接引用。')] = None,
-        scope: Annotated[Literal['scene', 'gameplay'] | None, Field(description='GIL 或 GIA 的读取范围。scene 为场景，gameplay 为玩法。')] = None,
+        scope: Annotated[Literal['scene', 'gameplay', 'source'] | None, Field(description='scene 查场景，gameplay 查玩法；source 用可编辑客户端工程的 job.json 读回 Lua、模板和回放，正文较长时建议先用 summary。')] = None,
+        expected_files: Annotated[dict[str, str] | None, Field(description='scope=source 时可核对先前 revision_arguments 中四个可编辑文件的 SHA-256。')] = None,
         summary: Annotated[bool, Field(description='返回工程概览。与 query 互斥。')] = False,
         query: Annotated[str | None, Field(description='用对象名或关键词查找工程对象。')] = None,
         kind: Annotated[str | None, Field(description='给出 query 时，按对象类型筛选。')] = None,
@@ -324,7 +341,7 @@ def server(bridge):
     ) -> dict[str, Any]:
         """查看工程概览，或按关键词找对象，再从已知对象读取引用。"""
         return await call('project_inspect',ctx,input=input,sha256=sha256,selector=selector,transitive=transitive,
-                          scope=scope,summary=summary,query=query,kind=kind,limit=limit)
+                          scope=scope,summary=summary,query=query,kind=kind,limit=limit,expected_files=expected_files)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def client_check(
         input: Annotated[str, Field(description='待检查的 Lua 源文件或包含 Lua 的 GIL 路径。')],
@@ -392,8 +409,9 @@ def server(bridge):
     ) -> dict[str, Any]:
         """预演 GIL 修改并生成待审计划。向创作者说明目标、预期变动及影响范围，等确认后使用 result.apply_arguments 并指定新的输出目录调用 native_apply。
 
-        把已有原型的界面接入另一个关卡时，用 append_client_ui 指定目标的 mount_guid，
-        传入原始 Lua、templates 与 templates_as。工具会在目标内生成模板并绑定新索引。
+        将已试玩的客户端原型接入已有 GIL 时，patch 可传 schema=2 与 prototype。
+        prototype 取上次制作的 integration_report 路径（report）和 sha256，并指定目标 mount_guid。
+        单独追加界面也可用 append_client_ui 传原始 Lua、templates 与 templates_as。
         这类操作和 bind_client_lua 都允许顶层字段 [9, 50]。为拟合素材的 bind_client_lua
         提供 control_guid、source、含 .lua 的 mapping 及 fit_catalog。control_guid 取自
         result.mount.gil_binding。审阅 result.difference 后再应用计划。

@@ -50,7 +50,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 > 做一个两个人在同一屏幕轮流下的井字棋。三子连线获胜，下满可平局，结束后能再来一局。给我试玩，并保留可编辑的工程。
 
-[试玩这盘棋、改先手、接入已有的关卡](samples/creator-demos/board/README.md)
+[用自己的玩法开始](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [试玩井字棋、改先手、接入大厅](samples/creator-demos/board/README.md)
 
 ### 审计、理解和修改已有项目
 

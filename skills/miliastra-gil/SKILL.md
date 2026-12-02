@@ -18,6 +18,8 @@ description: 查原神千星奇域（UGC）关卡 GIL 或资源 GIA 的对象、
 
 已有来源文件的单次挂载可直接审阅并另存。编译、挂载和模拟需在同一次制作中共用最终 GIL 时，使用 [produce](../../references/workflows/produce.md)。
 
+创作者说「把刚才试玩的玩法放进这个关卡」时，沿用制作结果里的 `integration_report`，从目标 GIL 定位要接入的客户端容器，再用 `native_plan` 的 `patch.prototype` 准备计划。确认后，从另存结果的 `play_arguments` 回放原来的操作，同时核对目标原有界面。
+
 复核已交付的文件时，用 `verify` 读取清单。拿到便携交付后先静态核对包内来源，需要重建时再审阅源码并确认本次允许执行的输入集。 [校验与重建](../../references/workflows/portable-delivery.md#验证与边界)
 
 交付文件时写明变更、保存位置、使用方法和实际核对结果。编辑器导入及游戏运行按本次证据分别记录。 [交付反馈](../../references/workflows/validation.md#交付反馈)
