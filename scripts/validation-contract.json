@@ -2,8 +2,7 @@
   "schema": 1,
   "runtime_rules": [
     "scripts/platform-sources.json",
-    "references/platform/client-api.md",
-    "skills/miliastra-assets/SKILL.md"
+    "references/platform/client-api.md"
   ],
   "development_inputs": [
     "*.py",

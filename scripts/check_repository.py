@@ -7,6 +7,9 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
+from collections import Counter
+from html import unescape
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
@@ -67,8 +70,7 @@ CODE_RE = re.compile(r'(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)')
 PUBLIC_CASE = re.compile(r"(test_\w+\.py)::([A-Za-z_]\w*)\.(test_\w+)", re.ASCII)
 
 
-def markdown_destinations(text):
-    body = []
+def markdown_visible_lines(text):
     fence = None
     for line in re.sub(r'<!--[\s\S]*?(?:-->|$)', '', text).splitlines():
         delimiter = FENCE_RE.match(line)
@@ -86,11 +88,64 @@ def markdown_destinations(text):
             continue
         if line.startswith(('    ', '\t')):
             continue
-        body.append(CODE_RE.sub('', line))
-    text = '\n'.join(body)
+        yield line
+
+
+def markdown_destinations(text):
+    text = '\n'.join(CODE_RE.sub('', line) for line in markdown_visible_lines(text))
     for pattern in (LINK_RE, REFERENCE_RE):
         for match in pattern.finditer(text):
             yield match[1]
+
+
+def markdown_anchors(text):
+    """Find local heading fragments and explicit anchors in first-party Markdown."""
+    anchors = set()
+    slugs = Counter()
+    previous = ''
+    for line in markdown_visible_lines(text):
+        anchors.update(re.findall(r'''<(?:a|h[1-6])\b[^>]*\b(?:id|name)=["']([^"']+)''', line, re.I))
+        heading = re.match(r'^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$', line)
+        if heading:
+            label = heading[1]
+        elif previous and re.fullmatch(r' {0,3}(?:=+|-+)\s*', line):
+            label = previous
+        else:
+            previous = line.strip()
+            continue
+        label = re.sub(r'!?\[([^\]]+)\]\([^\n]+?\)', r'\1', label)
+        label = unescape(re.sub(r'<[^>]+>', '', label)).strip().lower().replace(' ', '-')
+        slug = ''.join(ch for ch in label if ch in '-_' or unicodedata.category(ch)[0] in 'LMN')
+        suffix = slugs[slug]
+        while (anchor := f'{slug}-{suffix}' if suffix else slug) in anchors:
+            suffix += 1
+        anchors.add(anchor)
+        slugs[slug] = suffix + 1
+        previous = ''
+    return anchors
+
+
+def check_task_routes(root: Path) -> list[str]:
+    from capability_index import DOMAINS, TASK_ENTRYPOINTS, describe
+    from miliastra.mcp.bridge import OPERATIONS
+    from qianxing import command_parser
+
+    errors = []
+    _, cli = command_parser()
+    for task, route in TASK_ENTRYPOINTS.items():
+        if route['domain'] not in DOMAINS:
+            errors.append(f'task {task}: unknown domain {route["domain"]}')
+        for name in route['mcp']:
+            if name not in OPERATIONS:
+                errors.append(f'task {task}: unknown MCP operation {name}')
+        for command in route['cli']:
+            if not command.strip() or command.split()[0] not in cli:
+                errors.append(f'task {task}: unknown CLI route {command}')
+    for capability, contract in describe()['capabilities'].items():
+        for locator in ('entry', 'guide'):
+            if not (root / contract[locator]).is_file():
+                errors.append(f'capability {capability}: missing {locator} {contract[locator]}')
+    return errors
 
 
 def check_public_regressions(root: Path) -> list[str]:
@@ -165,6 +220,8 @@ def check(root: Path = ROOT) -> list[str]:
         root / "scripts/validation-contract.json"
     ).exists():
         errors.extend(check_public_regressions(root))
+    if (root / 'scripts/capability_index.py').is_file():
+        errors.extend(check_task_routes(root))
     manifests: dict[str, dict] = {}
     for relative in MANIFESTS:
         path = root / relative
@@ -331,6 +388,7 @@ def check(root: Path = ROOT) -> list[str]:
                     )
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             errors.append(f"PUBLIC_SOURCES.json: {exc}")
+    anchors = {}
     for path in sorted(set(docs)):
         relative = path.relative_to(root).as_posix()
         if (
@@ -341,19 +399,28 @@ def check(root: Path = ROOT) -> list[str]:
         ):
             continue
         for raw in markdown_destinations(path.read_text(encoding="utf-8-sig")):
-            target = unquote(raw.strip().strip("<>").split("#", 1)[0].split("?", 1)[0])
+            destination, _, fragment = raw.strip().strip("<>").partition('#')
+            target = unquote(destination.split("?", 1)[0])
             if re.match(r"^(?:file:|[a-z]:[\\/])", target, re.I):
                 errors.append(f"{path.relative_to(root)}: machine-local link {raw}")
                 continue
             if (
-                not target
-                or re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I)
+                re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I)
                 or target.startswith("//")
             ):
                 continue
-            resolved = (path.parent / target).resolve()
+            resolved = (path.parent / target).resolve() if target else path.resolve()
             if not resolved.is_relative_to(root) or not resolved.exists():
                 errors.append(f"{path.relative_to(root)}: invalid link {raw}")
+                continue
+            first_party = resolved.relative_to(root).as_posix()
+            if (fragment and resolved.suffix.lower() == '.md' and resolved.is_file()
+                and first_party not in raw_paths and not first_party.startswith(
+                    ('vendor/', 'references/platform/official/', 'references/platform/7.2/'))):
+                if resolved not in anchors:
+                    anchors[resolved] = markdown_anchors(resolved.read_text(encoding='utf-8-sig'))
+                if unquote(fragment) not in anchors[resolved]:
+                    errors.append(f'{path.relative_to(root)}: missing Markdown anchor {raw}')
 
     return errors
 
