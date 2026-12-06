@@ -2,6 +2,12 @@
 DOMAINS={
     'editor':'miliastra-editor','graph':'miliastra-graph-code','client':'miliastra-editor',
     'gil':'miliastra-gil','assets':'miliastra-assets'}
+SKILL_DESCRIPTIONS = {
+    'miliastra-editor': '查询原神千星奇域（UGC）平台资料和客户端 API，定位工程对象，制作或试玩原型，编写及检查界面 Lua。',
+    'miliastra-graph-code': '查询原神千星奇域（UGC）节点签名、端口与事件，检查或编译服务端和客户端 Graph Code、复合节点与 GIA。',
+    'miliastra-gil': '查看原神千星奇域（UGC）关卡 GIL 或资源 GIA 的对象、变量及引用，比较、审阅、另存或接入脚本、界面和节点图。',
+    'miliastra-assets': '为原神千星奇域（UGC）将 PNG 或 GEIMG 转成界面图元及拟 L2D 动画，比较画质和控件数，生成挂载 Lua。',
+}
 DOMAIN_TOOLS={
     'editor':['docs','platform','project','resources','ids','ui','scene'],
     'graph':['nodes','graph','build'],'client':['client','simulate'],

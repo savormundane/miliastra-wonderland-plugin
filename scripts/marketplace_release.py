@@ -1,4 +1,4 @@
-"""Generate terminal marketplace entries and the DeepSeek Harness Bundle manifest."""
+"""Generate marketplace entries, the DeepSeek Harness Bundle, and Skill discovery files."""
 
 import argparse
 import json
@@ -77,6 +77,18 @@ def marketplace_files(root):
         'metadata': {'description': description},
         'plugins': [{**entry, 'category': 'productivity', 'tags': claude.get('keywords', [])}],
     }
+    skill_files = {}
+    if (root / 'scripts/capability_index.py').is_file():
+        from capability_index import DOMAINS, SKILL_DESCRIPTIONS
+
+        if set(DOMAINS.values()) != SKILL_DESCRIPTIONS.keys():
+            raise ValueError('Skill discovery metadata must cover exactly the registered domains')
+        skill_files = {
+            f'skills/{name}/SKILL.md': (
+                f'---\nname: {name}\ndescription: {json.dumps(summary, ensure_ascii=False)}\n---\n'
+            )
+            for name, summary in SKILL_DESCRIPTIONS.items()
+        }
     return {CLAUDE: json_text(claude_catalog), AGENT: json_text(catalog),
             CODEX: json_text(codex), 'package.json': json_text(bundle),
             'locale/en.json': json_text({'meta': {
@@ -86,7 +98,7 @@ def marketplace_files(root):
                 'title': '千星奇域开发插件',
                 'description': description,
                 'detail': DSH_DETAILS['zh'],
-            }})}
+            }}), **skill_files}
 
 
 def check_marketplace(root):

@@ -1,6 +1,6 @@
 # 图元动画接入
 
-准备图像或已有图元数据，并确定目标界面的坐标、尺寸和控件预算。用 Assets 生成图元，用 Client Lua 播放动画。更新已有 GIL 时，通过 GIL 工具审阅挂载计划。普通按钮和窗口的补间动画见 [Editor 的 Client Lua 入口](../../skills/miliastra-editor/SKILL.md#client-lua)。
+准备图像或图元数据、界面尺寸和控件预算。使用生成的 Client Lua 播放，接入已有 GIL 时先[审阅挂载计划](../gil/native-changes.md)。 [客户端 UI 运行支持](../editor/lua/runtime-ui.md)
 
 ## 点阵帧
 
@@ -52,4 +52,4 @@ python scripts/qianxing.py assets fit "$sample/kingfisher-layers.json" --spec "$
 
 ## 共享参考的读取时机
 
-播放问题按 [调试方法](../workflows/debugging-workflow.md) 定位。需要跨领域协作时，按 [能力合同](../workflows/capability-contract.md) 和 [接口定义](../workflows/implementation-policy.md) 对接。动画根据项目的权威状态选择动作，结算由项目规则处理。交付时按 [游玩检查](../workflows/playability-workflow.md) 核对操作反馈。
+播放问题按 [工程诊断](../workflows/project-diagnosis.md) 定位。需要跨领域协作时，按 [组合制作](../workflows/produce.md) 和 [信号约定](../workflows/protocol-v2.md) 对接。动画根据项目的权威状态选择动作，结算由项目规则处理。交付时按 [游玩检查](../workflows/playability-workflow.md) 核对操作反馈。

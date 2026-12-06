@@ -81,7 +81,7 @@ python scripts/qianxing.py platform check platform.json
 
 原生报告逐项核对目标实体常量、定时器名称常量和序列常量。序列按声明数值编码为float32后精确比较，不把二进制浮点误差当成不同配置；平台规则本身仍按原声明检查。输入端或输出端记录了数据连接时不使用残留常量冒充实际值，报告connected_timer_inputs/not_checked。节点缺失、歧义、引用错误或常量漂移失败；其他常量表示保持not_checked。
 
-该检查只对所选节点的常量执行回读。动态数据流、目标实体在运行时是否存在、循环行为和实际并发定时器数量需要单独验证。`scope` 为 `selected_native_timer_constants`，`whole_artifact_verified` 保持 `false`，`unbound_objects` 列出尚未关联的声明。编辑器导入和宿主运行以对应的实测证据为准。 [验证证据](../workflows/validation-evidence.md)
+该检查只对所选节点的常量执行回读。动态数据流、目标实体在运行时是否存在、循环行为和实际并发定时器数量需要单独验证。`scope` 为 `selected_native_timer_constants`，`whole_artifact_verified` 保持 `false`，`unbound_objects` 列出尚未关联的声明。编辑器导入和宿主运行以对应的实测证据为准。 [验证证据](../workflows/validation.md#核对验证证据)
 
 反例：第一套skill_count改为51、时间点改为[1,1.01]；第二套trigger改为button_press，或成员dynamic为false，均不通过。将第二套version改为7.1时规则未登记，不能获得通过结果。
 
@@ -111,7 +111,7 @@ python scripts/qianxing.py capabilities --platform 7.2 --mode classic --evidence
 
 `implementation` 表示该能力在相应验证层级的登记情况，`status` 表示本轮证据状态。软件预览、编辑器导入、游戏内运行和用户验收各有单独的层级，报告按实际证据填写。
 
-通过证据必须满足[验证证据闭环](../workflows/validation-evidence.md)并实际执行该层required_cases。scope限定其覆盖范围，例如原生图模型仅覆盖已实现节点，不包含复合调用执行。选择平台仅附加配置上下文，platform_version_verified仍为false；编辑器和宿主不会由离线用例升级为通过。
+通过证据必须满足[验证证据](../workflows/validation.md#核对验证证据)并实际执行该层required_cases。scope限定其覆盖范围，例如原生图模型仅覆盖已实现节点，不包含复合调用执行。选择平台仅附加配置上下文，platform_version_verified仍为false；编辑器和宿主不会由离线用例升级为通过。
 
 宿主验证需导入实际文件，核对配置和运行表现。
 

@@ -75,7 +75,8 @@
     },
     "asset_inspection": {
       "cases": [
-        "test_mcp_native_workflow.py::NativeWorkflowTests.test_asset_preview_returns_images_and_counts"
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_asset_preview_returns_images_and_counts",
+        "test_release_behaviors.py::ReleaseBehaviorTests.test_reviewed_asset_cli_rejects_a_manual_target_before_reading_inputs"
       ],
       "gap": "用例检查公开 PNG 的预览和控件数量。还需核对相关素材的转换与显示效果。"
     },

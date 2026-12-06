@@ -20,7 +20,14 @@
 
 各条检查记录对应文件、SHA-256 校验值、操作、结果和覆盖范围。工具的 `passed`、`failed`、`not_checked`、`not_applicable` 按层解释。一项通过的结果只支持对应层和实际跑到的路径。验证真实存档重进时，使用同一玩家和同一发布关卡，从离场直到下一次首次读取。
 
-用[能力与验证结果](validation-evidence.md)区分可用实现、离线回归和游戏内记录。历史报告留在原版本，新报告绑定本次实际输入与输出。
+## 核对验证证据
+
+```text
+python scripts/qianxing.py doctor --compare PLUGIN_ROOT
+python scripts/qianxing.py capabilities --evidence CHECKS.json --tests-root TEST_DIRECTORY
+```
+
+证据与实际输入、后端和所执行的用例绑定。摘要或覆盖范围不符时看 `evidence_problems`。编辑器导入与玩家操作用同一版本的实际产物核验。 [验证合约](../../scripts/validation-contract.json) · [证据校验实现](../../scripts/validation_evidence.py)
 
 ## 可复用验收项
 
