@@ -37,6 +37,7 @@ docs/dsh/overview.zh.md
 docs/installation.md
 docs/mcp.md
 docs/runtime-environment.md
+docs/troubleshooting.md
 install.ps1
 locale/en.json
 locale/zh.json

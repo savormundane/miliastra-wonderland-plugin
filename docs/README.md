@@ -7,6 +7,7 @@
 | 想做什么 | 入口 |
 | --- | --- |
 | 安装、升级、卸载或做安装自检 | [安装指南](installation.md) |
+| 按报错代码排查工具启动失败 | [常见报错](troubleshooting.md) |
 | 核对操作系统、运行依赖和客户端协议 | [兼容性](compatibility.md) |
 | 配置解释器、工程和输出目录 | [运行环境](runtime-environment.md) |
 | 调用工具，查参数、路径和输出规则 | [MCP 工具](mcp.md) |
