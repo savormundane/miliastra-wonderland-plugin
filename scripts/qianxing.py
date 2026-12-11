@@ -30,14 +30,7 @@ DELEGATED = {
     'scene': ('scene_authoring', 'Build static scenes and export native whitebox geometry'),
 }
 
-def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
-    for stream in (sys.stdout,sys.stderr):
-        if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8')
-    for old, current in read_json(PLUGIN / 'scripts/runtime-env-renames.json').items():
-        if old in os.environ:
-            print(f'[runtime.env.deprecated] {old} 已停用，请使用 {current}。', file=sys.stderr)
-            del os.environ[old]
+def command_parser():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='command',required=True)
     plan=sub.add_parser('plan');plan.add_argument('--kind',choices=TASK_ENTRYPOINTS,default='game');plan.add_argument('--interface',choices=['lua','html','native','none'],default='lua');plan.add_argument('--multiplayer',action='store_true');plan.add_argument('--format',choices=['gia','gil','both','source'],default='gil')
     plan.add_argument('--task-mode',choices=['feature','fix','ui','assets','delivery'])
@@ -59,6 +52,18 @@ def main(argv=None):
         help='Development test directory used to verify --evidence',
     )
     capability.add_argument('--platform');capability.add_argument('--mode',choices=['classic','beyond'])
+    return p, sub.choices
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    for stream in (sys.stdout,sys.stderr):
+        if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8')
+    for old, current in read_json(PLUGIN / 'scripts/runtime-env-renames.json').items():
+        if old in os.environ:
+            print(f'[runtime.env.deprecated] {old} 已停用，请使用 {current}。', file=sys.stderr)
+            del os.environ[old]
+    p, _ = command_parser()
     try:
         if argv and argv[0] in DELEGATED:
             module, _ = DELEGATED[argv[0]]

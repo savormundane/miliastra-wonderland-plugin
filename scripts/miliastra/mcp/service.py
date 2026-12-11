@@ -323,7 +323,11 @@ def server(bridge):
         ctx: Context,
         sha256: OptionalInputChecksum = None,
     ) -> dict[str, Any]:
-        """只读审计原生文件中的类型和引用，返回检查结果。"""
+        """只读审计原生文件中的类型和引用，返回检查结果。
+
+        advisories 列出不影响 status 的提示：未声明或未使用的图变量、只发不收的信号、
+        未调用或循环调用的复合节点等；limits 给出编辑器上限余量。
+        """
         return await call('native_audit',ctx,input=input,sha256=sha256)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def project_inspect(

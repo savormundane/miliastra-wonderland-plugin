@@ -31,7 +31,7 @@
 
 ## 调试和交付
 
-单文件检查用 `client_check`。涉及原生事件、服务器状态或结算时，按[工程合同](../../workflows/implementation-policy.md)核对定义、两端调用和回包。Lua、素材和 GIL 需要落到同一份产物时，用 [produce](../../workflows/produce.md) 声明相关阶段和实际挂载。
+单文件检查用 `client_check`。涉及原生事件、服务器状态或结算时，按[信号约定](../../workflows/protocol-v2.md)核对定义、两端调用和回包。Lua、素材和 GIL 需要落到同一份产物时，用 [produce](../../workflows/produce.md) 声明相关阶段和实际挂载。
 
 将规则状态与控件表现分开，集中映射玩家动作；核对菜单、隐藏、切页、重开和销毁时的输入与监听恢复，分别在 PC 和手机的实际使用条件下检查可读性，确认点击和触控能命中目标。具体方法见 [体验制作与游玩检查](../../workflows/playability-workflow.md)。
 

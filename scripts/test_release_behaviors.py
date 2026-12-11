@@ -369,6 +369,22 @@ class TimerFixture:
             self.assertEqual(full['recommendations'], [])
             self.assertEqual(full['checks']['search']['status'], 'failed')
 
+    def test_reviewed_asset_cli_rejects_a_manual_target_before_reading_inputs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            command = [sys.executable, '-B', '-X', 'utf8', str(PLUGIN / 'scripts/qianxing.py'),
+                       'assets', 'generate']
+            result = subprocess.run(
+                [*command, '--target', 'rectangles', '--from-preview', 'review.json',
+                 '--candidate', 'adaptive-rects', '--out', 'delivery'],
+                cwd=root, capture_output=True, encoding='utf-8', timeout=30,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('--target {auto,rectangles,text} | --from-preview REPORT',
+                          ' '.join(result.stderr.split()))
+            self.assertIn('--from-preview: not allowed with argument --target', result.stderr)
+            self.assertFalse((root / 'delivery').exists())
+
     def test_trial_budget_cannot_authorize_a_mount(self):
         from miliastra.assets.inspection import inspect
         from miliastra.assets.pipeline import generate, preview

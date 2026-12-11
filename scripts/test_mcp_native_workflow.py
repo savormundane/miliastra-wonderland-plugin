@@ -351,6 +351,13 @@ class NativeWorkflowTests(unittest.TestCase):
                 listed = await client.list_tools()
                 self.assertEqual(client.server_info.version, read_json(PLUGIN / "plugin.json")["version"])
                 tools = {tool.name: tool for tool in listed.tools}
+                for operation, expected in (([], {'tools': sorted(tools)}),
+                                            (['asset_preview'], tools['asset_preview'].model_dump(
+                                                mode='json', by_alias=True, exclude_none=True))):
+                    command = [sys.executable, '-B', '-X', 'utf8', str(PLUGIN / 'scripts/qianxing.py'),
+                               'mcp', 'schema', *operation]
+                    exported = await asyncio.to_thread(subprocess.check_output, command, encoding='utf-8')
+                    self.assertEqual(json.loads(exported), expected)
                 for tool in tools.values():
                     with self.subTest(tool=tool.name):
                         self.assertTrue(tool.description)

@@ -31,9 +31,9 @@
       "official_origin_verified": false
     },
     "pixels": {
-      "path": "skills/miliastra-assets/SKILL.md",
+      "path": "references/assets/image-to-primitives.md",
       "kind": "maintainer_workflow",
-      "sha256": "6b7025c26dafe1c006f2b6301c65fed2b6f2cdcb3cc627f09b48715c6e861206",
+      "sha256": "da786d1339357fea66e9d21bf2869e513eedb0cfd934dd43fadee276f2d73c99",
       "version": null,
       "updated_at": null,
       "original_url": null,

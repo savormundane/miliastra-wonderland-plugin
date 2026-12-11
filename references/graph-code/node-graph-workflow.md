@@ -2,7 +2,7 @@
 
 ## 从需求到图源码
 
-按 [能力合同](../workflows/capability-contract.md) 确定由哪一端维护状态，再选择实现方式。一个游戏可以同时使用客户端 Lua、原生节点图和资源配置。
+按 [组合制作](../workflows/produce.md) 确定由哪一端维护状态，再选择实现方式。一个游戏可以同时使用客户端 Lua、原生节点图和资源配置。
 
 1. 用 `python scripts/qianxing.py inspect 当前基底.gil` 查看节点图、信号、Lua 和工具识别出的挂载。也可传入模板目录进行只读统计。报告覆盖已识别的容器字段，未列出的内容需另行确认。原始模板只读，默认保留在原处。
 2. 写明从事件入口、条件、状态读写到动作的完整流程，以及完成、失败和重置时的处理。注明目标实体、变量类型、信号字段及顺序、权限和跨会话生命周期。明确哪些请求由客户端发出，哪些结果由服务端确认。
@@ -83,4 +83,4 @@ python scripts/qianxing.py graph bind NEW.gil --from OLD.gil --bindings OLD_BIND
 
 底层转换参数和 HTML 操作见 [离线工具链](ayaya-offline-toolchain.md)。API 和平台设置见 [官方索引](../platform/README.md)。
 
-实际事件、分支、循环、变量与信号连接按 [节点逻辑设计](graph-authoring.md) 实施；信号声明和兼容规则见[平台接口与工程合同](../workflows/implementation-policy.md)。
+实际事件、分支、循环、变量与信号连接按 [节点逻辑设计](graph-authoring.md) 实施；信号声明和兼容规则见[信号约定](../workflows/protocol-v2.md)。

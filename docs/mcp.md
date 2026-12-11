@@ -14,42 +14,14 @@ python scripts/qianxing.py mcp serve --project PATH_TO_PROJECT --output-root PAT
 
 ## 工具与参数
 
-下面按用途说明常用输入和输出。字段类型、默认值和工具标注以 `tools/list` 为准。用 `capabilities` 核对当前加载版本的任务入口。 [创作者教程](../samples/creator-demos/README.md) · [单项工具与制作配置](../references/workflows/skill-map.md)
+客户端用 `tools/list`，终端用以下命令查看同一份工具名称、字段类型、默认值和标注。任务入口由 `capabilities` 提供。 [创作者教程](../samples/creator-demos/README.md) · [任务路由](../scripts/capability_index.py)
 
-| 工具 | 参数与行为 |
-| --- | --- |
-| doctor | 返回依赖状态、当前加载路径、版本和 `plugin.capability_groups` 的分组校验值。用 CLI `doctor --compare PLUGIN_ROOT` 定位同版本的文件差异 |
-| capabilities | 返回插件版本、任务中文名称和每类任务可调用的工具。用 CLI `plan --kind 任务名` 查看该任务的终端入口与操作顺序 |
-| api_lookup | symbol，可选 version。按正式符号或中文用途检索。已核对的成员带官方用法、来源版本和章节，签名中推导的类型单独标记 |
-| diagnose | spec，可选 sha256。可直接传平台配置 JSON，按其目标版本和模式检查声明。也可传诊断清单检查环境、Lua、GIL 和素材 |
-| docs_search | version、query。接受中文提问、文档 ID 或官方文章链接，返回[规则要点或索引](../references/platform/platform-profiles.md#资料查询和版本选择)、来源版本和官方链接 |
-| nodes_lookup | query、scope、limit 均可选。查询 Graph Code 调用、作用域、签名和端口。scope 为 all、client 或 server，limit 默认 20，范围 1 到 100 |
-| graph_check | input 指向节点图或复合节点 .py。job 可读取图构建配置或制作任务，bindings 可提供具名绑定。返回诊断和实际读取文件的校验值 |
-| graph_build | spec 可直接给一张图的 .py；多图或带工程资源时给 schema 1 配置。output 为新目录。graph_artifacts 将每个 GIA 的路径、校验值与回读到的图名、图 ID、节点数列在一起。加入已有 GIL 时交给 native_plan 审阅，再用 native_apply 另存 |
-| resources_lookup | version 必填。默认查询模型和模板 ID，可通过 resource_type 查询音效 `sound` 或特效 `effect`。指定 catalogue 时读取经授权的补充目录 |
-| native_inspect / native_audit | input，可选 sha256。读取或审计指定原生文件。native_audit 另返回不影响 status 的 `advisories`（未声明或未使用的图变量、只发不收的信号、未调用或循环调用的复合节点等）和编辑器上限余量 `limits`。 [提示规则](../references/gil/native-maintenance.md) |
-| scene_preview | input、output，可选 sha256。读取场景草案 JSON 或 GIL 布局，返回俯视图、侧视图及产物校验值。GIL 可用 before 和 before_sha256 对照 |
-| scene_catalogue | input、version、mode、output，可选 sha256。从实际 GIL/GIA 提取布景模板和样本校验值，生成 models.json |
-| scene_build | spec、sha256、output。按已审阅的布景配置和样本证据生成静态 scene.gia，写入后重新读取并校验 |
-| asset_preview | input 接收 PNG 或[基础图形 JSON](../references/assets/image-to-primitives.md#无需位图的基础图形)，output 指定新目录。可选 sha256、display（显示宽高）、step、alpha_min。用 max_controls 或 control_context 分配预算。target 选 compare 可从 by_template 比较图片控件和文本框。max_bytes 限制单个文本框的 UTF-8 字节数，含颜色标签 |
-| asset_generate | input、sha256、report、report_sha256、candidate、output。按选定方案生成素材数据。传入图片或文本框模板的 template_index 可生成挂载 Lua。加 preview=true 即可运行它并返回成品截图 |
-| asset_fit | input、spec、output。将 PNG 或分层图元做成界面素材，共用一份控件预算。配置 mount 后设 preview=true，可同时取得挂载脚本和截图。有 motion 时按动画配置取样。可用 sha256、spec_sha256 绑定输入。[翠鸟翼缘动画](../samples/creator-demos/png/README.md#让翼缘的金线动起来) |
-| project_inspect | 对 GIL/GIA 可选 scene 或 gameplay，用 query、kind、limit 搜索对象，用 selector、transitive 查引用；target.default_value 给出已识别的标量默认值。对起步工程的 job.json 用 scope=source 读回玩法源码、控件和回放，summary=true 只取概览，expected_files 可核对上次的文件校验值。 |
-| client_check | input 可传 Lua 或 GIL，用 mapping 选择内嵌脚本。check_api=true 核对随包 API 签名，source_map 定位原片段，contract 绑定工程专用检查。可用 sha256、source_map_sha256、contract_sha256 分别绑定这些输入。单个可继续检查的脚本返回 startup_arguments |
-| project_start | 传 `game` 和新的 `output`，将本轮编写的玩法保存为可编辑工程。`produce_arguments` 用于制作，`revision_arguments` 用于另存修改。可选 `starter=board` 打开井字棋样例。 |
-| produce | spec、sha256、output，可选 summary。`result.continuation` 给出本轮配置、可编辑输入及成品路径；生成了预览时直接附图。可用 `outputs_sha256` 中的清单校验值调用 `verify`。 |
-| native_diff | input、other，可选 sha256、other_sha256、allowed_top_level_fields。给出允许范围时，核对其余字段的原始字节 |
-| experiment_compare | input、other，可选 sha256、other_sha256。读取两份观察报告，按相同种子和策略配对比较，返回实际读取的文件校验值 |
-| native_plan | input、sha256、output 加一个 patch 对象，或加 spec 和 spec_sha256 文件参数。可选 summary。移入已试玩的原型时，patch 可直接引用[本轮制作报告和目标容器](../references/gil/native-authoring.md#追加客户端界面模块)。返回待审的 plan.json 和 result.apply_arguments。 |
-| simulate | spec、sha256、output。给 Lua 或 GIL 可直接检查启动，GIL 可加 mapping；给 JSON 则运行联合场景或复跑此前失败。对界面预览配置传 preview=true 可取得画面和断言。失败时返回诊断 |
-| experiment_run | spec、sha256、output。按配置中的种子和策略运行 Lua 模拟，保存观察报告并返回其校验值。完成的观察报告会保留失败案例，仍可用 `experiment_compare` 对照 |
-| logs_diagnose | spec，可选 sha256。只读解析 JSONL 或支持的编辑器调试日志，并返回可核对的关联证据 |
-| verify | input 指向交付 manifest.json，sha256 必填。artifacts_only、portable、rebuild 默认为 false。校验 `asset_generate` 的清单时使用 artifacts_only=true。重建还需 portable=true 和 trusted_inputs_sha256 |
-| native_apply | 确认后，把 native_plan 返回的 apply_arguments 加上新 output。返回另存的 GIL、实际操作、差异和磁盘副本的 readback 校验结果 |
+```text
+python scripts/qianxing.py mcp schema
+python scripts/qianxing.py mcp schema native_plan
+```
 
-在对话中先展示工具返回的图，再说明检查结果和下一步。试算图用于比较候选，生成或拟合时的素材预览则执行交付的挂载 Lua。结果的 `asset_preview.screenshot` 给出素材截图，`full_canvas` 保留整幅软件画面，`report` 给出运行报告。路径均相对于交付目录。预览失败时按状态和诊断说明定位问题。[界面预览诊断](../references/workflows/beyond-backend.md)
-
-图元素材要在同一屏显示多份时，可向 `asset_preview` 传入 `"control_context": {"screen_budget": 160, "screen_used": 48, "reserve": 16, "instances": 2}`。按这个界面自定的额度，每份最多 48 个控件。省略 `screen_budget` 时按官方单屏上限计算。写入编辑器控件组时可另填 `group_used`。已知单份预算可直接填 `max_controls`，也可与上下文同时给出更低的上限。只有离线参考图时，挂载前填入实际用量或单份剩余预算再试算。 [素材预算与预览](../references/assets/image-to-primitives.md)
+[关卡修改](../references/gil/native-changes.md) · [素材试算与生成](../references/assets/image-to-primitives.md) · [自己编写可试玩玩法](../references/workflows/staged-production.md#从一句话到可试玩的客户端原型)
 
 ## 文件路径和校验值
 
@@ -79,11 +51,7 @@ CLI 和 MCP 共用同一套任务调度逻辑。结果包含 `schema`、`operati
 
 ## 取消和输出保护
 
-节点查询首次读取所查范围的随包定义，同一服务进程内的后续查询复用索引。更新插件后重启 MCP 服务即可读取新定义。其余操作在独立临时目录内用指定的 Python 工作进程执行。需要写文件时，产物先暂存在输出根目录内。工具在任务开始和结束时核对输入文件的校验值，确认执行成功且任务未取消后，再将暂存目录改名为正式输出目录。已有目录不覆盖。取消时终止本次工作进程，Windows 同时终止其进程树。清理仅限该请求的临时目录。
-
-进度依次报告输入核对、任务执行和结果检查。普通操作默认时限 120 秒，编译、制作、拟合、应用和重建为 900 秒。可分别设置 `MILIASTRA_WONDERLAND_MCP_TIMEOUT_SECONDS` 和 `MILIASTRA_WONDERLAND_MCP_BUILD_TIMEOUT_SECONDS`，范围为大于 0 且不超过 3600 秒。
-
-工作进程通过路径检查和 Python 文件访问审计发现越界依赖，并允许读取插件及 Python 运行资源。编译、制作或重建时只使用可信的 Graph Code 等工程源码和后端。工作进程以及它们启动的程序受当前系统账号的权限约束。
+工程文件在检查校验值后读入。修改、取消与失败会保留原文件；成功后才写入新的交付目录。编译、制作、便携重建执行工程输入，请只使用可信来源。 [路径和权限](runtime-environment.md#连接-mcp-或切换工程)
 
 ## 调整客户端超时
 
