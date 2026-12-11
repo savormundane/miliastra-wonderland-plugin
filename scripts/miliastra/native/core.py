@@ -680,7 +680,16 @@ def audited_port_type(graph, n, kind, index, definitions, *, conflicts=None):
 
 
 def audit(data: bytes, strict: bool = True) -> dict[str, Any]:
-    return audit_model(model(data), sha(data), strict)
+    m = model(data)
+    result = audit_model(m, sha(data), strict)
+    # Advisories are reported beside the audit and never change its status.
+    from miliastra.native.lint import advise
+
+    try:
+        result.update(advise(m))
+    except (ValueError, KeyError, TypeError, IndexError, UnicodeDecodeError) as error:
+        result.update(advisories=[], advisory_error=f'{type(error).__name__}: {error}')
+    return result
 
 
 def audit_model(m, digest, strict=True) -> dict[str, Any]:

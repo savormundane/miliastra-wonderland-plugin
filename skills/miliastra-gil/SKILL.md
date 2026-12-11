@@ -9,7 +9,7 @@ description: 查原神千星奇域（UGC）关卡 GIL 或资源 GIA 的对象、
 | --- | --- |
 | “这个变量在哪，改了会影响谁？” | 用 `project_inspect` 查名称，再用对象键读取所属模板、继承实例和已识别引用。已识别的整数、布尔、浮点和字符串默认值可直接从 `target.default_value` 读取。遇到同名对象时列出候选。 |
 | “我的关卡用了哪些存档槽或信号？” | 用同一索引查看 `storage_template`、`storage_slot` 和 `signal` 对象，追查它们与结构体或节点定义的引用。生成读写逻辑和两端信号时，沿用项目已有字段、方向和类型。 [存储制作](../../references/workflows/storage-authoring.md) · [信号协议](../../references/workflows/protocol-v2.md) |
-| “这份文件能读吗？两版改了哪里？” | `native_inspect` 看 GIL 或 GIA 的容器和字段，`native_audit` 检查已识别的类型与引用。用 `native_diff` 比较两份同格式的文件；有明确的允许修改字段时，一并核对范围外字节。 |
+| “这份文件能读吗？两版改了哪里？” | `native_inspect` 看 GIL 或 GIA 的容器和字段，`native_audit` 检查已识别的类型与引用，并列出图变量、信号和复合节点的可疑引用及编辑器上限余量。用 `native_diff` 比较两份同格式的文件；有明确的允许修改字段时，一并核对范围外字节。 |
 | “把这个值改好，给我一个副本。” | 用 `native_plan` 预演，说明对象、原值、预期值和受影响的引用。等用户确认后，用返回的 `result.apply_arguments` 加新的 `output` 调用 `native_apply`。报告中的 `operations` 和 `readback` 可直接用于交付。 [公开样例](../../samples/creator-demos/gil/README.md) |
 | “把这张图或这套布景放进我的关卡。” | [Graph Code](../miliastra-graph-code/SKILL.md) 提供编译后的 GIA 与图标识，按实际目标替换或追加图，需要时挂到模板或实例。布景用同版本、同模式的原生样本建立目录，按已生成的布景 GIA 和基底的实例原型审阅放置计划。 [图挂载](../../references/gil/native-maintenance.md) · [原生布景](../../references/editor/native-scene.md) |
 | “把界面和素材挂上，在现有关卡里用。” | [Editor](../miliastra-editor/SKILL.md) 提供待挂载的 Lua 或界面要求，[Assets](../miliastra-assets/SKILL.md) 提供素材数据或针对这个 GIL 拟合的 Lua。核对实际容器、模板和映射名，按需用 `append_client_ui` 追加界面或 `bind_client_lua` 挂脚本，给出另存文件里的实际挂载位置。 [界面与挂载](../../references/gil/native-authoring.md#追加客户端界面模块) |

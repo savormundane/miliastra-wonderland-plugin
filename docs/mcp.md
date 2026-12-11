@@ -27,7 +27,7 @@ python scripts/qianxing.py mcp serve --project PATH_TO_PROJECT --output-root PAT
 | graph_check | input 指向节点图或复合节点 .py。job 可读取图构建配置或制作任务，bindings 可提供具名绑定。返回诊断和实际读取文件的校验值 |
 | graph_build | spec 可直接给一张图的 .py；多图或带工程资源时给 schema 1 配置。output 为新目录。graph_artifacts 将每个 GIA 的路径、校验值与回读到的图名、图 ID、节点数列在一起。加入已有 GIL 时交给 native_plan 审阅，再用 native_apply 另存 |
 | resources_lookup | version 必填。默认查询模型和模板 ID，可通过 resource_type 查询音效 `sound` 或特效 `effect`。指定 catalogue 时读取经授权的补充目录 |
-| native_inspect / native_audit | input，可选 sha256。读取或审计指定原生文件 |
+| native_inspect / native_audit | input，可选 sha256。读取或审计指定原生文件。native_audit 另返回不影响 status 的 `advisories`（未声明或未使用的图变量、只发不收的信号、未调用或循环调用的复合节点等）和编辑器上限余量 `limits`。 [提示规则](../references/gil/native-maintenance.md) |
 | scene_preview | input、output，可选 sha256。读取场景草案 JSON 或 GIL 布局，返回俯视图、侧视图及产物校验值。GIL 可用 before 和 before_sha256 对照 |
 | scene_catalogue | input、version、mode、output，可选 sha256。从实际 GIL/GIA 提取布景模板和样本校验值，生成 models.json |
 | scene_build | spec、sha256、output。按已审阅的布景配置和样本证据生成静态 scene.gia，写入后重新读取并校验 |
