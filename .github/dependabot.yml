@@ -7,3 +7,13 @@ updates:
     groups:
       workflow-actions:
         patterns: ['*']
+  # Python runtime dependencies pinned in pyproject.toml and uv.lock.
+  # scripts/runtime-requirements.lock is not updated by Dependabot; CI fails until it is
+  # regenerated with the uv export command in docs/contributing/maintenance.md.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python-runtime:
+        patterns: ['*']
