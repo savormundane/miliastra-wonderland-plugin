@@ -184,7 +184,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.2.2-rc.5', '0.2.3-alpha.2']
+        dsh: ['0.2.2-rc.5', '0.2.3-alpha.2', '0.2.3-alpha.4']
     env:
       PYTHONUTF8: '1'
     steps:
