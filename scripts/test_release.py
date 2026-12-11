@@ -391,6 +391,16 @@ class ReleaseTests(unittest.TestCase):
             self.write("plugin.json", json.dumps(invalid))
             self.assertTrue(check(self.root))
 
+    def test_source_registry_version_follows_the_plugin_version(self):
+        self.fixture()
+        registry = {"schema": 1, "version": "1.2.3", "groups": {},
+                    "permission_unverified_files": []}
+        self.write("PUBLIC_SOURCES.json", json.dumps(registry))
+        self.assertFalse([e for e in check(self.root) if "PUBLIC_SOURCES" in e])
+        registry["version"] = "1.2.2"
+        self.write("PUBLIC_SOURCES.json", json.dumps(registry))
+        self.assertTrue(any("PUBLIC_SOURCES.json: version" in e for e in check(self.root)))
+
     def test_packaging_failure_is_not_committed(self):
         self.fixture()
         output = self.base / "failed"

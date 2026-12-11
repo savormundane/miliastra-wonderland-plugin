@@ -8,7 +8,9 @@ from check_repository import REPO, ROOT, SEMVER
 from package_release import distribution_exclusions
 
 DSH_PACKAGE = 'dsh-miliastra-wonderland'
-DSH_ENGINE = '0.2.2-rc.5 || 0.2.3-alpha.2'
+# DSH checks this with semver includePrerelease, so the range admits later 0.2.x
+# prereleases and releases. 0.3 may change plugin APIs and stays excluded.
+DSH_ENGINE = '>=0.2.2-rc.5 <0.3.0-0'
 DSH_ICON = 'assets/icon.png'
 DSH_DETAILS = {lang: f'docs/dsh/overview.{lang}.md' for lang in ('en', 'zh')}
 GITHUB = f'https://github.com/{REPO}'
