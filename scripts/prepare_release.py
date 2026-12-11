@@ -91,6 +91,16 @@ def set_release_version(root: Path, version: str) -> None:
         if contents["version"] != version:
             contents["version"] = version
             write_json_text(path, json.dumps(contents, ensure_ascii=False, indent=2) + "\n")
+    sources = root / "PUBLIC_SOURCES.json"
+    if sources.is_file():
+        text = sources.read_bytes().decode("utf-8")
+        if "version" in json.loads(text.lstrip("﻿")):
+            text, count = re.subn(
+                r'^(  "version": ")[^"]*(")', rf"\g<1>{version}\g<2>", text, count=1, flags=re.M
+            )
+            if count != 1:
+                raise ValueError("Expected a top-level version in PUBLIC_SOURCES.json")
+            sources.write_bytes(text.encode("utf-8"))
     for relative, content in marketplace_files(root).items():
         target = root / relative
         if not target.is_file() or target.read_text(encoding="utf-8-sig") != content:
