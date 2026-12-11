@@ -71,7 +71,7 @@ claude plugin install miliastra-wonderland@miliastra-wonderland
 
 ### 从本地目录导入
 
-在[本版发行页](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.4.1)下载 **Agent Plugins Windows x64 ZIP**。客户端支持导入 ZIP 时直接上传，支持目录导入时解压到独立目录并选择包含 `plugin.json` 的目录。 [Agent Plugins 规范](https://agent-plugins.org/specification)
+在[本版发行页](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.4.2)下载 **Agent Plugins Windows x64 ZIP**。客户端支持导入 ZIP 时直接上传，支持目录导入时解压到独立目录并选择包含 `plugin.json` 的目录。 [Agent Plugins 规范](https://agent-plugins.org/specification)
 
 ### 用 PowerShell 安装本地 ZIP
 
@@ -151,5 +151,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-install.
 | 输出目录已存在 | 所有安装方式 | 在独立输出根目录下，给本次输出取一个尚未使用的目录名。 |
 | 无法识别千星奇域版本 | 所有安装方式 | 核对游戏内版本和报错列出的已收录版本。目标版本尚未收录时，可附版本号和资料来源反馈。 |
 | CLI 正常，客户端无法调用工具 | 所有安装方式 | 确认插件已启用，并核对 MCP 配置是否指向自检通过的插件目录。 [连接 MCP](runtime-environment.md#连接-mcp-或切换工程) |
+
+报错以 `[runtime.python]` 这类代码开头时，可按代码查[常见报错](troubleshooting.md)。
 
 仍无法解决时，附上自检失败环节和原始错误。 [提交 Bug 反馈](https://github.com/savormundane/miliastra-wonderland-plugin/issues/new?template=bug_report.yml) · [报告问题指引](../CONTRIBUTING.md)

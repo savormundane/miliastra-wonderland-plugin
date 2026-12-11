@@ -8,6 +8,31 @@ SKILL_DESCRIPTIONS = {
     'miliastra-gil': '查看原神千星奇域（UGC）关卡 GIL 或资源 GIA 的对象、变量及引用，比较、审阅、另存或接入脚本、界面和节点图。',
     'miliastra-assets': '为原神千星奇域（UGC）将 PNG 或 GEIMG 转成界面图元及拟 L2D 动画，比较画质和控件数，生成挂载 Lua。',
 }
+# Rules a creator would otherwise learn only by losing work or trusting an unchecked claim.
+# marketplace_release.py renders them under each Skill's frontmatter.
+SKILL_RULES = {
+    'miliastra-editor': [
+        'docs_search 只返回索引时，打开官方链接核对；打不开就说明未查到规则依据，不凭记忆补充。',
+        '界面要处理传送、断线重连或多人信号时，先用 docs_search 查目标版本的「客户端控件和客户端脚本」，按容器重建和信号方向设计状态恢复。',
+        '对象不唯一或缺少目标版本依据时，请创作者补选，不替他们猜。',
+        '交付时写明变更、保存位置、用法和本次实际做过的检查。',
+    ],
+    'miliastra-graph-code': [
+        '节点签名只说明编译器接受什么；涉及游戏内行为时，用 docs_search 查目标版本的官方说明。',
+        '修改已有图时，先从目标工程核对图 ID、作用域和引用；编译后交给 native_plan 审阅，另存后再读回核对。',
+        '交付时分别记录编译、写入后的读回、模型测试、编辑器导入和游戏内运行，只写本次实际做到的。',
+    ],
+    'miliastra-gil': [
+        '修改已发布关卡的玩家存档前，用 docs_search 查目标版本的「局内存档」，把旧模板和结构体与目标逐项比较。改动可能让老玩家读档重置时，先向创作者说明受影响的字段，再决定是否写入。',
+        '写入现有关卡先用 native_plan 给出计划，创作者确认后再用 native_apply 另存到新位置，不覆盖原文件；沿用原文件校验值，保留未知字段和保护范围。',
+        '样本或目标不明确时，请创作者指定文件或对象。',
+        '交付时写明变更、保存位置、用法和实际核对结果；编辑器导入和游戏内运行按本次证据分别记录。',
+    ],
+    'miliastra-assets': [
+        '预算内的候选都丢了关键笔画或轮廓时，把丢失的细节指给创作者看，由他们决定简化还是换图。',
+        '结果分别说明实际控件数、软件预览和已执行的检查；游戏内显示与设备性能以实测为准。',
+    ],
+}
 DOMAIN_TOOLS={
     'editor':['docs','platform','project','resources','ids','ui','scene'],
     'graph':['nodes','graph','build'],'client':['client','simulate'],

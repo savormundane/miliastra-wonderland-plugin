@@ -404,6 +404,28 @@ class ReleaseTests(unittest.TestCase):
             self.write("plugin.json", json.dumps(invalid))
             self.assertTrue(check(self.root))
 
+    def test_source_registry_version_follows_the_plugin_version(self):
+        self.fixture()
+        registry = {"schema": 1, "version": "1.2.3", "groups": {},
+                    "permission_unverified_files": []}
+        self.write("PUBLIC_SOURCES.json", json.dumps(registry))
+        self.assertFalse([e for e in check(self.root) if "PUBLIC_SOURCES" in e])
+        registry["version"] = "1.2.2"
+        self.write("PUBLIC_SOURCES.json", json.dumps(registry))
+        self.assertTrue(any("PUBLIC_SOURCES.json: version" in e for e in check(self.root)))
+
+    def test_generated_skills_keep_rules_that_protect_creator_work(self):
+        from marketplace_release import marketplace_files
+
+        files = marketplace_files(Path(__file__).resolve().parents[1])
+        gil = files["skills/miliastra-gil/SKILL.md"]
+        self.assertTrue(gil.startswith("---\nname: miliastra-gil\n"))
+        self.assertIn("读档重置", gil)
+        self.assertIn("native_plan", gil)
+        self.assertIn("未查到规则依据", files["skills/miliastra-editor/SKILL.md"])
+        for name in ("miliastra-editor", "miliastra-graph-code", "miliastra-gil", "miliastra-assets"):
+            self.assertIn("\n- ", files[f"skills/{name}/SKILL.md"])
+
     def test_packaging_failure_is_not_committed(self):
         self.fixture()
         output = self.base / "failed"

@@ -332,6 +332,16 @@ def check(root: Path = ROOT) -> list[str]:
     if provenance.is_file():
         try:
             registry = json.loads(provenance.read_text(encoding="utf-8-sig"))
+            if (
+                isinstance(registry, dict)
+                and "version" in registry
+                and isinstance(version, str)
+                and registry["version"] != version
+            ):
+                errors.append(
+                    f"PUBLIC_SOURCES.json: version must match plugin.json ({version}); "
+                    f"found {registry['version']}"
+                )
             rows = registry["permission_unverified_files"]
             licensed = registry.get("licensed_files", [])
             excluded = registry.get("excluded_unverified_files", [])

@@ -37,6 +37,7 @@ docs/dsh/overview.zh.md
 docs/installation.md
 docs/mcp.md
 docs/runtime-environment.md
+docs/troubleshooting.md
 install.ps1
 locale/en.json
 locale/zh.json
@@ -275,6 +276,7 @@ scripts/miliastra/native/gia.py
 scripts/miliastra/native/graph_variables.py
 scripts/miliastra/native/hud.py
 scripts/miliastra/native/ids.py
+scripts/miliastra/native/lint.py
 scripts/miliastra/native/model.py
 scripts/miliastra/native/ports.py
 scripts/miliastra/native/prefabs.py
@@ -346,6 +348,7 @@ scripts/test_gil.mjs
 scripts/test_log_diagnostics.py
 scripts/test_mcp_native_workflow.py
 scripts/test_native_entity_transform.py
+scripts/test_native_lint.py
 scripts/test_public_scope.py
 scripts/test_release.py
 scripts/test_release_behaviors.py

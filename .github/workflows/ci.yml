@@ -5,6 +5,9 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # Weekly run that also installs the newest DSH prerelease (npm dist-tag alpha).
+  schedule:
+    - cron: '17 2 * * 1'
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -184,7 +187,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.2.2-rc.5', '0.2.3-alpha.2']
+        # Pinned hosts on every run; the scheduled run adds whatever DSH currently tags as alpha.
+        dsh: ${{ fromJSON(github.event_name == 'schedule'
+          && '["0.2.2-rc.5", "0.2.3-alpha.2", "0.2.3-alpha.4", "alpha"]'
+          || '["0.2.2-rc.5", "0.2.3-alpha.2", "0.2.3-alpha.4"]') }}
     env:
       PYTHONUTF8: '1'
     steps:

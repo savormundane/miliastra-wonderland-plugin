@@ -8,7 +8,9 @@ from check_repository import REPO, ROOT, SEMVER
 from package_release import distribution_exclusions
 
 DSH_PACKAGE = 'dsh-miliastra-wonderland'
-DSH_ENGINE = '0.2.2-rc.5 || 0.2.3-alpha.2'
+# DSH checks this with semver includePrerelease, so the range admits later 0.2.x
+# prereleases and releases. 0.3 may change plugin APIs and stays excluded.
+DSH_ENGINE = '>=0.2.2-rc.5 <0.3.0-0'
 DSH_ICON = 'assets/icon.png'
 DSH_DETAILS = {lang: f'docs/dsh/overview.{lang}.md' for lang in ('en', 'zh')}
 GITHUB = f'https://github.com/{REPO}'
@@ -79,14 +81,22 @@ def marketplace_files(root):
     }
     skill_files = {}
     if (root / 'scripts/capability_index.py').is_file():
-        from capability_index import DOMAINS, SKILL_DESCRIPTIONS
+        from capability_index import DOMAINS, SKILL_DESCRIPTIONS, SKILL_RULES
 
         if set(DOMAINS.values()) != SKILL_DESCRIPTIONS.keys():
             raise ValueError('Skill discovery metadata must cover exactly the registered domains')
+        if not SKILL_RULES.keys() <= SKILL_DESCRIPTIONS.keys():
+            raise ValueError('Skill rules must belong to a registered Skill')
+
+        def skill_text(name, summary):
+            text = f'---\nname: {name}\ndescription: {json.dumps(summary, ensure_ascii=False)}\n---\n'
+            rules = SKILL_RULES.get(name, ())
+            if rules:
+                text += '\n' + ''.join(f'- {rule}\n' for rule in rules)
+            return text
+
         skill_files = {
-            f'skills/{name}/SKILL.md': (
-                f'---\nname: {name}\ndescription: {json.dumps(summary, ensure_ascii=False)}\n---\n'
-            )
+            f'skills/{name}/SKILL.md': skill_text(name, summary)
             for name, summary in SKILL_DESCRIPTIONS.items()
         }
     return {CLAUDE: json_text(claude_catalog), AGENT: json_text(catalog),
