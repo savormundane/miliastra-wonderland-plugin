@@ -97,7 +97,6 @@ references/editor/id-registry.md
 references/editor/lua/client-api-check.md
 references/editor/lua/client-assembly.md
 references/editor/lua/client-check.md
-references/editor/lua/pixel-runtime.md
 references/editor/lua/runtime-rules.md
 references/editor/lua/runtime-ui.md
 references/editor/native-entity-transform.md
@@ -128,10 +127,7 @@ references/platform/resource-catalogue.md
 references/platform/sources-and-conflicts.md
 references/workflows/algorithms-experiments.md
 references/workflows/beyond-backend.md
-references/workflows/capability-contract.md
 references/workflows/client-simulation.md
-references/workflows/debugging-workflow.md
-references/workflows/implementation-policy.md
 references/workflows/joint-simulation.md
 references/workflows/log-diagnostics.md
 references/workflows/multiplayer-sessions.md
@@ -143,11 +139,9 @@ references/workflows/produce-schema1.md
 references/workflows/produce.md
 references/workflows/project-diagnosis.md
 references/workflows/protocol-v2.md
-references/workflows/skill-map.md
 references/workflows/staged-production.md
 references/workflows/storage-authoring.md
 references/workflows/storage-migration.md
-references/workflows/validation-evidence.md
 references/workflows/validation.md
 samples/README.md
 samples/beyond-button/README.md

@@ -8,7 +8,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 | Skill | 适用任务 |
 | --- | --- |
-| [Miliastra Editor](skills/miliastra-editor/SKILL.md) | 查平台规则和 Lua API，定位关卡对象、制作布景、找出[界面脚本](skills/miliastra-editor/SKILL.md#client-lua)的报错行。 |
+| [Miliastra Editor](skills/miliastra-editor/SKILL.md) | 查平台规则和 Lua API，定位关卡对象、制作布景、找出[界面脚本](references/editor/lua/runtime-rules.md#调试和交付)的报错行。 |
 | [Miliastra Graph Code](skills/miliastra-graph-code/SKILL.md) | 查询节点端口，检查节点图或复合节点，直接把图源码编译成 GIA。 |
 | [Miliastra GIL](skills/miliastra-gil/SKILL.md) | 查看关卡对象的原值和引用，审阅修改后另存副本，核对写入结果。 |
 | [Miliastra Assets](skills/miliastra-assets/SKILL.md) | 按控件预算把 PNG 做成界面图标或分层动画，预览效果，生成可挂载的 Lua。 |

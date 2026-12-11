@@ -535,7 +535,10 @@ def main(argv=None):
         c.add_argument('source',nargs='?' if name=='generate' else None)
         c.add_argument('--out',required=True)
         targets = ['auto','rectangles','text'] + (['compare'] if name == 'preview' else [])
-        c.add_argument('--target',choices=targets,default=argparse.SUPPRESS)
+        target_mode = c.add_mutually_exclusive_group() if name == 'generate' else c
+        target_mode.add_argument('--target', choices=targets, default=argparse.SUPPRESS)
+        if name == 'generate':
+            target_mode.add_argument('--from-preview', metavar='REPORT', help='沿用试算报告中所选候选的参数')
         for key in ('width','height','step','colors','alpha-min','max-controls','columns','max-bytes','cell'):
             c.add_argument('--'+key,type=int,default=argparse.SUPPRESS)
         c.add_argument('--fit',choices=['auto','fixed'],default=argparse.SUPPRESS)
@@ -549,7 +552,6 @@ def main(argv=None):
             c.add_argument('--min-grid',nargs=2,type=int,metavar=('WIDTH','HEIGHT'))
             c.add_argument('--max-error',type=float)
         else:
-            c.add_argument('--from-preview',metavar='REPORT')
             c.add_argument('--candidate',metavar='NAME')
             c.add_argument('--template-index', type=int, help='用当前关卡的图片或文本框模板生成挂载 Lua')
             c.add_argument('--preview', action='store_true', help='运行生成的挂载 Lua 并交付素材预览图')

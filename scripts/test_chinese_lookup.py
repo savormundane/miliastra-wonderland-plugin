@@ -79,6 +79,7 @@ class ChineseLookupTests(unittest.TestCase):
         from capability_index import OWNERS
 
         snapshot = cli("knowledge", "snapshot")
+        self.assertEqual(snapshot["sources"]["pixels"]["path"], "references/assets/image-to-primitives.md")
         changes = (
             (
                 "client_api",

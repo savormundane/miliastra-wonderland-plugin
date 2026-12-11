@@ -402,10 +402,22 @@ class Bridge:
 
 def main(argv=None):
     parser=argparse.ArgumentParser();sub=parser.add_subparsers(dest='operation',required=True)
+    describe = sub.add_parser('schema', help='查询当前 MCP 工具及正式的 JSON Schema')
+    describe.add_argument('tool', nargs='?', help='工具名称。省略时列出名称。')
     for name in('serve','call'):
         command=sub.add_parser(name);command.add_argument('--project',default=os.environ.get('MILIASTRA_WONDERLAND_PROJECT_ROOT'));command.add_argument('--output-root',default=os.environ.get('MILIASTRA_WONDERLAND_OUTPUT_ROOT'))
         if name=='call':command.add_argument('request')
     args=parser.parse_args(argv)
+    if args.operation == 'schema':
+        from miliastra.mcp.service import server
+
+        tools = asyncio.run(server(Bridge()).list_tools())
+        if args.tool is None:
+            return {'tools': sorted(tool.name for tool in tools)}
+        match = next((tool for tool in tools if tool.name == args.tool), None)
+        if match is None:
+            raise ValueError(f'未知 MCP 工具 {args.tool!r}。请用 mcp schema 查看名称。')
+        return match.model_dump(mode='json', by_alias=True, exclude_none=True)
     bridge=Bridge(args.project,args.output_root)
     if args.operation=='serve':
         from miliastra.mcp.service import server

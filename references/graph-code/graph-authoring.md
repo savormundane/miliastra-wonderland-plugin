@@ -1,6 +1,6 @@
 # 节点逻辑设计与实际连接
 
-先按[平台接口与工程合同](../workflows/implementation-policy.md)区分自定义接口和已有定义。
+先按[信号约定](../workflows/protocol-v2.md)区分自定义接口和已有定义。
 
 ## 从行为到图
 

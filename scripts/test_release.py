@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from check_repository import check, MANIFESTS, REQUIRED_FILES, REPO, SOURCE_ARCHIVE
+from check_repository import check, check_task_routes, MANIFESTS, REQUIRED_FILES, REPO, SOURCE_ARCHIVE
 from prepare_release import package_npm, prepare
 from package_release import build_release
 
@@ -194,10 +194,12 @@ class ReleaseTests(unittest.TestCase):
 
     def test_link_checks_cover_first_party_and_skip_code_and_snapshots(self):
         self.fixture()
-        self.write('references/中文 文件(例).md', '# Fixture')
+        self.write('references/中文 文件(例).md', '# 中文 `API`\n## 同名\n## 同名\n')
         self.write(
             'skills/fixture/reference.md',
-            '[valid](<../../references/中文 文件(例).md> "title")\n'
+            '[valid](<../../references/中文 文件(例).md#中文-api> "title")\n'
+            '[duplicate heading](<../../references/中文 文件(例).md#同名-1>)\n'
+            '[stale anchor](<../../references/中文 文件(例).md#同名-2>)\n'
             '~~~md\n[example](absent.md)\n~~~\n'
             '```md\n[example](absent.md)\n```\n'
             '    [indented example](absent.md)\n'
@@ -229,7 +231,8 @@ class ReleaseTests(unittest.TestCase):
         self.write("scripts/README.md", "[bad](C:/work/notes.md)")
         self.write(".github/PULL_REQUEST_TEMPLATE.md", "[bad](../missing.md)")
         errors = check(self.root)
-        self.assertEqual(len(errors), 5, errors)
+        self.assertEqual(len(errors), 6, errors)
+        self.assertEqual(sum('missing Markdown anchor' in error for error in errors), 1, errors)
         for path in (
             "skills/fixture/reference.md",
             "references/platform/README.md",
@@ -243,6 +246,16 @@ class ReleaseTests(unittest.TestCase):
             'references/registered.md: file missing or differs from recorded source digest',
             check(self.root),
         )
+
+    def test_task_routes_are_bound_to_registered_commands_and_guides(self):
+        from capability_index import TASK_ENTRYPOINTS
+
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual(check_task_routes(root), [])
+        with patch.dict(TASK_ENTRYPOINTS, broken={
+            'domain': 'unknown', 'cli': ['missing-cli ITEM'], 'mcp': ['missing_tool'],
+        }):
+            self.assertEqual(len(check_task_routes(root)), 3)
 
     def test_active_install_documentation_versions(self):
         self.fixture()
@@ -400,6 +413,18 @@ class ReleaseTests(unittest.TestCase):
         registry["version"] = "1.2.2"
         self.write("PUBLIC_SOURCES.json", json.dumps(registry))
         self.assertTrue(any("PUBLIC_SOURCES.json: version" in e for e in check(self.root)))
+
+    def test_generated_skills_keep_rules_that_protect_creator_work(self):
+        from marketplace_release import marketplace_files
+
+        files = marketplace_files(Path(__file__).resolve().parents[1])
+        gil = files["skills/miliastra-gil/SKILL.md"]
+        self.assertTrue(gil.startswith("---\nname: miliastra-gil\n"))
+        self.assertIn("读档重置", gil)
+        self.assertIn("native_plan", gil)
+        self.assertIn("未查到规则依据", files["skills/miliastra-editor/SKILL.md"])
+        for name in ("miliastra-editor", "miliastra-graph-code", "miliastra-gil", "miliastra-assets"):
+            self.assertIn("\n- ", files[f"skills/{name}/SKILL.md"])
 
     def test_packaging_failure_is_not_committed(self):
         self.fixture()
