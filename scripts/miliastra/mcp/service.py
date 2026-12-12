@@ -377,6 +377,7 @@ def server(bridge):
 
         continuation 给出原制作配置、读取的工程输入与交付关卡，供下一轮修改。任务已生成画面时会附图，
         并标明其来自本次关卡或独立场景。首次渲染可能下载依赖。信号和结构体使用静态声明。
+        交付到已发布关卡时，改动存档模板或结构体可能让老玩家读档重置，交付前先向创作者说明。
         """
         response = await call('produce', ctx, spec=spec, sha256=sha256, output=output, summary=summary)
         return _preview_result(response, images_first=True, error_on_failure=False)
@@ -422,6 +423,7 @@ def server(bridge):
         这类操作和 bind_client_lua 都允许顶层字段 [9, 50]。为拟合素材的 bind_client_lua
         提供 control_guid、source、含 .lua 的 mapping 及 fit_catalog。control_guid 取自
         result.mount.gil_binding。审阅 result.difference 后再应用计划。
+        计划改动已发布关卡的存档模板或结构体时，可能让老玩家读档重置，先向创作者说明受影响的字段。
         """
         return await call('native_plan',ctx,input=input,sha256=sha256,output=output,patch=patch,spec=spec,spec_sha256=spec_sha256,summary=summary)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)

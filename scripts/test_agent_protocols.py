@@ -566,6 +566,10 @@ child.spawnSync = (file, args, options) => {
             skill = ROOT / 'skills' / identity
             self.assertIn(f'name: {identity}\n', (skill / 'SKILL.md').read_text(encoding='utf-8'))
             self.assertIn(f'display_name: "{title}"', (skill / 'agents/openai.yaml').read_text(encoding='utf-8'))
+        for identity in ('miliastra-editor', 'miliastra-graph-code', 'miliastra-gil'):
+            rules = (ROOT / 'skills' / identity / 'SKILL.md').read_text(encoding='utf-8')
+            self.assertIn('「局内存档」', rules, identity)
+            self.assertIn('读档重置', rules, identity)
         self.assertTrue((ROOT / 'scripts/mcp_launcher.cjs').is_file())
         self.assertTrue((ROOT / 'references/README.md').is_file())
 
