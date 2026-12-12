@@ -33,12 +33,21 @@ def composite_target(n, definitions, composite_ids):
 def signal_roles(m):
     """Map declaration IDs to (signal name, send/listen) from the GIL registry."""
     roles = {}
+    missing_client_locator = False
     for row in m['signals']:
         name = get(row, 3, default=b'').decode('utf-8')
         for key, role in REGISTRY_ROLES.items():
             locator = get(row, key)
             if locator:
                 roles[ref(locator)] = (name, role)
+            elif key == 7:
+                missing_client_locator = True
+    if missing_client_locator:
+        from miliastra.native.signals import declarations, legacy_client_senders
+
+        records = declarations(m)
+        for ident in legacy_client_senders(m, records):
+            roles[ident] = (records[ident]['name'], SEND)
     return roles
 
 
@@ -106,41 +115,67 @@ def collect(m) -> dict[str, Any]:
     }
 
 
+def reachable(starts, edges, seen):
+    pending = list(starts)
+    while pending:
+        ident = pending.pop()
+        if ident not in seen:
+            seen.add(ident)
+            yield ident
+            pending.extend(edges[ident])
+
+
 def call_graph(graphs):
-    """Callee lists, the composites on call cycles and every graph's effective size."""
-    by_key = {(g['kind'], g['id']): g for g in graphs}
+    """Compute strongly connected components and sizes without using the Python call stack."""
     composites = {g['id']: g for g in graphs if g['kind'] == 'composite'}
+    calls = {i: g['calls'] for i, g in composites.items()}
+    callers = {i: [] for i in calls}
+    for i, targets in calls.items():
+        for target in targets:
+            callers[target].append(i)
+
+    # Kosaraju's first pass gives a callee-first order outside cycles.
+    finished = []
+    seen = set()
+    for start in calls:
+        if start in seen:
+            continue
+        seen.add(start)
+        stack = [(start, iter(calls[start]))]
+        while stack:
+            ident, children = stack[-1]
+            for child in children:
+                if child not in seen:
+                    seen.add(child)
+                    stack.append((child, iter(calls[child])))
+                    break
+            else:
+                stack.pop()
+                finished.append(ident)
+
+    # Reverse edges separate actual cycle members from callers that depend on a cycle.
+    seen.clear()
     on_cycle = set()
+    for ident in reversed(finished):
+        if ident not in seen:
+            component = list(reachable([ident], callers, seen))
+            if len(component) > 1 or ident in calls[ident]:
+                on_cycle.update(component)
+
     sizes = {}
 
-    def visit(g, stack):
-        key = (g['kind'], g['id'])
-        if key in stack:
-            on_cycle.update(k[1] for k in stack[stack.index(key):] if k[0] == 'composite')
-            return 0
-        if key in sizes:
-            return sizes[key]
-        stack.append(key)
-        total = g['nodes'] + sum(visit(composites[c], stack) for c in g['calls'])
-        stack.pop()
-        sizes[key] = total
+    def effective(g):
+        total = g['nodes']
+        for child in g['calls']:  # Each invocation contributes, including repeated calls.
+            if sizes[child] is None:
+                return None
+            total += sizes[child]
         return total
 
-    for g in graphs:
-        visit(g, [])
-    reached = {}
-
-    def reach(g, seen):
-        # Composites reachable through calls, each once; used to share accesses.
-        for c in g['calls']:
-            if c not in seen:
-                seen.add(c)
-                reach(composites[c], seen)
-        return seen
-
-    for key, g in by_key.items():
-        reached[key] = reach(g, set())
-    return sizes, on_cycle, reached
+    for ident in finished:
+        sizes[ident] = None if ident in on_cycle else effective(composites[ident])
+    ordinary = {g['id']: effective(g) for g in graphs if g['kind'] == 'ordinary'}
+    return ordinary, on_cycle, calls
 
 
 def where(item):
@@ -151,7 +186,7 @@ def findings(facts) -> dict[str, Any]:
     """Advisories and limit headroom from collected facts. Pure, for tests."""
     advisories = []
     graphs = facts['graphs']
-    sizes, on_cycle, reached = call_graph(graphs)
+    sizes, on_cycle, calls = call_graph(graphs)
     full_level = facts['format'] == 'gil'
 
     # Graph variables: ordinary graphs only. A composite body's accesses count
@@ -167,7 +202,10 @@ def findings(facts) -> dict[str, Any]:
             continue
         key = (g['kind'], g['id'])
         own = access_by_graph.get(key, [])
-        shared = [a for c in sorted(reached[key]) for a in access_by_graph.get(('composite', c), [])]
+        shared = []
+        if key in declared:
+            for c in reachable(g['calls'], calls, set()):
+                shared.extend(access_by_graph.get(('composite', c), []))
         used = {a['name'] for a in own + shared if a['name_kind'] == 'literal'}
         dynamic = any(a['name_kind'] == 'dynamic' for a in own + shared)
         for name in sorted(declared.get(key, set()) - used):
@@ -207,24 +245,33 @@ def findings(facts) -> dict[str, Any]:
     if on_cycle:
         advisories.append({'level': 'warn', 'type': 'composite-circular-call',
                            'composites': sorted(on_cycle),
-                           'note': 'effective node counts of graphs on the cycle may be incomplete'})
+                           'note': 'effective node counts are undetermined for graphs that reach a cycle'})
 
-    ordinary = [g for g in graphs if g['kind'] == 'ordinary']
-    for g in ordinary:
-        size = sizes[(g['kind'], g['id'])]
+    counted = []
+    undetermined = []
+    for g in graphs:
+        if g['kind'] != 'ordinary':
+            continue
+        size = sizes[g['id']]
+        row = {'graph': g['id'], 'name': g['name'], 'own_nodes': g['nodes'], 'effective_nodes': size}
+        if size is None:
+            undetermined.append({**row, 'reason': 'composite-circular-call'})
+            continue
+        counted.append(row)
         if size > LIMITS['graph_nodes']:
             advisories.append({'level': 'warn', 'type': 'graph-node-count-exceeded',
                                'graph_kind': g['kind'], 'graph': g['id'], 'name': g['name'],
                                'effective_nodes': size, 'max': LIMITS['graph_nodes']})
-    largest = sorted(ordinary, key=lambda g: (-sizes[(g['kind'], g['id'])], g['id']))[:LARGEST_GRAPHS]
+    counted.sort(key=lambda row: (-row['effective_nodes'], row['graph']))
     limits = {
         'game_version': LIMITS['game_version'],
         'graph_nodes': {
             'max': LIMITS['graph_nodes'],
-            'largest': [{'graph': g['id'], 'name': g['name'], 'own_nodes': g['nodes'],
-                         'effective_nodes': sizes[(g['kind'], g['id'])]} for g in largest],
+            'largest': counted[:LARGEST_GRAPHS],
         },
     }
+    if undetermined:
+        limits['graph_nodes']['undetermined'] = sorted(undetermined, key=lambda row: row['graph'])
     if full_level:
         used = {'signals': len(set(facts['signals'])),
                 'composites': sum(1 for g in graphs if g['kind'] == 'composite')}

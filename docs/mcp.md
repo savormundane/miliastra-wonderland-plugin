@@ -29,7 +29,9 @@ python scripts/qianxing.py mcp schema native_plan
 
 输入可以使用相对工程根目录的路径，或工程根、输出根内的绝对路径。Windows 路径比较会统一同一文件夹的长短名称。`output` 指向输出根内尚不存在的目录，其父目录须存在。工具可创建按工程生成的默认输出根。若目录经过 Windows 目录联接或符号链接，请改用文件夹的实际位置。 [工程与输出根目录](runtime-environment.md#连接-mcp-或切换工程)
 
-现有客户端仍可通过 MCP Roots 提供会话目录。会话授权了多个工程时，可以用上一步产物的绝对路径继续验证。工具按产物所在的输出根定位工程，包括 `runtime.json` 为该工程指定的输出根。MCP 从 2026-07-28 协议版本起将 Roots 标为弃用。接入不提供 Roots 的客户端时，从客户端配置或 `runtime.json` 绑定目录。 [MCP SDK 弃用说明](https://py.sdk.modelcontextprotocol.io/deprecated/)
+通过 MCP Roots 同时授权多个工程时，先调用 `doctor`。在 `result.project_context.output_roots` 中按工程目录找到对应的输出根，给 `project_start.output` 填写该根下新目录的绝对路径。续改时沿用上一步返回的输入文件绝对路径。若多个工程共用输出根，新建时请只打开目标工程或显式绑定工程目录。
+
+MCP 从 2026-07-28 协议版本起将 Roots 标为弃用。接入不提供 Roots 的客户端时，从客户端配置或 `runtime.json` 绑定目录。 [MCP SDK 弃用说明](https://py.sdk.modelcontextprotocol.io/deprecated/)
 
 `sha256` 对应输入文件原始字节。`native_plan` 返回的 `result.apply_arguments` 包含 `input`、`sha256`、`plan` 和 `plan_sha256`，其中最后一项对应已保存的计划文件；文件内部的同名字段用于核对计划内容。
 

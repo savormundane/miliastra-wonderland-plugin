@@ -30,7 +30,13 @@ scripts/miliastra/native/ports.py按声明判断端口存在性，不能以实�
 
 审计识别编辑器保存的完整 100 项服务端列表槽位，依据节点家族的具体类型核对类型。存在显式数量时，超出数量的槽位可作为存储记录读取，连接仍受实际数量约束。服务端的实体类型和结算状态端口按原生枚举读取。图注册核对包含图库文件夹与未分类页签。类型冲突在 `native audit` 的 `issues` 中定位至图类别、节点、原生定位器和端口，并给出实际值与采用的合同。无法确认的合同列为 `unresolved`，均会阻止严格写入。
 
-`native audit` 另在 `advisories` 中给出交叉引用提示，在 `limits` 中给出编辑器上限余量，两者都不改变 `status`。提示分 `warn`（很可能出错）和 `info`（值得一看）。图变量按普通图核对：`declared-but-unused` 是声明后没有节点按字面名称读写，图内有动态名称时附 `note`；`used-but-undeclared` 是按字面名称读写了本图未声明的变量。复合节点内的读写算作每个调用它的图的使用，本身不单独报告。信号和复合节点只在完整 GIL 中按名称核对：`signal-sent-never-listened`、`signal-listened-never-sent`、`signal-never-used`、`composite-never-called`。`composite-circular-call` 和 `graph-node-count-exceeded` 对 GIL 和 GIA 都检查，节点数按自身节点加上展开的每次复合节点调用计算。`limits` 记录普通图节点数前五名，GIL 另记信号名与复合节点的数量，超过上限时追加 `*-count-exceeded`。上限按游戏 7.1.0 计：每图 3000 个节点、99 个信号、1000 个复合节点。规则名称与上限沿用 [miliastra-search](https://github.com/klee-windtrace/miliastra-search/tree/d264ea5695ae508ed67434a97e761a2f40a8099d)（0BSD），在本插件的原生模型上重新实现，暂不支持节点注释里的屏蔽写法。提示只说明本文件内能看到的引用，跨文件的信号或运行时才确定的名称需要另行确认。 [实现](../../scripts/miliastra/native/lint.py)
+`native audit` 的 `advisories`（交叉引用提示）和 `limits`（数量与上限）不改变主审计的 `status`。提示分 `warn`（很可能出错）和 `info`（值得一看）。跨文件的信号或运行时才确定的名称需要另行确认。
+
+- **图变量**按普通图核对。`declared-but-unused` 表示未发现按字面名称读写的节点，存在动态名称时附 `note`。`used-but-undeclared` 表示按字面名称读写了本图未声明的变量。复合节点内的读写计入每个调用图的使用记录。
+- **信号与未调用的复合节点**只在完整 GIL 中检查。提示包括 `signal-sent-never-listened`、`signal-listened-never-sent`、`signal-never-used` 和 `composite-never-called`。旧 GIL 没有登记客户端发送端时，沿用资源审计核实的声明和对端关系。
+- **节点数量**在 GIL 和 GIA 中按自身节点加上每次调用展开后的数量计算。`limits.graph_nodes.largest` 列出可计算的普通图前五名，超限时提示 `graph-node-count-exceeded`。`composite-circular-call` 列出参与循环的复合节点。直接或间接依赖循环的普通图列在 `limits.graph_nodes.undetermined` 中，`effective_nodes` 为 `null`，不参与排名和超限判断。
+
+GIL 另记信号名与复合节点数量，超限时追加 `*-count-exceeded`。规则名称与参考上限沿用 [miliastra-search](https://github.com/klee-windtrace/miliastra-search/tree/d264ea5695ae508ed67434a97e761a2f40a8099d)（0BSD）列出的 7.1.0 数据，每图 3000 个节点、99 个信号、1000 个复合节点。检查使用[本插件的原生模型](../../scripts/miliastra/native/lint.py)，暂不支持节点注释里的屏蔽写法。
 
 技能图、筛选图与造物状态图的端口按原生类别、节点与内核定位器选择合同。类型编号使用各自的 `ClientVarType` 或 `VarType`。客户端端口表只包含节点和类型数字，依据包内 [native-client-ports.json](../../scripts/native-client-ports.json) 的固定来源记录重建，并保留 [MIT 许可证](../platform/native-client-ports.LICENSE.txt)。旧模板的特殊端口另有原生描述符、局部变量类型选择或同文件结构声明作为依据。 [上游资料来源](https://github.com/josStorer/genshin-ts/tree/64f10a8da9dad1a8cd79373e94331d8f448676e8)
 

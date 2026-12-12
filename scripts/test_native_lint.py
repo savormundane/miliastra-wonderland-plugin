@@ -2,12 +2,16 @@
 
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
-from level_authoring import integer, msg, text
+from level_authoring import integer, msg, pack, text
+from level_inventory import fields
 from miliastra.native import core
 from miliastra.native.lint import LIMITS, collect, findings
 
-SAMPLE = Path(__file__).resolve().parents[1] / 'samples/creator-demos/gil/entrance.gil'
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLE = ROOT / 'samples/creator-demos/gil/entrance.gil'
+SIGNALS = ROOT / 'vendor/ayaya/assets/gil-templates/server/05_signals_create_and_use_minimal.gil'
 SEND_DEF, LISTEN_DEF, COMPOSITE_DEF = 0x40000001, 0x40000002, 0x40000003
 COMPOSITE = 0x60000001
 
@@ -54,6 +58,43 @@ def level(graphs, composites=(), signals=(), fmt='gil'):
 
 def types(report):
     return sorted(a['type'] for a in report['advisories'])
+
+
+def graph_record(ident, nodes, *, composite=False):
+    locator = integer(3, 21002 if composite else 21001) + integer(5, ident)
+    body = msg(1, locator) + text(2, f'G{ident}')
+    body += b''.join(msg(3, integer(1, i) + n) for i, n in enumerate(nodes, 1))
+    return msg(4 if composite else 1, msg(1, body))
+
+
+def composite_level(ordinary, composites):
+    """Encode ordinary graphs, composite bodies and declarations in GIL section 10."""
+    def calls(ids):
+        return [node(COMPOSITE_DEF + i) for i in ids]
+
+    section = [graph_record(i, calls(ids)) for i, ids in ordinary.items()]
+    for i, ids in composites.items():
+        shell = integer(5, COMPOSITE_DEF + i)
+        target = integer(3, 21002) + integer(5, COMPOSITE + i)
+        signature = msg(1, shell) + msg(2, shell) + msg(4, target)
+        definition = msg(4, signature) + msg(107, integer(1, 1000))
+        section.append(msg(2, msg(1, definition)))
+        section.append(graph_record(COMPOSITE + i, calls(ids), composite=True))
+    return pack(msg(10, b''.join(section)))
+
+
+def signal_level(*, legacy, send):
+    model = core.model(SIGNALS.read_bytes())
+    row = model['signals'][0]
+    declarations = b''.join(msg(2, msg(1, d)) for d in model['definitions'].values())
+    uses = b''
+    for role in ((7, 2) if send else (2,)):
+        ident = core.ref(core.get(row, role))
+        version = core.get(core.get(model['definitions'][ident], 4), 5, 0, 0)
+        uses += graph_record(role, [node(ident) + integer(9, version)])
+    registered = b''.join(raw for key, _, _, raw in fields(row) if key != 7 or not legacy)
+    registry = msg(3, registered) + b''.join(msg(3, other) for other in model['signals'][1:])
+    return pack(msg(10, declarations + msg(5, registry) + uses)), core.get(row, 3).decode('utf-8')
 
 
 class FactTests(unittest.TestCase):
@@ -127,7 +168,25 @@ class RuleTests(unittest.TestCase):
             report = findings(self.facts(graphs, fmt))
             (cycle,) = [a for a in report['advisories'] if a['type'] == 'composite-circular-call']
             self.assertEqual(cycle['composites'], [10, 11])
-            self.assertEqual(report['limits']['graph_nodes']['largest'][0]['effective_nodes'], 4)
+            self.assertEqual(report['limits']['graph_nodes']['largest'], [])
+            (unknown,) = report['limits']['graph_nodes']['undetermined']
+            self.assertEqual(unknown['graph'], 1)
+            self.assertIsNone(unknown['effective_nodes'])
+            self.assertEqual(unknown['reason'], 'composite-circular-call')
+
+    def test_callers_of_a_cycle_do_not_get_order_dependent_limit_warnings(self):
+        callers = [
+            {'kind': 'ordinary', 'id': 1, 'name': 'Main', 'nodes': 1, 'calls': [10]},
+            {'kind': 'ordinary', 'id': 2, 'name': 'Other', 'nodes': 1, 'calls': [11]},
+        ]
+        bodies = [
+            {'kind': 'composite', 'id': 10, 'name': 'A', 'nodes': 2500, 'calls': [11]},
+            {'kind': 'composite', 'id': 11, 'name': 'B', 'nodes': 600, 'calls': [10]},
+        ]
+        report = findings(self.facts(callers + bodies))
+        self.assertEqual(report, findings(self.facts(callers[::-1] + bodies)))
+        self.assertEqual(types(report), ['composite-circular-call'])
+        self.assertEqual([g['graph'] for g in report['limits']['graph_nodes']['undetermined']], [1, 2])
 
     def test_limits_are_reported_and_exceeded(self):
         big = LIMITS['graph_nodes'] + 1
@@ -146,6 +205,48 @@ class RuleTests(unittest.TestCase):
 
 
 class AuditTests(unittest.TestCase):
+    def test_deep_chain_audit_counts_calls_without_recursing(self):
+        length = 601
+        chain = {i: [i + 1] for i in range(length - 1)}
+        chain[length - 1] = []
+        report = core.audit(composite_level({1: [0, 0]}, chain))
+        self.assertEqual(report['status'], 'passed', report['issues'][:2])
+        self.assertEqual(report['advisories'], [])
+        self.assertEqual(report['limits']['graph_nodes']['largest'][0]['effective_nodes'], length * 2)
+
+    def test_overlapping_cycles_preserve_independent_counts(self):
+        for first in ([11, 12], [12, 11]):
+            data = composite_level({1: [9], 2: [30], 3: [20]}, {
+                9: [10], 10: first, 11: [10], 12: [11], 20: [20], 30: [],
+            })
+            report = core.audit(data)
+            self.assertEqual(report['status'], 'passed', report['issues'][:2])
+            (cycle,) = report['advisories']
+            self.assertEqual(cycle['composites'], [COMPOSITE + i for i in (10, 11, 12, 20)])
+            limits = report['limits']['graph_nodes']
+            self.assertEqual([g['graph'] for g in limits['undetermined']], [1, 3])
+            self.assertEqual(limits['largest'], [
+                {'graph': 2, 'name': 'G2', 'own_nodes': 1, 'effective_nodes': 1},
+            ])
+
+    def test_client_sender_is_counted_with_or_without_a_registry_locator(self):
+        for legacy in (False, True):
+            for send in (False, True):
+                with self.subTest(legacy=legacy, send=send):
+                    data, name = signal_level(legacy=legacy, send=send)
+                    report = core.audit(data)
+                    self.assertEqual(report['status'], 'passed', report['issues'][:2])
+                    actual = [a['type'] for a in report['advisories'] if a.get('signal') == name]
+                    self.assertEqual(actual, [] if send else ['signal-listened-never-sent'])
+
+    def test_advisory_recursion_error_preserves_primary_audit(self):
+        data = SAMPLE.read_bytes()
+        with patch('miliastra.native.lint.advise', side_effect=RecursionError('advisory')):
+            report = core.audit(data)
+        self.assertIn('RecursionError', report.pop('advisory_error'))
+        self.assertEqual(report.pop('advisories'), [])
+        self.assertEqual(report, core.audit_model(core.model(data), report['sha256']))
+
     def test_advisories_sit_beside_an_unchanged_audit(self):
         data = SAMPLE.read_bytes()
         report = core.audit(data)
