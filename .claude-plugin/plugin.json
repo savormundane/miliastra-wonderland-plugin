@@ -1,6 +1,6 @@
 {
   "name": "miliastra-wonderland",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "用中文查千星奇域规则和节点端口，排查 Lua 报错，编译节点图，审阅并另存关卡，按控件预算制作界面素材。",
   "author": {
     "name": "Miliastra Wonderland contributors"
