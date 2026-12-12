@@ -2,7 +2,7 @@
 
 请**不要在公开 Issue、PR 或讨论中发布尚未修复的漏洞利用细节、凭据或敏感项目文件**。
 
-请打开仓库的 **Security → Advisories**，点击 **Report a vulnerability** 向维护者提交私密报告。 [私密漏洞报告入口](https://github.com/savormundane/miliastra-wonderland-plugin/security/advisories)
+请打开仓库的 **Security → Advisories**，点击 **Report a vulnerability** 向维护者提交私密报告。 [私密漏洞报告入口](https://github.com/savormundane/miliastra-wonderland-plugin/security/advisories/new)
 
 报告可附上受影响的版本和组件、复现条件、潜在影响，以及可以安全共享的最小复现步骤。维护者收到报告后会评估并安排处理。目前没有固定的响应时限，也未承诺提供漏洞赏金。
 

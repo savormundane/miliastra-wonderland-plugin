@@ -128,6 +128,10 @@ def check_npm_metadata(metadata: dict, approved_contact: str, archive: Path, *, 
     registry = f"https://registry.npmjs.org/{metadata['name']}/-/{archive.name}"
     sources = {archive.name, f"./{archive.name}", source, f"file:./{archive.name}",
                f"file:{archive.name}", f"file:{source}", archive.resolve().as_uri(), registry}
+    # A downloaded release still carries npm's original GitHub-hosted build path.
+    if metadata["name"] == "dsh-miliastra-wonderland":
+        repo = "miliastra-wonderland-plugin"
+        sources.add(f"/home/runner/work/{repo}/{repo}/candidate/{archive.name}")
     if any(metadata.get(field) is not None and metadata[field] not in sources for field in ("_from", "_resolved")):
         raise ValueError("npm registry reports an unexpected package source path")
 

@@ -16,8 +16,13 @@ body:
       placeholder: 发行版本号或源码提交。不清楚时可填“不确定”。
     validations:
       required: true
+  - type: input
+    id: client
+    attributes:
+      label: 客户端和安装方式
+      placeholder: 例如 Codex 市场、Claude Code、DeepSeek Harness 或 Agent Plugins ZIP
   - type: textarea
     id: context
     attributes:
       label: 环境与可共享的输入
-      description: 可补充客户端、操作系统、千星奇域版本和可以公开的最小复现。
+      description: 可补充操作系统、千星奇域版本和可以公开的最小复现。

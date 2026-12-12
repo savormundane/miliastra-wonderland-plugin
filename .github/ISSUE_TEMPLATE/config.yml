@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: 使用交流与玩法讨论
+    url: https://github.com/savormundane/miliastra-wonderland-plugin/discussions
+    about: 讨论创作思路、提问或分享可公开的案例
   - name: 安装与运行帮助
     url: https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/installation.md
     about: 查找安装入口、运行要求与排障方法
