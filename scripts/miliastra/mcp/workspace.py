@@ -104,6 +104,25 @@ def _output_directory(value, owners, *, create=False):
     return target
 
 
+def _project_outputs(candidates, data, output, runtime_project, runtime_output):
+    """Only per-project destinations can identify an owner. A shared root cannot."""
+    if output or (runtime_output and runtime_project is None):
+        return {}
+    destinations = {}
+    for project in candidates:
+        configured = runtime_output if project == runtime_project else None
+        if not configured and data is None:
+            continue
+        try:
+            destinations[project] = _output_directory(
+                configured or workspace_outputs(data, project), [PLUGIN, *candidates], create=not configured,
+            )
+        except (OSError, ValueError, RuntimeError):
+            # A broken binding for one project must not block the other roots.
+            continue
+    return destinations
+
+
 def workspace(project, output, roots=(), arguments=None):
     data = data_directory()
     record = {}
@@ -161,50 +180,49 @@ def workspace(project, output, roots=(), arguments=None):
                 raise ValueError('MCP client supplied no usable local workspace directory')
             if len(candidates) > 1:
                 arguments = arguments or {}
+                inputs = ('input', 'spec', 'other', 'before', 'catalogue')
+                new_project = 'output' in arguments and not any(key in arguments for key in inputs)
                 value = next(
                     (
                         arguments[key]
-                        for key in ('input', 'spec', 'other', 'before', 'catalogue')
+                        for key in (('output',) if new_project else inputs)
                         if isinstance(arguments.get(key), str)
                         and Path(arguments[key]).is_absolute()
                     ),
                     None,
                 )
-                candidate_outputs = {
-                    candidate: workspace_outputs(data, candidate).resolve()
-                    for candidate in candidates
-                } if data is not None else {}
-                if not output and runtime_output and runtime_project in candidates:
-                    # An explicitly bound output belongs to its configured project.
-                    candidate_outputs.pop(runtime_project, None)
-                    try:
-                        candidate_outputs[runtime_project] = _output_directory(
-                            runtime_output, [PLUGIN, *candidates]
-                        )
-                    except (OSError, ValueError, RuntimeError):
-                        pass
+                candidate_outputs = _project_outputs(candidates, data, output, runtime_project, runtime_output)
+                owners = list(candidate_outputs.values())
+                if not new_project:
+                    owners.extend(candidates)
                 path = mounted_path(
-                    Path(os.path.abspath(value)), [*candidates, *candidate_outputs.values()],
+                    Path(os.path.abspath(value)), owners,
                     detail='Linked tool path refused',
-                ) if value else None
+                ) if value and owners else None
                 # A previous output may itself be the primary input of the next request.
                 matches = [
                     candidate
                     for candidate in candidates
                     if path
                     and (
-                        path.is_relative_to(candidate)
+                        (not new_project and path.is_relative_to(candidate))
                         or candidate in candidate_outputs
                         and path.is_relative_to(candidate_outputs[candidate])
                     )
                 ]
                 if len(matches) != 1:
+                    if new_project or not arguments:
+                        hint = ('请在 output_roots 中选择目标工程的输出根目录，给 output 填写其下新目录的绝对路径。'
+                                if candidate_outputs else '没有可区分工程的独立输出根目录。请只打开目标工程或显式绑定工程目录。')
+                    else:
+                        hint = '请提供能定位到其中一个已授权工程的输入文件绝对路径后重试。'
                     return {
                         **context,
                         'status': 'ambiguous',
                         'source': 'mcp_roots',
-                        'message': '会话中有多个工程目录。请提供能定位到其中一个已授权工程的输入文件绝对路径后重试。',
-                        'detail': 'Use an absolute input path identifying one authorized workspace',
+                        'output_roots': {str(key): str(value) for key, value in candidate_outputs.items()},
+                        'message': '会话中有多个工程目录。' + hint,
+                        'detail': 'Choose a single authorized workspace',
                     }
                 (selected,) = matches
             else:

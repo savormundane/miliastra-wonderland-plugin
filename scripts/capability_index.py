@@ -37,6 +37,10 @@ DOMAIN_TOOLS={
     'editor':['docs','platform','project','resources','ids','ui','scene'],
     'graph':['nodes','graph','build'],'client':['client','simulate'],
     'gil':['native','level','inspect','verify'],'assets':['assets']}
+CLIENT_ASSEMBLY_CLI = (
+    'client assemble SPEC.json --out DIR',
+    'client check DIR/client.lua --source-map DIR/source-map.json',
+)
 TASK_ENTRYPOINTS = {
     'game': {
         'domain': 'editor',
@@ -87,7 +91,7 @@ TASK_ENTRYPOINTS = {
         'cli': [
             'knowledge api SYMBOL',
             'client check INPUT --check-api',
-            'client assemble SPEC.json --out SOURCE.lua',
+            *CLIENT_ASSEMBLY_CLI,
         ],
         'mcp': ['api_lookup', 'client_check', 'simulate'],
     },
@@ -146,7 +150,7 @@ TASK_ENTRYPOINTS = {
         ],
         'cli': [
             'assets fit LAYERS.json --spec FIT.json --out DIR --preview',
-            'client assemble SPEC.json --out SOURCE.lua',
+            *CLIENT_ASSEMBLY_CLI,
             'simulate preview SPEC.json --out DIR',
         ],
         'mcp': ['asset_fit', 'client_check', 'simulate'],

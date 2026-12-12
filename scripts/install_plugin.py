@@ -205,18 +205,19 @@ def verify_unfinished_bundle(root, home, archive, binding, generated):
             raise ValueError(f'未完成的安装与 ZIP 或安装器配置不一致。文件 {relative}')
 
 
-def run_codex_plugin(client, *arguments):
+def run_plugin(client, name, *arguments):
     try:
         return run([client, 'plugin', *arguments], capture_output=True, encoding='utf-8', timeout=90).stdout
     except subprocess.CalledProcessError as error:
-        detail = (error.stderr or error.stdout or '').strip()
-        raise RuntimeError(f"Codex 命令 plugin {' '.join(str(value) for value in arguments)} 执行失败，退出码 {error.returncode}。\n详细原因 {detail}") from error
+        # A failed list can still emit other plugins' MCP configurations on stdout.
+        detail = (error.stderr or ('' if 'list' in arguments else error.stdout) or '').strip()
+        raise RuntimeError(f"{name} 命令 plugin {' '.join(str(value) for value in arguments)} 执行失败，退出码 {error.returncode}。\n详细原因 {detail}") from error
 
 
 def codex_registration(client, record):
     """Use the scoped CLI query so unrelated marketplaces do not affect recovery."""
     marketplace = record['marketplace']
-    result = json.loads(run_codex_plugin(client, 'list', '--marketplace', marketplace, '--available', '--json'))
+    result = json.loads(run_plugin(client, 'Codex', 'list', '--marketplace', marketplace, '--available', '--json'))
     rows = result['installed'] + result['available']
     if not rows:
         return None
@@ -244,55 +245,91 @@ def ensure_codex_active(client, record):
     registration = codex_registration(client, record)
     if registration is None:
         # Codex refuses an existing name attached to another source.
-        run_codex_plugin(client, 'marketplace', 'add', record['home'])
+        run_plugin(client, 'Codex', 'marketplace', 'add', record['home'])
         registration = codex_registration(client, record)
         if registration is None:
             raise ValueError(f'Codex 中找不到新登记的插件市场。插件 {selector}')
     if not registration.get('installed'):
-        run_codex_plugin(client, 'add', selector, '--json')
+        run_plugin(client, 'Codex', 'add', selector, '--json')
         registration = codex_registration(client, record)
     if not registration or not registration.get('installed') or not registration.get('enabled'):
         raise ValueError(f'请确认 Codex 已安装并启用 {selector}。')
+
+
 def retire_codex_registration(client, record):
     owned = codex_registration(client, record)
     if owned and owned['installed']:
-        run_codex_plugin(client, 'remove', owned['pluginId'])
+        run_plugin(client, 'Codex', 'remove', owned['pluginId'])
         owned = codex_registration(client, record)
         if owned and owned['installed']:
             raise ValueError(f"Codex 仍显示插件已安装 {owned['pluginId']}")
     if owned:
-        run_codex_plugin(client, 'marketplace', 'remove', record['marketplace'])
+        run_plugin(client, 'Codex', 'marketplace', 'remove', record['marketplace'])
         if codex_registration(client, record) is not None:
             raise ValueError(f"Codex 仍显示市场已登记 {record['marketplace']}")
 
 
-def activate_codex_install(client, record, previous, state, state_path):
-    ensure_codex_active(client, record)
-    if state['current'] != record:
-        state['current'] = record
-        if previous:
-            state['history'].append(previous)
-        save(state_path, state)
-    if previous:
-        retire_codex_registration(client, previous)
+def claude_entry(client, field, identity, *prefix):
+    rows = json.loads(run_plugin(client, 'Claude Code', *prefix, 'list', '--json'))
+    if not isinstance(rows, list) or not all(isinstance(row, dict) and field in row for row in rows):
+        raise ValueError('无法识别 Claude Code 返回的登记列表。请核对客户端版本。')
+    matches = [row for row in rows if row[field] == identity]
+    if len(matches) > 1:
+        raise ValueError(f'Claude Code 有多个同名登记，请先核对安装范围。{identity}')
+    return matches[0] if matches else None
 
 
-def activate(client, agent, record, previous):
-    install = 'add' if agent == 'codex' else 'install'
-    remove = 'remove' if agent == 'codex' else 'uninstall'
-    selector = 'miliastra-wonderland@' + record['marketplace']
-    run([client, 'plugin', 'marketplace', 'add', record['home']])
-    try:
-        run([client, 'plugin', install, selector])
-        if previous:
-            run([client, 'plugin', remove, 'miliastra-wonderland@' + previous['marketplace']])
-    except BaseException:
-        # Best-effort removal of this attempted registration only. The old bundle remains available.
-        subprocess.run([client, 'plugin', remove, selector], check=False)
-        subprocess.run([client, 'plugin', 'marketplace', 'remove', record['marketplace']], check=False)
-        raise
-    if previous:
-        subprocess.run([client, 'plugin', 'marketplace', 'remove', previous['marketplace']], check=False)
+def claude_marketplace(client, record):
+    market = claude_entry(client, 'name', record['marketplace'], 'marketplace')
+    if market is not None:
+        path = Path(market.get('path', ''))
+        if market.get('source') != 'directory' or not path.is_absolute() or not path.samefile(record['home']):
+            raise ValueError(f"Claude Code 市场来源不一致，请核对登记目录。{record['marketplace']}")
+    return market
+
+
+def claude_installation(client, record):
+    selector = MCP_NAME + '@' + record['marketplace']
+    plugin = claude_entry(client, 'id', selector)
+    if plugin is not None:
+        # Older clients cache local plugins and do not report readFromFolder.
+        folder = plugin.get('readFromFolder')
+        if (plugin.get('scope') != 'user' or plugin.get('version') != record['version']
+                or plugin.get('folderVersion', record['version']) != record['version']
+                or (folder is not None and (not Path(folder).is_absolute()
+                    or not Path(folder).samefile(Path(record['home']) / MCP_NAME)))):
+            raise ValueError(f'Claude Code 的安装范围、目录或版本不一致，请核对插件。{selector}')
+    return plugin
+
+
+def ensure_claude_active(client, record):
+    selector = MCP_NAME + '@' + record['marketplace']
+    market = claude_marketplace(client, record)
+    plugin = claude_installation(client, record)
+    if market is None:
+        if plugin is not None:
+            raise ValueError(f'Claude Code 中已有插件但找不到对应市场，请先核对登记。{selector}')
+        run_plugin(client, 'Claude Code', 'marketplace', 'add', record['home'])
+        if claude_marketplace(client, record) is None:
+            raise ValueError(f'Claude Code 中找不到新登记的插件市场。{selector}')
+    if plugin is None:
+        run_plugin(client, 'Claude Code', 'install', selector)
+        plugin = claude_installation(client, record)
+    if not plugin or plugin.get('enabled') is not True:
+        raise ValueError(f'请确认 Claude Code 已安装并启用 {selector}。')
+
+
+def retire_claude_registration(client, record):
+    if claude_marketplace(client, record) is None:
+        return
+    plugin = claude_installation(client, record)
+    if plugin is not None:
+        run_plugin(client, 'Claude Code', 'uninstall', plugin['id'])
+        if claude_installation(client, record) is not None:
+            raise ValueError(f"Claude Code 仍显示插件已安装 {plugin['id']}")
+    run_plugin(client, 'Claude Code', 'marketplace', 'remove', record['marketplace'])
+    if claude_marketplace(client, record) is not None:
+        raise ValueError(f"Claude Code 仍显示市场已登记 {record['marketplace']}")
 
 
 def operate(args):
@@ -317,6 +354,9 @@ def operate(args):
     client, node = preflight(args.agent, project, outputs, needs_node=args.action != 'uninstall')
     previous = state['current']
     codex = args.agent == 'codex'
+    client_name = 'Codex' if codex else 'Claude Code'
+    ensure_active = ensure_codex_active if codex else ensure_claude_active
+    retire = retire_codex_registration if codex else retire_claude_registration
     pending_retirement = state.get('pending_rollback_retirement') if codex else None
     if pending_retirement and (args.action != 'rollback' or not previous or args.version != previous['version']):
         raise ValueError('请先用当前版本完成尚未结束的 Codex 回退。')
@@ -352,10 +392,9 @@ def operate(args):
             raise ValueError('无法访问保留的安装目录。')
         run([record['python'], '-X', 'utf8', '-B', home / 'miliastra-wonderland/scripts/install_smoke.py',
              '--config', record['config'], '--node', node])
-        if codex:
-            ensure_codex_active(client, record)
-        else:
-            activate(client, args.agent, record, previous)
+        ensure_active(client, record)
+        if not codex and previous and previous != record:
+            retire(client, previous)
         if previous != record:
             state['current'] = record
             state['history'] = [r for r in state['history'] if r != record] + ([previous] if previous else [])
@@ -393,7 +432,7 @@ def operate(args):
         if linked(journal):
             raise ValueError('安装进度记录的路径指向链接。')
         pending = read_json(journal) if getattr(args, 'resume', False) and journal.is_file() else None
-        recovering_activation = args.agent == 'codex' and pending is not None and pending.get('phase') == 'activation'
+        recovering_activation = not manual and pending is not None and pending.get('phase') == 'activation'
         if not (recovering_activation and previous == record):
             if previous and previous['home'] == str(home):
                 raise ValueError(f'版本 {args.version} 已启用。请在客户端管理该版本，或选择其他版本安装。')
@@ -409,18 +448,18 @@ def operate(args):
                     f'在 PowerShell 中运行下面的命令，可用原配置重新启用。\n{command}'
                 )
         if pending is None:
-            raise ValueError('版本目录已存在。只有已登记的未完成安装可以使用 --resume。')
+            raise ValueError('版本目录已存在。只有已登记的未完成安装可用原参数加 -Resume 继续。')
         if pending.get('binding') != binding:
             raise ValueError('继续安装的参数与原安装记录不一致。请使用原参数。')
         if recovering_activation:
             if pending.get('record') != record or pending.get('node') != node or 'previous' not in pending:
-                raise ValueError('Codex 启用记录不完整，或安装参数已变化。')
+                raise ValueError(f'{client_name} 启用记录不完整，或安装参数已变化。')
             original = pending['previous']
             if previous == record:
                 if original is not None and original not in state['history']:
-                    raise ValueError('在安装历史中找不到此前的 Codex 安装记录。')
+                    raise ValueError(f'在安装历史中找不到此前的 {client_name} 安装记录。')
             elif previous != original:
-                raise ValueError('Codex 当前安装在启用过程中发生了变化。')
+                raise ValueError(f'{client_name} 当前安装在启用过程中发生了变化。')
             previous = original
         elif pending.get('phase') not in ('dependencies', 'checks', *(['preparation'] if manual else [])):
             raise ValueError('此客户端已尝试启用插件。请在客户端中查看当前状态。')
@@ -436,7 +475,7 @@ def operate(args):
     # Not activated yet. Failed dependencies leave a diagnostic copy, never an active half-install.
     if not config.exists():
         if recovering_activation:
-            raise ValueError('中断的 Codex 安装缺少运行配置。')
+            raise ValueError(f'中断的 {client_name} 安装缺少运行配置。')
         command=[sys.executable, '-X', 'utf8', '-B', bundle / 'scripts/configure_runtime.py',
                  '--python', sys.executable, '--runtime', runtime, '--project', project,
                  '--outputs', outputs, '--config', config]
@@ -461,24 +500,23 @@ def operate(args):
     if not recovering_activation:
         save(journal, {'binding': binding, 'phase': 'checks'})
     run(smoke)
-    activation = {'binding': binding, 'phase': 'activation'}
-    if args.agent == 'codex':
-        activation.update(record=record, previous=previous, node=node)
-        save(journal, activation)
-        try:
-            configure_marketplace(home, args.agent, args.version, node, config)
-            activate_codex_install(client, record, previous, state, state_path)
-        except (ValueError, RuntimeError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
-            save(journal, {**activation, 'last_error': str(error)})
-            raise ValueError(f'Codex 启用尚未完成。请查看详细原因，再用原参数加 --resume 继续安装。\n详细原因 {error}') from error
-    else:
-        save(journal, activation)
+    activation = {'binding': binding, 'phase': 'activation', 'record': record, 'previous': previous, 'node': node}
+    save(journal, activation)
+    try:
         configure_marketplace(home, args.agent, args.version, node, config)
-        activate(client, args.agent, record, previous)
-        state['current'] = record
+        ensure_active(client, record)
+        # Record the working replacement before retiring the old registration.
+        # A retry after a partial retirement must not append history twice.
+        if state['current'] != record:
+            state['current'] = record
+            if previous:
+                state['history'].append(previous)
+            save(state_path, state)
         if previous:
-            state['history'].append(previous)
-        save(state_path, state)
+            retire(client, previous)
+    except (ValueError, RuntimeError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        save(journal, {**activation, 'last_error': str(error)})
+        raise ValueError(f'{client_name} 启用尚未完成。请查看详细原因，再用原参数加 -Resume 继续安装。\n详细原因 {error}') from error
     journal.unlink()
     return {'installed': args.version, 'agent': args.agent, 'runtime_smoke': 'passed',
             'agent_host_load': 'not_checked', 'next': '重新打开客户端，确认 Skills 和 MCP 工具可用。'}

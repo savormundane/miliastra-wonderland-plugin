@@ -140,7 +140,10 @@ def server(bridge):
         sha256: OptionalSpecChecksum = None,
         expected_files: Annotated[dict[str, str] | None, Field(description='上一轮 revision_arguments 返回的四份可编辑文件及其 SHA-256。')] = None,
     ) -> dict[str, Any]:
-        """根据需求创建可试玩的客户端界面玩法，或按 revision_arguments 另存修改。用返回的 produce_arguments 生成关卡与预览。"""
+        """根据需求创建可试玩的客户端界面玩法，或按 revision_arguments 另存修改。用返回的 produce_arguments 生成关卡与预览。
+
+        同时打开多个工程时，新建用 doctor 的 project_context.output_roots 选定工程，output 填该输出根下新目录的绝对路径。
+        """
         return await call('project_start', ctx, starter=starter, output=output, spec=spec, sha256=sha256,
                           expected_files=expected_files, game=game.model_dump(exclude_none=True) if game else None)
     @app.tool(structured_output=True, annotations=READ_ONLY)

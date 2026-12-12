@@ -125,7 +125,7 @@ def asset_comparison(output, report):
     with BytesIO() as data:
         board.save(data, format='PNG')
         caption = f'目标 {width} × {height}，{scale_note}。从左到右依次为' + '、'.join(captions) + '。方格表示透明区域。'
-        if report['target'] in ('compare', 'text'):
+        if any(row['name'] in picks and 'text_mode' in row['parameters'] for row in candidates):
             caption += '文本候选展示编码像素。带文本框模板生成时设 preview=true，可直接查看实际字形绘制的成品。'
         if budget is None:
             caption += f'本次按每份 {budget_check["trial_limit"]} 个控件离线试算。挂载前请填写剩余预算或当前界面用量，重新试算。'

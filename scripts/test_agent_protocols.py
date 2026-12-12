@@ -685,23 +685,148 @@ child.spawnSync = (file, args, options) => {
                     self.assertEqual(script.read_bytes(), (ROOT / 'install.ps1').read_bytes())
                     run.assert_not_called()
 
+    @staticmethod
+    def installer_fixture(root, *extras):
+        archive = root / 'bundle.zip'
+        requirements = ['plugin.json', '.codex-plugin/plugin.json', '.codex-plugin/mcp.json', '.claude-plugin/plugin.json',
+                        'mcp.json', '.mcp.json', 'LICENSE', 'scripts/runtime-requirements.lock',
+                        'scripts/mcp_launcher.cjs', 'vendor/beyond/bundle.json', *extras]
+        with zipfile.ZipFile(archive, 'w') as output:
+            for relative in requirements:
+                output.write(ROOT / relative, 'miliastra-wonderland/' + relative)
+            for skill in (ROOT / 'skills').glob('*/SKILL.md'):
+                output.write(skill, 'miliastra-wonderland/' + skill.relative_to(ROOT).as_posix())
+        return archive
+
+    def test_claude_activation_resumes_without_repeating_registration(self):
+        self.exercise_claude_recovery(upgrade=False)
+
+    def test_failed_registration_query_does_not_echo_other_plugins(self):
+        failure = subprocess.CalledProcessError(1, ['claude'], output='unrelated plugin configuration')
+        with patch.object(installer, 'run', side_effect=failure), self.assertRaises(RuntimeError) as caught:
+            installer.run_plugin('claude', 'Claude Code', 'list', '--json')
+        self.assertNotIn(failure.stdout, str(caught.exception))
+        self.assertIn('退出码 1', str(caught.exception))
+
+    def test_claude_upgrade_finishes_retirement_without_duplicate_history(self):
+        self.exercise_claude_recovery(upgrade=True)
+
+    def exercise_claude_recovery(self, *, upgrade):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory(prefix='安装恢复 '))).resolve()
+        archive = self.installer_fixture(directory)
+        version = installer.read_json(ROOT / 'plugin.json')['version']
+        args = argparse.Namespace(action='install', agent='claude-code', root=directory / 'installed',
+                                  version=version, project=directory / 'project', outputs=directory / 'outputs',
+                                  archive=archive, sha256=installer.archive_sha256(archive), resume=False)
+        args.project.mkdir()
+        home = args.root / 'versions' / args.agent / version
+        journal, config = home / 'installation-pending.json', home / 'runtime.json'
+        state = args.root / 'claude-code.json'
+        market, _ = installer.marketplace_files(args.agent, version, 'node', config)
+        selector = installer.MCP_NAME + '@' + market
+        changes, markets, plugins = [], [], []
+        failures = [('marketplace', 'add'), ('install', selector)]
+        if upgrade:
+            old_home = home.parent / '1.0.0'
+            old_home.mkdir(parents=True)
+            old_market, _ = installer.marketplace_files(args.agent, old_home.name, 'node', old_home / 'runtime.json')
+            old_selector = installer.MCP_NAME + '@' + old_market
+            old = {'version': old_home.name, 'marketplace': old_market, 'home': str(old_home)}
+            markets.append({'name': old_market, 'source': 'directory', 'path': str(old_home)})
+            plugins.append({'id': old_selector, 'version': old_home.name, 'scope': 'user', 'enabled': True})
+            installer.save(state, {'schema': 1, 'current': old, 'history': []})
+            failures.append(('marketplace', 'remove'))
+        before = state.read_bytes() if upgrade else None
+
+        def run(command, **kwargs):
+            if command[0] != 'claude':
+                if Path(command[4]).name == 'configure_runtime.py':
+                    installer.save(config, {'project_root': str(args.project), 'output_root': str(args.outputs),
+                                            'python': str(home / 'runtime/Scripts/python.exe')})
+                return
+            action = tuple(command[2:])
+            if action == ('marketplace', 'list', '--json'):
+                return subprocess.CompletedProcess(command, 0, json.dumps(markets))
+            if action == ('list', '--json'):
+                return subprocess.CompletedProcess(command, 0, json.dumps(plugins))
+            if failures and action[:2] == failures[0]:
+                failures.pop(0)
+                raise subprocess.CalledProcessError(1, command, stderr='interrupted')
+            changes.append(action)
+            if action == ('marketplace', 'add', str(home)):
+                markets.insert(0, {'name': market, 'source': 'directory', 'path': str(home)})
+            elif action == ('install', selector):
+                plugins.insert(0, {'id': selector, 'version': version, 'scope': 'user', 'enabled': True,
+                                   'readFromFolder': str(home / installer.MCP_NAME)})
+            elif upgrade and action == ('uninstall', old_selector):
+                self.assertEqual(plugins.pop()['id'], old_selector)
+            elif upgrade and action == ('marketplace', 'remove', old_market):
+                self.assertEqual(markets.pop()['name'], old_market)
+            else:
+                self.fail(f'Unexpected registration change: {action}')
+            return subprocess.CompletedProcess(command, 0)
+
+        self.enterContext(patch.object(installer, 'preflight', return_value=('claude', 'node')))
+        self.enterContext(patch.object(installer, 'run', side_effect=run))
+        with self.assertRaisesRegex(ValueError, 'Claude Code.*-Resume'):
+            installer.operate(args)
+        self.assertEqual(installer.read_json(journal)['phase'], 'activation')
+        self.assertEqual(state.read_bytes() if state.exists() else None, before)
+        with self.assertRaisesRegex(ValueError, '版本目录已存在'):
+            installer.operate(args)
+        args.resume = True
+        with self.assertRaisesRegex(ValueError, 'interrupted'):
+            installer.operate(args)
+        self.assertEqual(changes, [('marketplace', 'add', str(home))])
+
+        markets[0]['path'] = str(directory)
+        with self.assertRaisesRegex(ValueError, '来源不一致'):
+            installer.operate(args)
+        markets[0]['path'] = str(home)
+        descriptor = home / 'miliastra-wonderland/.mcp.json'
+        original = descriptor.read_bytes()
+        installer.save(descriptor, {})
+        with self.assertRaisesRegex(ValueError, '与 ZIP 或安装器配置不一致'):
+            installer.operate(args)
+        descriptor.write_bytes(original)
+
+        save = installer.save
+
+        def interrupt_state_write(path, data):
+            if path == state:
+                raise OSError('state interrupted')
+            save(path, data)
+
+        with patch.object(installer, 'save', side_effect=interrupt_state_write):
+            with self.assertRaisesRegex(ValueError, 'state interrupted'):
+                installer.operate(args)
+        self.assertEqual(state.read_bytes() if state.exists() else None, before)
+        plugins[0]['scope'] = 'project'
+        with self.assertRaisesRegex(ValueError, '安装范围'):
+            installer.operate(args)
+        plugins[0]['scope'] = 'user'
+        expected = [('marketplace', 'add', str(home)), ('install', selector)]
+        if upgrade:
+            with self.assertRaisesRegex(ValueError, 'interrupted'):
+                installer.operate(args)
+            self.assertEqual(installer.read_json(state)['current']['marketplace'], market)
+            self.assertTrue(journal.exists())
+            expected.extend([('uninstall', old_selector), ('marketplace', 'remove', old_market)])
+        self.assertEqual(installer.operate(args)['installed'], version)
+        self.assertEqual(changes, expected)
+        self.assertEqual(installer.read_json(state)['current']['marketplace'], market)
+        self.assertEqual(installer.read_json(state)['history'], [old] if upgrade else [])
+        self.assertFalse(journal.exists())
+
     def test_manual_modes_do_not_register_or_overwrite(self):
         for agent in installer.MANUAL_AGENTS:
             with self.subTest(agent=agent), tempfile.TemporaryDirectory(prefix='ugc 准备 ') as temp:
                 root = Path(temp)
-                archive = root / 'bundle.zip'
                 writeback_template = Path(
                     'vendor/ayaya/assets/gil-templates/server/'
                     'autowire_templates_test2_server_direct_export_v2.gil'
                 )
-                requirements = ['plugin.json', '.codex-plugin/plugin.json', '.codex-plugin/mcp.json', '.claude-plugin/plugin.json',
-                                'mcp.json', '.mcp.json', 'LICENSE', 'scripts/runtime-requirements.lock',
-                                'scripts/mcp_launcher.cjs', 'vendor/beyond/bundle.json', writeback_template.as_posix()]
-                with zipfile.ZipFile(archive, 'w') as output:
-                    for relative in requirements:
-                        output.write(ROOT / relative, 'miliastra-wonderland/' + relative)
-                    for skill in (ROOT / 'skills').glob('*/SKILL.md'):
-                        output.write(skill, 'miliastra-wonderland/' + skill.relative_to(ROOT).as_posix())
+                archive = self.installer_fixture(root, writeback_template.as_posix())
                 project = root / 'test project'
                 project.mkdir()
                 args = argparse.Namespace(action='install', agent=agent, root=root / 'installed',
@@ -709,8 +834,8 @@ child.spawnSync = (file, args, options) => {
                                           project=project, outputs=root / 'outputs', archive=archive,
                                           sha256='0' * 64, resume=False)
                 with patch.object(installer, 'preflight', return_value=(None, 'node')), \
-                        patch.object(installer, 'activate') as activate, \
-                        patch.object(installer, 'activate_codex_install') as codex_activate, \
+                        patch.object(installer, 'ensure_claude_active') as claude_activate, \
+                        patch.object(installer, 'ensure_codex_active') as codex_activate, \
                         patch.object(installer, 'extract', wraps=installer.extract) as extract, \
                         patch.object(installer, 'run') as run:
                     with self.assertRaisesRegex(ValueError, 'SHA-256 校验失败'):
@@ -743,7 +868,7 @@ child.spawnSync = (file, args, options) => {
                     self.assertFalse((home / 'installation-pending.json').exists())
                     with self.assertRaisesRegex(ValueError, '文件已准备好'):
                         installer.operate(args)
-                    activate.assert_not_called()
+                    claude_activate.assert_not_called()
                     codex_activate.assert_not_called()
 
 

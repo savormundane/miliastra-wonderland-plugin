@@ -385,6 +385,31 @@ class TimerFixture:
             self.assertIn('--from-preview: not allowed with argument --target', result.stderr)
             self.assertFalse((root / 'delivery').exists())
 
+    def test_text_review_distinguishes_export_only_data_from_mountable_rows(self):
+        from miliastra.assets.pipeline import generate, preview
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / 'badge.png'
+            Image.new('RGBA', (32, 32), (30, 40, 120, 255)).save(source)
+            report = preview(source, root / 'tight', target='text', max_controls=1)
+            self.assertEqual(report['recommendations'], [])
+            self.assertEqual(report['checks']['search']['status'], 'failed')
+            legacy = root / 'square'
+            generate(source, legacy, from_preview=root / 'tight/report.json', candidate='minimum-grid')
+            self.assertIn('■', (legacy / 'data.lua').read_text(encoding='utf-8'))
+
+            # Replay the pre-cutoff format, where soft alpha was implicit.
+            Image.new('RGBA', (8, 8), (30, 40, 120, 48)).save(source)
+            report = preview(source, root / 'soft', target='text', max_controls=8, alpha_min=1)
+            row = next(r for r in report['candidates'] if r['name'] == 'rgba-rows')
+            self.assertEqual(row['error'], 0)
+            row['parameters'].pop('alpha_min')
+            write_json(root / 'older.json', report)
+            replay = generate(source, root / 'mounted', from_preview=root / 'older.json',
+                              candidate='rgba-rows', template_index=123)
+            self.assertEqual(replay['mount']['controls'], 8)
+
     def test_trial_budget_cannot_authorize_a_mount(self):
         from miliastra.assets.inspection import inspect
         from miliastra.assets.pipeline import generate, preview
