@@ -9,10 +9,6 @@ on:
   schedule:
     - cron: '17 2 * * 1'
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      expected_version:
-        type: string
 
 permissions:
   contents: read
@@ -55,6 +51,7 @@ jobs:
             python -B scripts/check_public_scope.py --outgoing "$PRIVACY_BASE" HEAD --redact-paths
           fi
       - run: python -B scripts/check_repository.py
+      - run: python -B -m unittest discover -s .github -bv
       - name: Check whether packages may be uploaded
         id: distribution
         shell: bash
@@ -101,13 +98,15 @@ jobs:
     env:
       PYTHONUTF8: '1'
     steps:
-      - name: Use one Windows temporary path for the test fixtures
+      - &temp
+        name: Use one Windows temporary path for the test fixtures
         shell: pwsh
         run: |
           $tmp = Join-Path $env:RUNNER_TEMP 'mw-tmp'
           New-Item -ItemType Directory -Path $tmp | Out-Null
           foreach ($var in 'TEMP', 'TMP', 'TMPDIR') { "$var=$tmp" >> $env:GITHUB_ENV }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -119,7 +118,8 @@ jobs:
           node-version: ${{ matrix.node }}
           architecture: x64
           package-manager-cache: false
-      - name: Install locked Windows runtime
+      - &dependencies
+        name: Install locked Windows runtime
         run: |
           python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/runtime-requirements.lock
       - name: Check the runtime launcher
@@ -133,24 +133,44 @@ jobs:
       - name: Fetch the locked Windows Canvas
         if: matrix.full
         shell: pwsh
-        run: |
+        run: &canvas |
           "MILIASTRA_TEST_BEYOND_ARCHIVE=$env:RUNNER_TEMP/canvas.zip" >> $env:GITHUB_ENV
           python -B -c "import os,sys; from pathlib import Path; sys.path.insert(0,'scripts'); from beyond_native import download_native_archive,read_native_lock; download_native_archive(read_native_lock(Path('vendor/beyond')), Path(os.environ['RUNNER_TEMP']) / 'canvas.zip')"
       - name: Run public Python regressions
         if: matrix.full
         run: python -B -m unittest discover -s scripts -v
+
+  # Build independently so DSH can exercise the packages during the full regression run.
+  packages:
+    name: Build and exercise packages
+    needs: repository
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - *temp
+      - *checkout
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+          architecture: x64
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          architecture: x64
+          package-manager-cache: false
+      - *dependencies
+      - name: Fetch the locked Windows Canvas
+        shell: pwsh
+        run: *canvas
       - name: Build ZIP and npm packages from the same commit
-        if: matrix.full
-        env:
-          EXPECTED_VERSION: ${{ inputs.expected_version }}
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $releaseArgs = @('--output', "$env:RUNNER_TEMP/release", '--with-npm', '--beyond-native-archive', $env:MILIASTRA_TEST_BEYOND_ARCHIVE)
-          if ($env:EXPECTED_VERSION) { $releaseArgs += @('--expected-version', $env:EXPECTED_VERSION) }
           python -B scripts/prepare_release.py @releaseArgs
       - name: Exercise the Agent Plugins, Codex and Claude MCP declarations from the ZIP
-        if: matrix.full
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -170,7 +190,7 @@ jobs:
             python -B "$unpacked/scripts/install_smoke.py" --config $config --node (Get-Command node).Source --adapter $adapter --require-render
           }
       - name: Save checked release packages
-        if: matrix.full && needs.repository.outputs.distribution_allowed == 'true'
+        if: needs.repository.outputs.distribution_allowed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-candidate
@@ -180,8 +200,8 @@ jobs:
 
   deepseek-harness:
     name: DSH ${{ matrix.dsh }} native host
-    needs: [repository, windows]
-    if: needs.repository.outputs.distribution_allowed == 'true'
+    needs: [repository, packages]
+    if: ${{ !cancelled() && needs.repository.outputs.distribution_allowed == 'true' }}
     runs-on: windows-2025
     timeout-minutes: 20
     strategy:
@@ -194,15 +214,11 @@ jobs:
     env:
       PYTHONUTF8: '1'
     steps:
-      - name: Use one Windows temporary path for the DSH profile
-        shell: pwsh
-        run: |
-          $tmp = Join-Path $env:RUNNER_TEMP 'mw-tmp'
-          New-Item -ItemType Directory -Path $tmp | Out-Null
-          foreach ($var in 'TEMP', 'TMP', 'TMPDIR') { "$var=$tmp" >> $env:GITHUB_ENV }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Require a successful package build
+        if: needs.packages.result != 'success'
+        run: exit 1
+      - *temp
+      - *checkout
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'

@@ -4,12 +4,15 @@
 .codex-plugin/mcp.json
 .codex-plugin/plugin.json
 .gitattributes
+.github/CODE_OF_CONDUCT.md
 .github/ISSUE_TEMPLATE/bug_report.yml
 .github/ISSUE_TEMPLATE/config.yml
 .github/ISSUE_TEMPLATE/feature_request.yml
 .github/PULL_REQUEST_TEMPLATE.md
 .github/dependabot.yml
 .github/plugin/marketplace.json
+.github/release.py
+.github/test_pipeline.py
 .github/workflows/ci.yml
 .github/workflows/release.yml
 .gitignore

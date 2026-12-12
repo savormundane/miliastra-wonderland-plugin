@@ -48,12 +48,18 @@ python -B scripts/prepare_beyond_revision.py studio/play/session.js --reason "�
 python -B scripts/prepare_release.py --set-version 1.3.2
 ```
 
-1. 审阅定版差异并按分支规则合入 `main`。日常 push 和 PR 运行 CI，检查仓库、Windows 运行边界、成品 MCP 和原生 DSH，构建产物由 Actions 短期保存。 [CI 工作流](../../.github/workflows/ci.yml) · [本地检查](development.md)
-2. 在 GitHub 的 Actions 打开 **Release → Run workflow**，选择 `main`，填入已同步的版本。默认关闭 `publish` 时预检同一提交并构建 ZIP、Cordis 包和校验记录，可审阅产物。
-3. 获得正式发布授权后，从同一提交运行 Release 并打开 `publish`。工作流为选定提交创建 `v版本`、验证草稿中的 Windows ZIP 与 SHA-256，再公开 GitHub Release。之后 npm 阶段以可信发布上传本次验过的 Cordis 包，再从 Registry 下载比对。
-4. 查看 Git 标签、GitHub 下载件和 npm 公开版本。从正式安装入口分别记录客户端验收；CI 的 MCP 和软件预览范围不含编辑器导入、游戏内运行或桌面图形界面。上传中断时复用同次工作流的产物重跑失败 job。已有标签必须指向同一提交，已公开成品的字节必须匹配。 [Release 工作流](../../.github/workflows/release.yml) · [回退与卸载](../installation.md#回退与卸载)
+### 从已验证的提交发布
 
-若 GitHub Release 已公开，且需以更新后的工作流补发 npm，在 `main` 运行 **Release**，开启 `publish` 并将 `npm_candidate_run` 填为原 Release 的运行 ID。工作流用版本标签和公开 ZIP 的 SHA-256 核对原验收产物，随后发布同一份 Cordis 包。原运行的产物须仍在保留期内。
+1. **合入版本变更。** 若最后一个功能 PR 合并前已确定要发布，可把定版文件放进同一个 PR。功能已合入时，单独提交定版差异。版本已经同步的提交可以直接进入下一步。
+2. **核对 main 的 [CI](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/workflows/ci.yml)。** Windows 回归与打包并行。成品检查通过后，DSH 在三个固定版本上安装同一份 TGZ 并调用工具。等整轮 CI 成功后，查看该提交的 `release-candidate` 工件和 `release-review.json`。PR 工件仅用于验收改动。
+3. **运行 [Release](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/workflows/release.yml)。** 选择 `main`，填写清单中的版本，勾选 `publish` 才会发布。工作流先按完整提交号查找同仓库、同版本的成功构建，锁定运行和工件 ID，核对 ZIP、TGZ、发行说明及 SHA-256。只需预检时，保持 `publish` 未勾选。两种方式都复用 CI 工件。
+4. **核对公开结果。** 检查标签指向、GitHub 下载件、npm 版本与 `latest`。GitHub 先验证草稿附件再公开，npm 使用可信发布。客户端安装、软件预览、编辑器导入和游戏内运行分别记录。
+
+### 中断与恢复
+
+- **找不到工件。** 确认该提交的 CI 已成功且允许分发。工件保留 7 天。过期后可在同一提交仍为 `main` 时手动运行 CI，再运行 Release。工作流拒绝使用其他提交、PR、定时任务和未通过的构建。
+- **发布中断。** 先核实已公开内容，再重跑失败的任务。标签必须指向原提交，附件必须与原候选一致。npm 版本、下载地址和 `latest` 可能先后可用。短暂的 404 会自动重查，校验值或发布来源不符则停止。
+- **单独恢复 npm。** 仅在 GitHub 版本已公开时使用。运行 Release，开启 `publish`，在 `npm_candidate_run` 填原 **CI** 运行 ID。旧流程若由 Release 自行构建，则填原 Release 运行 ID。需保留该次工件，且当前清单版本仍与目标版本一致。工作流另核对标签和 GitHub 公开 ZIP 的摘要。
 
 ### 首次连接 npm 可信发布
 

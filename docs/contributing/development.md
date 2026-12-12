@@ -34,6 +34,7 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | Beyond 原生资源、预览和失败诊断 | `& $miliastraPython -B scripts/test_beyond_native.py -v` |
 | 中文 API 检索、资料与节点查询 | `& $miliastraPython -B scripts/test_chinese_lookup.py -v` |
 | 物件变换与字段保护 | `& $miliastraPython -B scripts/test_native_entity_transform.py -v` |
+| 发行工件选择与 npm 发布 | `python -B -m unittest discover -s .github -bv`（离线测试，不上传） |
 | 安装器、声明和打包 | `& $miliastraPython -B scripts/test_agent_protocols.py -v`、`& $miliastraPython -B scripts/test_distribution.py -v`、`python -B scripts/test_release.py -v` |
 
 `$miliastraPython` 为有锁定依赖的解释器绝对路径。完整公开 Python 用例可使用 `& $miliastraPython -B -m unittest discover -s scripts -v`。Beyond 测试可通过 `MILIASTRA_TEST_BEYOND_ARCHIVE` 指向已锁定的本地 Canvas ZIP。运行分发测试前按打包条件准备资产。测试输入用公开样例或由测试生成。 [Canvas 锁](../../vendor/beyond/native-canvas.json) · [公开验证清单](../../scripts/validation-contract.json) · [验证层级](../compatibility.md#验证分层)
