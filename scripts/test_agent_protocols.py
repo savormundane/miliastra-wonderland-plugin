@@ -617,16 +617,106 @@ child.spawnSync = (file, args, options) => {
                     patch.object(installer.shutil, 'which',
                                  side_effect=lambda name: 'client' if name == command else None) as which,
                     patch.object(installer, 'run') as run,
-                    patch.object(installer, 'retire_codex_registration') as retire,
+                    patch.object(installer, 'retire_codex_registration') as retire_codex,
+                    patch.object(installer, 'retire_claude_registration') as retire_claude,
                 ):
                     self.assertTrue(installer.operate(args)['registration_removed'])
                     which.assert_called_once_with(command)
-                    if agent == 'codex':
-                        retire.assert_called_once_with('client', record)
-                    else:
-                        run.assert_any_call(['client', 'plugin', 'uninstall', 'miliastra-wonderland@miliastra-test'])
-                        run.assert_any_call(['client', 'plugin', 'marketplace', 'remove', 'miliastra-test'])
+                    retire = retire_codex if agent == 'codex' else retire_claude
+                    retire.assert_called_once_with('client', record)
+                    run.assert_not_called()
                 self.assertEqual(installer.read_json(state), {'schema': 1, 'current': None, 'history': [record]})
+
+    def fake_claude(self, markets, plugins, changes, failures=()):
+        failures = list(failures)
+
+        def run(command, **kwargs):
+            if command[0] != 'claude':
+                return subprocess.CompletedProcess(command, 0)
+            action = tuple(command[2:])
+            if action == ('marketplace', 'list', '--json'):
+                return subprocess.CompletedProcess(command, 0, json.dumps(markets))
+            if action == ('list', '--json'):
+                return subprocess.CompletedProcess(command, 0, json.dumps(plugins))
+            if failures and action == failures[0]:
+                failures.pop(0)
+                raise subprocess.CalledProcessError(1, command, stderr='interrupted')
+            changes.append(action)
+            if action[:2] == ('marketplace', 'add'):
+                name = 'miliastra-' + Path(action[2]).name
+                markets.append({'name': name, 'source': 'directory', 'path': action[2]})
+            elif action[0] == 'install':
+                version = action[1].rsplit('-', 1)[-1]
+                plugins.append({'id': action[1], 'version': version, 'scope': 'user', 'enabled': True})
+            elif action[0] == 'uninstall':
+                plugins[:] = [row for row in plugins if row['id'] != action[1]]
+            elif action[:2] == ('marketplace', 'remove'):
+                markets[:] = [row for row in markets if row['name'] != action[2]]
+            return subprocess.CompletedProcess(command, 0)
+        return run
+
+    def claude_records(self, root, *versions):
+        records = []
+        for version in versions:
+            home = root / 'versions/claude-code' / version
+            home.mkdir(parents=True)
+            (home / 'runtime.json').write_text('{}', encoding='utf-8')
+            records.append({'version': version, 'home': str(home), 'config': str(home / 'runtime.json'),
+                            'python': 'python', 'marketplace': 'miliastra-' + version})
+        return records
+
+    def test_claude_uninstall_tolerates_registration_removed_in_client(self):
+        for removed in ('plugin', 'both'):
+            with self.subTest(removed=removed), tempfile.TemporaryDirectory(prefix='ugc 卸载 ') as temporary:
+                root = Path(temporary).resolve()
+                record, = self.claude_records(root, '1.4.3')
+                state = root / 'claude-code.json'
+                installer.save(state, {'schema': 1, 'current': record, 'history': []})
+                markets = [] if removed == 'both' else [
+                    {'name': record['marketplace'], 'source': 'directory', 'path': record['home']}]
+                changes = []
+                args = argparse.Namespace(action='uninstall', agent='claude-code', root=root,
+                                          version=record['version'], project=None, outputs=None, resume=False)
+                with (
+                    patch.object(installer, 'preflight', return_value=('claude', None)),
+                    patch.object(installer, 'run', side_effect=self.fake_claude(markets, [], changes)),
+                ):
+                    self.assertTrue(installer.operate(args)['registration_removed'])
+                expected = [] if removed == 'both' else [('marketplace', 'remove', record['marketplace'])]
+                self.assertEqual(changes, expected)
+                self.assertEqual(markets, [])
+                self.assertEqual(installer.read_json(state), {'schema': 1, 'current': None, 'history': [record]})
+
+    def test_claude_rollback_resumes_interrupted_retirement(self):
+        with tempfile.TemporaryDirectory(prefix='ugc 回退 ') as temporary:
+            root = Path(temporary).resolve()
+            old, new = self.claude_records(root, '1.4.2', '1.4.3')
+            state = root / 'claude-code.json'
+            installer.save(state, {'schema': 1, 'current': new, 'history': [old]})
+            markets = [{'name': new['marketplace'], 'source': 'directory', 'path': new['home']}]
+            new_id = installer.MCP_NAME + '@' + new['marketplace']
+            plugins = [{'id': new_id, 'version': new['version'], 'scope': 'user', 'enabled': True}]
+            changes = []
+            args = argparse.Namespace(action='rollback', agent='claude-code', root=root, version=old['version'],
+                                      project=None, outputs=None, resume=False)
+            fake = self.fake_claude(markets, plugins, changes, failures=[('uninstall', new_id)])
+            with (
+                patch.object(installer, 'preflight', return_value=('claude', 'node')),
+                patch.object(installer, 'run', side_effect=fake),
+            ):
+                with self.assertRaisesRegex(RuntimeError, 'interrupted'):
+                    installer.operate(args)
+                journal = installer.read_json(state)
+                self.assertEqual(journal['current'], old)
+                self.assertEqual(journal['pending_rollback_retirement'], new)
+                args.action = 'uninstall'
+                with self.assertRaisesRegex(ValueError, 'Claude Code 回退'):
+                    installer.operate(args)
+                args.action = 'rollback'
+                self.assertEqual(installer.operate(args)['rolled_back'], old['version'])
+            self.assertEqual([row['name'] for row in markets], [old['marketplace']])
+            self.assertEqual([row['id'] for row in plugins], [installer.MCP_NAME + '@' + old['marketplace']])
+            self.assertEqual(installer.read_json(state), {'schema': 1, 'current': old, 'history': [new]})
 
     def test_same_version_install_distinguishes_active_and_retained(self):
         version = installer.read_json(ROOT / 'plugin.json')['version']
@@ -659,6 +749,7 @@ child.spawnSync = (file, args, options) => {
                     patch.object(installer, 'preflight', return_value=('client', 'node')),
                     patch.object(installer, 'run') as run,
                     patch.object(installer, 'retire_codex_registration'),
+                    patch.object(installer, 'retire_claude_registration'),
                 ):
                     with self.assertRaises(ValueError) as enabled:
                         installer.operate(args)
