@@ -624,7 +624,8 @@ child.spawnSync = (file, args, options) => {
                     which.assert_called_once_with(command)
                     retire = retire_codex if agent == 'codex' else retire_claude
                     retire.assert_called_once_with('client', record)
-                    run.assert_not_called()
+                    # Only the preflight probe runs; registration changes go through the retire helper.
+                    run.assert_called_once_with(['client', 'plugin', '--help'], capture_output=True)
                 self.assertEqual(installer.read_json(state), {'schema': 1, 'current': None, 'history': [record]})
 
     def fake_claude(self, markets, plugins, changes, failures=()):
