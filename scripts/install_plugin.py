@@ -357,27 +357,24 @@ def operate(args):
     client_name = 'Codex' if codex else 'Claude Code'
     ensure_active = ensure_codex_active if codex else ensure_claude_active
     retire = retire_codex_registration if codex else retire_claude_registration
-    pending_retirement = state.get('pending_rollback_retirement') if codex else None
+    pending_retirement = state.get('pending_rollback_retirement')
     if pending_retirement and (args.action != 'rollback' or not previous or args.version != previous['version']):
-        raise ValueError('请先用当前版本完成尚未结束的 Codex 回退。')
+        raise ValueError(f'请先用当前版本完成尚未结束的 {client_name} 回退。')
     if args.action == 'uninstall':
         result = {'registration_removed': True, 'retained_for_rollback': str(root)}
         if not previous:
             if codex and state['history']:
                 return result
             raise ValueError('当前目录没有此安装器登记的安装记录。')
-        if codex:
-            retire_codex_registration(client, previous)
-        else:
-            run([client, 'plugin', 'uninstall', 'miliastra-wonderland@' + previous['marketplace']])
-            run([client, 'plugin', 'marketplace', 'remove', previous['marketplace']])
+        # Both retire helpers skip registrations the user already removed in the client.
+        retire(client, previous)
         state['history'].append(previous)
         state['current'] = None
         save(state_path, state)
         return result
     if args.action == 'rollback':
         selected = [r for r in state['history'] if r['version'] == args.version]
-        if codex and previous and previous['version'] == args.version:
+        if (codex or pending_retirement) and previous and previous['version'] == args.version:
             selected.append(previous)
         if not selected:
             raise ValueError('找不到这个版本的保留安装。')
@@ -393,16 +390,15 @@ def operate(args):
         run([record['python'], '-X', 'utf8', '-B', home / 'miliastra-wonderland/scripts/install_smoke.py',
              '--config', record['config'], '--node', node])
         ensure_active(client, record)
-        if not codex and previous and previous != record:
-            retire(client, previous)
         if previous != record:
             state['current'] = record
             state['history'] = [r for r in state['history'] if r != record] + ([previous] if previous else [])
-            if codex and previous:
+            if previous:
+                # Journal the retirement so an interrupted rollback can be finished by repeating it.
                 state['pending_rollback_retirement'] = previous
             save(state_path, state)
-        if codex and state.get('pending_rollback_retirement'):
-            retire_codex_registration(client, state['pending_rollback_retirement'])
+        if state.get('pending_rollback_retirement'):
+            retire(client, state['pending_rollback_retirement'])
             state.pop('pending_rollback_retirement')
             save(state_path, state)
         return {'rolled_back': args.version, 'agent_host_load': 'not_checked'}

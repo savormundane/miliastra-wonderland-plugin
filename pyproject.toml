@@ -4,7 +4,7 @@ version = "0.0.0"
 requires-python = ">=3.11,<3.15"
 dependencies = [
     "mcp==2.3.0",
-    "lupa==2.6",
+    "lupa==2.8",
     "Pillow==13.0.0",
 ]
 

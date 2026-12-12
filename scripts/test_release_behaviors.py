@@ -410,6 +410,26 @@ class TimerFixture:
                               candidate='rgba-rows', template_index=123)
             self.assertEqual(replay['mount']['controls'], 8)
 
+    def test_text_preview_keeps_mountable_rows_when_colors_is_set(self):
+        from miliastra.assets.pipeline import generate, preview
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / 'badge.png'
+            image = Image.new('RGBA', (24, 24), (0, 0, 0, 0))
+            for x in range(24):
+                for y in range(6, 18):
+                    image.putpixel((x, y), (10 * x, 200 - 5 * y, 90, 255))
+            image.save(source)
+            report = preview(source, root / 'review', target='text', colors=32, max_controls=64)
+            self.assertIn('rgba-rows', report['recommendations'])
+            codes = {item['code'] for item in report['diagnostics']}
+            self.assertIn('asset_text_colors_ignored', codes)
+            self.assertNotIn('asset_search_no_candidate', codes)
+            mounted = generate(source, root / 'mounted', from_preview=root / 'review/report.json',
+                               candidate='rgba-rows', template_index=123)
+            self.assertLessEqual(mounted['mount']['controls'], 64)
+
     def test_trial_budget_cannot_authorize_a_mount(self):
         from miliastra.assets.inspection import inspect
         from miliastra.assets.pipeline import generate, preview

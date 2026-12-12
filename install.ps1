@@ -1,7 +1,7 @@
 ﻿param(
     [ValidateSet('codex', 'claude-code', 'agent-plugins')][string]$Agent = 'codex',
     [ValidateSet('install', 'rollback', 'uninstall')][string]$Action = 'install',
-    [string]$Version = '1.4.3',
+    [string]$Version = '1.4.4',
     [switch]$Resume,
     [string]$Project, [string]$Outputs, [string]$Python,
     [string]$Root, [string]$Archive, [string]$Sha256
@@ -120,13 +120,14 @@ if ($Action -ne 'install') {
         throw "[install.state] 无法读取安装记录 $recordPath。请核对原安装使用的 -Root。`n详细原因 $($_.Exception.Message)"
     }
     if ($state.schema -ne 1) { throw '[install.state] 无法识别安装记录的版本。' }
-    if ($Agent -eq 'codex' -and $state.pending_rollback_retirement -and
+    $clientName = if ($Agent -eq 'codex') { 'Codex' } else { 'Claude Code' }
+    if ($state.pending_rollback_retirement -and
         ($Action -ne 'rollback' -or $state.current.version -ne $Version)) {
-        throw '[install.state] 请先用当前版本完成尚未结束的 Codex 回退。'
+        throw "[install.state] 请先用当前版本完成尚未结束的 $clientName 回退。"
     }
     $target = $null
     if ($Action -eq 'rollback') {
-        if ($Agent -eq 'codex' -and $state.current.version -eq $Version) {
+        if (($Agent -eq 'codex' -or $state.pending_rollback_retirement) -and $state.current.version -eq $Version) {
             $target = $state.current
         } else {
             $target = $state.history | Where-Object { $_.version -eq $Version } | Select-Object -Last 1
