@@ -687,7 +687,7 @@ def audit(data: bytes, strict: bool = True) -> dict[str, Any]:
 
     try:
         result.update(advise(m))
-    except (ValueError, KeyError, TypeError, IndexError, UnicodeDecodeError) as error:
+    except (ValueError, KeyError, TypeError, IndexError, RecursionError) as error:
         result.update(advisories=[], advisory_error=f'{type(error).__name__}: {error}')
     return result
 

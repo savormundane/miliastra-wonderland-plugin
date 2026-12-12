@@ -55,6 +55,33 @@ class NativeWorkflowTests(unittest.TestCase):
                   "--project", str(self.project), "--output-root", str(self.outputs)],
         )
 
+    def test_task_plans_assemble_and_check_the_delivered_lua(self):
+        def cli(folder, *args):
+            raw = subprocess.check_output(
+                [sys.executable, '-X', 'utf8', '-B', str(PLUGIN / 'scripts/qianxing.py'), *args],
+                cwd=folder, timeout=45,
+            )
+            return json.loads(raw)
+
+        for kind in ('lua', 'animation'):
+            with self.subTest(kind=kind):
+                work = self.project / kind
+                work.mkdir()
+                shutil.copyfile(PLUGIN / 'samples/creator-demos/board/board.lua', work / 'input.lua')
+                write_json(work / 'SPEC.json', {'schema': 2, 'sources': [{'id': 'main', 'source': 'input.lua'}]})
+                commands = cli(work, 'plan', '--kind', kind)['entrypoints']['cli']
+                assemble = next(i for i, cmd in enumerate(commands) if cmd.startswith('client assemble '))
+                cli(work, *commands[assemble].split())
+                delivered = work / 'DIR' / 'client.lua'
+                self.assertTrue(delivered.is_file(), commands)
+                checked = cli(work, *commands[assemble + 1].split())
+                self.assertEqual(checked['checks']['syntax'], 'passed')
+                self.assertEqual(checked['checks']['source_map'], 'passed')
+                self.assertEqual(checked['checks']['api'], 'not_checked')
+                self.assertEqual(checked['scripts'][0]['text_sha256'], sha_file(delivered))
+                self.assertEqual(read_json(delivered.with_name('source-map.json'))['assembled_source_sha256'],
+                                 sha_file(delivered))
+
     def test_client_script_repair_over_stdio(self):
         from miliastra.client.assembly import assemble
 
@@ -327,7 +354,19 @@ class NativeWorkflowTests(unittest.TestCase):
                             'report': receipt['path'], 'sha256': receipt['sha256'], 'mount_guid': bindings['root_guid'],
                         }},
                     })
-                    self.assertTrue(Path(planned['result']['apply_arguments']['plan']).is_file())
+                    apply = planned['result']['apply_arguments']
+                    self.assertEqual(sha_file(apply['plan']), apply['plan_sha256'])
+                    installed = await self.call(client, 'native_apply', {**apply, 'output': 'integrated'})
+                    self.assertTrue(installed['result']['readback']['protected_bytes_unchanged'])
+                    copy = Path(installed['output']) / 'level.gil'
+                    audited = await self.call(client, 'native_audit', {
+                        'input': str(copy), 'sha256': installed['outputs_sha256']['level.gil'],
+                    })
+                    self.assertIn('limits', audited['result'])
+                    play = installed['result']['play_arguments']
+                    self.assertEqual(read_json(play['spec'])['gil']['sha256'], sha_file(copy))
+                    await self.call(client, 'simulate', {**play, 'output': 'integrated-replay'})
+                    self.assertEqual(target.read_bytes(), host)
                 edited = {'lua': lua.replace('2', '5')}
                 params = {**revision, 'game': edited}
                 changed = (await self.call(client, 'project_start', {**params, 'output': 'revision'}))['result']
@@ -1143,6 +1182,48 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_text_cutoff_survives_review_mount_and_lua_replay(self):
+        canvas = self.configure_canvas()
+        source = self.project / '彩色条.png'
+        stripe = [(255, 0, 0, 255), (255, 255, 255, 127), (0, 255, 0, 128), (0, 0, 255, 255)]
+        with Image.new('RGBA', (4, 2)) as image:
+            image.putdata(stripe + [(255, 0, 0, 50)] * 4)
+            image.save(source)
+
+        async def run():
+            async with Client(self.server) as client:
+                for target in ('text', 'compare'):
+                    trial = await self.call(client, 'asset_preview', {
+                        'input': source.name, 'output': target, 'target': target,
+                        'max_controls': 4, 'alpha_min': 128,
+                    })
+                    review = trial['result']
+                    if target == 'compare':
+                        self.assertEqual(set(review['by_template']), {'image', 'textbox'})
+                        choice = review['by_template']['textbox']
+                    else:
+                        self.assertTrue(all(name.startswith('rgba-rows') for name in review['recommendations']))
+                        choice = review['recommendations'][0]
+                    row = next(r for r in review['candidates'] if r['name'] == choice)
+                    self.assertEqual((row['parameters']['alpha_min'], row['controls']), (128, 1))
+                    result = await client.call_tool('asset_generate', {
+                        'input': source.name, 'sha256': trial['inputs_sha256']['input'],
+                        'report': str(Path(trial['output']) / 'report.json'),
+                        'report_sha256': trial['outputs_sha256']['report.json'], 'candidate': choice,
+                        'output': target + '-mounted', 'template_index': 1234, 'preview': canvas,
+                    })
+                    self.assertFalse(result.is_error, result)
+                    if canvas:
+                        self.assert_mounted_preview(result)
+                    output = Path(result.structured_content['output'])
+                    self.assertEqual(sha_file(output / 'preview.png'), row['preview_sha256'])
+                    tiles = LuaRuntime().execute((output / 'data.lua').read_text(encoding='utf-8')).tiles
+                    self.assertEqual(len(tiles), 1)
+                    self.assertEqual(tiles[1].text, '<color=#ff0000>█</color><color=#00000000>█</color>'
+                                                   '<color=#00ff0080>█</color><color=#0000ff>█</color>')
+
+        asyncio.run(run())
+
     def test_asset_budget_context_across_stdio(self):
         source = self.project / "方块.png"
         Image.new("RGBA", (4, 4), (34, 60, 96, 255)).save(source)
@@ -1791,6 +1872,73 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_new_project_uses_one_authorized_output_then_revises_and_replays(self):
+        another = self.root / '第二个工程'
+        another.mkdir()
+        canvas = self.configure_canvas()
+        params = StdioServerParameters(command=sys.executable, args=self.server.args[:-4],
+                                       env=self.server.env or self.workspace_environment())
+        roots = [self.project, another]
+
+        async def list_roots(_):
+            return types.ListRootsResult(roots=[types.Root(uri=path.as_uri()) for path in roots])
+
+        async def run():
+            async with Client(params, list_roots_callback=list_roots, mode='legacy') as client:
+                ctx = (await self.call(client, 'doctor', {}))['result']['project_context']
+                self.assertEqual(ctx['status'], 'ambiguous')
+                self.assertEqual(set(ctx['output_roots']), {str(path.resolve()) for path in roots})
+                first, second = (Path(ctx['output_roots'][str(path.resolve())]) for path in roots)
+                self.assertFalse(second.exists())
+                for invalid in ('relative', str(self.outputs / 'other'), str(another / 'inside')):
+                    bad = await client.call_tool('project_start', {'starter': 'board', 'output': invalid})
+                    self.assertTrue(bad.is_error)
+                    self.assertIn('mcp.workspace_ambiguous', bad.content[0].text)
+                created = (await self.call(client, 'project_start', {
+                    'starter': 'board', 'output': str(second / '新玩法'),
+                }))['result']
+                self.assertEqual(Path(created['produce_arguments']['spec']), second / '新玩法' / 'job.json')
+                roots.reverse()
+                revision = created['revision_arguments']
+                viewed = (await self.call(client, 'project_inspect', {
+                    'scope': 'source', 'input': revision['spec'], 'expected_files': revision['expected_files'],
+                }))['result']
+                change = {**viewed['revision_arguments'], 'game': {'lua': viewed['game']['lua'] + '\n-- revision\n'}}
+                denied = await client.call_tool('project_start', {**change, 'output': str(first / 'wrong')})
+                self.assertTrue(denied.is_error)
+                self.assertIn('io.outside_allowed_roots', denied.content[0].text)
+                updated = (await self.call(client, 'project_start', {**change, 'output': '修订'}))['result']
+                self.assertEqual(Path(updated['produce_arguments']['spec']), second / '修订' / 'job.json')
+                if canvas:
+                    built = (await self.call(client, 'produce', updated['produce_arguments']))['result']
+                    replay = await self.call(client, 'simulate', {**built['play_arguments'], 'output': '回放'})
+                    self.assertEqual(Path(replay['output']), second / '回放')
+                    self.assertTrue((second / '回放' / 'preview.png').is_file())
+                self.assertFalse(first.exists())
+                self.assertEqual(list(another.iterdir()), [])
+                roots.remove(another)
+                denied = await client.call_tool('project_start', {'starter': 'board', 'output': str(second / 'lost')})
+                self.assertTrue(denied.is_error)
+                self.assertFalse((second / 'lost').exists())
+
+        asyncio.run(run())
+
+    def test_shared_output_cannot_select_an_authorized_project(self):
+        from miliastra.mcp.workspace import workspace
+
+        another = self.root / '另一个工程'
+        another.mkdir()
+        roots = [self.project.as_uri(), another.as_uri()]
+        args = {'output': str(self.outputs / 'prototype')}
+        binding = {'schema': 1, 'output_root': str(self.outputs)}
+        with patch('miliastra.mcp.workspace.runtime_workspace', return_value=binding):
+            for shared in (str(self.outputs), None):
+                context = workspace(None, shared, roots, args)
+                self.assertEqual(context['status'], 'ambiguous')
+                self.assertEqual(context['output_roots'], {})
+                self.assertIn('只打开目标工程', context['message'])
+        self.assertFalse(Path(args['output']).exists())
+
     def test_runtime_output_binding_follows_canonical_project_and_delivery(self):
         child = self.project / "child"
         child.mkdir()
@@ -1814,6 +1962,12 @@ class NativeWorkflowTests(unittest.TestCase):
 
                 roots[:] = [self.project, another]
                 source = self.project / "entrance.gil"
+                context = (await self.call(client, "doctor", {}))["result"]["project_context"]
+                self.assertEqual(context["output_roots"][str(self.project.resolve())], str(self.outputs.resolve()))
+                started = await self.call(client, "project_start", {
+                    "starter": "board", "output": str(self.outputs / "prototype"),
+                })
+                self.assertEqual(Path(started["output"]), self.outputs / "prototype")
                 planned = await self.call(client, "native_plan", {
                     "input": str(source), "sha256": sha_file(source), "output": "review",
                     "patch": {"schema": 2, "allowed_top_level_fields": [4],

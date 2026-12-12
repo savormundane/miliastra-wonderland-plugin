@@ -13,6 +13,7 @@ EXACT_MAX_CONTROLS = 16384
 CONTOUR_MAX_SIDE = 128
 CONTOUR_MAX_CONTROLS = 512
 TRIAL_CONTROLS = 96
+_DEFAULT_ALPHA = object()
 
 
 def available_controls(max_controls, context):
@@ -101,10 +102,13 @@ def lua_payload(asset):
         for tile in data['tiles']
     ]}
 
-def prepare_source(source, *, target='auto', width=None, height=None, step=1, colors=96, alpha_min=128, max_controls=None, columns=64, max_bytes=4096, cell=16, fit='auto', image_format=None, rectangle_mode='grid', text_mode=None):
+def prepare_source(source, *, target='auto', width=None, height=None, step=1, colors=96, alpha_min=_DEFAULT_ALPHA, max_controls=None, columns=64, max_bytes=4096, cell=16, fit='auto', image_format=None, rectangle_mode='grid', text_mode=None):
     from miliastra.assets.core import open_single_image
     if target not in ('auto','rectangles','text'):raise ValueError('Unknown target')
     target='rectangles' if target=='auto' else target
+    if alpha_min is _DEFAULT_ALPHA:
+        # Older RGBA row reports omitted this parameter and preserved soft alpha.
+        alpha_min = 1 if text_mode else 128
     if step is not None:
         positive(step, 'step')
     for name,value,cap in [('colors',colors,256),('alpha_min',alpha_min,255),('columns',columns,None),('max_bytes',max_bytes,None),('cell',cell,None)]:positive(value,name,cap)
@@ -143,7 +147,7 @@ def prepare_source(source, *, target='auto', width=None, height=None, step=1, co
         if text_mode != 'rgba-rows-v1' or target != 'text' or math.prod(size) > EXACT_MAX_PIXELS:
             raise ValueError('彩色文本行需要文本控件，网格最多 65,536 像素。')
         parameters['text_mode'] = text_mode
-        del parameters['colors'], parameters['alpha_min']
+        del parameters['colors']
     if rectangle_mode != 'grid':
         if target != 'rectangles':
             raise ValueError('Rectangle mode requires a rectangle target')
@@ -159,6 +163,12 @@ def prepare_source(source, *, target='auto', width=None, height=None, step=1, co
 def compile_grid(image, size, target, parameters):
     from PIL import Image
     from miliastra.assets.core import harden, compile_prepared
+    if parameters.get('text_mode') == 'rgba-rows-v1' or parameters.get('rectangle_mode') == 'adaptive-v1':
+        # Discard low-alpha source pixels before resampling, preserving soft edges above the cutoff.
+        threshold = parameters.get('alpha_min', 1)
+        if threshold > 1:
+            image = image.copy()
+            image.putalpha(image.getchannel('A').point([0] * threshold + list(range(threshold, 256))))
     if parameters.get('text_mode') == 'rgba-rows-v1':
         from miliastra.assets.core import display_raster
         from miliastra.assets.rich_rows import encode_rows
@@ -181,11 +191,7 @@ def compile_grid(image, size, target, parameters):
         return raster, data, len(data['rects'])
     if parameters.get('rectangle_mode') == 'adaptive-v1':
         from miliastra.assets.core import adaptive_rectangles
-        # Crop alpha below the requested cutoff, retaining antialiasing above it.
-        prepared = image.copy()
-        cutoff = [0] * parameters['alpha_min'] + list(range(parameters['alpha_min'], 256))
-        prepared.putalpha(prepared.getchannel('A').point(cutoff))
-        resized = prepared.convert('RGBa').resize(size, Image.Resampling.BOX).convert('RGBA')
+        resized = image.convert('RGBa').resize(size, Image.Resampling.BOX).convert('RGBA')
         return adaptive_rectangles(resized, min(parameters['max_controls'] or 256, ADAPTIVE_MAX_CONTROLS),
                                    parameters['colors'])
     resized = image.convert('RGBa').resize(size, Image.Resampling.BOX).convert('RGBA')
@@ -369,7 +375,7 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
         alternatives.extend([(name,grid,colors),(name+'-fewer-colors',grid,max(1,colors//2))])
     if explore:
         candidates.extend(alternatives)
-    if (compare_templates or target == 'text') and not {'colors', 'alpha_min'}.intersection(options):
+    if (compare_templates or target == 'text') and 'colors' not in options:
         # Compare cells on the requested display grid, using a smaller grid only if requested.
         grid = size if {'width', 'height'}.intersection(options) or options.get('step') not in (None, 1) else display_size
         for scale in (1, 2, 4, 8, 16):
@@ -401,11 +407,11 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
             if mode == 'rgba-rows-v1':
                 settings['target'] = 'text'
                 settings['text_mode'] = mode
-                del settings['colors'], settings['alpha_min']
+                del settings['colors']
             elif mode != 'grid':
                 settings['rectangle_mode'] = mode
                 settings['max_controls'] = candidate_budget
-            if mode == 'adaptive-v1':
+            if mode in ('adaptive-v1', 'rgba-rows-v1'):
                 # Grid reports retain the historical default cutoff. The RGBA candidate
                 # keeps soft shadows and antialiased edges unless a cutoff was requested.
                 settings['alpha_min'] = options.get('alpha_min', 1)
@@ -475,9 +481,9 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
                                 'expected':max_error,'actual':min(row['error'] for row in rows)})
         viable = [row for row in rows if candidate_is_usable(row, has_foreground) and row['controls'] <= candidate_budget]
         viable.sort(key=lambda row:(row['error'],row['alpha']['became_transparent']+row['alpha']['became_visible'],row['controls'],row['name']))
-        ready_rows = [row for row in viable if 'text_mode' in row['parameters']]
-        if target == 'text' and ready_rows:
-            viable = ready_rows
+        if target == 'text':
+            # Legacy square-glyph data remains exportable, but cannot drive a mounted text template.
+            viable = [row for row in viable if 'text_mode' in row['parameters']]
         by_template = {}
         if compare_templates:
             for row in viable:
