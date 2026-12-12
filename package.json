@@ -1,6 +1,6 @@
 {
   "name": "dsh-miliastra-wonderland",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Look up node ports, diagnose Lua errors, compile graphs, review level edits, and create UI assets within a control budget for Genshin Impact's Miliastra Wonderland.",
   "icon": "./assets/icon.png",
   "license": "GPL-3.0-only",
