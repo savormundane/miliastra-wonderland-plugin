@@ -1,20 +1,20 @@
 # 本地 MCP 服务
 
-stdio 服务提供本地文件读取、审计和制作工具。编辑器导入和游戏内运行按[验证等级](../references/workflows/validation.md)单独核对。
+插件的本地工具（查资料、读取和审阅工程文件、制作关卡与素材）都通过一个 stdio MCP 服务提供。这一页写给要手动连接 MCP、查工具参数或调整超时的人。工具只负责生成和检查文件，导入编辑器和进游戏运行的结果要另外核对，见[验证等级](../references/workflows/validation.md)。
 
 ## 依赖与启动
 
-客户端用 Node 运行 `scripts/mcp_launcher.cjs`。手动连接时，把启动器的绝对路径传给 `node`。已装好插件依赖的 Python 也能直接启动 stdio 服务。只查询随包资料时，可省略下面两个目录参数。 [运行要求](compatibility.md#运行要求) · [工程绑定](runtime-environment.md#连接-mcp-或切换工程) · [Codex 手动配置示例](#调整客户端超时)
+客户端用 Node 运行 `scripts/mcp_launcher.cjs`。手动连接时，把启动器的绝对路径传给 `node` 即可。已经装好插件依赖的 Python 也可以直接启动 stdio 服务，命令如下。只查随包资料的话，可以不写后面两个目录参数。 [运行要求](installation.md#运行要求) · [工程绑定](runtime-environment.md#连接-mcp-或切换工程) · [Codex 手动配置示例](#调整客户端超时)
 
 ```text
 python scripts/qianxing.py mcp serve --project PATH_TO_PROJECT --output-root PATH_TO_OUTPUTS
 ```
 
-协议消息通过 stdout 发送，执行日志使用 stderr 或请求的临时日志文件。
+协议消息走 stdout，运行日志走 stderr 或请求指定的临时日志文件。
 
 ## 工具与参数
 
-客户端用 `tools/list`，终端用以下命令查看同一份工具名称、字段类型、默认值和标注。任务入口由 `capabilities` 提供。 [创作者教程](../samples/creator-demos/README.md) · [任务路由](../scripts/capability_index.py)
+想看有哪些工具、每个参数是什么类型、默认值是多少：客户端里用 `tools/list`，终端里用下面的命令，两边看到的是同一份。不知道某个任务该用哪个工具时，先调用 `capabilities`。 [创作者教程](../samples/creator-demos/README.md) · [任务路由](../scripts/capability_index.py)
 
 ```text
 python scripts/qianxing.py mcp schema
@@ -57,7 +57,7 @@ CLI 和 MCP 共用同一套任务调度逻辑。结果包含 `schema`、`operati
 
 ## 调整客户端超时
 
-启动时限和工具时限由客户端分别控制。首次启动超时时，先在客户端之外[准备 Python 环境](runtime-environment.md#提前准备-python-环境)。长任务仍被中断时，将客户端工具时限设得比插件的任务时限稍长，以便客户端收到结果或诊断。
+「启动等多久」和「单次工具调用等多久」由客户端分别控制。第一次启动就超时，通常是在准备 Python 环境，先在客户端之外[准备好环境](runtime-environment.md#提前准备-python-环境)。长任务做到一半被打断，就把客户端的工具时限设得比插件的任务时限稍长一点，这样客户端能收到结果或诊断信息。
 
 **Codex** 手动连接本机 MCP 时，可在 `config.toml` 使用下面的条目。将路径换成当前插件目录内启动器的绝对路径。两个时限都以秒为单位。已有手动连接条目时，直接调整该条目的两个时限。 [Codex MCP 配置](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 

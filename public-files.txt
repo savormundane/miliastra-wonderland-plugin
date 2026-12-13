@@ -14,6 +14,7 @@
 .github/release.py
 .github/test_pipeline.py
 .github/workflows/ci.yml
+.github/workflows/pages.yml
 .github/workflows/release.yml
 .gitignore
 .mcp.json
@@ -146,7 +147,6 @@ references/workflows/staged-production.md
 references/workflows/storage-authoring.md
 references/workflows/storage-migration.md
 references/workflows/validation.md
-samples/README.md
 samples/beyond-button/README.md
 samples/beyond-button/button.lua
 samples/beyond-button/preview.json
@@ -357,6 +357,7 @@ scripts/test_release.py
 scripts/test_release_behaviors.py
 scripts/validation-contract.json
 scripts/validation_evidence.py
+site/build.py
 skills/miliastra-assets/SKILL.md
 skills/miliastra-assets/agents/openai.yaml
 skills/miliastra-editor/SKILL.md

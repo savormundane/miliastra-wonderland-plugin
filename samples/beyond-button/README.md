@@ -14,7 +14,7 @@
 
 ## 命令行复现
 
-从插件根目录用[已配置的 Python](../../docs/runtime-environment.md#只用-cli)执行。内置预览使用 Node 运行界面脚本。[运行要求](../../docs/compatibility.md#运行要求)
+从插件根目录用[已配置的 Python](../../docs/runtime-environment.md#只用-cli)执行。内置预览使用 Node 运行界面脚本。[运行要求](../../docs/installation.md#运行要求)
 
 ```text
 python scripts/qianxing.py simulate preview samples/beyond-button/preview.json --out NEW_PREVIEW

@@ -12,7 +12,7 @@
 python -B scripts/check_repository.py
 ```
 
-需要运行工具时，用支持的 Windows x64、Python 和 Node.js 环境。已有插件专用 Python 可直接复用，或在仓库根创建锁定的专用环境。 [兼容性](../compatibility.md) · [复用已安装的环境](../runtime-environment.md)
+需要运行工具时，用支持的 Windows x64、Python 和 Node.js 环境。已有插件专用 Python 可直接复用，或在仓库根创建锁定的专用环境。 [运行要求](../installation.md#运行要求) · [复用已安装的环境](../runtime-environment.md)
 
 ```powershell
 uv sync --locked --no-build
@@ -37,7 +37,7 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | 发行工件选择与 npm 发布 | `python -B -m unittest discover -s .github -bv`（离线测试，不上传） |
 | 安装器、声明和打包 | `& $miliastraPython -B scripts/test_agent_protocols.py -v`、`& $miliastraPython -B scripts/test_distribution.py -v`、`python -B scripts/test_release.py -v` |
 
-`$miliastraPython` 为有锁定依赖的解释器绝对路径。完整公开 Python 用例可使用 `& $miliastraPython -B -m unittest discover -s scripts -v`。Beyond 测试可通过 `MILIASTRA_TEST_BEYOND_ARCHIVE` 指向已锁定的本地 Canvas ZIP。运行分发测试前按打包条件准备资产。测试输入用公开样例或由测试生成。 [Canvas 锁](../../vendor/beyond/native-canvas.json) · [公开验证清单](../../scripts/validation-contract.json) · [验证层级](../compatibility.md#验证分层)
+`$miliastraPython` 为有锁定依赖的解释器绝对路径。完整公开 Python 用例可使用 `& $miliastraPython -B -m unittest discover -s scripts -v`。Beyond 测试可通过 `MILIASTRA_TEST_BEYOND_ARCHIVE` 指向已锁定的本地 Canvas ZIP。运行分发测试前按打包条件准备资产。测试输入用公开样例或由测试生成。 [Canvas 锁](../../vendor/beyond/native-canvas.json) · [公开验证清单](../../scripts/validation-contract.json) · [验证层级](../../references/workflows/validation.md)
 
 ### 复现已有工程的修改流程
 
@@ -45,13 +45,13 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 
 ## 客户端适配
 
-跨端功能复用领域实现。修改接入方式时，从成品核对入口及实际工具发现。 [兼容性](../compatibility.md) · [安装检查](#按改动选检查)
+跨端功能复用领域实现。修改接入方式时，从成品核对入口及实际工具发现。 [运行要求](../installation.md#运行要求) · [安装检查](#按改动选检查)
 
 ## 文档维护
 
 | 信息 | 维护位置 |
 | --- | --- |
-| 安装入口、更新与排障 | [安装指南](../installation.md)。版本和依赖要求集中在 [兼容性](../compatibility.md)，解释器和目录绑定集中在 [运行环境](../runtime-environment.md)。 |
+| 安装入口、更新与排障 | [安装指南](../installation.md)。版本和依赖要求集中在[安装指南的运行要求](../installation.md#运行要求)，解释器和目录绑定集中在 [运行环境](../runtime-environment.md)。 |
 | 调用参数和结果 | [MCP 工具](../mcp.md) 和各领域参考，核对工具定义、CLI 帮助和回归。样例展示完成任务的方法。 |
 | 平台原文、版本、许可与样本依据 | 随包索引以原文校验值、版本和对应链接绑定依据，按平台资料维护流程更新。 [平台资料维护](platform-maintenance.md) |
 | 工具边界、开发协作和历史决策 | [工程架构](architecture.md)、[参与贡献](../../CONTRIBUTING.md)、本页的退出计划及 [CHANGELOG](../../CHANGELOG.md)。 |

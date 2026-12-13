@@ -11,6 +11,10 @@ DSH_PACKAGE = 'dsh-miliastra-wonderland'
 # DSH includes prereleases when checking engines.dsh. Exclude the next minor from its first prerelease.
 DSH_ENGINE = '>=0.2.2-rc.5 <0.4.0-0'
 DSH_ICON = 'assets/icon.png'
+DSH_KEYWORDS = [
+    'miliastra-wonderland', '千星奇域', '原神', 'genshin-impact', 'genshin-ugc', 'dsh', 'dsh-plugin',
+    'deepseek-harness', 'mcp', 'lua', 'node-graph', 'gil', 'gia', 'ai-assisted-development',
+]
 DSH_DETAILS = {lang: f'docs/dsh/overview.{lang}.md' for lang in ('en', 'zh')}
 GITHUB = f'https://github.com/{REPO}'
 CLAUDE = '.claude-plugin/marketplace.json'
@@ -59,6 +63,7 @@ def marketplace_files(root):
         'name': DSH_PACKAGE,
         'version': version,
         'description': english_description,
+        'keywords': DSH_KEYWORDS,
         'icon': './' + DSH_ICON,
         'license': core['license'],
         'repository': {'type': 'git', 'url': f'git+{GITHUB}.git'},

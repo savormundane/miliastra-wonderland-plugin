@@ -6,16 +6,15 @@
 
 | 想做什么 | 入口 |
 | --- | --- |
-| 安装、升级、卸载或做安装自检 | [安装指南](installation.md) |
-| 按报错代码排查工具启动失败 | [常见报错](troubleshooting.md) |
-| 核对操作系统、运行依赖和客户端协议 | [兼容性](compatibility.md) |
-| 配置解释器、工程和输出目录 | [运行环境](runtime-environment.md) |
-| 调用工具，查参数、路径和输出规则 | [MCP 工具](mcp.md) |
-| 跟做资料查询、原型或已有工程任务 | [公开样例](../samples/README.md) · [创作者教程](../samples/creator-demos/README.md) |
+| 看运行要求，安装、升级、卸载，或做安装自检 | [安装指南](installation.md) |
+| 装不上、连不上工具，或日志里有报错代码 | [常见问题与报错](troubleshooting.md) |
+| 指定 Python、工程目录和输出目录，或只用命令行 | [运行环境](runtime-environment.md) |
+| 手动连接 MCP，查工具参数、文件路径和超时设置 | [MCP 工具](mcp.md) |
+| 跟着例子查节点、做小游戏、改关卡、排查 Lua、做图片素材 | [创作者教程](../samples/creator-demos/README.md) |
 
 ## 使用产物
 
-从工具结果中的保存位置打开交付。编辑器中的工作步骤按产物类型查对应指南。
+工具做好的文件在结果里写明的保存位置。拿到文件后，在编辑器里怎么导入和核对，按文件类型看对应指南。
 
 - **关卡与节点图**。导入另存的 GIL，按修改摘要核对对象及引用。独立 GIA 导入后挂到目标对象。 [关卡复核](../references/gil/native-changes.md#人工再导出核对) · [图制作与写回](../references/graph-code/node-graph-workflow.md)
 - **Lua 与图元素材**。按交付说明挂载脚本，核对控件、坐标和控件数，再对照预览检查效果。 [Lua 装配](../references/editor/lua/client-assembly.md) · [图片转图元](../references/assets/image-to-primitives.md)

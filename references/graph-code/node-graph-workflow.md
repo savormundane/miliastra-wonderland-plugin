@@ -12,7 +12,7 @@
 
 ## 统一命令
 
-以下命令从插件根目录执行。从其他目录执行时，使用脚本的绝对路径。完整插件环境见 [运行要求](../../docs/compatibility.md#运行要求)。节点图、GIL 和 GIA 的核心流程只用 Python 标准库。请在当前项目下另建输出目录，避免将产物写入插件源码或安装缓存。
+以下命令从插件根目录执行。从其他目录执行时，使用脚本的绝对路径。完整插件环境见 [运行要求](../../docs/installation.md#运行要求)。节点图、GIL 和 GIA 的核心流程只用 Python 标准库。请在当前项目下另建输出目录，避免将产物写入插件源码或安装缓存。
 
     python scripts/qianxing.py plan --kind game --interface lua --multiplayer --format both
     python scripts/qianxing.py inspect 当前基底.gil --out 新清点报告.json
