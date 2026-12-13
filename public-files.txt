@@ -358,6 +358,8 @@ scripts/test_release_behaviors.py
 scripts/validation-contract.json
 scripts/validation_evidence.py
 site/build.py
+site/social.png
+site/social.svg
 skills/miliastra-assets/SKILL.md
 skills/miliastra-assets/agents/openai.yaml
 skills/miliastra-editor/SKILL.md

@@ -1,4 +1,4 @@
-# 千星奇域开发插件
+# <img src="assets/icon.svg" width="38" height="38" align="absmiddle" alt=""> 千星奇域开发插件
 
 Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI 开发插件，可在 ChatGPT/Codex、Claude 和 DeepSeek Harness（DSH）中使用。用中文和 AI 对话，就能查节点和 Lua API、写节点图、排查 Lua 报错、审阅关卡 GIL、制作界面素材，再把做好的文件导入千星奇域编辑器。
 

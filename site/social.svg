@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1254 1254" role="img" aria-labelledby="title">
+  <title id="title">千星奇域开发插件 · 星轨（星空底）</title>
+  <defs>
+    <linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="636" y1="141" x2="706" y2="595">
+      <stop stop-color="#FFC341"/><stop offset=".5" stop-color="#FFDB6B"/><stop offset="1" stop-color="#FFF6A3"/>
+    </linearGradient>
+    <linearGradient id="gleam" gradientUnits="userSpaceOnUse" x1="495" y1="326" x2="635" y2="598">
+      <stop stop-color="#FFF1A1"/><stop offset="1" stop-color="#FFFDD0"/>
+    </linearGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="529" y1="545" x2="680" y2="1000">
+      <stop stop-color="#FBD36A"/><stop offset=".39" stop-color="#FFF3A9"/><stop offset="1" stop-color="#FFD269"/>
+    </linearGradient>
+    <linearGradient id="amber" gradientUnits="userSpaceOnUse" x1="618" y1="676" x2="915" y2="576">
+      <stop stop-color="#FBC249"/><stop offset="1" stop-color="#FFE787"/>
+    </linearGradient>
+    <linearGradient id="jade" gradientUnits="userSpaceOnUse" x1="90" y1="963" x2="350" y2="713">
+      <stop stop-color="#4BFFD8"/><stop offset=".55" stop-color="#0BD9BF"/><stop offset="1" stop-color="#009D8A"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="202" y1="1051" x2="160" y2="952">
+      <stop stop-color="#00AB92"/><stop offset="1" stop-color="#006D62"/>
+    </linearGradient>
+    <linearGradient id="silk" gradientUnits="userSpaceOnUse" x1="550" y1="822" x2="469" y2="343">
+      <stop stop-color="#57F8D2"/><stop offset=".32" stop-color="#69FBD2"/><stop offset=".64" stop-color="#7FF9CC"/><stop offset="1" stop-color="#2CF4AE"/>
+    </linearGradient>
+    <linearGradient id="night" x1="0" y1="0" x2=".9" y2="1">
+      <stop stop-color="#102C5A"/><stop offset=".46" stop-color="#181D46"/><stop offset="1" stop-color="#381F56"/>
+    </linearGradient>
+  </defs>
+  <rect width="1254" height="1254" rx="246" fill="url(#night)"/>
+  <g fill="#DFEBFF">
+    <path opacity=".43" d="M256 262 Q258 282 275 284 Q258 286 256 306 Q254 286 237 284 Q254 282 256 262Z"/>
+    <path opacity=".33" d="M996 880 Q998 899 1014 901 Q998 903 996 922 Q994 903 978 901 Q994 899 996 880Z"/>
+    <path opacity=".32" d="M818 155 L823 167 L818 179 L813 167Z M426 1046 L431 1058 L426 1070 L421 1058Z"/>
+    <circle cx="353" cy="204" r="4" opacity=".28"/><circle cx="1072" cy="806" r="4" opacity=".3"/>
+    <circle cx="835" cy="1005" r="4" opacity=".26"/>
+  </g>
+  <g id="star">
+    <path fill="url(#sun)" d="M627.5 123 C653.7 305.9 665.1 404.5 737 475 C791.7 528.8 866 545.3 1006 572 C793 594.9 716.7 641.2 679 744 L662 819 C648 904 638 994 631 1083 C624.9 1004 610 912 596 839 L582 772 C539.4 627.4 439.9 594.4 210 574.5 C373 548.8 456.8 530.9 515 475 C580.1 413.8 598.3 337.1 627.5 123Z"/>
+    <path fill="url(#gleam)" d="M627.5 123 V599 C522.5 536.7 391.4 563.8 210 574.5 C373 548.8 456.8 530.9 515 475 C580.1 413.8 598.3 337.1 627.5 123Z"/>
+    <path fill="url(#gold)" d="M210 574.5 C391.4 563.8 522.5 535.7 627.5 598 L631 1083 C624.9 1004 610 912 596 839 L582 772 C539.4 627.4 439.9 594.4 210 574.5Z"/>
+    <path fill="url(#amber)" d="M627.5 598 C696 526.8 803.6 547.7 1006 572 C793 594.9 716.7 641.2 679 744 L662 819 C648 904 638 994 631 1083Z"/>
+  </g>
+  <g id="ribbon">
+    <path fill="url(#jade)" d="M400 627 C222 715 154 795 121 875 C96 938 90 990 100 1050 L124 997 L321 828 C272 825 249 811 249 784 C249 738 315 679.5 400 627Z"/>
+    <path fill="url(#fold)" d="M100 1050 Q104 1077 109 1095 C127.5 1053.7 170.3 1035.7 224 1012 C322.2 968.1 323.7 929.8 435 877 L304 844 C196 866 103 927 100 1050Z"/>
+    <path fill="url(#silk)" d="M686 364.5 C800.5 297.5 925.7 261.5 1010 261.5 C1109.7 261.5 1160 306 1160 378 C1160 464.5 1096.3 563.5 986 650 C897.7 719.6 790 778.1 662 819 C591 842 503 862 435 877 C254 917 111 935 100 1050 C93 916 196 849 302 826.5 C405 805.2 526.5 790.3 626 760 C749 723 894 654 985 568 C1051 507.7 1092.5 437.8 1092.5 382 C1092.5 322 1039 288.5 953 288.5 C872 288.5 788 315 686 364.5Z"/>
+  </g>
+</svg>

@@ -76,7 +76,8 @@ def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None,
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
 <link rel="canonical" href="{canon}">
-<meta property="og:type" content="website"><meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{BASE}img/logo.png"><meta property="og:locale" content="zh_CN">
+<meta property="og:type" content="website"><meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{BASE}img/social.png"><meta property="og:locale" content="zh_CN">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="1200"><meta property="og:image:alt" content="千星奇域开发插件的金色四角星和青绿色飘带">
 <meta name="theme-color" content="#14233D">
 <link rel="icon" href="{up}img/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{up}style.css">{lds}
@@ -322,7 +323,7 @@ RAW = 'https://raw.githubusercontent.com/savormundane/miliastra-wonderland-plugi
 ''', encoding='utf-8')
 (OUT / 'style.css').write_text(CSS.strip() + '\n', encoding='utf-8')
 (OUT / '.nojekyll').write_text('', encoding='utf-8')
-IMAGES = {'assets/icon.svg': 'icon.svg', 'assets/logo.png': 'logo.png',
+IMAGES = {'assets/icon.svg': 'icon.svg', 'assets/logo.png': 'logo.png', 'site/social.png': 'social.png',
           'samples/creator-demos/board/preview.png': 'tic-tac-toe.png',
           'samples/creator-demos/png/kingfisher-comparison.png': 'kingfisher-comparison.png'}
 (OUT / 'img').mkdir(parents=True, exist_ok=True)
