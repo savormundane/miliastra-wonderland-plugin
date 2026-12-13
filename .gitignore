@@ -29,3 +29,4 @@ node_modules/
 .coverage
 !vendor/beyond/node_modules/
 !vendor/beyond/node_modules/**
+/_site/
