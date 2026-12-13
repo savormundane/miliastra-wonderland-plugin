@@ -213,7 +213,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The first two jobs are required by branch protection. Keep the latest 0.3 host in daily CI.
+        # The first two jobs are required by branch protection. The 0.3 host runs on every push and PR; the weekly schedule adds newer hosts.
         dsh: ${{ fromJSON(github.event_name == 'schedule'
           && '["0.2.2-rc.5", "0.2.3-alpha.2", "0.3.0-rc.1", "0.2.3-alpha.4", "alpha"]'
           || '["0.2.2-rc.5", "0.2.3-alpha.2", "0.3.0-rc.1"]') }}
