@@ -23,7 +23,7 @@
 
 - **客户端首次启动超时**。首次启动要准备 Python 环境，可能超过客户端的等待时间。先在终端准备好环境，仍超时再调长客户端时限。 [调整客户端超时](mcp.md#调整客户端超时)
 - **能看到 Skill，调用不到工具**。确认插件已启用并允许本地 MCP。Claude Chat 不能启动本地工具，需要在 Cowork 或 Claude Code 里使用。 [失败后续装](installation.md#失败后续装)
-- **DeepSeek Harness 提示插件与当前版本不兼容**。插件支持 DSH 0.2.2-rc.5 及之后的 0.2.x 版本。更早的版本请先升级 DSH。 [兼容性](compatibility.md)
+- **DeepSeek Harness 提示插件与当前版本不兼容**。先核对插件详情中的已安装版本。DSH 安装和启动时都会检查插件包的 `engines.dsh`。插件 1.4.4 及更早版本无法在 DSH 0.3 加载，请选择支持当前客户端的插件版本。 [兼容性](compatibility.md)
 - **工程目录未绑定，或找不到输入文件**。打开包含输入的本地工程并授权，核对文件路径和扩展名。 [连接 MCP 或切换工程](runtime-environment.md#连接-mcp-或切换工程)
 
 仍无法解决时，附上自检结果和完整报错反馈。 [提交 Bug 反馈](https://github.com/savormundane/miliastra-wonderland-plugin/issues/new?template=bug_report.yml)

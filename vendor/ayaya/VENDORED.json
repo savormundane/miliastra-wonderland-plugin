@@ -4935,7 +4935,7 @@
       "source_sha256": "b769a7d62e60d9d6cf82b7dcf84766eedc984b850ce104f2490059d257555231"
     },
     "private_extensions/ugc_file_tools/gia_export/node_graph/asset_bundle_builder_graph_builder.py": {
-      "sha256": "e42a1ca183c68504188df00f04f284cccfe56d8875eb75004df941db91649dba",
+      "sha256": "6eced574ca5ccdce9dba45408ed89e1e799c1c2b4d50e71a0fc58d44022f2ef6",
       "source_sha256": "f388e7c597036c872b6a5884b7c0d7e4b00ad0a9c61a365d0cc1a14f38f85793"
     },
     "private_extensions/ugc_file_tools/gia_export/node_graph/asset_bundle_builder_types.py": {

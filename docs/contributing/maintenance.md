@@ -42,6 +42,8 @@ python -B scripts/prepare_beyond_revision.py studio/play/session.js --reason "�
 
 ## 定版与发行
 
+先在本地汇总改动，再推送候选。草稿 PR 运行仓库、发布逻辑和工作流检查，转为可审阅时触发完整 CI。普通 PR 和 `main` 仍执行完整检查。每周额外覆盖旧版 DSH、最新 alpha 和节点图便携重建。修改导出器或重建逻辑时，可在本地设置 `MILIASTRA_TEST_GRAPH_REBUILD=1` 运行 `test_release_behaviors.py` 中的 `test_portable_graph_reuses_export_time_and_checks_exact_bytes`。
+
 根目录 `plugin.json` 是发行版本的来源。确认目标版本和 `Unreleased` 内容后，在以远端 `main` 为基线的任务分支运行以下命令。它同步插件与 npm 清单、安装器、版本链接，并将待发行条目归入指定版本。
 
 ```powershell

@@ -32,6 +32,10 @@ def closure(bundle):
     record = read_json(header)
     if record.get('schema') != 1 or not isinstance(record.get('files'), dict):
         raise ValueError('Unknown portable input schema')
+    if 'graph_export_epoch' in record:
+        epoch = record['graph_export_epoch']
+        if type(epoch) is not int or not 0 < epoch <= 253402300799:
+            raise ValueError('Invalid graph export timestamp in portable.json')
     for name, digest in record['files'].items():
         path = listed_path(bundle, name,checked)
         if not isinstance(digest, str) or not re.fullmatch('[0-9a-f]{64}', digest) or not path.is_file() or sha(path.read_bytes()) != digest:

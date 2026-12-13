@@ -3,6 +3,7 @@ name: CI
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   # Weekly run that also installs the newest DSH prerelease (npm dist-tag alpha).
@@ -19,7 +20,8 @@ concurrency:
 
 jobs:
   repository:
-    name: Repository and workflows
+    # Do not satisfy the required full check with a draft-only run.
+    name: ${{ github.event.pull_request.draft && 'Draft repository checks' || 'Repository and workflows' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -82,6 +84,7 @@ jobs:
   windows:
     name: Windows and Python ${{ matrix.python }}
     needs: repository
+    if: github.event.pull_request.draft != true
     runs-on: windows-2025
     timeout-minutes: 40
     strategy:
@@ -138,12 +141,15 @@ jobs:
           python -B -c "import os,sys; from pathlib import Path; sys.path.insert(0,'scripts'); from beyond_native import download_native_archive,read_native_lock; download_native_archive(read_native_lock(Path('vendor/beyond')), Path(os.environ['RUNNER_TEMP']) / 'canvas.zip')"
       - name: Run public Python regressions
         if: matrix.full
+        env:
+          MILIASTRA_TEST_GRAPH_REBUILD: ${{ github.event_name == 'schedule' && '1' || '0' }}
         run: python -B -m unittest discover -s scripts -v
 
   # Build independently so DSH can exercise the packages during the full regression run.
   packages:
     name: Build and exercise packages
     needs: repository
+    if: github.event.pull_request.draft != true
     runs-on: windows-2025
     timeout-minutes: 20
     env:
@@ -201,16 +207,16 @@ jobs:
   deepseek-harness:
     name: DSH ${{ matrix.dsh }} native host
     needs: [repository, packages]
-    if: ${{ !cancelled() && needs.repository.outputs.distribution_allowed == 'true' }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.repository.outputs.distribution_allowed == 'true' }}
     runs-on: windows-2025
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # Pinned hosts on every run; the scheduled run adds whatever DSH currently tags as alpha.
+        # The first two jobs are required by branch protection. Keep the latest 0.3 host in daily CI.
         dsh: ${{ fromJSON(github.event_name == 'schedule'
-          && '["0.2.2-rc.5", "0.2.3-alpha.2", "0.2.3-alpha.4", "alpha"]'
-          || '["0.2.2-rc.5", "0.2.3-alpha.2", "0.2.3-alpha.4"]') }}
+          && '["0.2.2-rc.5", "0.2.3-alpha.2", "0.3.0-rc.1", "0.2.3-alpha.4", "alpha"]'
+          || '["0.2.2-rc.5", "0.2.3-alpha.2", "0.3.0-rc.1"]') }}
     env:
       PYTHONUTF8: '1'
     steps:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -75,7 +76,11 @@ def build_asset_bundle_message_from_graph_model_json(
             resource_entry["2"] = dedup
 
     uid = int(hints.export_uid)
-    timestamp = int(time.time())
+    # Portable builds replay the timestamp bound to the approved input snapshot.
+    epoch = None
+    if os.environ.get("MILIASTRA_WONDERLAND_BUILD_BOUNDARY"):
+        epoch = os.environ.get("MILIASTRA_WONDERLAND_GRAPH_EXPORT_EPOCH")
+    timestamp = int(epoch) if epoch is not None else int(time.time())
     file_stem = sanitize_file_stem(str(hints.graph_name))
     export_tag = f"{uid}-{timestamp}-{int(hints.graph_id_int)}-\\\\{file_stem}.gia"
 

@@ -376,7 +376,7 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
     if explore:
         candidates.extend(alternatives)
     # Text templates only take full-colour rgba-rows, so a colour limit cannot remove them.
-    if target == 'text' or (compare_templates and 'colors' not in options):
+    if target == 'text' or compare_templates:
         # Compare cells on the requested display grid, using a smaller grid only if requested.
         grid = size if {'width', 'height'}.intersection(options) or options.get('step') not in (None, 1) else display_size
         for scale in (1, 2, 4, 8, 16):
@@ -494,9 +494,9 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
             budget['trial_limit'] = TRIAL_CONTROLS
             diagnostics.append({'code': 'asset_budget_unknown',
                                 'message': f'未提供界面余量。以下为每份 {TRIAL_CONTROLS} 个控件以内的离线参考。生成挂载脚本前请按实际可新增控件数重新试算。'})
-        if target == 'text' and 'colors' in options:
+        if (target == 'text' or compare_templates) and 'colors' in options:
             diagnostics.append({'code': 'asset_text_colors_ignored',
-                                'message': '彩色文本行按原图 RGBA 逐行编码，colors 只影响旧版方块字数据，不影响可挂载的文本候选。'})
+                                'message': 'colors 限制图片图元或旧版方块字的调色板。可挂载的彩色文本行按 RGBA 编码，保留原色。'})
         if not viable:
             diagnostics.append({'code':'asset_search_no_candidate',
                                 'message':'没有找到可用方案。请检查原图透明度、采样网格和预算后重新试算。'})

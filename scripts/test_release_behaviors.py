@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 from importlib.util import find_spec
 from pathlib import Path
 import shutil
@@ -194,13 +195,7 @@ class ReleaseBehaviorTests(unittest.TestCase):
             self.assertEqual({c['rule'] for c in diagnostic['checks']}, set(failures))
             self.assertFalse((root / 'out').exists())
 
-    def test_graph_timer_boundaries_and_readback(self):
-        import ast
-        from graph_validation import check, check_timer_calls
-        from node_build import build as compile_graph
-        from production_core import ProductionError, produce
-
-        template = '''"""
+    TIMER_GRAPH = '''"""
 graph_id: official_timer_test
 graph_name: TimerFixture
 graph_type: server
@@ -215,6 +210,35 @@ class TimerFixture:
     def register_handlers(self):
         return
 '''
+
+    @unittest.skipUnless(os.environ.get('MILIASTRA_TEST_GRAPH_REBUILD') == '1', 'weekly portable GIA rebuild')
+    def test_portable_graph_reuses_export_time_and_checks_exact_bytes(self):
+        from production_core import produce
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / 'timer.py'
+            source.write_text(self.TIMER_GRAPH.replace('SEQUENCE', '[0.0, 0.03, 0.10]'), encoding='utf-8')
+            write_json(root / 'graphs.json', {'schema': 1, 'graphs': [{'source': source.name}], 'formats': ['gia']})
+            write_json(root / 'job.json', {'schema': 2, 'graphs': {'spec': 'graphs.json'}, 'portable': {}})
+            out = root / 'out'
+            # Fix the initial clock far from the real rebuild time without sleeping.
+            with patch('portable_delivery.time', return_value=1700000000):
+                produce(root / 'job.json', out)
+            artifact, = (out / 'build/graphs/gia').glob('*.gia')
+            self.assertIn(b'-1700000000-', artifact.read_bytes())
+            moved = out.rename(root / 'moved')
+            token = verify(moved, portable=True)['trusted_inputs_sha256']
+            report = verify(moved, rebuild=True, portable=True, trusted_inputs_sha256=token)
+            self.assertTrue(report['passed'], report['rebuild_differences'])
+
+    def test_graph_timer_boundaries_and_readback(self):
+        import ast
+        from graph_validation import check, check_timer_calls
+        from node_build import build as compile_graph
+        from production_core import ProductionError, produce
+
+        template = self.TIMER_GRAPH
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             source = root / 'timer.py'
@@ -429,6 +453,14 @@ class TimerFixture:
             mounted = generate(source, root / 'mounted', from_preview=root / 'review/report.json',
                                candidate='rgba-rows', template_index=123)
             self.assertLessEqual(mounted['mount']['controls'], 64)
+
+            comparison = preview(source, root / 'compare', target='compare', colors=32, max_controls=64)
+            self.assertEqual(set(comparison['by_template']), {'image', 'textbox'})
+            self.assertEqual(comparison['by_template']['textbox'], 'rgba-rows')
+            self.assertIn('asset_text_colors_ignored', {d['code'] for d in comparison['diagnostics']})
+            selected = generate(source, root / 'selected', from_preview=root / 'compare/report.json',
+                                candidate=comparison['by_template']['textbox'], template_index=123)
+            self.assertEqual(selected['mount']['controls'], mounted['mount']['controls'])
 
     def test_trial_budget_cannot_authorize_a_mount(self):
         from miliastra.assets.inspection import inspect
@@ -1244,6 +1276,8 @@ class StaticDefinitionGraph:
             self.assertFalse(report['evidence_current'])
 
     def test_portable_static_and_refusals(self):
+        from portable_trust import closure
+
         with tempfile.TemporaryDirectory(prefix='ugc portable ') as temporary:
             root = Path(temporary)
             bundle = root / 'portable'
@@ -1254,7 +1288,19 @@ class StaticDefinitionGraph:
             write_json(project / 'job.json', {'schema': 2})
             stub = tools / 'qianxing.py'
             stub.write_text('raise RuntimeError("static verification must not execute this file")\n', encoding='utf-8')
-            write_json(bundle / 'portable.json', {'schema': 1, 'job': 'project/job.json', 'files': inventory(bundle)})
+            header = bundle / 'portable.json'
+            record = {'schema': 1, 'job': 'project/job.json', 'files': inventory(bundle)}
+            write_json(header, record)
+            legacy_token = closure(bundle)[1]
+            for epoch in (True, -1, 1.5, '1700000000'):
+                header.write_text(json.dumps(dict(record, graph_export_epoch=epoch)), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'graph export timestamp'):
+                    closure(bundle)
+            header.write_text(json.dumps(dict(record, graph_export_epoch=1700000000)), encoding='utf-8')
+            token = closure(bundle)[1]
+            self.assertNotEqual(token, legacy_token)
+            header.write_text(json.dumps(dict(record, graph_export_epoch=1700000001)), encoding='utf-8')
+            self.assertNotEqual(closure(bundle)[1], token)
             write_json(root / 'manifest.json', {
                 'schema': 2, 'kind': 'production', 'inputs': {}, 'files': inventory(root),
                 'portable': {'schema': 1, 'root': 'portable'},

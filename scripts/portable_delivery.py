@@ -1,5 +1,6 @@
 """Explicit input closure, immutable originals and isolated portable production."""
 from pathlib import Path
+from time import time
 import importlib.util,json,os,re,shutil,stat,subprocess,sys,tempfile
 from authoring_io import PLUGIN,ProductionInputs,read_json,sha,sha_file,inventory,write_json,output_directory,finish,schema
 from validation_evidence import backend_inventory
@@ -148,10 +149,9 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
     return path,roots,files,configs,bindings,directories
 
 def execute(bundle,out,trusted_inputs_sha256=None):
-    bundle=Path(bundle).resolve();out=Path(out).resolve();record=read_json(bundle/'portable.json')
-    if record.get('schema')!=1:raise ValueError('Unknown portable delivery schema')
+    bundle=Path(bundle).resolve();out=Path(out).resolve()
     from portable_trust import trusted_execution, child_environment
-    trusted_execution(bundle,trusted_inputs_sha256)
+    record = trusted_execution(bundle, trusted_inputs_sha256)
     if backend_inventory()!=record['backends']:raise ValueError('Portable execution backend differs from recorded dependencies')
     work=bundle/'workspace'
     with tempfile.TemporaryDirectory(prefix='qianxing-portable-run-')as temporary:
@@ -159,6 +159,8 @@ def execute(bundle,out,trusted_inputs_sha256=None):
         beyond_backend = PLUGIN / 'vendor/beyond'
         native_lock = unbundled_canvas_lock(read_json(work / record['job']), beyond_backend)
         env = child_environment()
+        if 'graph_export_epoch' in record:
+            env['MILIASTRA_WONDERLAND_GRAPH_EXPORT_EPOCH'] = str(record['graph_export_epoch'])
         if native_lock is not None:
             native_root = scratch / 'native-canvas'
             copy_canvas_payload(bundle / 'native-canvas', native_root, native_lock)
@@ -212,7 +214,13 @@ def produce(path,out,evidence,*,job=None,job_digest=None):
             binary = native_library_path(beyond_backend, lock=native_lock)
             native_root = binary.parents[len(Path(NATIVE_BINARY).parts) - 1]
             copy_canvas_payload(native_root, bundle / 'native-canvas', native_lock)
-        write_json(bundle/'portable.json',{'schema':1,'job':files[path],'backends':backends,'original_inputs':original,'relocations':relocations,'files':inventory(bundle),'directories':sorted(p.relative_to(bundle).as_posix() for p in bundle.rglob('*') if p.is_dir())})
+        write_json(bundle / 'portable.json', {
+            'schema': 1, 'job': files[path], 'backends': backends,
+            'original_inputs': original, 'relocations': relocations,
+            'graph_export_epoch': int(time()),
+            'files': inventory(bundle),
+            'directories': sorted(p.relative_to(bundle).as_posix() for p in bundle.rglob('*') if p.is_dir()),
+        })
         snapshot=inventory(bundle)
         with tempfile.TemporaryDirectory(prefix='qianxing-portable-output-',dir=stage.parent)as directory:
             from portable_trust import closure

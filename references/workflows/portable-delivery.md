@@ -26,7 +26,7 @@ python scripts/qianxing.py verify MOVED_DIRECTORY --portable --out NEW_REPORT.js
 
 - `portable/original/` 保存工程输入的原始字节。
 - `portable/workspace/` 保存构建用输入和当前插件的 `toolchain` 快照。已识别的配置路径改为副本之间的相对引用，源码、业务文本和协议保持原样。快照包含随包第三方依赖和许可证。
-- `portable/portable.json` 记录原文件 SHA-256、配置路径调整、环境指纹和文件清单。
+- `portable/portable.json` 记录原文件 SHA-256、配置路径调整、环境指纹和文件清单。新交付还记录节点图导出时间 `graph_export_epoch`。首次制作和重建使用同一时间生成 GIA 标签，仍按完整文件校验。旧交付没有此字段，跨秒重建时标签可能不同。
 
 可迁移配置使用[随包 Beyond 后端](beyond-backend.md)，已声明的文件依赖会随交付收集，`@level` 在本轮 GIL 生成后绑定。Windows ZIP 内含的 Canvas 原生文件随工具链保存。从精简 Git 安装制作时，校验后的 Canvas 文件放入 `portable/native-canvas/`，重建按当前锁定值重新核对并加载。
 
