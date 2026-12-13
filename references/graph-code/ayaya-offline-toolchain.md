@@ -8,7 +8,7 @@
 
 上游 [Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor) 声明 GPLv3，各第三方组件保留各自的许可。插件内提供所需的上游 GPLv3 源码、节点定义、静态 Workbench 页面和用于文件写回的校准样本。上游游戏项目资源库由原仓库提供。源码改动、原文件和分发文件的校验值见 [集成清单](../../vendor/ayaya/VENDORED.json)，许可证和署名见同目录的 `LICENSE`、`LICENSES` 和 `NOTICE.md`。
 
-将命令中的 `PYTHON` 替换为实际的 Python 可执行文件，将 `PLUGIN` 替换为插件根目录。输入和输出使用绝对路径。完整插件环境见 [运行要求](../../docs/compatibility.md#运行要求)。接入脚本、文件解析、图校验以及 GIL/GIA 生成只用 Python 标准库。HTML 浏览器排版所需的依赖单独安装。运行文件转换前，可用对应入口的帮助确认依赖。接入脚本不会安装依赖、启动 GUI、调用 OCR、识别截图或操作游戏窗口。
+将命令中的 `PYTHON` 替换为实际的 Python 可执行文件，将 `PLUGIN` 替换为插件根目录。输入和输出使用绝对路径。完整插件环境见 [运行要求](../../docs/installation.md#运行要求)。接入脚本、文件解析、图校验以及 GIL/GIA 生成只用 Python 标准库。HTML 浏览器排版所需的依赖单独安装。运行文件转换前，可用对应入口的帮助确认依赖。接入脚本不会安装依赖、启动 GUI、调用 OCR、识别截图或操作游戏窗口。
 
     PYTHON PLUGIN/scripts/ayaya_bridge.py doctor
     PYTHON PLUGIN/scripts/ayaya_bridge.py --tool export_project_graphs_to_gia tool -- --help

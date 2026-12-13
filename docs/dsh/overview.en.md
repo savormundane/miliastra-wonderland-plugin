@@ -1,4 +1,4 @@
-Look up Miliastra Wonderland nodes and Lua APIs, inspect level files, and create graphs and assets in DeepSeek Harness.
+Build Genshin Impact Miliastra Wonderland levels in DeepSeek Harness: look up nodes and Lua APIs, inspect level files, and create graphs and assets.
 
 ## Try a node lookup
 
@@ -18,4 +18,4 @@ Look for a `nodes_lookup` call that lists Target GUID as an input and Flow out a
 
 In a DSH session with slash commands, enter `/miliastra-check` to run the plugin's installation check. It works without a model call and can diagnose an MCP startup failure.
 
-The full toolset targets Windows x64. Setting up dependencies for the first time may require a network connection. [Supported versions and requirements](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/compatibility.md#运行要求) · [Installation checks](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/installation.md#安装自检) · [Creator tutorials](https://github.com/savormundane/miliastra-wonderland-plugin/tree/main/samples/creator-demos)
+The full toolset targets Windows x64. Setting up dependencies for the first time may require a network connection. [Supported versions and requirements](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/installation.md#运行要求) · [Installation checks](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/installation.md#安装自检) · [Creator tutorials](https://github.com/savormundane/miliastra-wonderland-plugin/tree/main/samples/creator-demos)

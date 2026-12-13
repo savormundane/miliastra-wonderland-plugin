@@ -146,7 +146,6 @@ references/workflows/staged-production.md
 references/workflows/storage-authoring.md
 references/workflows/storage-migration.md
 references/workflows/validation.md
-samples/README.md
 samples/beyond-button/README.md
 samples/beyond-button/button.lua
 samples/beyond-button/preview.json

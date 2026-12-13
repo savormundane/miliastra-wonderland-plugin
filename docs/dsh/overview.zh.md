@@ -1,4 +1,4 @@
-在 DeepSeek Harness 里查询千星奇域节点和 Lua API，检查关卡文件，制作节点图和图元素材。
+在 DeepSeek Harness 里用中文开发原神「千星奇域」关卡：查询节点和 Lua API，检查关卡文件，制作节点图和图元素材。
 
 ## 先查一个节点
 
@@ -18,4 +18,4 @@
 
 在支持斜杠命令的 DSH 对话框输入 `/miliastra-check`，查看插件安装自检。无需发起模型对话，MCP 启动失败时也可使用。
 
-完整工具面向 Windows x64。首次准备依赖可能需要联网。 [支持版本和运行要求](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/compatibility.md#运行要求) · [安装自检](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/installation.md#安装自检) · [制作教程](https://github.com/savormundane/miliastra-wonderland-plugin/tree/main/samples/creator-demos)
+完整工具面向 Windows x64。首次准备依赖可能需要联网。 [支持版本和运行要求](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/installation.md#运行要求) · [安装自检](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/installation.md#安装自检) · [制作教程](https://github.com/savormundane/miliastra-wonderland-plugin/tree/main/samples/creator-demos)

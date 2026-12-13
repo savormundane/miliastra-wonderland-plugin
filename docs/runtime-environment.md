@@ -1,8 +1,8 @@
 # 独立运行环境
 
-CLI 和插件 MCP 使用同一套本地工具。可复用已有 Python 或使用 uv。
+这一页讲插件启动时怎么找 Python、怎么提前准备环境，以及怎么指定工程和输出目录。命令行（CLI）和插件 MCP 用的是同一套本地工具，可以复用你已有的 Python，也可以交给 uv 自动准备。
 
-[安装指南](installation.md) · [运行要求与支持范围](compatibility.md)
+[安装指南](installation.md) · [运行要求](installation.md#运行要求)
 
 ## 启动时选择 Python
 
@@ -16,11 +16,11 @@ CLI 和插件 MCP 使用同一套本地工具。可复用已有 Python 或使用
 
 启动器给直接指定或在运行绑定中填写的 Python 最多 15 秒检查版本和导入依赖，自动查找时每次探测最多 5 秒。如果自检报告 `ETIMEDOUT`，可在系统负载降低后重跑自检。如果自检报告具体的依赖版本或导入错误，请核对指定的解释器和依赖。
 
-均不可用时，启动器通过 PATH 上的 uv 在安装根目录内准备锁定环境。默认根目录为 `%LOCALAPPDATA%\Miliastra Wonderland`，可通过 `MILIASTRA_WONDERLAND_INSTALL_ROOT` 改为其他绝对路径。缺少本地依赖缓存时需要联网。 [安装自检](installation.md#安装自检) · [uv 安装说明](https://docs.astral.sh/uv/getting-started/installation/)
+以上都不可用时，启动器通过 PATH 上的 uv 在安装根目录内准备锁定环境。默认根目录为 `%LOCALAPPDATA%\Miliastra Wonderland`，可通过 `MILIASTRA_WONDERLAND_INSTALL_ROOT` 改为其他绝对路径。本地没有依赖缓存时需要联网。 [安装自检](installation.md#安装自检) · [uv 安装说明](https://docs.astral.sh/uv/getting-started/installation/)
 
 ## 提前准备 Python 环境
 
-在插件目录运行以下命令，提前检查或准备 Python。随后打开客户端进行[首次工具验证](installation.md#首次工具验证)。若自定义了安装根目录，准备环境和启动客户端都应使用同一路径。
+第一次启动容易因为准备依赖而超时。可以先在插件目录运行下面的命令，把 Python 环境准备好，再打开客户端做[首次工具验证](installation.md#首次工具验证)。如果改过安装根目录，准备环境和启动客户端时要用同一个路径。
 
 ```powershell
 node .\scripts\mcp_launcher.cjs --setup
@@ -28,7 +28,7 @@ node .\scripts\mcp_launcher.cjs --setup
 
 ### 使用 PyPI 镜像
 
-uv 的项目锁文件包含依赖源。切换索引后，如果 `--locked` 报告锁文件需要更新，可以使用随包的依赖清单从镜像安装同版本的 wheel，并校验 SHA-256。下面以清华镜像和已安装的 CPython 3.12 x64 为例。 [uv 锁定规则](https://docs.astral.sh/uv/concepts/projects/sync/#checking-the-lockfile) · [pip 哈希校验](https://pip.pypa.io/en/stable/topics/secure-installs/) · [清华 PyPI 镜像](https://mirrors.tuna.tsinghua.edu.cn/help/pypi/)
+国内网络下载慢时可以用镜像。uv 的锁文件里记着依赖来源，换了下载源后 `--locked` 可能报告锁文件需要更新。这时可以改用随包的依赖清单，从镜像安装同版本的 wheel 并校验 SHA-256。下面以清华镜像和已安装的 CPython 3.12 x64 为例。 [uv 锁定规则](https://docs.astral.sh/uv/concepts/projects/sync/#checking-the-lockfile) · [pip 哈希校验](https://pip.pypa.io/en/stable/topics/secure-installs/) · [清华 PyPI 镜像](https://mirrors.tuna.tsinghua.edu.cn/help/pypi/)
 
 ```powershell
 $miliastraVenv = Join-Path $env:LOCALAPPDATA 'Miliastra Python'
@@ -76,7 +76,7 @@ uv run --locked --no-build python -B .\scripts\qianxing.py --help
 
 ## 连接 MCP 或切换工程
 
-手动连接 MCP 时，参见[启动与客户端配置](mcp.md#依赖与启动)。查询随包的节点、API、平台文档和资源无需工程目录。本地文件工具按以下规则选择工程和输出位置。
+查随包的节点、API、平台文档和资源不需要工程目录。读写本机文件的工具会按下面的顺序决定用哪个工程目录、结果存到哪里。手动连接 MCP 见[启动与客户端配置](mcp.md#依赖与启动)。
 
 | 目录 | 选择顺序 |
 | --- | --- |
