@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       distribution_allowed: ${{ steps.distribution.outputs.allowed }}
+      # false only for a pull request that changes nothing but the site, general docs or README.
+      code: ${{ steps.changes.outputs.code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +54,24 @@ jobs:
             git cat-file -e "$PRIVACY_BASE^{commit}"
             python -B scripts/check_public_scope.py --outgoing "$PRIVACY_BASE" HEAD --redact-paths
           fi
+      - name: Decide whether the Windows and DSH jobs need to run
+        id: changes
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Pushes to main, the weekly run and manual runs always test everything.
+          code=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$BASE" =~ ^[0-9a-f]{40}$ ]]; then
+            git cat-file -e "$BASE^{commit}"
+            changed=$(git diff --name-only "$BASE...HEAD")
+            # docs/dsh/ ships inside the DSH package, so it still runs the full set.
+            if [[ -n "$changed" ]] && ! grep -qvE '^(site/|docs/|README\.md$)' <<< "$changed" && ! grep -qE '^docs/dsh/' <<< "$changed"; then
+              code=false
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Run Windows and DSH tests: $code"
       - run: python -B scripts/check_repository.py
       - run: python -B -m unittest discover -s .github -bv
       - name: Check whether packages may be uploaded
@@ -85,7 +105,8 @@ jobs:
     name: Windows and Python ${{ matrix.python }}
     needs: repository
     if: github.event.pull_request.draft != true
-    runs-on: windows-2025
+    # Docs-only pull requests still report every required check, on a quick Linux runner with each step skipped.
+    runs-on: ${{ needs.repository.outputs.code == 'true' && 'windows-2025' || 'ubuntu-24.04' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -102,6 +123,7 @@ jobs:
       PYTHONUTF8: '1'
     steps:
       - &temp
+        if: needs.repository.outputs.code == 'true'
         name: Use one Windows temporary path for the test fixtures
         shell: pwsh
         run: |
@@ -109,38 +131,43 @@ jobs:
           New-Item -ItemType Directory -Path $tmp | Out-Null
           foreach ($var in 'TEMP', 'TMP', 'TMPDIR') { "$var=$tmp" >> $env:GITHUB_ENV }
       - &checkout
+        if: needs.repository.outputs.code == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: needs.repository.outputs.code == 'true'
         with:
           python-version: ${{ matrix.python }}
           architecture: x64
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.repository.outputs.code == 'true'
         with:
           node-version: ${{ matrix.node }}
           architecture: x64
           package-manager-cache: false
       - &dependencies
+        if: needs.repository.outputs.code == 'true'
         name: Install locked Windows runtime
         run: |
           python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/runtime-requirements.lock
       - name: Check the runtime launcher
+        if: needs.repository.outputs.code == 'true'
         shell: pwsh
         run: |
           $env:MILIASTRA_WONDERLAND_PYTHON = (Get-Command python).Source
           node scripts/mcp_launcher.cjs --check
       - name: Check stdio on supported Python boundaries
-        if: ${{ !matrix.full }}
+        if: needs.repository.outputs.code == 'true' && (!matrix.full)
         run: python -B -m unittest discover -s scripts -p test_chinese_lookup.py -v
       - name: Fetch the locked Windows Canvas
-        if: matrix.full
+        if: needs.repository.outputs.code == 'true' && (matrix.full)
         shell: pwsh
         run: &canvas |
           "MILIASTRA_TEST_BEYOND_ARCHIVE=$env:RUNNER_TEMP/canvas.zip" >> $env:GITHUB_ENV
           python -B -c "import os,sys; from pathlib import Path; sys.path.insert(0,'scripts'); from beyond_native import download_native_archive,read_native_lock; download_native_archive(read_native_lock(Path('vendor/beyond')), Path(os.environ['RUNNER_TEMP']) / 'canvas.zip')"
       - name: Run public Python regressions
-        if: matrix.full
+        if: needs.repository.outputs.code == 'true' && (matrix.full)
         env:
           MILIASTRA_TEST_GRAPH_REBUILD: ${{ github.event_name == 'schedule' && '1' || '0' }}
         run: python -B -m unittest discover -s scripts -v
@@ -150,7 +177,8 @@ jobs:
     name: Build and exercise packages
     needs: repository
     if: github.event.pull_request.draft != true
-    runs-on: windows-2025
+    # Docs-only pull requests still report every required check, on a quick Linux runner with each step skipped.
+    runs-on: ${{ needs.repository.outputs.code == 'true' && 'windows-2025' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     env:
       PYTHONUTF8: '1'
@@ -158,25 +186,30 @@ jobs:
       - *temp
       - *checkout
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: needs.repository.outputs.code == 'true'
         with:
           python-version: '3.12.10'
           architecture: x64
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.repository.outputs.code == 'true'
         with:
           node-version: '24.22.3'
           architecture: x64
           package-manager-cache: false
       - *dependencies
       - name: Fetch the locked Windows Canvas
+        if: needs.repository.outputs.code == 'true'
         shell: pwsh
         run: *canvas
       - name: Build ZIP and npm packages from the same commit
+        if: needs.repository.outputs.code == 'true'
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $releaseArgs = @('--output', "$env:RUNNER_TEMP/release", '--with-npm', '--beyond-native-archive', $env:MILIASTRA_TEST_BEYOND_ARCHIVE)
           python -B scripts/prepare_release.py @releaseArgs
       - name: Exercise the Agent Plugins, Codex and Claude MCP declarations from the ZIP
+        if: needs.repository.outputs.code == 'true'
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -196,7 +229,7 @@ jobs:
             python -B "$unpacked/scripts/install_smoke.py" --config $config --node (Get-Command node).Source --adapter $adapter --require-render
           }
       - name: Save checked release packages
-        if: needs.repository.outputs.distribution_allowed == 'true'
+        if: needs.repository.outputs.code == 'true' && (needs.repository.outputs.distribution_allowed == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-candidate
@@ -208,7 +241,8 @@ jobs:
     name: DSH ${{ matrix.dsh }} native host
     needs: [repository, packages]
     if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.repository.outputs.distribution_allowed == 'true' }}
-    runs-on: windows-2025
+    # Docs-only pull requests still report every required check, on a quick Linux runner with each step skipped.
+    runs-on: ${{ needs.repository.outputs.code == 'true' && 'windows-2025' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -226,19 +260,23 @@ jobs:
       - *temp
       - *checkout
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: needs.repository.outputs.code == 'true'
         with:
           python-version: '3.12'
           architecture: x64
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.repository.outputs.code == 'true'
         with:
           node-version: '24.22.3'
           package-manager-cache: false
       - name: Download the same candidate used for release
+        if: needs.repository.outputs.code == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-candidate
           path: ${{ runner.temp }}/release
       - name: Install temporary host and its test runtime
+        if: needs.repository.outputs.code == 'true'
         env:
           DSH_VERSION: ${{ matrix.dsh }}
         shell: pwsh
@@ -249,6 +287,7 @@ jobs:
           npm prefix --global >> $env:GITHUB_PATH
           npm install --prefix "$env:RUNNER_TEMP/dsh" --no-audit --no-fund --ignore-scripts --no-package-lock --registry=https://registry.npmjs.org "@deepseek-ai/dsh@$env:DSH_VERSION"
       - name: Install Cordis and call it in an isolated DSH Web host
+        if: needs.repository.outputs.code == 'true'
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true

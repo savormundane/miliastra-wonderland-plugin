@@ -61,30 +61,39 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 ## 常见问题
 
 **能用 AI 开发千星奇域关卡吗？要先会写代码吗？**
+
 可以。插件让 AI 助手调用本机工具查节点、写 Lua、编译节点图、检查和另存关卡。用中文说清玩法或要改的地方就能开始，代码由助手来写。导入编辑器、在游戏里试玩和最后的取舍仍由你来做。 [井字棋教程](samples/creator-demos/board/README.md)
 
 **支持哪些 AI 客户端？**
+
 ChatGPT/Codex、Claude 和 DeepSeek Harness（DSH），以及支持 Agent Plugins 的其他客户端。Claude 网页对话只能读 Skill 说明，要调用本地工具需在 Cowork 或 Claude Code 里使用。 [安装指南](docs/installation.md)
 
 **DSH 怎么安装千星奇域插件？**
+
 在 DeepSeek Harness 的「插件 → 添加插件」中输入 `dsh-miliastra-wonderland`，安装后点「立即启用」。DSH 0.3 需要插件 1.4.5 或更新版本。 [DSH 安装](docs/installation.md#deepseek-harness)
 
 **能用 AI 写千星奇域节点图吗？**
+
 能。助手可以查节点端口和事件，检查节点图或复合节点，再把 Graph Code 源码编译成可导入的 GIA。要挂到已有关卡上时，会先给出修改计划等你确认。 [图制作与写回](references/graph-code/node-graph-workflow.md)
 
 **千星奇域 Lua 报错怎么查？**
+
 把脚本或关卡交给助手，它会指出出错的行号和原因，检查 API 参数类型，改好后再检查一遍。 [排查 Lua 报错](samples/creator-demos/lua/README.md)
 
 **会不会改坏我的关卡？**
+
 改 GIL 前，助手先给出修改计划和预计差异，你确认后才另存为新文件，原文件保持不变。另存后会核对 SHA-256 和前后差异。导入编辑器前，仍建议自己再看一遍。 [审阅并另存 GIL](samples/creator-demos/gil/README.md)
 
 **支持 Mac 吗？需要联网吗？**
+
 完整的本地工具只支持 Windows x64。在 macOS 或 Linux 上只能读 Skill 里的资料。首次启动准备依赖时可能需要联网，之后查询随包资料可以离线进行。 [运行要求](docs/installation.md#运行要求)
 
 **能接入其他 MCP 客户端吗？**
+
 能。插件自带本地 stdio MCP 服务，支持本地 MCP 的客户端都可以手动接入。 [本地 MCP 服务](docs/mcp.md)
 
 **是官方插件吗？收费吗？**
+
 不是官方插件。插件本身开源（GPL-3.0），不收费。所用的 AI 客户端按各自的方式计费。
 
 ## 参与项目
