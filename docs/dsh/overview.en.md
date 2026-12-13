@@ -1,14 +1,8 @@
 Build Genshin Impact Miliastra Wonderland levels in DeepSeek Harness: look up nodes and Lua APIs, inspect level files, and create graphs and assets.
 
-## Try a node lookup
-
-Enable the plugin and send this request in a session that can run local tools.
-
-> Use Miliastra Wonderland to find the server-side Create Entity node. List its inputs and outputs, with the version they apply to.
-
-Look for a `nodes_lookup` call that lists Target GUID as an input and Flow out as an output. You can query the bundled reference data right away. Select and authorize your project directory when a task needs to read or write files.
-
 ## Work with your project
+
+You can query the bundled reference data right away. Select and authorize your project directory when a task needs to read or write files.
 
 - **Edit a level.** Select a GIL and an object. Review the current value, references and proposed changes, then save a separate copy and inspect what was read back.
 - **Build a graph.** Supply Graph Code, check its ports and arguments, and compile a standalone GIA. To mount it in an existing level, review a level edit plan.

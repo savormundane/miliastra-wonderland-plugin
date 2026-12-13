@@ -127,7 +127,7 @@ jobs:
           fi
 
           if ! gh release view "$tag" --json isDraft,isPrerelease,assets > release.json; then
-            gh release create "$tag" --verify-tag --draft --title "Miliastra Wonderland $VERSION" --notes-file release-notes.md
+            gh release create "$tag" --verify-tag --draft --title "千星奇域插件 $VERSION" --notes-file release-notes.md
             gh release view "$tag" --json isDraft,isPrerelease,assets > release.json
           fi
           jq --exit-status '.isPrerelease == false' release.json >/dev/null

@@ -12,7 +12,7 @@
 | Claude 市场验证失败 | Claude | 查看市场的「同步错误详情」。可以先用 [Claude Code](installation.md#claude-code) 安装并调用本地工具。 |
 | 添加 DeepSeek Harness 插件时报错 | DeepSeek Harness | 核对 [npm 包名](installation.md#deepseek-harness)和 DSH 版本。 |
 | DeepSeek Harness 提示插件与当前版本不兼容 | DeepSeek Harness | 在插件详情里看已安装的版本。DSH 安装和启动时都会检查插件包的 `engines.dsh`。插件 1.4.4 及更早版本无法在 DSH 0.3 加载，请升级到 1.4.5 或更新版本。 [运行要求](installation.md#运行要求) |
-| Claude 网页对话里有 Skill，但调用不到节点查询 | Claude | 网页对话不能启动本地工具。在 Cowork 新建任务并允许本地工具，或改用 Claude Code，再做[首次工具验证](installation.md#首次工具验证)。 |
+| Claude 网页对话里有 Skill，但调用不到节点查询 | Claude | 网页对话不能启动本地工具。在 Cowork 新建任务并允许本地工具，或改用 Claude Code。 |
 | 能看到 Skill，但工具没连上 | 所有安装方式 | 确认插件已启用并允许本地 MCP，再运行[安装自检](installation.md#安装自检)。 |
 | MCP 第一次启动超时，或缺少 Python 依赖 | 所有安装方式 | 第一次启动要准备 Python 环境，可能超过客户端的等待时间。先在终端[准备 Python 环境](runtime-environment.md#提前准备-python-环境)，再打开客户端。仍然超时就[调长客户端时限](mcp.md#调整客户端超时)。 |
 | 安装器找不到 Python，或提示工程与输出路径冲突 | [PowerShell 安装](installation.md#用-powershell-安装本地-zip) | 缺少 Python 时，在原安装命令后加 `-Python '<Python 的绝对路径>'`。目录冲突时，给 `-Project` 和 `-Outputs` 选两个互不包含的目录。 |

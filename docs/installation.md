@@ -1,6 +1,6 @@
 # 安装、更新与卸载
 
-按你用的客户端选一种方式：[市场安装](#市场安装)、[CLI 安装](#cli-安装)或[本地安装](#本地安装)。装好后做一次[首次工具验证](#首次工具验证)，确认工具能用。
+按你用的客户端选一种方式：[市场安装](#市场安装)、[CLI 安装](#cli-安装)或[本地安装](#本地安装)。装好后开一个新会话，就可以跟着[创作者教程](../samples/creator-demos/README.md)做。要处理关卡或素材时，先[授权工程目录](runtime-environment.md#连接-mcp-或切换工程)。工具连不上时，先做[安装自检](#安装自检)。
 
 [返回首页](../README.md) · [常见问题与报错](troubleshooting.md)
 
@@ -103,22 +103,7 @@ claude plugin install miliastra-wonderland@miliastra-wonderland
 .\install.ps1 -Agent codex -Archive '<ZIP 的绝对路径>' -Sha256 '<SHA-256>'
 ```
 
-按提示选择已有的工程目录和一个单独的输出目录。装好后开一个新会话，做[首次工具验证](#首次工具验证)。
-
-## 首次工具验证
-
-启用插件后，在能启动本地 MCP 的会话里发送下面这句话。查询随包资料不需要工程文件。
-
-> 请使用千星奇域插件查询服务端「创建实体」节点，列出输入和输出端口，并说明它的用途和资料来源。
-
-如果 `nodes_lookup` 找到了服务端节点，并列出下面这些端口，说明工具已经连通。
-
-- 输入为「流程入」「目标GUID（GUID）」和「单位标签索引列表（整数列表）」。
-- 输出为「流程出」。
-
-这个节点按 GUID 创建场景中预先摆好的实体。`source` 指向随包的编译器定义，`port_evidence` 记录了插件按 7.1 版资料校准的两项输入。 [官方《执行节点》](https://act.mihoyo.com/ys/ugc/tutorial/detail/mhw66orrrfkm)
-
-接下来可以跟着[创作者教程](../samples/creator-demos/README.md)做。要处理关卡或素材时，先[授权工程目录](runtime-environment.md#连接-mcp-或切换工程)。工具没连上的话，先做[安装自检](#安装自检)。
+按提示选择已有的工程目录和一个单独的输出目录，装好后开一个新会话。
 
 ## 更新、回退与卸载
 
@@ -158,7 +143,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-install.
 
 能运行 Node 的话，也可以直接执行 `node .\scripts\mcp_launcher.cjs --check`。
 
-自检会核对启动文件、Node.js、现有 Python 的版本和依赖，以及 PATH 上的 uv。如果只有 uv 可用，可以先[准备 Python 环境](runtime-environment.md#提前准备-python-环境)。按报告处理好问题后，重启客户端再[验证工具](#首次工具验证)。
+自检会核对启动文件、Node.js、现有 Python 的版本和依赖，以及 PATH 上的 uv。如果只有 uv 可用，可以先[准备 Python 环境](runtime-environment.md#提前准备-python-环境)。按报告处理好问题后，重启客户端再试。
 
 自检用的是当前终端的 PATH 和环境变量。如果客户端单独配置了 Python 或运行绑定文件，自检的终端里也要设成同样的值。 [启动时怎么选 Python](runtime-environment.md#启动时选择-python)
 

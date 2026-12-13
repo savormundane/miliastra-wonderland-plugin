@@ -2,7 +2,7 @@
 
 Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI 开发插件，可在 ChatGPT/Codex、Claude 和 DeepSeek Harness（DSH）中使用。用中文和 AI 对话，就能查节点和 Lua API、写节点图、排查 Lua 报错、审阅关卡 GIL、制作界面素材，再把做好的文件导入千星奇域编辑器。
 
-[安装](#安装) · [快速开始](#快速开始) · [常见问题](#常见问题) · [更多文档](#更多文档)
+[安装](#安装) · [快速开始](#快速开始) · [常见问题](#常见问题) · [更多文档](#更多文档) · [网站](https://savormundane.github.io/miliastra-wonderland-plugin/)
 
 ## 可以做什么
 
@@ -15,7 +15,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 [![同一枚翠鸟胸针的三种做法。左为 3350 个矩形逐像素还原，中为 240 个矩形拟合，右为 115 个文本框运行挂载脚本的素材预览。下排放大同一处羽翼。](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针)
 
-[从翠鸟原图做到翼缘动画](samples/creator-demos/png/README.md#翠鸟胸针) · [查询节点端口](docs/installation.md#首次工具验证) · [审阅并另存 GIL](samples/creator-demos/gil/README.md#审阅并另存) · [排查 Lua 报错](samples/creator-demos/lua/README.md)
+[从翠鸟原图做到翼缘动画](samples/creator-demos/png/README.md#翠鸟胸针) · [审阅并另存 GIL](samples/creator-demos/gil/README.md#审阅并另存) · [排查 Lua 报错](samples/creator-demos/lua/README.md)
 
 ## 安装
 
