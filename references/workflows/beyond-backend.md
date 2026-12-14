@@ -16,6 +16,8 @@ python scripts/qianxing.py beyond SPEC.json --out NEW_DIRECTORY
 
 市场安装的用户可让助手运行 `node scripts/mcp_launcher.cjs --play SPEC.json`，启动器会查找插件已配置的 Python。传入的文件路径相对启动命令所在目录。
 
+普通试玩默认不保存。点「从头录一局…」或加 `--record 新目录` 可记录操作、用 F8 标记问题。用 `--review` 在原版重放，加 `--compare` 可在同一画布上对照新版。 [记录与复盘](playtest-recording.md)
+
 ## GIL 控件转换及渲染
 
 配置使用 schema 2，在 `gil` 和 `project` 中选择一项，`scripts` 至少声明一个脚本。读 GIL 时声明文件校验值、唯一的根控件 GUID 和画布预设。转换从根控件读取已校准的容器、文本框和交互区域，保留 GUID、名称、父子关系、四端变换和脚本挂载。

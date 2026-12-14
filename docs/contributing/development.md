@@ -32,6 +32,13 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | MCP、原生修改计划和便携重建 | `& $miliastraPython -B scripts/test_mcp_native_workflow.py -v` |
 | 图编译、信号与结构体写回 | `& $miliastraPython -B -m unittest discover -s scripts -p test_release_behaviors.py -v` |
 | Beyond 原生资源、预览和失败诊断 | `& $miliastraPython -B scripts/test_beyond_native.py -v` |
+| 桌面输入记录、重放和 MCP 版本对照 | `& $miliastraPython -B scripts/test_playtest.py -v` |
+| 玩法实例、参数覆盖与恢复、同局对照和接入计划 | `& $miliastraPython -B scripts/test_components.py -v` |
+| 组合实例、跨工程提取、成员覆盖、控件绑定和复盘归因 | `& $miliastraPython -B scripts/test_compositions.py -v` |
+| 模板选择、独立工程、手改重建、回归失败拦截与同局复盘 | `& $miliastraPython -B scripts/test_starter_kits.py -v` |
+| 从已有工程选择内容、模板保存前试制和跨目录重建 | `& $miliastraPython -B scripts/test_kit_authoring.py -v` |
+| 接口与接线、规则判定、参数预期、纯逻辑行为和中断现场 | `& $miliastraPython -B scripts/test_interfaces.py -v` |
+| 本地组件库、版本比较、保留局部修改的升级和冲突拦截 | `& $miliastraPython -B scripts/test_library.py -v` |
 | 中文 API 检索、资料与节点查询 | `& $miliastraPython -B scripts/test_chinese_lookup.py -v` |
 | 物件变换与字段保护 | `& $miliastraPython -B scripts/test_native_entity_transform.py -v` |
 | 发行工件选择与 npm 发布 | `python -B -m unittest discover -s .github -bv`（离线测试，不上传） |
@@ -42,6 +49,8 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 MCP 流程测试覆盖[公开样例](../../samples/creator-demos/gil/README.md)的模板变量修改和过期输入。改客户端接入方式时，除了上表的测试，还要从打好的成品核对安装入口和客户端实际发现的工具。
 
 ## 文档维护
+
+扩展玩法制作时，参看[玩法组件与 Starter Kit 的设计边界](gameplay-components.md)。已实现的录制、版本绑定与观察范围见[试玩记录与复盘](../../references/workflows/playtest-recording.md)。
 
 | 信息 | 维护位置 |
 | --- | --- |

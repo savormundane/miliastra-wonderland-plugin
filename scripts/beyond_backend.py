@@ -42,11 +42,15 @@ def verify_bundle_files(backend, manifest, native_lock, *, allowed_changes=froze
     return changes
 
 
-def run(path,backend,out,*,final_gil=None,preview=False,interactive=False):
+def run(path,backend,out,*,final_gil=None,preview=False,interactive=False,record=None,recording=None,compare=False,
+        component_map=None):
+    if ((record is not None and not interactive) or (compare and recording is None)
+            or recording is not None and (interactive or out is None or not preview)):
+        raise ValueError('请分别使用 play 记录、review 复盘，跨版本对照需要提供记录。')
     path=Path(path).resolve();backend=Path(backend or BUNDLED).resolve()
     spec_bytes=path.read_bytes()
     spec=json.loads(spec_bytes.decode('utf-8-sig'))
-    schema(spec,('schema','project','gil','scripts','case','render','render_checks'),('scripts','case'))
+    schema(spec,('schema','project','gil','scripts','case','regressions','render','render_checks','component_map'),('scripts','case'))
     if ('project'in spec)==('gil'in spec):raise ValueError('Choose project or gil')
     if not isinstance(spec['scripts'],list)or not spec['scripts']:raise ValueError('Explicit scripts required')
     bound=[]
@@ -81,7 +85,7 @@ def run(path,backend,out,*,final_gil=None,preview=False,interactive=False):
         if dirty:raise ValueError('Modified backend source refused')
         if revision!=PIN:raise ValueError('Unsupported backend commit')
     if not isinstance(spec['case'],dict):raise ValueError('Beyond case must be an object')
-    if interactive and spec['case'].get('playerCount', 1) != 1:
+    if (interactive or recording is not None) and spec['case'].get('playerCount', 1) != 1:
         raise ValueError('本地鼠标试玩使用单人会话。多人场景请用 simulate preview 执行。')
     if not preview and not spec['case'].get('asserts'):raise ValueError('Nonempty assertions required')
     inputs={str(path):sha(spec_bytes)};scripts=[]
@@ -115,6 +119,28 @@ def run(path,backend,out,*,final_gil=None,preview=False,interactive=False):
             mounted.add(pair);scripts.append({'control_guid':pair[0],'path':item['path'],'source':code})
         else:scripts.append({k:item[k]for k in ('controlId','controlAsset','path')}|{'source':code})
     if gil and mounted!={(b['control_guid'],b['script_guid']) for b in gil['bindings']}:raise ValueError('Every selected native script mount must be supplied')
+    observed = []
+    if (uses_final_ui and component_map is None and 'component_map' not in spec
+            and path.name == 'play.json' and path.with_name('job.json').is_file()
+            and path.with_name('compiled.lua').is_file()):
+        # A source play.json uses @level and has no embedded map. Only attach its
+        # bindings if the current project reproduces the supplied artifact exactly.
+        from production_core import component_project
+        from level_authoring import compile_spec
+        contents, level, mapping = component_project(path.with_name('job.json'))
+        if contents['play.json'] != spec_bytes:
+            raise ValueError('读取期间 play.json 已修改，请重新选择工程。')
+        _, built = compile_spec(level, path.parent)
+        if built['sha256'] != gil_binding['sha256']:
+            raise ValueError('源工程与 --level 指定的关卡不一致，请重新制作或使用对应成品的 play.json。')
+        inputs.update({str(path.parent / name): sha(data) for name, data in contents.items()})
+        spec['component_map'] = {**mapping, 'artifact_sha256': built['sha256']}
+    if 'component_map' in spec:
+        from miliastra.client.component_review import verify_map
+        if not gil or len(scripts) != 1:
+            raise ValueError('组件复盘需要当前单脚本 GIL。')
+        observed = verify_map(spec['component_map'], gil_binding['sha256'], scripts[0]['source'])
+        component_map = spec['component_map']
     if bundle_sha256:
         inputs[str(bundle)] = bundle_sha256
         inputs[str(REVISION_PIN)] = sha_file(REVISION_PIN)
@@ -139,17 +165,47 @@ def run(path,backend,out,*,final_gil=None,preview=False,interactive=False):
         }
         if backend != BUNDLED:
             job['entry'] = str(backend / 'studio/index.js')
-        write_json(td / 'job.json', job)
         command = [node, str(Path(__file__).with_name('beyond_worker.mjs')), str(td/'job.json'), str(td/'result.json')]
         env = native_canvas_environment(native_binding)
-        if interactive:
-            from preview_player import play_window
-            play_window([*command, '--play'], env)
-            return {'status': 'closed', 'layer': 'interactive_software_preview', 'gil_binding': gil_binding}
+        if component_map:
+            from miliastra.client.interfaces import startup_controls
+            if controls := startup_controls(component_map['instances']):
+                job['startupControls'] = controls
+        if 'regressions' in spec:
+            from miliastra.client.regressions import resolve_regressions
+            job['regressions'] = resolve_regressions(spec['regressions'], component_map)
+        if interactive or recording is not None:
+            from playtest_session import run_session
+            binding = {
+                'kind': 'gil' if gil else 'project', 'spec_sha256': inputs[str(path)],
+                'backend_sha256': bundle_sha256,
+                'artifact_sha256': gil_binding['sha256'] if gil else inputs[str(project)],
+                'mounts': [{k: v for k, v in item.items() if k != 'source'} for item in spec['scripts']],
+            }
+            if 'component_map' in spec:
+                binding['component_map'] = spec['component_map']
+                job['observedControls'] = observed
+                job['traceActions'] = spec['component_map'].get('wiring', {}).get('trace', False)
+            session = run_session(command, env, job, inputs, binding, out,
+                                  record=record, recording=recording, compare=compare)
+            return session or {'status': 'closed', 'layer': 'interactive_software_preview', 'gil_binding': gil_binding}
+        write_json(td / 'job.json', job)
         proc=subprocess.run(command,capture_output=True,text=True,encoding='utf-8',timeout=45,env=env)
         if proc.returncode:raise ValueError('External simulator failed: '+proc.stderr[-3000:])
         result=read_json(td/'result.json')
         passed=result.get('passed') is True
+        if not preview and result['checks'].get('startup', {}).get('status') == 'failed':
+            from authoring_io import DiagnosticError
+            problems = [d for d in result['diagnostics'] if d['code'] in ('startup_control', 'startup_failed')]
+            raise DiagnosticError('startup_failed', '请检查入口接线。' + '、'.join(d['message'] for d in problems),
+                                  phase='beyond', details=problems)
+        if 'regressions' in job:
+            summary = result['checks']['regressions']
+            if not preview and summary['status'] != 'passed':
+                from authoring_io import DiagnosticError
+                failures = [r for r in summary['cases'] if r['status'] != 'passed']
+                raise DiagnosticError('regression_failed', '回归用例未通过。' + '、'.join(r['id'] for r in failures),
+                                      phase='beyond', cases=summary['cases'], details=result['diagnostics'])
         if not preview and (not passed or result['checks']['assertions']['executed']==0):
             raise ValueError('Beyond scenario checks failed: '+json.dumps(result,ensure_ascii=False))
         status='passed' if passed else 'failed'

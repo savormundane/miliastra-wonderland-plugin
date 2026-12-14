@@ -209,7 +209,7 @@ def production_continuation(report, request):
         job_bytes = spec.read_bytes()
         if sha(job_bytes) == continuation['sha256']:
             job = json.loads(job_bytes)
-            if 'play.json' in files and set(job) == {'schema', 'level', 'beyond'}:
+            if 'play.json' in files and set(job) - {'components'} == {'schema', 'level', 'beyond'}:
                 continuation['integration_report'] = {'path': str(output / 'production-report.json'),
                                                       'sha256': files['production-report.json']}
             scene_path = (spec.parent / job['beyond']['spec']).resolve()
@@ -232,12 +232,13 @@ def main():
     read_only_files = set()
     if op == 'asset_preview' and (font := _comparison_font_path()):
         read_only_files.add(font.resolve())
-    if op == 'produce' or (op == 'verify' and args.get('rebuild')):
+    production = op == 'produce' or (op == 'project_kit' and ('selection' in args or 'spec' in args))
+    if production or (op == 'verify' and args.get('rebuild')):
         # Portable production and rebuild fingerprint the executables selected by this worker.
         read_only_files.add(Path(sys.executable).resolve())
         if node := shutil.which('node'):
             read_only_files.add(Path(node).resolve())
-    if op == 'produce' or (op in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
+    if production or (op in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
         from beyond_native import NATIVE_FILES, native_cache_root
         if override := os.environ.get('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'):
             root = Path(override)
@@ -279,6 +280,19 @@ def main():
         elif op == 'capabilities':
             from capabilities import capabilities_summary
             result = capabilities_summary()
+        elif op == 'project_kit':
+            from miliastra.client.kit_authoring import project_kit
+            selection = read_json(args['spec']) if 'spec' in args else args.get('selection')
+            if production and not isinstance(selection, dict):
+                raise ValueError('请选择有效的模板提取清单。')
+            result = project_kit(args['input'], args['output'], selection=selection,
+                                 checksum=request['inputs'][args['input']], destination=request['destination'])
+        elif op == 'project_start' and 'before' in args:
+            from miliastra.client.library import upgrade_project
+            result = upgrade_project(args['spec'], args['before'], args['other'], out=args['output'],
+                                     destination=request['destination'], checksum=args['sha256'],
+                                     expected_files=args['expected_files'], before_sha256=args['before_sha256'],
+                                     other_sha256=args['other_sha256'])
         elif op == 'project_start':
             from production_core import start_project
             result = start_project(args['starter'], args['output'], destination=request['destination'],
@@ -312,6 +326,18 @@ def main():
                             gia=sorted(item['path'] for item in report['graph_artifacts']),
                             graph_artifacts=report['graph_artifacts'], report='build-report.json',
                             **{key: report[key] for key in ('official_node_references', 'timer_sequences', 'composite_source_checks') if key in report})
+        elif op == 'project_inspect' and args.get('scope') in ('library', 'kit', 'upgrade'):
+            from miliastra.client.library import compare_kits, discover, upgrade_project
+            bound = request['inputs']
+            if args['scope'] == 'library':
+                result = discover(args['input'], args.get('query', ''))
+            elif args['scope'] == 'kit':
+                result = compare_kits(args['input'], args['other'], before_sha256=bound[args['input']],
+                                      other_sha256=bound[args['other']])
+            else:
+                result = upgrade_project(args['input'], args['before'], args['other'], checksum=bound[args['input']],
+                                         expected_files=args.get('expected_files'), before_sha256=bound[args['before']],
+                                         other_sha256=bound[args['other']])
         elif op in('native_inspect','native_audit','project_inspect'):
             path=Path(args['input'])
             if op=='project_inspect':
@@ -319,7 +345,7 @@ def main():
                 if args.get('scope') == 'source':
                     from production_core import inspect_client_project
                     result = inspect_client_project(path, args.get('expected_files'), summary=args.get('summary', False),
-                                                    checksum=request['inputs'][str(path)])
+                                                    checksum=request['inputs'][str(path)], composition=args.get('composition'))
                 elif path.suffix.lower()=='.json' or 'scope'in args:
                     result=inspect(path,scope=args.get('scope'),include_defaults=True)
                 else:
@@ -449,6 +475,19 @@ def main():
                     finish(stage, request['inputs'], kind='simulation')
         elif op == 'simulate' and 'mapping' in args:
             raise ValueError('mapping 仅用于选择 GIL 内要运行的脚本，场景配置由配置文件指定挂载。')
+        elif op == 'simulate' and 'recording' in args:
+            from beyond_backend import run
+            result = run(args['spec'], None, args['output'], preview=True,
+                         recording=args['recording'], compare=args.get('compare', False))
+            directory = Path(result.pop('output'))
+            previews = []
+            for key, caption in [('original', '原记录'), ('observation', '本次重放')]:
+                image = result[key]['image']
+                if key == 'original' and image == result['observation']['image']:
+                    continue
+                if image and (directory / 'frames' / (image + '.png')).is_file():
+                    previews.append(_inline_png((directory / 'frames' / (image + '.png')).read_bytes(), caption))
+            result['_inline_previews'] = previews
         elif op=='simulate' and args.get('preview'):
             from beyond_backend import run
             result = run(args['spec'], None, args['output'], preview=True)

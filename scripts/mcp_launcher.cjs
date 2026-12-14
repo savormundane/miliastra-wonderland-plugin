@@ -9,7 +9,7 @@ const pythonProbeFlags = ['-I', '-X', 'utf8', '-B'];
 const cli = path.join(__dirname, 'qianxing.py');
 const checking = process.argv[2] === '--check';
 const settingUp = process.argv[2] === '--setup';
-const playing = process.argv[2] === '--play';
+const playing = ['--play', '--review'].includes(process.argv[2]);
 const retryCheck = '在插件目录运行 node .\\scripts\\mcp_launcher.cjs --check，按报告修正后重新打开客户端。';
 const prepareRuntime = '在插件目录运行 node .\\scripts\\mcp_launcher.cjs --setup，再重新打开客户端。';
 const mirrorRecovery = '若依赖源连接缓慢或镜像与锁文件冲突，按 docs/runtime-environment.md 用镜像预装哈希锁定的依赖并绑定 Python。';
@@ -241,7 +241,7 @@ function start() {
     if (!pathPythons.length) failures.push('PATH 上未找到可探测的 python.exe。');
     command = findLauncherPython(env, checkPython, failures);
   }
-  const operation = playing ? ['simulate', 'play', ...process.argv.slice(3)] : ['mcp', 'serve'];
+  const operation = playing ? ['simulate', process.argv[2].slice(2), ...process.argv.slice(3)] : ['mcp', 'serve'];
   const runArgs = settingUp ? [...pythonProbeFlags, probe] : ['-X', 'utf8', '-B', cli, ...operation];
   let args = runArgs;
   let useUv = false;

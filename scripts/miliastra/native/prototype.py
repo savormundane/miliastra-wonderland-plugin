@@ -64,7 +64,7 @@ def prepare(spec, base, roots):
     verified('gil', input_path(receipt.parent, 'level.gil', roots))
     job_path = input_path(receipt.parent, report.get('specification'), roots)
     job = json.loads(verified('job', job_path))
-    if not isinstance(job, dict) or set(job) != {'schema', 'level', 'beyond'} or job['schema'] != 2:
+    if not isinstance(job, dict) or set(job) - {'components'} != {'schema', 'level', 'beyond'} or job['schema'] != 2:
         raise ValueError('此接入方式支持独立的客户端界面玩法。含节点图、服务端、场景或其他制作阶段时，请分别审阅这些内容。')
     for step in ('level', 'beyond'):
         schema(job[step], ('spec',), ('spec',))
@@ -80,10 +80,20 @@ def prepare(spec, base, roots):
     if not isinstance(script.get('name'), str) or not isinstance(level.get('templates'), list):
         raise ValueError('原型关卡须声明 Lua 映射名与控件模板。')
     source = input_path(layout.parent, script.get('source'), roots)
-    verified('lua', source)
+    compiled = verified('lua', source)
+    resolved = None
+    if 'components' in job:
+        from miliastra.client.components import compile_components
+        host = verified('component_host', input_path(job_path.parent, 'game.lua', roots))
+        generated, resolved = compile_components(job['components'], host)
+        if generated != compiled:
+            raise ValueError('组件源与已试玩脚本不一致，请重新生成后再审阅。')
     replay_path = input_path(job_path.parent, job['beyond']['spec'], roots)
     replay = json.loads(verified('replay', replay_path))
-    schema(replay, ('schema', 'gil', 'scripts', 'case', 'render', 'render_checks'), ('schema', 'gil', 'scripts', 'case'))
+    schema(replay, ('schema', 'gil', 'scripts', 'case', 'regressions', 'render', 'render_checks'), ('schema', 'gil', 'scripts', 'case'))
+    if 'regressions' in replay:
+        from miliastra.client.regressions import resolve_regressions
+        replay['regressions'] = resolve_regressions(replay['regressions'], resolved)
     original = replay['gil']
     schema(original, ('source', 'sha256', 'root_guid', 'canvas', 'template_names'), ('source', 'sha256', 'root_guid', 'canvas'))
     mounts = replay.get('scripts', [])

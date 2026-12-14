@@ -51,6 +51,7 @@ def produce(
         (
             'schema',
             'client',
+            'components',
             'client_check',
             'level',
             'storage',
@@ -76,6 +77,13 @@ def produce(
         raise ValueError('No production stages')
     evidence = {} if evidence is None else evidence
     inputs = ProductionInputs({str(path): job_digest})
+    component_map = None
+    if 'components' in job:
+        from production_core import component_project
+
+        contents, _, component_map = component_project(path)
+        for name, content in contents.items():
+            inputs.bind(base / name, sha(content), 'components')
     stages = []
     executions = []
     previous_outputs = {}
@@ -1253,6 +1261,7 @@ def produce(
                 resolve(base, job['beyond']['backend']) if 'backend' in job['beyond'] else None,
                 stage / 'beyond',
                 final_gil=final_gil_path,
+                component_map=component_map,
             )
             inputs.merge(
                 {p: h for p, h in outcome['inputs'].items() if not Path(p).is_relative_to(stage)},
@@ -1267,6 +1276,8 @@ def produce(
                 playable = json.loads(read_input(external, 'beyond'))
                 for mount in [playable['gil'], *playable['scripts']]:
                     mount.update(source='level.gil', sha256=final_gil_sha256)
+                if component_map is not None:
+                    playable['component_map'] = {**component_map, 'artifact_sha256': final_gil_sha256}
                 write_json(stage / 'play.json', playable)
             attribution = {
                 'artifact_scope': 'final_gil' if bound else 'external_or_mixed',
@@ -1279,6 +1290,19 @@ def produce(
                 final_gil_status=preview['status'] if bound else 'not_checked',
                 **attribution,
             )
+            if 'regressions' in preview['checks']:
+                evidence['regressions'] = {
+                    **preview['checks']['regressions'], **attribution, 'layer': 'external_lua_model',
+                    'report': 'beyond/external-simulation.json',
+                }
+            if component_map:
+                from miliastra.client.interfaces import wiring_report
+
+                evidence['wiring'] = {
+                    **wiring_report(component_map['instances'], component_map.get('wiring', {})),
+                    'startup': preview['checks'].get('startup', {'status': 'not_checked', 'controls': []}),
+                    **attribution, 'layer': 'external_lua_model',
+                }
             evidence['external_software_preview'] = {
                 'status': preview['rendering'],
                 'layer': 'software_preview',

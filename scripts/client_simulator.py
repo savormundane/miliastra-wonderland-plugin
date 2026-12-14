@@ -203,7 +203,7 @@ def check_startup(path, mapping=None, timeout=10):
 
 def main(argv=None):
  args=list(sys.argv[1:] if argv is None else argv)
- commands=('check','run','replay','preview','play')
+ commands=('check','run','replay','preview','play','review')
  # Retain the positional-source form, including a file whose name is a command.
  if args and args[0] not in ('-h','--help') and (
      args[0] not in commands or any(a=='--scenario' or a.startswith('--scenario=') for a in args[1:])):
@@ -222,6 +222,13 @@ def main(argv=None):
  play=sub.add_parser('play',help='打开单人界面软件试玩窗口，用鼠标操作实际挂载的 Lua')
  play.add_argument('input',help='界面预览配置的 JSON 路径')
  play.add_argument('--level',help='配置使用 @level 时，指定本轮生成的最终 GIL')
+ play.add_argument('--record',metavar='DIR',help='从启动开始记录，保存到新的目录')
+ review=sub.add_parser('review',help='在指定版本按原坐标、原时间步重放桌面试玩记录')
+ review.add_argument('input',help='本次要运行的界面预览配置')
+ review.add_argument('--recording',required=True,help='已保存的 recording.json')
+ review.add_argument('--out',required=True,help='新的复盘目录')
+ review.add_argument('--level',help='配置使用 @level 时指定最终 GIL')
+ review.add_argument('--compare',action='store_true',help='明确对照其他版本。需要相同画布')
  parsed=parser.parse_args(args)
  path=Path(parsed.input).resolve()
  try:
@@ -229,7 +236,11 @@ def main(argv=None):
    result=check_startup(path,parsed.mapping,parsed.timeout)
   elif parsed.operation=='play':
    from beyond_backend import run as run_beyond
-   result=run_beyond(path,None,None,preview=True,interactive=True,final_gil=parsed.level)
+   result=run_beyond(path,None,None,preview=True,interactive=True,final_gil=parsed.level,record=parsed.record)
+  elif parsed.operation=='review':
+   from beyond_backend import run as run_beyond
+   result=run_beyond(path,None,parsed.out,preview=True,final_gil=parsed.level,
+                     recording=parsed.recording,compare=parsed.compare)
   elif parsed.operation=='preview':
    from beyond_backend import run as run_beyond
    result=run_beyond(path,parsed.backend,parsed.out,preview=True)

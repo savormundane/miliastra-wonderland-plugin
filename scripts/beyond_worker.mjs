@@ -24,6 +24,69 @@ function checkLuaExecution(studio) {
  return {status: errors.length ? 'failed' : 'passed', mount_error: current.mountError, errors};
 }
 
+function checkStartup(studio, controls, diagnostics) {
+ // Use a clean session. The normal case can hide or destroy controls before its final assertion.
+ const names=new Map(Object.keys(controls).map(name=>[name,0]));
+ function visit(node) {
+  if (names.has(node.name)) names.set(node.name,names.get(node.name)+1);
+  for(const child of node.children||[]) visit(child);
+ }
+ try {
+  const snap=studio.playStart({inspect:true});
+  if(snap.mountError) throw Error(snap.mountError);
+  snap.tree.forEach(visit);
+ } catch(error) {
+  diagnostics.push({code:'startup_failed',message:error.message});
+  return {status:'failed',controls:[],error:error.message};
+ } finally {studio.playStop();}
+ const rows=Array.from(names,([name,count])=>({name,...controls[name],count,
+  status:count===1?'observed':count?'ambiguous':'missing'}));
+ const failures=rows.filter(row=>row.status!=='observed');
+ for (const row of failures) diagnostics.push({code:'startup_control',...row,
+  message:row.instance+'.'+row.role+' 的启动控件 '+row.name+(row.count?' 重名':' 缺失')});
+ return {status:failures.length?'failed':'passed',controls:rows};
+}
+
+function describeFailure(result) {
+ if (result.kind!=='lua') return result;
+ const match=result.message.match(/MW\.ACTION\.1\t([^\t]+)\t([^\t]+)\t([1-9]\d*)\t(b[01])\t(b[01]|missing|invalid)/);
+ if (!match) return result;
+ const [,path,action,occurrence,decision,observed]=match;
+ const actual=observed==='b1'?true:observed==='b0'?false:null;
+ const reason=observed==='missing'?'未观察到':actual===null?'报告重复或格式有误':'与预期不符';
+ return {...result,kind:'decision',expected:decision==='b1',actual,message:path+'.'+action+' 第 '+occurrence+' 次判定'+reason};
+}
+
+function runRegressions(studio, cases, diagnostics) {
+ const rows=[];
+ for (const [id, spec] of Object.entries(cases)) {
+  // playRunCase starts a new session. No input, timer or Lua state crosses case boundaries.
+  const row={id,name:spec.name||id,status:'failed',executed:0,expected:spec.asserts.length};
+  try {
+   const result=studio.playRunCase(spec);
+   const lua=checkLuaExecution(studio);
+   const checks=result.results;
+   row.executed=checks.length;
+   const index=checks.findIndex(r=>!r.ok);
+   if (index>=0) {
+    const failure=describeFailure(checks[index]);
+    row.failure={index:index+1,at:failure.at,kind:failure.kind,message:failure.message,
+     expected:failure.expected,actual:failure.actual};
+   } else if (lua.status!=='passed') {
+    row.failure={message:lua.errors[0]?.message||'无法核对 Lua 执行状态'};
+   } else if (!result.passed || row.executed!==row.expected || !row.executed) {
+    row.failure={message:'未完整执行用例中的全部断言'};
+   } else row.status='passed';
+  } catch(error) {
+   row.failure={message:error.message};
+  } finally {studio.playStop();}
+  if(row.failure) diagnostics?.push({code:'regression_failed',case:id,...row.failure,
+   message:'回归用例 '+id+' 未通过。'+(row.failure.message||'请核对期望值和实际值。')});
+  rows.push(row);
+ }
+ return {status:rows.every(r=>r.status==='passed')?'passed':'failed',cases:rows};
+}
+
 const job=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const studioEntry = job.entry
  ? pathToFileURL(job.entry)
@@ -60,12 +123,20 @@ if(job.gil){
 const studio=createStudio(job.project);
 try {
  for(const script of job.scripts) studio.patch({op:'addScript',...script});
- if (process.argv[4] === '--play') {
+ if (process.argv[4] === '--regressions') {
+  writeFileSync(process.argv[3],JSON.stringify(runRegressions(studio,job.regressions)),{flag:'wx'});
+ } else if (job.recording) {
+  const {replaySession} = await import('./playtest_session.mjs');
+  const {renderPaintPng} = await import(new URL('./host-png.js', studioEntry));
+  replaySession(studio, renderPaintPng, process.argv[3], job.recording, job.observedControls, job.traceActions);
+ } else if (process.argv[4] === '--play') {
   const {playFrames} = await import('./preview_player.mjs');
   const {renderPaintPng} = await import(new URL('./host-png.js', studioEntry));
-  await playFrames(studio, renderPaintPng);
+  await playFrames(studio, renderPaintPng, process.argv[3], job.observedControls, job.traceActions);
  } else {
  const diagnostics=[];
+ const startup=job.startupControls?checkStartup(studio,job.startupControls,diagnostics):null;
+ const regressions=job.regressions?runRegressions(studio,job.regressions,diagnostics):null;
  let result;
  try {
   result=studio.playRunCase(job.case);
@@ -139,6 +210,8 @@ try {
  result.passed=result.passed && diagnostics.length===0;
  result.diagnostics=diagnostics;
  result.checks={assertions,lua,render_assertions:{status:rendering},preview:{generated:previewGenerated}};
+ if(regressions) result.checks.regressions=regressions;
+ if(startup) result.checks.startup=startup;
  result.logs??=result.snapshot?.logs||[];
  writeFileSync(process.argv[3],JSON.stringify(result),{flag:'wx'});
  }

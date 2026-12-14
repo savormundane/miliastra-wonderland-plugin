@@ -180,7 +180,7 @@ def workspace(project, output, roots=(), arguments=None):
                 raise ValueError('MCP client supplied no usable local workspace directory')
             if len(candidates) > 1:
                 arguments = arguments or {}
-                inputs = ('input', 'spec', 'other', 'before', 'catalogue')
+                inputs = ('input', 'spec', 'other', 'before', 'catalogue', 'recording')
                 new_project = 'output' in arguments and not any(key in arguments for key in inputs)
                 value = next(
                     (

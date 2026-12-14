@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>本地组件库 · Miliastra Wonderland</title>
+<style>
+:root{color-scheme:dark;--bg:#11161c;--panel:#19212b;--rule:#30404d;--muted:#aabcca;--ink:#edf3f7;--mint:#79e2c3;--gold:#ffca78}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei UI",sans-serif}
+main{width:min(1150px,94vw);margin:30px auto;overflow-wrap:anywhere}
+header,.toolbar,#detail header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid var(--rule)}
+h1,h2,h3,p{margin:0}h1{font-size:27px}h2{font-size:23px;line-height:1.35}h3{font-size:15px;margin:20px 0 8px}
+small,footer,.note{color:var(--muted);font-size:14px}
+b{color:var(--mint);font-weight:550}.warning{color:var(--gold)}
+input,select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:9px 12px;min-width:0}
+button,select,summary{cursor:pointer}button:hover,button[aria-current=true]{border-color:var(--mint);background:#203937}
+.toolbar{margin:22px 0}.toolbar input{flex:1;min-width:min(230px,100%)}.toolbar select{max-width:100%}
+.layout{display:grid;grid-template-columns:minmax(260px,32%) minmax(0,1fr);gap:22px;align-items:start}
+nav{display:grid;gap:8px;max-height:73vh;overflow:auto;padding:2px 4px 2px 0}
+nav button{display:grid;text-align:left;gap:2px;padding:14px}nav strong{font-size:17px}
+#detail{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:24px}
+#detail p{margin-top:6px;white-space:pre-wrap}
+.path{font:14px/1.6 ui-monospace,Consolas,monospace;color:var(--muted);user-select:all}
+.line{display:grid;gap:10px;grid-template-columns:minmax(120px,31%) 1fr;padding:8px 0;border-top:1px solid var(--rule)}
+.line span{white-space:pre-wrap;overflow-wrap:anywhere}
+details{margin:14px 0 0}summary{color:var(--mint)}
+#issues{padding:12px 0}footer{margin-top:24px;border-top:1px solid var(--rule);padding:12px 0}
+@media(max-width:700px){main{margin:16px auto}.layout{grid-template-columns:1fr;gap:14px}nav{max-height:250px}#detail{padding:16px}.toolbar{gap:8px;margin:12px 0}h1{font-size:22px}.line{grid-template-columns:1fr;gap:4px}}
+</style>
+<main>
+<header><h1>本地组件库</h1><small>只读索引 · 未运行模板脚本</small></header>
+<div class="toolbar">
+<input type="search" id="query" placeholder="名称、参数、动作或用例" aria-label="搜索本地组件库">
+<select id="kind" aria-label="类型"><option value="">全部类型</option><option value="kit">Starter Kit</option><option value="recipe">组件组合</option></select>
+<span id="count" aria-live="polite"></span>
+</div>
+<div id="issues" hidden class="warning"></div>
+<div class="layout">
+<nav id="assets" aria-label="本地资产"></nav>
+<section id="detail" aria-live="polite"></section>
+</div>
+<footer>本页是导出时的本地快照。创建或升级工程前请核对文件摘要和手写入口。千星导入与实机表现需单独验证。</footer>
+</main>
+<script type="application/json" id="catalog">__CATALOG__</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),data=JSON.parse(el('catalog').textContent);
+const node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
+const title=item=>item.title||item.compositions.join('、');
+const value=v=>v===undefined?'未设置':v?.sha256?'摘要 '+v.sha256.slice(0,10):JSON.stringify(v);
+const issue=el('issues');
+for(const p of data.problems)issue.append(node('p',p.path+' · '+p.message));
+if(data.conflicts.length)issue.append(node('p','以下版本指向不同内容，请按摘要分别核对。'+data.conflicts.join('、')));
+issue.hidden=!issue.childElementCount;
+function showSelection(active){
+  if(!active)return;
+  const nav=el('assets'),top=active.getBoundingClientRect().top-nav.getBoundingClientRect().top;
+  if(top<0||top+active.offsetHeight>nav.clientHeight)nav.scrollTop+=top;
+}
+function detail(item,active){
+  for(const b of el('assets').children)b.setAttribute('aria-current',String(b===active));
+  showSelection(active);
+  const view=el('detail');view.replaceChildren();
+  const h=node('header','');
+  h.append(node('h2',title(item)),node('b',item.type||'组件组合'));view.append(h);
+  if(item.conflicts.length)view.append(node('p','同版本内容冲突 · '+item.conflicts.join('、'),'warning'));
+  if(item.description)view.append(node('p',item.description));
+  view.append(node('p',item.path,'path'));
+  const row=(key,text,parent=view)=>{
+    const line=node('div','','line');line.append(node('b',key),node('span',text));parent.append(line);
+  };
+  view.append(node('h3','组合与动作'));
+  for(const key of item.compositions){
+    row(key,item.actions[key].join('、')||'未声明动作');
+    const d=node('details','');
+    d.append(node('summary','成员与可调参数'));
+    for(const [id,type] of Object.entries(item.members[key]))row(id,type,d);
+    for(const [name,p] of Object.entries(item.parameters[key])){
+      const bounds=[p.min!=null?'≥ '+p.min:'',p.max!=null?'≤ '+p.max:''].filter(Boolean);
+      row(p.label?p.label+' · '+name:name,[p.type,'定义默认 '+value(p.default),...bounds].join(' · '),d);
+    }
+    view.append(d);
+  }
+  if(item.instances){
+    view.append(node('h3','实例与工程默认值'));
+    for(const [name,type] of Object.entries(item.instances)){
+      const params=Object.entries(item.defaults[type]||{}).map(([k,v])=>k+' = '+value(v));
+      row(name,[type,...params].join(' · '));
+    }
+    if(item.links.length)view.append(node('h3','行为联动'));
+    for(const link of item.links)row(link.from+' → '+link.to,link.reason);
+    view.append(node('h3','回归用例'),node('p',item.regressions.join('、')||'未声明'));
+    if(item.editor_checks.length)view.append(node('h3','千星待验事项'));
+    for(const c of item.editor_checks)view.append(node('p',c));
+  }
+  if(item.previous){
+    const d=node('details','');d.open=true;
+    d.append(node('summary','与 '+item.previous+' 比较 · '+item.changes.length+' 处变化'));
+    for(const change of item.changes)row(change.path.join(' / '),value(change.before)+' → '+value(change.after),d);
+    view.append(d);
+  }
+  const hash=node('details','');hash.append(node('summary','文件摘要与使用方式'),
+    node('p',item.file_sha256,'path'),
+    node('p',item.kind==='kit'?'用 project start kit 的 --kit-file 选择此文件。更新已有工程时先用 project upgrade 预检本地修改。':
+      '把这份组合加入模板的 recipes，在 instances 中选择对应版本。','note'));
+  view.append(hash);
+}
+function list(){
+  const q=el('query').value.trim().toLowerCase(),kind=el('kind').value;
+  const nav=el('assets');nav.replaceChildren();
+  for(const item of data.assets){
+    if(kind&&kind!==item.kind)continue;
+    if(![item.path,item.type,title(item),item.description,item.compositions,item.regressions,
+         Object.values(item.actions).flat(),Object.keys(item.instances||{}),JSON.stringify(item.members),
+         JSON.stringify(item.parameters)].join(' ').toLowerCase().includes(q))continue;
+    const btn=node('button','');
+    btn.append(node('strong',title(item)),node('b',item.type||'组件组合'),node('small',item.path));
+    if(item.conflicts.length)btn.append(node('span','版本冲突','warning'));
+    btn.onclick=()=>detail(item,btn);nav.append(btn);
+  }
+  el('count').textContent=nav.childElementCount+' / '+data.assets.length+' 项';
+  if(nav.firstChild)nav.firstChild.click();
+  else el('detail').replaceChildren(node('p','没有匹配的模板或组合。请核对检索词和目录。'));
+}
+el('query').oninput=list;el('kind').onchange=list;list();
+window.onresize=()=>showSelection(el('assets').querySelector('[aria-current=true]'));
+</script></html>

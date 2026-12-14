@@ -12,6 +12,12 @@
 
 ## 从一句话到可试玩的客户端原型
 
+从空目录试一条完整流程，可先用 [Starter Kit](gameplay-components.md#starter-kit) 选择可复用组合、工程默认参数和控件绑定。`project_start(starter="kit")` 生成独立组件工程。随后用 `produce` 运行回归用例并制作关卡，用 `revision_arguments` 继续修改。
+
+想在改规则前后重复相同操作，可先在桌面试玩时按 F8 标记问题，再用新成品对照原记录。[试玩记录与复盘](playtest-recording.md)
+
+同一行为要用在多处时，用 `project_start(starter="components")` 定义实例和控件绑定。可对单个实例调参、恢复默认值，再按原记录检查修改范围。[从两个独立实例开始](gameplay-components.md)
+
 例如，创作者说「做个反应游戏。灯变绿后点击得分，抢跑要提示，再点一次能重开」。助手可以当场编写变灯、判定点击和重开的 Lua，按需要定义灯、文字和点击区域。把提前点击、正常命中和重开写成可复现的操作，加上对应的结果断言。一次对话可以依次调用工具，创作者只需说明自己想玩的规则。
 
 1. **做出第一版。** 用 `project_start(output, game)` 保存工程。`game.id` 是玩法标识，`lua` 是实际脚本，`templates` 定义用到的控件，脚本从 `TEMPLATES` 按名称取得索引。`case` 描述操作和断言，可附 `render_checks` 检查最终画面。拿返回的 `produce_arguments` 调用 `produce`。在带本地终端的 Windows 客户端中，通过制作结果里的配置和最终 GIL 打开鼠标试玩。仅能调用 MCP 的会话可直接看操作回放、判定和截图。

@@ -81,6 +81,8 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
         if kind=='job':
             if value.get('schema')!=2:raise ValueError('Portable job requires schema 2')
             value.pop('portable',None)
+            if 'components' in value:
+                reference(source,value['components'],'source')
             if 'client'in value:
                 c=value['client'];reference(source,c,'assembly'if 'assembly'in c else'source','assembly'if 'assembly'in c else None)
             if 'backend'in value.get('beyond',{}):raise ValueError('Portable Beyond requires the bundled backend; omit backend')

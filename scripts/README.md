@@ -16,7 +16,7 @@ python scripts/qianxing.py mcp schema native_plan
 | 文件 | 负责 |
 | --- | --- |
 | [`qianxing.py`](qianxing.py) | 统一 CLI：任务路由、节点查询、输入清点和图编译。`mcp serve` 和 `mcp call` 也从这里进入。 |
-| [`mcp_launcher.cjs`](mcp_launcher.cjs) | 客户端用 Node 启动的 MCP 启动器：选 Python、用 uv 准备锁定环境，提供 `--check`、`--setup` 和 `--play`。 |
+| [`mcp_launcher.cjs`](mcp_launcher.cjs) | 客户端用 Node 启动 MCP，选 Python、用 uv 准备锁定环境，提供 `--check`、`--setup`、`--play` 和 `--review`。 |
 | [`miliastra/mcp/`](miliastra/mcp) | MCP 服务、工具分发和工程与输出目录的绑定。[`mcp_worker.py`](mcp_worker.py) 在隔离进程里执行固定操作，stdout 不作 MCP 传输。 |
 | [`capability_index.py`](capability_index.py) | 任务归属，以及 CLI、MCP 入口和四个 Skill 发现信息的唯一来源。 |
 | [`capabilities.py`](capabilities.py) | `capabilities` 工具背后的执行前提和能力证据。 |
@@ -34,6 +34,12 @@ python scripts/qianxing.py mcp schema native_plan
 | 工程索引与诊断 | [`project_index.py`](project_index.py)、[`project_diagnosis.py`](project_diagnosis.py) 和 [`log_diagnostics.py`](log_diagnostics.py)，都只读。 |
 | 静态布景 | [`scene_authoring.py`](scene_authoring.py) 选模型并导出静态布景，[`scene_preview.py`](scene_preview.py) 画俯视图和侧视图。 |
 | 模拟与预览 | [`joint_simulator.py`](joint_simulator.py) 联合模拟 Lua 客户端和节点图，[`experiments.py`](experiments.py) 跑带种子的对照实验。[`beyond_backend.py`](beyond_backend.py) 和 [`beyond_worker.mjs`](beyond_worker.mjs) 驱动 Beyond 预览，[`preview_player.py`](preview_player.py) 打开本地试玩窗口。 |
+| 试玩记录 | [`playtest_session.mjs`](playtest_session.mjs) 记录和重放时间步，[`playtest_session.py`](playtest_session.py) 校验版本、汇总差异并生成[离线复盘页](playtest_review.html)。 |
+| [玩法组件](../references/workflows/gameplay-components.md) | [`components.py`](miliastra/client/components.py) 校验基础行为与组合，解析成员参数和绑定，装配 Lua 或提取可移植定义。[`component_review.py`](miliastra/client/component_review.py) 核对成品映射和各成员的控件变化。 |
+| [Starter Kit](../references/workflows/gameplay-components.md#starter-kit) | [`starter_catalog.py`](miliastra/client/starter_catalog.py) 保存模板内容。[`starter_kits.py`](miliastra/client/starter_kits.py) 选择组合并展开普通组件工程。[`regressions.py`](miliastra/client/regressions.py) 按当前实例解析回归用例中的控件角色。 |
+| [模板创作](../references/workflows/gameplay-components.md#从现有工程提取模板) | [`kit_creator.html`](miliastra/client/kit_creator.html) 离线选择组合、参数、绑定和用例。[`kit_authoring.py`](miliastra/client/kit_authoring.py) 校验源工程、提取定义、从新目录试制并另存模板。 |
+| [行为接口与规则观察](../references/workflows/gameplay-components.md#声明入口依赖与行为接口) | [`interfaces.py`](miliastra/client/interfaces.py) 校验动作、接线和来源，生成可选的 Lua 报告函数。[`observations.py`](miliastra/client/observations.py) 解析判定、状态和原因。 |
+| [本地组件库](../references/workflows/gameplay-components.md#浏览本地库与升级) | [`library.py`](miliastra/client/library.py) 负责本地发现、比较和升级预检。[`library.html`](miliastra/client/library.html) 只显示导出的元数据。 |
 | 便携交付 | [`portable_delivery.py`](portable_delivery.py) 封闭输入并隔离重建，[`portable_trust.py`](portable_trust.py) 只做数据校验，[`delivery_verify.py`](delivery_verify.py) 负责来源与产物核对。 |
 | 验证证据 | [`evidence_report.py`](evidence_report.py) 统一证据格式，人工记录不会抬高其他层级。用例覆盖登记在 [`validation_evidence.py`](validation_evidence.py) 和 `validation-contract.json`。 |
 

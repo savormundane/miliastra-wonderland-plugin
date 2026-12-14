@@ -573,6 +573,9 @@ CAPABILITY_GROUPS = {
         'scripts/beyond_worker.mjs',
         'scripts/preview_player.py',
         'scripts/preview_player.mjs',
+        'scripts/playtest_session.py',
+        'scripts/playtest_session.mjs',
+        'scripts/playtest_review.html',
         'vendor/beyond/bundle.json',
     ),
     'gil': (
@@ -597,6 +600,17 @@ CAPABILITY_GROUPS = {
         'scripts/miliastra/storage_v3.py',
         'scripts/authoring_io.py',
         'scripts/production_core.py',
+        'scripts/miliastra/client/components.py',
+        'scripts/miliastra/client/interfaces.py',
+        'scripts/miliastra/client/component_review.py',
+        'scripts/miliastra/client/kit_authoring.py',
+        'scripts/miliastra/client/kit_creator.html',
+        'scripts/miliastra/client/library.html',
+        'scripts/miliastra/client/library.py',
+        'scripts/miliastra/client/observations.py',
+        'scripts/miliastra/client/regressions.py',
+        'scripts/miliastra/client/starter_catalog.py',
+        'scripts/miliastra/client/starter_kits.py',
         'scripts/miliastra/production.py',
         'scripts/delivery_verify.py',
         'scripts/portable_trust.py',
@@ -772,10 +786,24 @@ def doctor(compare=None):
         'scripts/beyond_worker.mjs',
         'scripts/preview_player.py',
         'scripts/preview_player.mjs',
+        'scripts/playtest_session.py',
+        'scripts/playtest_session.mjs',
+        'scripts/playtest_review.html',
         'scripts/node_build.py',
         'scripts/graph_validation.py',
         'scripts/miliastra/native/build.py',
         'scripts/production_core.py',
+        'scripts/miliastra/client/components.py',
+        'scripts/miliastra/client/interfaces.py',
+        'scripts/miliastra/client/component_review.py',
+        'scripts/miliastra/client/kit_authoring.py',
+        'scripts/miliastra/client/kit_creator.html',
+        'scripts/miliastra/client/library.html',
+        'scripts/miliastra/client/library.py',
+        'scripts/miliastra/client/observations.py',
+        'scripts/miliastra/client/regressions.py',
+        'scripts/miliastra/client/starter_catalog.py',
+        'scripts/miliastra/client/starter_kits.py',
         'scripts/miliastra/production.py',
         'vendor/ayaya/VENDORED.json',
         'vendor/beyond/bundle.json',
@@ -817,6 +845,8 @@ def doctor(compare=None):
 
 def capabilities_summary():
     from capability_index import TASK_ENTRYPOINTS
+    from miliastra.client.components import library_summary
+    from miliastra.client.starter_kits import kit_summary
     from platform_profiles import CATALOGUE
 
     tasks = {name: routes['mcp'] for name, routes in TASK_ENTRYPOINTS.items()}
@@ -825,6 +855,8 @@ def capabilities_summary():
         'schema': 1,
         'version': read_json(PLUGIN / 'plugin.json')['version'],
         'platform_versions': list(read_json(CATALOGUE)['profiles']),
+        'component_library': library_summary(),
+        'starter_kits': kit_summary(),
         'tasks': tasks,
         'task_labels': {name: task['label'] for name, task in TASK_ENTRYPOINTS.items()},
         'other_tools': [tool for tool in OPERATIONS if tool not in routed],

@@ -59,10 +59,12 @@ MCP 工具（[`scripts/miliastra/mcp`](../scripts/miliastra/mcp)）和 CLI（[`s
 | | `native_plan` | 预演修改并生成待审计划 |
 | | `native_apply` | 按确认的计划另存 GIL |
 | | `native_diff` | 比较两份原生文件，核对保护范围 |
-| 制作玩法 | `project_start` | 按需求创建可试玩的客户端界面玩法 |
-| | `produce` | 按任务配置制作产物并另存 |
+| 制作玩法 | `project_start` | 从 [Starter Kit](../references/workflows/gameplay-components.md#starter-kit) 或自定义源码创建客户端玩法，复用[行为和组合](../references/workflows/gameplay-components.md#组合与成员)，按实例或成员调参、恢复绑定 |
+| | `project_kit` | 从组件工程生成离线选择页，按清单试制并保存独立模板 |
+| | `project_inspect` | [检索本地组件库、比较模板与预览升级](../references/workflows/gameplay-components.md#浏览本地库与升级)，查看实例参数和声明的接线 |
+| | `produce` | 按任务配置制作产物并另存，执行作者声明的[回归用例](../references/workflows/playtest-recording.md#回归用例) |
 | Lua 检查与模拟 | `client_check` | 定位 Lua 语法错误，按需检查 API 调用 |
-| | `simulate` | 离线启动检查、联合模拟和界面预览 |
+| | `simulate` | 离线启动检查、联合模拟、界面预览与[试玩复盘](../references/workflows/playtest-recording.md) |
 | | `experiment_run` | 按种子和策略运行离线 Lua 模拟 |
 | | `experiment_compare` | 配对比较两份观察报告 |
 | 界面素材 | `asset_preview` | 按目标尺寸比较原图和图元方案 |

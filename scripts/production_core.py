@@ -8,7 +8,7 @@ import re
 import shutil
 import tempfile
 from typing import Any
-from authoring_io import PLUGIN, output_directory, read_json as load, require_fields as keys, sha
+from authoring_io import PLUGIN, canonical, output_directory, read_json as load, require_fields as keys, sha
 from knowledge import search_api_text as api  # compatibility import
 from level_authoring import replace_lua
 from miliastra.assets.core import ASSET_GENERATORS
@@ -18,8 +18,8 @@ from protocol_types import validate_protocol as protocol
 PROJECT_JOB = {'schema': 2, 'level': {'spec': 'level.json'}, 'beyond': {'spec': 'play.json'}}
 
 
-def _client_project(path, expected_files=None):
-    """Read only the four roles owned by a single-script, final-GIL starter."""
+def _client_project(path, expected_files=None, *, source_only=False):
+    """Read only the named roles of a recognized single-script, final-GIL starter."""
     from level_authoring import SCHEMA
     from miliastra.mcp.workspace import directory, linked
 
@@ -27,7 +27,7 @@ def _client_project(path, expected_files=None):
         raise ValueError('请选择客户端玩法起步工程的 job.json。')
     directory(path.parent)
     if expected_files is not None and not isinstance(expected_files, dict):
-        raise ValueError('expected_files 需要四个文件名及对应的 SHA-256。')
+        raise ValueError('expected_files 需要工程文件名及对应的 SHA-256。')
 
     def read(name):
         member = path.parent / name
@@ -39,13 +39,14 @@ def _client_project(path, expected_files=None):
         return data
 
     contents = {n: read(n) for n in ('job.json', 'level.json', 'play.json')}
-    if json.loads(contents['job.json']) != PROJECT_JOB:
+    job = json.loads(contents['job.json'])
+    if not isinstance(job, dict) or {k: v for k, v in job.items() if k != 'components'} != PROJECT_JOB:
         raise ValueError('此工程含自定义制作阶段。请沿用原制作配置和源文件修改。')
     level, play = (json.loads(contents[n]) for n in ('level.json', 'play.json'))
     if not isinstance(play, dict) or 'project' in play:
         raise ValueError('此回放使用独立场景；请沿用原工程配置修改。客户端起步工程要求回放本次生成的 GIL。')
     keys(level, ('schema','id','scripts','root_script','templates','map_size'), ('schema','id','scripts','root_script','templates'))
-    keys(play, ('schema','gil','scripts','case','render','render_checks'), ('schema','gil','scripts','case','render'))
+    keys(play, ('schema','gil','scripts','case','regressions','render','render_checks'), ('schema','gil','scripts','case','render'))
     if (level['schema'] != SCHEMA or play['schema'] != 2 or play['render'] is not True
             or not isinstance(level['scripts'], list) or len(level['scripts']) != 1
             or not isinstance(play['scripts'], list) or len(play['scripts']) != 1):
@@ -55,34 +56,84 @@ def _client_project(path, expected_files=None):
     keys(mount, ('source','sha256','mapping','control_guid','path'), ('source','sha256','mapping','control_guid','path'))
     keys(gil, ('source','sha256','root_guid','canvas','template_names'), ('source','sha256','root_guid','canvas'))
     source = script['source']
-    if (source not in ('game.lua', 'board.lua') or script['name'] != level['root_script']
+    allowed = ('compiled.lua',) if 'components' in job else ('game.lua', 'board.lua')
+    if (source not in allowed or script['name'] != level['root_script']
             or mount['mapping'] != script['name'] or mount['control_guid'] != gil['root_guid']
             or (mount['source'], mount['sha256'], gil['source'], gil['sha256']) != ('@level',) * 4):
         raise ValueError('此配置未将同目录玩法 Lua 挂载和回放在同一最终 GIL。请沿用原配置修改。')
     if gil['canvas'] not in ('pc-16-9', 'mobile-16-9'):
         raise ValueError('当前可续改的试玩画布支持 pc-16-9 和 mobile-16-9。')
+    if source_only:
+        if 'components' not in job or expected_files is not None:
+            raise ValueError('从源码装配需要组件工程的 job.json。')
+        # Do not read or trust a stale generated file. start_project validates and rebuilds it.
+        contents['game.lua'] = read('game.lua')
+        return contents, level, play, None
     contents[source] = read(source)
+    resolved = None
+    if 'components' in job:
+        from miliastra.client.components import compile_components
+        contents['game.lua'] = read('game.lua')
+        generated, resolved = compile_components(job['components'], contents['game.lua'])
+        if generated != contents[source]:
+            raise ValueError('compiled.lua 与组件定义或 game.lua 不一致。请核对手写修改后用 project assemble 另存生成。')
+    if 'regressions' in play:
+        from miliastra.client.regressions import resolve_regressions
+        resolve_regressions(play['regressions'], resolved)
     if expected_files is not None and set(expected_files) != set(contents):
-        raise ValueError('请提供该玩法四份可编辑文件的完整校验值。')
-    return contents, level, play
+        raise ValueError('请提供该玩法全部工程文件的完整校验值。')
+    return contents, level, play, resolved
 
 
-def inspect_client_project(path, expected_files=None, *, summary=False, checksum=None):
+def component_project(path):
+    """Bind production and local replay to the same verified source and component map."""
+    contents, level, _, mapping = _client_project(path)
+    if mapping is None:
+        raise ValueError('请选择与关卡对应的组件工程。')
+    mapping.update(project=level['id'], layout_sha256=sha(canonical(level).encode()),
+                   script_sha256=sha(contents['compiled.lua']))
+    return contents, level, mapping
+
+
+def inspect_client_project(path, expected_files=None, *, summary=False, checksum=None, composition=None):
     path = Path(path)
-    contents, level, play = _client_project(path, expected_files)
+    contents, level, play, resolved = _client_project(path, expected_files)
     files = {n: sha(v) for n, v in contents.items()}
     if checksum is not None and files['job.json'] != checksum:
         raise ValueError('job.json 的 SHA-256 与本次读取依据不一致。')
+    spec = json.loads(contents['job.json'])['components'] if resolved else None
+    if composition is not None:
+        from miliastra.client.components import composition_recipe
+        if not spec or not isinstance(composition, str) or not composition or summary:
+            raise ValueError('提取组合需要组件工程、确定的组合类型与版本，不能同时要求摘要。')
+        return {'status': 'passed', 'recipe': composition_recipe(spec, composition)}
     script = level['scripts'][0]
-    starter = 'custom' if script['source'] == 'game.lua' else 'board'
+    starter = 'components' if resolved else 'custom' if script['source'] == 'game.lua' else 'board'
     result = {'status': 'passed', 'id': level['id'], 'template_alias': script.get('templates_as'),
               'source_bytes': sum(map(len, contents.values())),
               'revision_arguments': {'starter': starter, 'spec': str(path.resolve()),
                                      'sha256': files['job.json'], 'expected_files': files}}
+    if resolved:
+        from miliastra.client.interfaces import wiring_report
+        result['instances'] = resolved['instances']
+        result['composition_types'] = sorted(spec.get('compositions', {}))
+        result['wiring'] = wiring_report(resolved['instances'], resolved.get('wiring', {}))
+        if 'kit_origin' in spec:
+            result['kit'] = {**spec['kit_origin'], 'editor': 'not_checked', 'host': 'not_checked'}
+    if 'regressions' in play:
+        result['regression_cases'] = list(play['regressions'])
     if not summary:
-        result['game'] = {'id': level['id'], 'lua': contents[script['source']].decode('utf-8-sig'),
+        source = 'game.lua' if resolved else script['source']
+        result['game'] = {'id': level['id'], 'lua': contents[source].decode('utf-8-sig'),
                           'templates': level['templates'], 'canvas': play['gil']['canvas'],
                           'case': play['case'], 'render_checks': play.get('render_checks', [])}
+        if resolved:
+            result['game']['components'] = {k: v for k, v in spec.items()
+                                            if k not in ('schema', 'source', 'wiring', 'kit_origin')}
+            if 'wiring' in spec:
+                result['game']['wiring'] = spec['wiring']
+        if 'regressions' in play:
+            result['game']['regressions'] = play['regressions']
     return result
 
 
@@ -90,8 +141,8 @@ def project_revision_arguments(spec, inputs):
     """Identify the fixed editable roles using only files bound by this build."""
     if spec.name != 'job.json':
         return None
-    for source in ('game.lua', 'board.lua'):
-        names = (source, 'level.json', 'play.json', 'job.json')
+    for sources in (('compiled.lua', 'game.lua'), ('game.lua',), ('board.lua',)):
+        names = (*sources, 'level.json', 'play.json', 'job.json')
         hashes = {n: inputs[str(spec.parent / n)] for n in names if str(spec.parent / n) in inputs}
         if len(hashes) != len(names):
             continue
@@ -102,54 +153,145 @@ def project_revision_arguments(spec, inputs):
     return None
 
 
-def start_project(starter, out, *, destination=None, game=None, spec=None, sha256=None, expected_files=None):
-    """Write or revise a self-contained client game in a fresh directory."""
-    from level_authoring import SCHEMA, compile_spec
-
-    if starter not in ('custom', 'board'):
-        raise ValueError('自定义玩法使用 custom，井字棋样例使用 board。')
-    if game is None:
-        game = {}
-    keys(game, ('id', 'lua', 'templates', 'case', 'render_checks', 'canvas'))
-    source = 'board.lua' if starter == 'board' else 'game.lua'
-    names = (source, 'level.json', 'play.json', 'job.json')
-    contents = {}
-    if spec is not None:
-        path = Path(spec)
-        if path.name != 'job.json' or not isinstance(expected_files, dict) or set(expected_files) != set(names) or sha256 != expected_files['job.json']:
-            raise ValueError('请使用上一版返回的 revision_arguments 和完整的四个文件校验值。')
-        if not game:
-            raise ValueError('请在 game 中提供这次要修改的内容。')
-        contents, level, play = _client_project(path, expected_files)
-    elif sha256 is not None or expected_files is not None:
-        raise ValueError('修订需要提供原工程的 job.json 路径和校验值。')
-    elif starter == 'board':
-        contents, level, play = _client_project(PLUGIN / 'samples/creator-demos/board/job.json')
-    else:
+def client_entry(game, previous_play=None):
+    """Check the same portable entry fields for a new kit, a merged upgrade or a project revision."""
+    if previous_play is None:
         if not {'id', 'lua', 'templates', 'case'} <= game.keys():
             raise ValueError('新建自定义玩法需要 game.id、lua、templates 和包含验收断言的 case。')
         if not isinstance(game['id'], str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*', game['id']):
             raise ValueError('game.id 用英文字母开头，可包含字母、数字、下划线和连字符。')
+        previous_play = {}
+    if 'lua' in game and (not isinstance(game['lua'], str) or not game['lua'].strip()):
+        raise ValueError('game.lua 需要非空的千星客户端 Lua 正文。')
+    if 'templates' in game and (not isinstance(game['templates'], list) or not game['templates']):
+        raise ValueError('至少声明一个控件模板。')
+    case = game.get('case', previous_play.get('case'))
+    if not isinstance(case, dict) or not isinstance(case.get('asserts'), list) or not case['asserts']:
+        raise ValueError('game.case.asserts 至少要有一个能观察玩法结果的回放断言。')
+    canvas = game.get('canvas', previous_play.get('gil', {}).get('canvas', 'pc-16-9'))
+    if canvas not in ('pc-16-9', 'mobile-16-9'):
+        raise ValueError('画布支持 pc-16-9 和 mobile-16-9。')
+    checks = game.get('render_checks', previous_play.get('render_checks', []))
+    if not isinstance(checks, list):
+        raise ValueError('render_checks 需要一组控件画面检查。')
+    return case, canvas, checks
 
+
+def start_project(starter, out, *, destination=None, game=None, spec=None, sha256=None, expected_files=None,
+                  from_source=None, kit_origin=None):
+    """Write or revise a self-contained client game in a fresh directory."""
+    from level_authoring import SCHEMA, compile_spec
+
+    if starter not in ('custom', 'board', 'components', 'kit'):
+        raise ValueError('请选择 custom、board、components 或 kit。')
+    if game is None:
+        game = {}
+    if from_source is not None and (
+        starter != 'components' or game or spec is not None or sha256 is not None or expected_files is not None
+    ):
+        raise ValueError('从当前组件源码另存时，请单独提供 job.json 和新输出目录。')
+    kit = kit_origin
+    if starter == 'kit':
+        from miliastra.client.starter_kits import expand
+        if expected_files is not None or (spec is None) != (sha256 is None):
+            raise ValueError('模板仅用于新建。续改请使用生成工程返回的 components 修订参数。')
+        if spec is not None:
+            if not isinstance(game, dict) or 'kit' in game:
+                raise ValueError('请只指定一个模板来源。')
+            raw = Path(spec).read_bytes()
+            if sha(raw) != sha256:
+                raise ValueError('Starter Kit 文件与提供的 SHA-256 不匹配。')
+            template = json.loads(raw)
+            if not isinstance(template, dict):
+                raise ValueError('模板文件需要完整的 Starter Kit 对象。')
+            game = {**game, 'kit': template}
+            spec = sha256 = None
+        game, kit = expand(game)
+        starter = 'components'
+    component_project = starter == 'components'
+    fields = ('id', 'lua', 'templates', 'case', 'regressions', 'render_checks', 'canvas')
+    keys(game, fields + (('components', 'edits', 'base_script_sha256', 'wiring', 'additional_regressions')
+                         if component_project else ()))
+    source = 'board.lua' if starter == 'board' else 'game.lua'
+    names = (source, 'level.json', 'play.json', 'job.json')
+    entry = 'compiled.lua' if component_project else source
+    if component_project:
+        names += (entry,)
+    previous = None
+    job = dict(PROJECT_JOB)
+    contents = {}
+    if from_source is not None:
+        contents, level, play, _ = _client_project(Path(from_source), source_only=True)
+    elif spec is not None:
+        path = Path(spec)
+        if path.name != 'job.json' or not isinstance(expected_files, dict) or set(expected_files) != set(names) or sha256 != expected_files['job.json']:
+            raise ValueError('请使用上一版返回的 revision_arguments 和完整的工程文件校验值。')
+        if not game:
+            raise ValueError('请在 game 中提供这次要修改的内容。')
+        contents, level, play, previous = _client_project(path, expected_files)
+    elif sha256 is not None or expected_files is not None:
+        raise ValueError('修订需要提供原工程的 job.json 路径和校验值。')
+    elif starter == 'board':
+        contents, level, play, _ = _client_project(PLUGIN / 'samples/creator-demos/board/job.json')
+
+    case, canvas, checks = client_entry(game, play if contents else None)
     if contents:
         if 'id' in game and game['id'] != level['id']:
             raise ValueError('修订时保留原玩法 id；新玩法请另行创建工程。')
     else:
         mapping = game['id'] + '.lua'
         level = {'schema': SCHEMA, 'id': game['id'], 'root_script': mapping,
-                 'scripts': [{'name': mapping, 'source': source, 'templates_as': 'TEMPLATES'}]}
+                 'scripts': [{'name': mapping, 'source': entry, 'templates_as': 'TEMPLATES'}]}
         play = {}
     if 'lua' in game:
-        if not isinstance(game['lua'], str) or not game['lua'].strip():
-            raise ValueError('game.lua 需要非空的千星客户端 Lua 正文。')
         contents[source] = game['lua'].encode('utf-8')
     if 'templates' in game:
         level['templates'] = game['templates']
-    case = game.get('case', play.get('case'))
-    if not isinstance(case, dict) or not isinstance(case.get('asserts'), list) or not case['asserts']:
-        raise ValueError('game.case.asserts 至少要有一个能观察玩法结果的回放断言。')
+    details = {}
+    if kit:
+        details['kit'] = kit
+    if component_project:
+        from miliastra.client.components import behaviors, binding_changes, compile_components, parameter_changes, revise
+        from miliastra.client.interfaces import wiring_report
+        from miliastra.client.check import check
+        original = json.loads(contents['job.json'])['components'] if contents.get('job.json') else None
+        if 'base_script_sha256' in game and (
+            not previous or not game.keys() & {'edits', 'additional_regressions'}
+            or game['base_script_sha256'] != sha(contents[entry])
+        ):
+            raise ValueError('参数修改或追加用例与这版组件脚本不匹配，请选择导出修改时使用的工程。')
+        if 'additional_regressions' in game:
+            from miliastra.client.regressions import add_regressions
+            if not previous or 'regressions' in game:
+                raise ValueError('追加回归用例需要在原工程上续改，不能同时替换全部用例。')
+            game = {**game, 'regressions': add_regressions(play.get('regressions', {}), game['additional_regressions'])}
+        # The three-way upgrade already merged all wiring, including deliberate removals.
+        job['components'] = revise(None if kit_origin is not None else original, game)
+        if kit:
+            job['components']['kit_origin'] = {k: kit[k] for k in ('type', 'title', 'sha256', 'editor_checks')}
+        elif 'kit_origin' in job['components']:
+            details['kit'] = {**job['components']['kit_origin'], 'editor': 'not_checked', 'host': 'not_checked'}
+        contents[entry], resolved = compile_components(job['components'], contents[source])
+        syntax = check(contents[entry], 'lua')
+        if syntax['checks']['syntax'] == 'failed':
+            raise ValueError('生成的 Lua 语法错误。' + str(syntax['scripts'][0]['diagnostics']))
+        details['instances'] = resolved['instances']
+        details['wiring'] = wiring_report(resolved['instances'], resolved.get('wiring', {}))
+        if previous:
+            before, after = previous['instances'], resolved['instances']
+            details['parameter_changes'] = parameter_changes(before, after)
+            details['binding_changes'] = binding_changes(before, after)
+            details['member_changes'] = [item for item in parameter_changes(behaviors(before), behaviors(after))
+                                         if '/' in item['instance']]
+    if 'regressions' in game or 'regressions' in play:
+        from miliastra.client.regressions import resolve_regressions
+        suite = game.get('regressions', play.get('regressions'))
+        resolve_regressions(suite, resolved if component_project else None)
+        details['regression_cases'] = list(suite)
     with output_directory(out) as stage:
         (stage / source).write_bytes(contents[source])
+        if component_project:
+            (stage / entry).write_bytes(contents[entry])
         # Compile the declared primitives and select the root actually allocated for this level.
         _, bindings = compile_spec(level, stage)
         mapping = level['root_script']
@@ -161,29 +303,26 @@ def start_project(starter, out, *, destination=None, game=None, spec=None, sha25
                    'render': True}
         if preview['gil']['root_guid'] != root:
             raise ValueError('原回放的挂载根与生成器实际根不同，请先核对原回放配置。')
-        if 'templates' in game:
+        if 'templates' in game or from_source is not None:
             preview['gil']['template_names'] = [item['name'] for item in level['templates']]
-        if 'canvas' in game:
-            preview['gil']['canvas'] = game['canvas']
-        if preview['gil']['canvas'] not in ('pc-16-9','mobile-16-9'):
-            raise ValueError('画布支持 pc-16-9 和 mobile-16-9。')
+        preview['gil']['canvas'] = canvas
         preview['case'] = case
-        checks = game.get('render_checks', play.get('render_checks', []))
-        if not isinstance(checks, list):
-            raise ValueError('render_checks 需要一组控件画面检查。')
+        if 'regressions' in game:
+            preview['regressions'] = game['regressions']
         if checks:
             preview['render_checks'] = checks
         else:
             preview.pop('render_checks', None)
-        for name, value in (('level.json', level), ('play.json', preview), ('job.json', PROJECT_JOB)):
-            if name not in contents or json.loads(contents[name]) != value:
+        for name, value in (('level.json', level), ('play.json', preview), ('job.json', job)):
+            # Match the JSON used by component hashes and compiled.lua, including 1 vs 1.0.
+            if name not in contents or canonical(json.loads(contents[name])) != canonical(value):
                 contents[name] = (json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode('utf-8')
             (stage / name).write_bytes(contents[name])
     files = {name: sha(contents[name]) for name in names}
     directory = Path(destination or out).resolve()
     return {
         'status': 'passed', 'starter': starter, 'project_directory': str(directory),
-        'editable_files': files,
+        'editable_files': files, **details,
         'revision_arguments': {'starter': starter, 'spec': str(directory / 'job.json'),
                                'sha256': files['job.json'], 'expected_files': files},
         'produce_arguments': {'spec': str(directory / 'job.json'), 'sha256': files['job.json'],
@@ -655,6 +794,14 @@ def produce_summary(report):
                     and name.endswith(('/mounted.lua', '/catalog.json')))
     inputs = report.get('inputs', report.get('source_sha256', {}))
     spec = report.get('specification')
+    checks = {name: {k: row[k] for k in ('status', 'layer', 'report', 'scope', 'cases') if k in row}
+              for name, row in report['evidence'].items()}
+    if 'wiring' in checks:
+        wiring = report['evidence']['wiring']
+        startup = wiring['startup']
+        checks['wiring'].update(trace=wiring['trace'], undeclared=wiring['undeclared'],
+                                link_count=len(wiring['links']), artifact_sha256=wiring['artifact_sha256'],
+                                startup={'status': startup['status'], 'control_count': len(startup['controls'])})
     return {
         'schema': report['schema'],
         'status': 'passed',
@@ -665,10 +812,7 @@ def produce_summary(report):
         'input_count': len(inputs),
         'outputs_sha256': {name: files[name] for name in selected if name in files},
         'file_count': len(files),
-        'checks': {
-            name: {k: row[k] for k in ('status', 'layer', 'report', 'scope') if k in row}
-            for name, row in report['evidence'].items()
-        },
+        'checks': checks,
         'diagnostics': [],
     }
 

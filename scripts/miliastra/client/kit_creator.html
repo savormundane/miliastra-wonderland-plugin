@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>提取玩法模板 · Starter Kit</title>
+<style>
+:root{color-scheme:dark;--bg:#10151b;--sheet:#19222c;--line:#344350;--text:#edf3f6;--dim:#adbfcc;--green:#7de1c4;--amber:#ffcc80}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+main,header>div{width:min(1160px,94%);margin:auto}
+header{background:#111820f5;position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line)}
+header>div,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header>div{padding:16px 0}
+header b{font-size:19px}.brand{color:var(--green);letter-spacing:1px}
+h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:.5px}h2{font-size:18px}
+p,small,.muted{color:var(--dim)}small{font-size:13px}
+.intro{margin:28px 0 22px}.intro p{margin-top:6px}
+.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(330px,1fr);gap:20px;align-items:start}
+section{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px;overflow-wrap:anywhere}
+section>p{margin:8px 0 12px}.space{margin-right:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select,input:not([type=checkbox]),textarea{padding:8px 11px;border:1px solid #485969;border-radius:7px;background:#111922;min-width:0}
+input:not([type=checkbox]),select,textarea{width:100%}
+textarea{resize:vertical}input[type=checkbox]{width:17px;height:17px;accent-color:var(--green);flex:none;margin:0 7px 0 0}
+button,summary,select,input[type=checkbox]{cursor:pointer}
+button:hover:not(:disabled){border-color:var(--green)}:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+button:disabled,.off{opacity:.5}button:disabled{cursor:default}
+#save{background:var(--green);color:#112a26;font-weight:650;border-color:transparent}
+#stats{font-size:14px;color:var(--green)}
+label{display:block;margin-top:10px}label>input:not([type=checkbox]),label>textarea{margin-top:5px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.group{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:13px 15px;background:#151d26}
+.group>label{margin:0;display:flex;align-items:center;gap:5px;font-size:17px;font-weight:600}
+.group>label small{font-weight:400;margin-left:auto}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{color:var(--green)}fieldset{margin:0;border:0;min-width:0;padding:0}
+.edit{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,42%);gap:8px 14px;align-items:center;margin:9px 0}
+.edit small{display:block;margin-left:24px}.edit label{margin:0;min-width:0}
+.edit label>span{vertical-align:middle}
+.promote{font-size:13px;padding:3px 9px;color:var(--green);justify-self:end;grid-column:1/-1}
+.edit input:disabled,.edit select:disabled{color:var(--dim);border-color:var(--line);opacity:.85}
+.kind{font-size:14px;color:var(--green);margin-top:14px;font-weight:600}
+.test{display:block;padding:11px 0;border-top:1px solid var(--line);margin:0}
+.test small{display:block;margin-left:24px}.test span{float:right;font-size:13px;color:var(--dim)}
+.warning,#problem,.test small.warning{color:var(--amber)}
+#problem{flex-basis:100%;overflow-wrap:anywhere}#problem:empty{display:none}
+#entryText,#additional{font:13px/1.55 Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}
+#entryMode{margin-top:10px}#import{padding:7px 0;width:100%;border:none;background:transparent;font-size:13px}
+footer{color:var(--dim);padding:12px 0 32px}
+#relations p,.action{margin:6px 0;font-size:14px;overflow-wrap:anywhere}
+.action small,.impact{display:block;margin-top:2px}
+#resume{max-width:100%;font-size:13px}
+#relations span{color:var(--green)}#origin:empty{display:none}
+#relations .warning{color:var(--amber)}#pending{margin-top:10px}
+#addFile{max-width:100%;height:auto;font-size:13px}
+@media(max-width:860px){.layout{grid-template-columns:1fr;gap:0}header>div{gap:8px;padding:11px 0}header b{display:none}#stats{flex:1}main{width:min(660px,94%)}}
+@media(max-width:520px){section{padding:14px}.group{padding:12px}header>div{font-size:14px}.brand{display:none}#stats{font-size:12px}button{padding:7px}h1{font-size:25px}.cols{grid-template-columns:1fr;gap:0}.edit{grid-template-columns:1fr;gap:5px}.edit small{margin-left:0}.intro{margin:16px 0}.group>label{flex-wrap:wrap}#stats{max-width:128px}}
+</style>
+</head>
+<body>
+<header><div><b class="brand">Starter Kit</b><span class="space" id="stats"></span>
+<button id="reset">重置选择</button><button id="save">导出选择清单</button>
+<p id="problem" role="alert"></p></div></header>
+<main>
+<div class="intro"><h1>提取玩法模板</h1>
+<p>选择要带走的行为和测试，导出清单后交给插件试制。验证通过后，单独保存 kit.json 即可复用。</p>
+</div>
+<div class="layout">
+<div>
+<section><h2>组合实例</h2><p>每个实例独立选择。勾选局部参数可覆盖默认值，取消绑定后使用「实例名/角色」。</p>
+<p id="omitted" class="warning" hidden></p><div id="groups"></div></section>
+<section><h2>回归用例</h2><p>移除组合后，依赖它的用例自动排除。每条用例从初始状态单独运行。</p>
+<div id="tests"></div>
+<details id="newCases"><summary>补充用例</summary><p>按新标识填写用例对象，每条含 events 和非空 asserts。请自行写出预期。</p>
+<label>从复盘页载入新增用例<input id="addFile" type="file" accept=".json,application/json"></label>
+<p id="caseImport" role="status"></p>
+<textarea id="additional" aria-label="补充用例 JSON" rows="6" spellcheck="false">{}</textarea></details></section>
+<section><h2>手写入口</h2>
+<p>控件布局、启动检查和 Lua 一起复用。移除组合后请检查脚本引用，也可载入另一份入口。插件会在新工程中验证。</p>
+<select id="entryMode" aria-label="入口来源"><option value="source">沿用源工程入口</option><option value="custom">编辑入口或从 JSON 载入</option></select>
+<div id="editor" hidden><label>从其他模板或源工程检查结果载入入口<input id="import" type="file" accept=".json,application/json"></label>
+<p id="entryImport" role="status"></p>
+<small>仅提取 lua、templates、case、canvas、render_checks 和 wiring。请审阅要执行的代码。</small>
+<textarea id="entryText" aria-label="入口 JSON" spellcheck="false" rows="14"></textarea></div></section>
+</div>
+<div>
+<section><h2>新模板</h2>
+<p id="origin"></p>
+<label>显示名称<input id="title" required></label>
+<div class="cols"><label>类型与版本<input id="type" required></label><label>新工程标识<input id="id" required></label></div>
+<label>用途说明<textarea id="description" rows="2"></textarea></label>
+<label>千星编辑器待验事项<textarea id="checks" rows="2" placeholder="每行一项"></textarea></label>
+</section>
+<section><h2>入口接线</h2>
+<div id="relations"></div>
+<p id="pending" class="warning"></p>
+<p id="manual"></p>
+<small>声明只描述依赖。试制时核对启动控件，其他时机和原生接线需另验。</small>
+</section>
+<section><h2>工程默认值</h2><p>勾选后对同类型的实例生效。取消后回到定义默认值。也可在实例参数中把局部值设为默认。其他实例的局部覆盖优先。</p><div id="defaults"></div></section>
+<section><h2>保存与验证</h2>
+<p id="outline"></p>
+<details id="draftTools"><summary>暂存或恢复草稿</summary>
+<p>还在改入口或排查依赖时也可以暂存。草稿包含手写代码和用例，只能恢复到相同来源的创作页，不能用于生成工程。</p>
+<button id="saveDraft">下载未验证草稿</button>
+<label>恢复本地草稿<input type="file" id="resume" accept=".json,application/json"></label>
+<p id="draftMessage" role="status"></p></details>
+<p>清单只适用于当前五份源文件。原工程变更后，重新创建选择页。</p>
+<p>保存时仅运行可信入口和用例。软件预览无法验证千星导入与实机体验。</p>
+</section>
+</div></div>
+<footer>本地创作页 · 不联网，不写入源工程。页面包含源工程的入口代码，请留在本地。</footer>
+</main>
+<script type="application/json" id="draft">__KIT_DRAFT__</script>
+<script>
+'use strict';
+const by=id=>document.getElementById(id);
+const draft=JSON.parse(by('draft').textContent), plan=draft.selection;
+const items=Object.entries;
+const node=(tag,text,style)=>{
+  const el=document.createElement(tag);
+  if(text!==undefined)el.textContent=text;
+  if(style)el.className=style;
+  return el;
+};
+const checkbox=checked=>{const c=node('input');c.type='checkbox';c.checked=checked;return c};
+function panel(parent,title,open=false){
+  const d=node('details');d.append(node('summary',title));d.open=open;parent.append(d);return d;
+}
+function field(parent,key,rule,value,enabled,help){
+  const el=node('div',undefined,'edit'), name=node('label'), box=checkbox(enabled);
+  const title=rule.label?rule.label+' · '+key:key;
+  name.append(box,node('span',title));
+  const bounds=[rule.min===undefined?'':'≥ '+rule.min,rule.max===undefined?'':'≤ '+rule.max].filter(Boolean);
+  const hint=node('small',[help,...bounds].filter(Boolean).join('  '));
+  name.append(hint);
+  const input=node(rule.type==='boolean'?'select':/[\n\r]/.test(String(value))?'textarea':'input');
+  if(rule.type==='boolean'){
+    for(const v of [true,false])input.append(new Option(v?'开启':'关闭',String(v)));
+  }else if(rule.type==='number'||rule.type==='integer'){
+    input.type='number';input.step=rule.type==='integer'?'1':'any';
+    for(const k of ['min','max'])if(rule[k]!==undefined)input[k]=rule[k];
+  }
+  box.setAttribute('aria-label','启用 '+title);input.setAttribute('aria-label',title);
+  function assign(v){input.value=String(v);value=v}
+  assign(value);el.append(name,input);parent.append(el);
+  function get(fallback){
+    input.disabled=!box.checked;
+    if(!box.checked){assign(fallback);return fallback}
+    if(input.type==='number'){
+      if(input.value===''||!input.validity.valid)throw Error(title+' 不在可用范围内。');
+      return input.valueAsNumber;
+    }
+    if(rule.type==='boolean')return input.value==='true';
+    return input.value===value.replace(/\r\n?/g,'\n')?value:input.value;
+  }
+  return {key,box,input,get,hint,el,rule,assign};
+}
+const types=new Map(),groups=[],tests=[];
+function register(row,publicParams){
+  let data=types.get(row.type);
+  if(!data){
+    const div=node('div');div.append(node('div',row.type,'kind'));by('defaults').append(div);
+    data={div,fields:new Map()};types.set(row.type,data);
+  }
+  for(const [key,p] of items(row.parameters)){
+    const stored=plan.defaults[row.type]||{};
+    if(!publicParams&&p.default_source==='composition')continue;
+    if(!data.fields.has(key)){
+      const on=Object.hasOwn(stored,key);
+      data.fields.set(key,field(data.div,key,p,on?stored[key]:p.definition_default,on,'定义默认 '+p.definition_default));
+    }
+  }
+}
+for(const [name,row] of items(draft.instances)){
+  register(row,true);
+  const el=node('div',undefined,'group'), heading=node('label'), use=checkbox(true);
+  heading.append(use,node('span',name),node('small',row.type));
+  const body=node('fieldset');el.append(heading,body);by('groups').append(el);
+  const impact=node('small',undefined,'impact');
+  body.append(impact);
+  if(row.interface){
+    const ports=panel(body,'行为接口 · '+Object.keys(row.interface.actions).length);
+    for(const [id,port] of items(row.interface.actions)){
+      const line=node('div',undefined,'action');
+      line.append(node('b',port.label||id),document.createTextNode(' · '+id+
+        (row.interface.reset===id?' · 重置':'')+' · 状态归属 '+(port.owner||name)));
+      line.append(node('small',[port.input?'输入 '+port.input:'由脚本调用',
+        port.feedback?.length?'反馈 '+port.feedback.join('、'):''].filter(Boolean).join(' → ')));
+      ports.append(line);
+    }
+    if(row.interface.startup?.length)ports.append(node('small','启动时核对 '+row.interface.startup.join('、')));
+  }
+  const fields=(parent,params)=>items(params).map(([k,p])=>
+    field(parent,k,p,p.value,p.source==='override',p.via?'跟随 '+p.via:'继承 '+p.default));
+  const overrides=Object.keys(row.parameters).length?fields(panel(body,'实例参数'),row.parameters):[];
+  for(const f of overrides){
+    const promote=node('button','设为工程默认','promote');
+    promote.title='使用本项数值，移除当前实例的这一项覆盖';
+    promote.onclick=()=>{
+      if(!update())return;
+      const shared=types.get(row.type).fields.get(f.key);
+      shared.box.checked=true;shared.assign(f.get());f.box.checked=false;update();
+    };
+    f.el.append(promote);f.promote=promote;
+  }
+  const children=[];
+  const members=panel(body,'成员 · '+Object.keys(row.members).length);
+  for(const [id,child] of items(row.members)){
+    register(child,false);
+    members.append(node('div',id+' · '+child.type,'kind'));
+    children.push({id,child,fields:fields(members,child.parameters)});
+  }
+  const bindings=panel(body,'控件绑定 · '+Object.keys(row.controls).length);
+  const controls=items(row.bindings).map(([slot,b])=>
+    field(bindings,slot,{type:'string'},row.controls[slot],b.source==='override',b.member+' / '+b.role));
+  groups.push({el,body,use,name,row,children,overrides,controls,impact});
+}
+for(const [id,info] of items(draft.cases)){
+  const el=node('label',undefined,'test'), box=checkbox(true), hint=node('small');
+  el.append(node('span',info.asserts+' 条断言'),box,document.createTextNode(info.name),hint);
+  by('tests').append(el);
+  const links=[...info.bindings,...info.parameters,...info.actions].map(([path,slot])=>[path.split('/')[0],slot]);
+  const test={id,el,box,hint,links,chosen:true};
+  tests.push(test);
+  box.addEventListener('input',()=>{test.chosen=box.checked});
+}
+for(const k of ['type','title','id'])by(k).value=plan[k];
+by('checks').value=plan.editor_checks.join('\n');
+if(draft.origin)by('origin').textContent='源模板 '+draft.origin.type+' · '+draft.origin.sha256.slice(0,10)+' · 请核对沿用的待验事项';
+if(draft.excluded.length){
+  by('omitted').hidden=false;by('omitted').textContent='未组合的基础实例不带入模板。请核对入口中的 '+draft.excluded.join('、');
+}
+by('entryText').value=JSON.stringify(draft.entry,null,2);
+function parse(raw,label){
+  let val;
+  try{val=JSON.parse(raw)}catch{throw Error(label+' 需要有效的 JSON。')}
+  if(!val||typeof val!=='object'||Array.isArray(val))throw Error(label+' 需要一个对象。');
+  return val;
+}
+function checkHost(host){
+  if(typeof host?.lua!=='string'||!host.lua.trim()||!Array.isArray(host.templates)||!host.templates.length||
+      !Array.isArray(host.case?.asserts)||!host.case.asserts.length)
+    throw Error('入口需要 Lua、控件模板和带断言的启动用例。');
+}
+function checkEntry(host,names,regressions,extra){
+  const wiring=host.wiring??{},required=new Set(wiring.required||[]),optional=new Set(wiring.optional||[]);
+  const area=by('relations');
+  area.replaceChildren();
+  const missing=new Set([...required].filter(id=>!names.has(id)));
+  if(by('entryMode').value==='source'){
+    for(const id of [...groups.map(g=>g.name),...draft.excluded]){
+      if(!names.has(id)&&!optional.has(id))missing.add(id);
+    }
+  }
+  if(required.size)area.append(node('p','必需 · '+[...required].join('、')));
+  if(optional.size)area.append(node('p','可选 · '+[...optional].join('、')));
+  for(const g of groups){
+    const affected=tests.filter(t=>t.chosen && t.links.some(([id])=>id===g.name)).map(t=>t.id);
+    const role=required.has(g.name)?'入口必需':optional.has(g.name)?'入口可选':'入口依赖待核对';
+    g.impact.textContent=role+(affected.length?' · 移除会排除 '+affected.join('、'):'');
+  }
+  const unknown=[...names].filter(id=>!required.has(id)&&!optional.has(id));
+  if(unknown.length)area.append(node('p','入口依赖待核对 · '+unknown.join('、'),'warning'));
+  for(const link of wiring.links||[]){
+    const row=node('p'),ends=[link.from,link.to].map(v=>v.split('/')[0]);
+    row.append(node('span',link.from+' → '+link.to),document.createTextNode(' · '+link.reason));
+    for(const id of ends)if(!names.has(id)){missing.add(id);row.className='warning'}
+    area.append(row);
+  }
+  area.append(node('small',wiring.trace?'已启用脚本动作报告':'未启用动作报告'));
+  const unchecked=[],manual=[];
+  const refs=regressions.flatMap(id=>draft.cases[id].parameters);
+  const decisions=regressions.flatMap(id=>draft.cases[id].actions);
+  for(const [id,c] of items(extra)){
+    if(Object.hasOwn(draft.cases,id)||!/^[A-Za-z][A-Za-z0-9_.-]*$/.test(id)||!Array.isArray(c?.events)||!Array.isArray(c?.asserts)||!c.asserts.length)
+      throw Error('请检查补充用例的标识、事件和断言。');
+    for(const item of [...c.events,...c.asserts]){
+      if(item.kind==='decision')decisions.push(item.action);
+      if(item.expected_from)refs.push(item.expected_from.parameter);
+      if(item.expected_from?.limit)refs.push(item.expected_from.limit);
+      for(const ref of [item.binding,item.action,item.expected_from?.parameter,item.expected_from?.limit]){
+        if(ref===undefined)continue;
+        if(!Array.isArray(ref)||ref.length!==2||!ref.every(s=>typeof s==='string'&&s))
+          throw Error('请检查补充用例 '+id+' 的实例引用。');
+        if(!names.has(ref[0].split('/')[0]))throw Error('补充用例 '+id+' 引用了未选择的实例 '+ref[0]+'。');
+      }
+    }
+  }
+  if(decisions.length&&!wiring.trace)throw Error('所选用例包含动作判定。请在入口启用 wiring.trace 或调整用例。');
+  for(const g of groups.filter(g=>names.has(g.name))){
+    for(const [key,rule] of items(g.row.parameters)){
+      if(rule.type!=='integer'){manual.push(g.name+'.'+key);continue}
+      const checked=refs.some(([path,param])=>{
+        if(path===g.name)return param===key;
+        const [id,child]=path.split('/');
+        const f=g.children.find(c=>c.id===child)?.fields.find(x=>x.key===param);
+        return id===g.name&&f?.rule.via===key&&!f.box.checked;
+      });
+      if(!checked)unchecked.push(g.name+'.'+key);
+    }
+    for(const child of g.children)for(const f of child.fields){
+      const path=g.name+'/'+child.id;
+      if(f.rule.via && !f.box.checked)continue;
+      if(f.rule.type!=='integer')manual.push(path+'.'+f.key);
+      else if(!refs.some(([p,key])=>p===path&&key===f.key))unchecked.push(path+'.'+f.key);
+    }
+  }
+  by('pending').textContent=unchecked.length?'已选用例未直接引用这些生效参数作为预期 · '+unchecked.join('、'):'';
+  by('manual').textContent=manual.length?'非整数参数请用动作判定或固定预期核对 · '+manual.join('、'):'';
+  if(missing.size)throw Error('入口仍需核对 '+[...missing].join('、')+'。请恢复勾选，或更换已核对的手写入口。');
+}
+function collect(){
+  const active=groups.filter(x=>x.use.checked), names=new Set(active.map(g=>g.name));
+  const rows=active.flatMap(g=>[g.row,...Object.values(g.row.members)]);
+  const used=new Set(rows.map(r=>r.type));
+  for(const g of groups){g.body.hidden=!g.use.checked;g.el.classList.toggle('off',!g.use.checked)}
+  const regressions=[];
+  for(const t of tests){
+    const missing=t.links.some(([id])=>!names.has(id));
+    t.box.disabled=missing;t.box.checked=!missing&&t.chosen;t.el.classList.toggle('off',missing);
+    t.hint.textContent=[t.id,...new Set(t.links.map(([id])=>id)),missing?'缺少组合，已排除':''].filter(Boolean).join(' · ');
+    if(!missing&&t.box.checked)regressions.push(t.id);
+  }
+  by('editor').hidden=by('entryMode').value==='source';
+  const host=by('editor').hidden?draft.entry:parse(by('entryText').value,'入口');
+  by('stats').textContent=active.length+' 个组合 · '+regressions.length+' 条用例';
+  const extra=parse(by('additional').value,'补充用例');
+  checkEntry(host,names,regressions,extra);
+  let hasDefault=false;
+  const defaults=Object.create(null);
+  for(const [kind,d] of types){
+    const consumers=rows.filter(row=>row.type===kind);
+    for(const [key,f] of d.fields)f.el.hidden=!consumers.some(row=>row.parameters[key].default_source!=='composition');
+    d.div.hidden=![...d.fields.values()].some(f=>!f.el.hidden);
+    if(d.div.hidden)continue;
+    hasDefault=true;
+    for(const [key,f] of d.fields){
+      if(f.el.hidden)continue;
+      const value=f.get(f.rule.definition_default);
+      if(f.box.checked)(defaults[kind]??=Object.create(null))[key]=value;
+    }
+  }
+  by('defaults').parentElement.hidden=!hasDefault;
+  const instances=Object.create(null), owners=new Map();
+  function values(fields,type,links){
+    const own=Object.create(null),effective=Object.create(null);
+    for(const f of fields){
+      const p=f.rule;
+      const base=p.via?links[p.via]:p.default_source==='composition'?p.default:
+        defaults[type]?.[f.key]??p.definition_default;
+      f.hint.textContent=(p.via?'跟随 '+p.via+' · ':'继承 ')+base;
+      if(f.promote)f.promote.hidden=!f.box.checked;
+      effective[f.key]=f.get(base);
+      if(f.box.checked)own[f.key]=effective[f.key];
+    }
+    return [own,effective];
+  }
+  for(const g of active){
+    const inst={type:g.row.type};instances[g.name]=inst;
+    const [local,linked]=values(g.overrides,g.row.type);
+    if(Object.keys(local).length)inst.overrides=local;
+    for(const m of g.children){
+      const [own]=values(m.fields,m.child.type,linked);
+      if(Object.keys(own).length)(inst.member_overrides??=Object.create(null))[m.id]=own;
+    }
+    for(const c of g.controls){
+      const from=g.name+'/'+c.key,target=c.get(from);
+      if(!target.trim())throw Error(from+' 需要非空控件名。');
+      if(owners.has(target))throw Error(owners.get(target)+' 和 '+from+' 不能共用控件 '+target+'。');
+      owners.set(target,from);
+      if(c.box.checked)(inst.controls??=Object.create(null))[c.key]=target;
+    }
+  }
+  const result={...plan,instances,defaults,regressions,editor_checks:by('checks').value.split('\n').map(v=>v.trim()).filter(Boolean)};
+  for(const k of ['type','title','id'])result[k]=by(k).value.trim();
+  if(by('description').value.trim())result.description=by('description').value.trim();
+  if(!active.length)throw Error('至少选择一个组合。');
+  const count=regressions.length+Object.keys(extra).length;
+  if(!count)throw Error('至少选一条回归用例，或补充一条有预期的用例。');
+  if(Object.keys(extra).length)result.additional_regressions=extra;
+  if(!result.title||!/^[A-Za-z][A-Za-z0-9_.-]*@[1-9][0-9]*$/.test(result.type)||!/^[A-Za-z][A-Za-z0-9_-]*$/.test(result.id))
+    throw Error('请填写名称、类型版本和工程标识。类型和工程标识用英文字母开头，版本如 @1。');
+  if(!by('editor').hidden){
+    checkHost(host);
+    result.entry=host;
+  }
+  by('stats').textContent=active.length+' 个组合 · '+count+' 条用例';
+  by('outline').textContent=owners.size+' 个控件角色，'+used.size+' 种组合和基础行为。'+
+    (result.entry==='source'?'沿用原入口。':'使用自定义入口。');
+  return result;
+}
+function update(){
+  try{
+    const selection=collect();by('problem').textContent='';by('save').disabled=false;return selection;
+  }catch(e){by('problem').textContent=e.message;by('save').disabled=true;by('outline').textContent='请先处理选择中的问题。'}
+}
+by('import').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  e.target.value='';
+  try{
+    const data=parse(await file.text(),'入口文件'),source=data.game??data;
+    checkHost(source);
+    by('entryText').value=JSON.stringify(Object.fromEntries(['lua','templates','case','canvas','render_checks','wiring']
+      .filter(k=>Object.hasOwn(source,k)).map(k=>[k,source[k]])),null,2);
+    by('entryImport').textContent='已载入 '+file.name+'。请核对依赖和入口代码。';
+  }catch(err){by('entryImport').textContent=err.message+' 已保留当前入口。'}
+  update();
+};
+by('addFile').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  e.target.value='';
+  try{
+    const data=parse(await file.text(),'新增用例');
+    if(data.base_script_sha256!==plan.expected_files['compiled.lua'])throw Error('脚本摘要不符，请从本版复盘页重新导出。');
+    const extra=parse(by('additional').value,'补充用例'),newCases=data.additional_regressions;
+    if(!newCases||!Object.keys(newCases).length||Object.keys(newCases).some(id=>Object.hasOwn(extra,id)||Object.hasOwn(draft.cases,id)))
+      throw Error('请核对新增用例，标识不能与现有用例重复。');
+    by('additional').value=JSON.stringify({...extra,...newCases},null,2);
+    by('caseImport').textContent='已加入 '+Object.keys(newCases).join('、')+'。请核对预期与入口。';
+  }catch(err){by('caseImport').textContent=err.message}
+  update();
+};
+by('reset').onclick=()=>location.reload();
+function download(selection,filename){
+  const a=node('a'),url=URL.createObjectURL(new Blob([JSON.stringify(selection,null,2)+'\n'],{type:'application/json'}));
+  a.download=filename;a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+by('save').onclick=()=>{
+  const selection=update();
+  if(selection)download(selection,selection.type+'-selection.json');
+};
+// Preserve unfinished text separately from the consumable selection, including disabled test choices.
+const form=new Map(['title','type','id','description','checks','entryMode','entryText','additional'].map(id=>[id,by(id)]));
+function remember(prefix,fields){
+  for(const f of fields){
+    form.set(prefix+'/'+f.key+'/enabled',f.box);
+    form.set(prefix+'/'+f.key+'/value',f.input);
+  }
+}
+for(const g of groups){
+  form.set('use/'+g.name,g.use);
+  remember('overrides/'+g.name,g.overrides);
+  remember('controls/'+g.name,g.controls);
+  for(const child of g.children)remember('members/'+g.name+'/'+child.id,child.fields);
+}
+for(const [kind,group] of types)remember('defaults/'+kind,group.fields.values());
+for(const t of tests)form.set('tests/'+t.id,t);
+const fieldKey=field=>field.box?'chosen':field.type==='checkbox'?'checked':'value';
+by('saveDraft').onclick=()=>{
+  const fields=Object.fromEntries([...form].map(([key,f])=>[key,f[fieldKey(f)]]));
+  download({format:'miliastra-creator-draft',schema:1,expected_files:plan.expected_files,fields},'creator-draft.json');
+};
+by('resume').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  e.target.value='';
+  try{
+    const data=parse(await file.text(),'草稿');
+    if(data.format!=='miliastra-creator-draft'||data.schema!==1||
+       items(plan.expected_files).some(([k,v])=>data.expected_files?.[k]!==v))
+      throw Error('草稿与当前源工程或格式不符。现有选择已保留。');
+    for(const [key,f] of form){
+      const v=data.fields?.[key];
+      if(typeof v!==typeof f[fieldKey(f)]||f.options&&![...f.options].some(opt=>opt.value===v))
+        throw Error('草稿字段不匹配，请检查 '+key+'。现有选择已保留。');
+    }
+    for(const [key,f] of form)f[fieldKey(f)]=data.fields[key];
+    by('entryImport').textContent='';
+    by('caseImport').textContent='';
+    update();
+    by('draftMessage').textContent='已恢复草稿。导出前请核对手写入口、参数和用例预期。';
+  }catch(err){by('draftMessage').textContent=err.message}
+};
+document.addEventListener('input',update);
+document.addEventListener('change',update);
+update();
+</script>
+</body>
+</html>

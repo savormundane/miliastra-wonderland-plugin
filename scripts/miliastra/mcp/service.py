@@ -27,12 +27,24 @@ OptionalSpecChecksum = Annotated[str | None, Field(description='spec 文件的 S
 TargetVersion = Annotated[str, Field(description='要查阅或面向的千星奇域版本。')]
 TargetMode = Annotated[str, Field(description='目标模式，可用 classic 或 beyond。')]
 OutputDirectory = Annotated[str, Field(description='已授权输出目录下的新目录名或绝对路径。')]
+PreviousKit = Annotated[str | None, Field(description='模板升级时工程创建所用的原版 kit.json。')]
+NextKit = Annotated[str | None, Field(description='版本比较或升级的目标 kit.json。')]
+PreviousDigest = Annotated[str | None, Field(description='原版模板文件的 SHA-256。应用升级时必填。')]
+NextDigest = Annotated[str | None, Field(description='目标模板文件的 SHA-256。应用升级时必填。')]
 AssetRender = Annotated[bool, Field(description='运行本次生成的挂载 Lua，把素材实际绘制的画面直接返回对话。首次渲染可能下载画布依赖。')]
 
 
 class ClientGame(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
+    kit: Annotated[str | dict | None, Field(description='starter=kit 时选择 starter_kits 中的版本，如 progress@1，或提供含 recipes、instances、界面、Lua 和用例的完整模板对象。')] = None
+    defaults: Annotated[dict | None, Field(description='从模板新建时按类型和版本配置工程默认参数。用 edits 配置实例覆盖和绑定。')] = None
+    wiring: Annotated[dict | None, Field(description='完整手写入口依赖。required、optional 指定实例，links 以 from、to、reason 描述基础行为的联动。trace 开启已声明动作的规则观察。')] = None
+    regressions: Annotated[dict | None, Field(description='独立回归用例全集。每条含 events 和非空 asserts。binding 指定实例与角色。文字预期可用 expected_from 引用整数参数。decision 核对指定动作第几次接受或拒绝。')] = None
+    additional_regressions: Annotated[dict | None, Field(description='从复盘页追加新的命名回归用例。续改时保留原有用例，标识不能重复。')] = None
+    components: Annotated[dict | None, Field(description='instances 按实例名配置 type、overrides 和 controls。compositions 声明 parameters、members 和可选 lua。definitions 和组合可用 interface 声明 actions、reset 及 startup 角色。defaults 设置工程默认值。')] = None
+    edits: Annotated[dict | None, Field(description='按实例名提供 add、remove=true、新参数 set 或恢复列表 reset。组合用 members 按成员名传 set、reset，用 bind 指定控件名，unbind 列出恢复默认绑定的角色。')] = None
+    base_script_sha256: Annotated[str | None, Field(description='复盘页导出的参数修改或新增用例附带组件脚本摘要，须与续改工程匹配。')] = None
     id: Annotated[str | None, Field(description='新玩法的唯一标识，以英文字母开头，可含字母、数字、连字符和下划线。')] = None
     lua: Annotated[str | None, Field(description='按玩法编写的完整千星客户端 Lua。自定义玩法通过 TEMPLATES[名称] 取得本工程的控件模板索引。')] = None
     templates: Annotated[list[dict] | None, Field(description='游戏要使用的界面控件模板。每项含唯一 name、kind（text、area、image 或 container）和可选 size=[宽,高]。')] = None
@@ -130,22 +142,45 @@ def server(bridge):
     async def capabilities(ctx: Context) -> dict[str, Any]:
         """查看插件版本、任务分组和可用工具。详细验证报告见返回的 CLI 命令。"""
         return await call('capabilities',ctx)
+    @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
+    async def project_kit(
+        input: Annotated[str, Field(description='当前组件工程的 job.json 路径。')],
+        output: OutputDirectory,
+        ctx: Context,
+        sha256: OptionalInputChecksum = None,
+        selection: Annotated[dict | None, Field(description='省略时生成离线选择页和清单。保存时提交调整后的完整 selection，保留 expected_files，按实例选择组合、默认值、绑定、入口和回归用例。')] = None,
+        spec: Annotated[str | None, Field(description='可直接提供离线选择页导出的清单 JSON 文件路径，与 selection 二选一。')] = None,
+        spec_sha256: OptionalSpecChecksum = None,
+    ) -> dict[str, Any]:
+        """从组件工程提取 Starter Kit。保存前在临时新工程运行可信的 Lua 和回归用例，首次可能下载画布依赖。
+
+        使用新的输出目录。只需 kit.json 即可复用，把 start_arguments 和新 output 交给 project_start。
+        """
+        return await call('project_kit', ctx, input=input, output=output, sha256=sha256, selection=selection,
+                          spec=spec, spec_sha256=spec_sha256)
+
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
     async def project_start(
         output: OutputDirectory,
         ctx: Context,
-        starter: Annotated[Literal['custom', 'board'], Field(description='custom 按本次需求创建玩法；board 可直接体验井字棋样例。')] = 'custom',
-        game: Annotated[ClientGame | None, Field(description='新建 custom 需要 id、lua、templates、case；修订时只填写想改动的字段。')] = None,
-        spec: Annotated[str | None, Field(description='续改时使用 revision_arguments 返回的原工程 job.json。')] = None,
+        starter: Annotated[Literal['custom', 'board', 'components', 'kit'], Field(description='kit 用模板生成独立组件工程，components 直接装配行为，custom 创建普通玩法，board 体验井字棋样例。')] = 'custom',
+        game: Annotated[ClientGame | None, Field(description='模板只需指定 kit，可改 id、defaults 和 edits。普通新建填 id、lua、templates、case，组件另填 components.instances。后续沿用 revision_arguments。')] = None,
+        spec: Annotated[str | None, Field(description='starter=kit 可用 project_kit 返回的 kit.json 及 sha256 新建。续改时使用 revision_arguments 返回的原工程 job.json。')] = None,
         sha256: OptionalSpecChecksum = None,
-        expected_files: Annotated[dict[str, str] | None, Field(description='上一轮 revision_arguments 返回的四份可编辑文件及其 SHA-256。')] = None,
+        expected_files: Annotated[dict[str, str] | None, Field(description='上一轮 revision_arguments 返回的完整文件名和 SHA-256，组件工程包含生成的脚本。')] = None,
+        before: PreviousKit = None,
+        before_sha256: PreviousDigest = None,
+        other: NextKit = None,
+        other_sha256: NextDigest = None,
     ) -> dict[str, Any]:
         """根据需求创建可试玩的客户端界面玩法，或按 revision_arguments 另存修改。用返回的 produce_arguments 生成关卡与预览。
 
+        模板升级时先用 project_inspect 的 upgrade 范围核对冲突，再使用返回的 start_arguments 和新 output。
         同时打开多个工程时，新建用 doctor 的 project_context.output_roots 选定工程，output 填该输出根下新目录的绝对路径。
         """
         return await call('project_start', ctx, starter=starter, output=output, spec=spec, sha256=sha256,
-                          expected_files=expected_files, game=game.model_dump(exclude_none=True) if game else None)
+                          expected_files=expected_files, game=game.model_dump(exclude_none=True) if game else None,
+                          before=before, before_sha256=before_sha256, other=other, other_sha256=other_sha256)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def docs_search(
         version: TargetVersion,
@@ -334,21 +369,28 @@ def server(bridge):
         return await call('native_audit',ctx,input=input,sha256=sha256)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def project_inspect(
-        input: Annotated[str, Field(description='待查看的 GIL、GIA、工程索引配置，或 scope=source 时起步工程的 job.json 路径。')],
+        input: Annotated[str, Field(description='待查看的 GIL、GIA、工程索引配置、源工程 job.json、组件库目录或旧版模板文件。')],
         ctx: Context,
         sha256: OptionalInputChecksum = None,
         selector: Annotated[dict[str, str | StrictInt] | None, Field(description='定位已知对象的选择器。与 query 二选一。')] = None,
         transitive: Annotated[bool | None, Field(description='给出 selector 时，可包含间接引用。')] = None,
-        scope: Annotated[Literal['scene', 'gameplay', 'source'] | None, Field(description='scene 查场景，gameplay 查玩法；source 用可编辑客户端工程的 job.json 读回 Lua、模板和回放，正文较长时建议先用 summary。')] = None,
-        expected_files: Annotated[dict[str, str] | None, Field(description='scope=source 时可核对先前 revision_arguments 中四个可编辑文件的 SHA-256。')] = None,
+        scope: Annotated[Literal['scene', 'gameplay', 'source', 'library', 'kit', 'upgrade'] | None, Field(description='scene 查场景，gameplay 查玩法，source 读工程。library 检索 input 目录，kit 比较 input 与 other 模板，upgrade 按 input 工程、before 原版和 other 新版预检升级。')] = None,
+        before: PreviousKit = None,
+        before_sha256: PreviousDigest = None,
+        other: NextKit = None,
+        other_sha256: NextDigest = None,
+        expected_files: Annotated[dict[str, str] | None, Field(description='scope=source 或 upgrade 时可核对先前 revision_arguments 中所有文件的 SHA-256。')] = None,
+        composition: Annotated[str | None, Field(description='scope=source 时可按类型和版本提取组合。recipe 包含组合及用到的自定义定义，用于其他工程。与 summary 互斥。')] = None,
         summary: Annotated[bool, Field(description='返回工程概览。与 query 互斥。')] = False,
         query: Annotated[str | None, Field(description='用对象名或关键词查找工程对象。')] = None,
         kind: Annotated[str | None, Field(description='给出 query 时，按对象类型筛选。')] = None,
         limit: Annotated[StrictInt | None, Field(description='给出 query 时，限制返回的对象数。')] = None,
     ) -> dict[str, Any]:
-        """查看工程概览，或按关键词找对象，再从已知对象读取引用。"""
+        """查看工程与对象引用，检索本地组件库，比较模板或预览升级。检索和比较不会执行模板 Lua。"""
         return await call('project_inspect',ctx,input=input,sha256=sha256,selector=selector,transitive=transitive,
-                          scope=scope,summary=summary,query=query,kind=kind,limit=limit,expected_files=expected_files)
+                          scope=scope,summary=summary,query=query,kind=kind,limit=limit,expected_files=expected_files,
+                          composition=composition, before=before, before_sha256=before_sha256,
+                          other=other, other_sha256=other_sha256)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def client_check(
         input: Annotated[str, Field(description='待检查的 Lua 源文件或包含 Lua 的 GIL 路径。')],
@@ -435,20 +477,65 @@ def server(bridge):
         ctx: Context,
         preview: Annotated[bool, Field(description='在插件中运行挂载的客户端 Lua，生成界面预览并返回图片。')] = False,
         mapping: Annotated[str | None, Field(description='直接检查 GIL 启动时选定的脚本映射名称。')] = None,
+        recording: Annotated[str | None, Field(description='可选的桌面试玩 recording.json。用 preview=true 和本轮预览配置重放。')] = None,
+        recording_sha256: Annotated[str | None, Field(description='recording 文件的 SHA-256，提供记录时必填。')] = None,
+        compare: Annotated[bool, Field(description='允许在相同画布上对照新版产物。默认严格匹配原版。')] = False,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
         """直接运行 Lua 或 GIL 脚本的离线启动检查，或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面，可能下载渲染依赖。
 
         先展示附带的图，再说明检查结果或失败原因和下一步。失败时也可能附图，是否通过看 status。
         """
-        response = await call('simulate', ctx, spec=spec, sha256=sha256, output=output, preview=preview, mapping=mapping)
+        response = await call('simulate', ctx, spec=spec, sha256=sha256, output=output, preview=preview,
+                              mapping=mapping, recording=recording, recording_sha256=recording_sha256, compare=compare)
         summary = None
-        if preview and response['status'] == 'passed':
+        if recording and response['status'] == 'passed':
+            result = response['result']
+            difference = result['first_difference']
+            detail = (f"首处差异在 {difference['at']:.3f} 秒。" if difference else '关键帧未发现画面、控件文字或按下目标差异。')
+            if (difference and 'control_text' in difference['fields'] and result['original']['image']
+                    and result['original']['image'] == result['observation']['image']):
+                detail += '两版控件文字不同，截图相同，请检查文字是否被裁剪或遮挡。'
+            target = result['first_target_difference']
+            if target and target != difference:
+                detail += f"首次按下目标变化在 {target['at']:.3f} 秒。"
+            if scope := result.get('component_scope'):
+                if scope['status'] == 'not_comparable':
+                    detail += scope['reason']
+                else:
+                    detail += '按实例比较已绑定控件和已报告的动作。'
+                    if scope['targets']:
+                        detail += '参数生效值有变化的实例为 ' + '、'.join(scope['targets']) + '。'
+                    elif scope['changes'] or scope.get('composition_changes'):
+                        detail += '参数来源或默认值有调整，生效值保持不变。'
+                    if scope['outside']:
+                        detail += '另有控件变化，请检查实例 ' + '、'.join(scope['outside']) + '。'
+                    if scope.get('linked'):
+                        detail += '声明的下游行为也有变化，实际因果待确认。' + '、'.join(scope['linked']) + '。'
+                    if scope['status'] == 'within_observations':
+                        detail += '这局中仅目标实例的观察结果发生变化。'
+                    elif scope['status'] == 'incomplete':
+                        detail += '存在未操作或无法唯一观察的实例，修改范围待确认。'
+                    elif scope['status'] == 'no_effect':
+                        detail += '部分参数改动未观察到差异。'
+            if result.get('rules', {}).get('enabled'):
+                detail += (f"共观察到 {result['rules']['observed']} 个动作，"
+                           f"其中拒绝 {result['rules']['rejected']} 次。规则差异 {result['rule_difference_count']} 帧。")
+                if result['rule_difference_count'] and not result['visual_difference_count']:
+                    detail += '规则反馈有变化，画面与文字未发现差异。'
+            summary = (f"软件复盘完成，共 {result['release_count']} 次松开、{result['mark_count']} 处标记。"
+                       f"{detail}可打开输出目录的 review.html 查看。玩法结果、千星导入和游戏内表现仍待确认。")
+            if suite := result.get('regressions'):
+                passed = sum(row['status'] == 'passed' for row in suite['cases'])
+                summary += suite.get('message') or f"本版独立回归通过 {passed} / {len(suite['cases'])}。"
+        elif preview and response['status'] == 'passed':
             checks = response['result']['checks']
             labels = {'passed': '通过', 'failed': '失败', 'not_checked': '未检查'}
             results = '，'.join(f"{name}{labels[checks[key]['status']]}" for key, name in (
                 ('lua', 'Lua 执行'), ('assertions', '行为断言'), ('render_assertions', '绘制断言'),
             ))
             summary = f'{results}。请核对画面后再继续调整。'
+            if suite := checks.get('regressions'):
+                summary += f"另有 {len(suite['cases'])} 条独立回归用例通过。"
         elif preview:
             reasons = '\n'.join(row['message'] for row in response.get('diagnostics', []))
             reasons = reasons or response.get('error', '未生成预览。')

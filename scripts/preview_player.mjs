@@ -1,28 +1,39 @@
 import {createInterface} from 'node:readline';
+import {advance, checkFrame, recordingSession} from './playtest_session.mjs';
 
 // One request per frame lets the desktop window control pacing and stop the worker on close.
-export async function playFrames(studio, renderPaintPng) {
+export async function playFrames(studio, renderPaintPng, destination, observedControls, traceActions) {
   const input = createInterface({input: process.stdin, terminal: false});
   try {
-    studio.playStart();
-    let previous = performance.now();
+    let previous, recording;
     let previousPaint;
     for await (const line of input) {
-      const {events} = JSON.parse(line);
+      const {events, start, save, note = null} = JSON.parse(line);
+      if (start) {
+        if (recording) throw new Error('已经开始记录。');
+        recording = recordingSession(studio, renderPaintPng, destination, undefined, observedControls, traceActions);
+        previous = previousPaint = undefined;
+      } else if (previous === undefined) {
+        studio.playStart();
+      }
       const now = performance.now();
-      let elapsed = Math.min((now - previous) / 1000, 0.25);
+      const elapsed = previous === undefined ? 0 : (now - previous) / 1000;
       previous = now;
-      while (elapsed > 0) {
-        const dt = Math.min(1 / 30, elapsed);
-        studio.playStep(dt, {observe: false});
-        elapsed -= dt;
+      if (recording) {
+        recording.submit(elapsed, events, note);
+        if (save) {
+          recording.finish();
+          process.stdout.write('{"saved":true}\n');
+          break;
+        }
+      } else {
+        advance(studio, elapsed);
+        for (const [type, x, y] of events) {
+          studio.playPointer(type, x, y, {observe: false, silent: true});
+        }
       }
-      for (const [type, x, y] of events) {
-        studio.playPointer(type, x, y, {observe: false, silent: true});
-      }
-      const snap = studio.playGet({paint: true});
-      const error = snap.mountError || snap.logs.find(log => log.level === 'lua-error')?.text;
-      if (error) throw new Error(error);
+      const snap = studio.playGet({paint: true, compact: true});
+      checkFrame(snap);
       const paint = JSON.stringify([snap.canvasWidth, snap.canvasHeight, snap.paint]);
       if (paint === previousPaint) {
         process.stdout.write('{}\n');

@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>试玩复盘 · Miliastra Wonderland</title>
+<style>
+:root{color-scheme:dark;--bg:#11161c;--paper:#19212b;--rule:#303d4c;--label:#afbdca;--ink:#edf3f7;--mint:#79e2c3;--amber:#ffc870}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei UI",sans-serif;margin:0}
+main{max-width:1480px;margin:auto;padding:24px clamp(14px,3vw,46px)}
+header,footer,.bar,.controls,.tabs,.stats{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.bar,footer{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:23px;font-weight:600}h2{font-size:16px;font-weight:550}
+small,footer,.muted{font-size:13px;color:var(--label)}
+header{padding-bottom:18px;border-bottom:1px solid var(--rule)}
+.stats{gap:8px 20px;font-size:14px;color:var(--label)}
+b{color:var(--mint);font-weight:550}
+button,input{font:inherit;accent-color:var(--mint)}button{border:1px solid var(--rule);background:var(--paper);border-radius:8px;padding:7px 14px;color:var(--ink);cursor:pointer}
+button:hover:enabled{border-color:var(--mint)}button:disabled{opacity:.42;cursor:default}
+button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:#122b26}
+[hidden]{display:none!important}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,26%);gap:22px;margin:22px 0}
+section,aside{min-width:0}.bar{margin-bottom:12px}
+.tabs{gap:6px}.tabs button{font-size:14px;padding:5px 14px}
+label{font-size:14px;color:var(--label);display:flex;gap:6px;align-items:center;cursor:pointer}
+.stage{position:relative;background:radial-gradient(#33404a .8px,transparent 1px) 0 0/16px 16px,#0b1015;overflow:hidden;border-radius:12px;isolation:isolate}
+#screen{width:100%;height:100%;display:block}
+#absent{position:absolute;inset:0;display:grid;place-items:center;color:var(--label)}
+#box,#dot{position:absolute;pointer-events:none}
+#box{border:2px dashed var(--mint);box-shadow:0 0 0 1px #0b10157d,inset 0 0 0 1px #0b10157d}
+#dot{width:17px;height:17px;border:2px solid var(--amber);border-radius:50%;transform:translate(-50%,50%);box-shadow:0 0 0 2px #11161ccf,inset 0 0 0 1px #11161caa}
+#dot:after{content:"";position:absolute;inset:4px;background:var(--amber);border-radius:50%}
+.controls{margin-top:14px;gap:9px}.controls input{flex:1;min-width:70px}
+time,.stats,#index{font-variant-numeric:tabular-nums}
+#time{font-size:14px;color:var(--label);margin:12px 0 4px}
+#detail{overflow-wrap:anywhere;margin:14px 0;display:grid;gap:6px}
+#detail p{white-space:pre-wrap}#note,#hint,#changes strong{color:var(--amber);font-weight:normal}#detail p:empty{display:none}
+#logs{color:var(--label);margin-top:12px;font-size:14px;overflow-wrap:anywhere}
+#logs summary{cursor:pointer}#logs p{margin-top:6px;white-space:pre-wrap}
+#changes{margin:0;padding:0;list-style:none;overflow-wrap:anywhere}
+#changes li{border-top:1px solid var(--rule);padding:8px 0;white-space:pre-wrap}
+#changes li span{color:var(--label)}
+aside{display:flex;flex-direction:column;gap:10px}
+#list{display:grid;align-content:start;gap:4px;max-height:68vh;overflow:auto;padding-right:4px}
+#list button{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:8px;text-align:left;padding:10px;font-size:14px;border-color:transparent}
+#list button[aria-current=true]{background:#203835;border-color:var(--mint)}
+#list button span{min-width:0;overflow-wrap:anywhere}#list time{font-size:13px;color:var(--label)}
+#list em{font-style:normal;color:var(--amber);font-size:12px}
+#jump,#jumpTarget{color:var(--amber);font-size:14px}
+#scope{padding-bottom:16px;border-bottom:1px solid var(--rule);margin-bottom:6px;overflow-wrap:anywhere}
+#scope button{font-size:13px;padding:5px 10px}
+#scopeText{color:var(--mint);font-size:14px}
+#scopeText.caution{color:var(--amber)}
+#diffs{font-size:14px;margin:6px 0 10px}
+#suite{padding:12px 14px;background:var(--paper);border-radius:9px;font-size:14px;overflow-wrap:anywhere}
+#suite summary{color:var(--mint);cursor:pointer;font-weight:600}
+#suite p{margin-top:9px;color:var(--label);display:grid;grid-template-columns:1fr auto;column-gap:8px}
+#suite .failed{color:var(--amber)}
+#suite small{display:block;margin-top:4px;grid-column:1/-1}
+.instance{display:flex;gap:6px;align-items:center;justify-content:space-between;padding-top:6px;flex-wrap:wrap}
+.instance b{font-size:14px;color:var(--ink)}
+#rulePanel{margin:14px 0 18px;padding:13px 16px;background:var(--paper);border-radius:10px;overflow-wrap:anywhere}
+#rulePanel .bar{margin:0 0 4px}#rulePanel button,#jumpRejection{font-size:13px;padding:5px 10px}
+#ruleRows>div{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:baseline;padding:8px 0}
+#ruleRows>div+div{border-top:1px solid var(--rule)}#ruleRows small{grid-column:2}
+.rejected,#draftError{color:var(--amber)}#links p{font-size:13px;margin-top:5px;color:var(--label)}
+#draftCase label:not([hidden]){display:grid;margin:12px 0}
+#draftCase input,#draftCase select{font:inherit;color:var(--ink);background:var(--paper);width:100%;min-width:0;padding:9px;border:1px solid var(--rule);border-radius:6px}
+#draftCase footer{margin-top:18px}
+#saveCase{background:var(--mint);color:#132923}#draftError{flex:1;min-width:130px}
+dialog{color:var(--ink);background:var(--bg);border:1px solid var(--rule);padding:22px;border-radius:16px;max-width:min(680px,94vw);width:100%;max-height:90vh;overflow:auto;overflow-wrap:anywhere}
+dialog::backdrop{background:#04090fb0}
+#parameters[open]{display:flex;flex-direction:column}
+#parameters .bar,#parameters footer{flex-shrink:0}
+#fields{overflow:auto;min-height:0;overscroll-behavior:contain;padding-right:6px}
+#parameters fieldset{border:0;border-top:1px solid var(--rule);margin:20px 0 0;padding:10px 0;min-width:0}
+#parameters legend{color:var(--mint);font-weight:600;padding:0 12px 0 0}
+#parameters details{border-top:1px solid var(--rule);margin:10px 0;padding-top:8px}
+#parameters summary{cursor:pointer;color:var(--label)}
+#parameters summary:hover{color:var(--mint)}
+#parameters .field[data-invalid] small{color:var(--amber)}
+#parameters .field[data-invalid] input{border-color:var(--amber)}
+#parameters .field[data-changed] small{color:var(--mint)}
+.field{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,28%) auto;gap:10px;align-items:center;padding:6px 0}
+.field label{display:grid;gap:0;color:var(--ink)}
+.field small{white-space:pre-wrap}
+.field input:not([type=checkbox]),.field textarea{min-width:0;width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:7px;font:inherit}
+.field input[type=checkbox]{width:20px;height:20px;margin:auto}
+.field button{font-size:13px;padding:7px 10px}
+#export{background:var(--mint);color:#132923}
+#parameters footer{margin-top:12px}
+#impact:not(:empty){margin-top:12px;padding:10px 12px;background:var(--paper);border-radius:8px;overflow:auto;max-height:22vh;flex-shrink:0;font-size:14px}
+#impact p{margin:2px 0}#impact p:first-child{color:var(--mint)}
+@media(max-width:560px){
+  #parameters{padding:14px}
+  #parameters h2{font-size:16px;flex:1}
+  .field{grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:10px 0}
+  .field label{grid-column:1/-1}
+  .field input[type=checkbox]{margin:0}
+}
+#exportStatus{flex:1;min-width:140px}
+footer{border-top:1px solid var(--rule);padding-top:16px;gap:5px 18px;overflow-wrap:anywhere}
+@media(max-width:760px){main{padding-top:14px}.grid{grid-template-columns:minmax(0,1fr);gap:14px}#list{max-height:295px}button{padding:8px 11px}#index{font-size:13px}.controls{gap:6px}.controls input{order:-1;flex-basis:100%}}
+</style>
+<main>
+<header><h1>试玩复盘</h1><div class="stats" id="stats"></div></header>
+<div class="grid">
+<section>
+<div class="bar">
+<div class="tabs"><button id="then" hidden>原记录</button><button id="now">本次记录</button><small id="build"></small></div>
+<label><input type="checkbox" id="overlay" checked>松开位置与按下目标</label>
+</div>
+<div class="stage" id="stage">
+<img id="screen" alt="软件试玩关键帧" hidden>
+<div id="absent" hidden>这一帧没有可用的截图</div>
+<div id="box" hidden></div><div id="dot" hidden></div>
+</div>
+<div class="controls">
+<button id="prev">上一步</button><input type="range" min="0" step="1" aria-label="选择关键帧" id="seek">
+<button id="next">下一步</button><span id="index"></span>
+</div>
+<div id="detail" aria-live="polite">
+<small id="time"></small><h2 id="action"></h2><p id="note"></p><p id="hit" class="muted"></p>
+<p id="hint"></p>
+</div>
+<section id="rulePanel" hidden>
+<div class="bar"><h2 id="ruleTitle">规则反馈</h2><button id="draft" hidden>整理为回归用例</button></div>
+<div id="ruleRows"></div><p class="muted" id="ruleHint"></p>
+</section>
+<h2>界面文字</h2>
+<ul id="changes"></ul>
+<details id="logs" hidden><summary>最近的客户端日志</summary><div id="lines"></div></details>
+</section>
+<aside>
+<section id="scope" hidden>
+<div class="bar"><h2 id="scopeTitle">实例对照</h2><button id="inspect">调整参数</button></div>
+<p id="scopeText"></p><div id="links"></div><div id="diffs"></div><div id="instances"></div>
+<details hidden id="wiring"><summary>查看接线与待验项</summary><div id="wiringRows"></div></details>
+</section>
+<details id="suite" hidden><summary id="suiteTitle"></summary></details>
+<div class="bar"><h2>操作与标记</h2><button hidden id="jump">首处差异</button></div>
+<button hidden id="jumpTarget">定位首次按下目标变化</button>
+<button hidden id="jumpRejection">首次拒绝</button>
+<nav id="list" aria-label="关键帧列表"></nav>
+</aside>
+</div>
+<footer><span>单人软件回放 · 仅记录可观察变化，玩法、千星导入及设备表现待确认</span><span>← → 切换关键帧</span></footer>
+</main>
+<dialog id="parameters" aria-labelledby="panelTitle">
+<div class="bar"><h2 id="panelTitle">实例参数</h2><button id="closeParams">关闭</button></div>
+<p class="muted">按所选版本调整参数或控件绑定。将导出的 JSON 交给插件另存并制作，历史画面保持原样。</p>
+<div id="fields"></div>
+<div id="impact" aria-live="polite"></div>
+<footer><span id="exportStatus" aria-live="polite"></span><button id="export" disabled>导出参数修改</button></footer>
+</dialog>
+<dialog id="draftCase" aria-labelledby="draftTitle">
+<div class="bar"><h2 id="draftTitle">整理为回归用例</h2><button id="cancelCase">关闭</button></div>
+<p id="draftSource"></p>
+<p class="muted">从初始状态重放到此处，保留原指针坐标。请填写设计预期，导出后交给插件另存并试制。</p>
+<label>用例标识<input id="caseId" autocomplete="off"></label>
+<label>名称<input id="caseName" maxlength="240"></label>
+<label>检查对象<select id="caseTarget"></select></label>
+<label id="decisionField">期望判定<select id="decision"><option value="">请选择</option><option value="yes">接受</option><option value="no">拒绝</option></select></label>
+<label id="textField">期望文字<input id="expected" autocomplete="off" placeholder="由作者填写，包括标点和空格"></label>
+<label id="emptyField"><span><input type="checkbox" id="emptyText" style="width:auto"> 预期为空文本</span></label>
+<footer><span id="draftError" role="status"></span><button id="saveCase" disabled>导出新增用例</button></footer>
+</dialog>
+<script type="application/json" id="data">__PLAYTEST_REPORT__</script>
+<script>
+const el = id => document.getElementById(id);
+const report = JSON.parse(el('data').textContent);
+const {points, previous, canvas, differences} = report;
+const changed = new Map(differences.map(row => [row.index, row.fields]));
+const names = {start:'开始试玩', release:'松开鼠标', mark:'问题标记', end:'结束试玩'};
+const modes = {record:'本次记录',replay:'原版重放',compare:'新版对照'};
+const reasons = {picture:'画面不同',control_text:'控件文字不同',pressed_control:'按下目标不同',paint:'绘制数据不同（缺图）',component:'实例反馈不同',rule:'规则变化'};
+const stamp = p => p.at.toFixed(3)+' s';
+const target = p => p.pointer?.down?.control;
+const node = (tag, value) => {const item = document.createElement(tag); item.textContent=value; return item};
+const label = p => p.kind==='release' ? target(p)?.name || names.release : p.note || names[p.kind];
+const origins={definition:'组件默认',project:'工程默认',composition:'组合默认',override:'实例覆盖'};
+const scope=report.component_scope;
+const outcomes={same:'这局的观察结果一致',within_observations:'这局仅目标实例的观察结果有变化',linked:'目标实例和已声明的下游行为有变化',
+  no_effect:'部分修改未观察到效果',incomplete:'部分实例缺少观察或操作',outside:'存在未声明的联动或其他变化'};
+const instanceStatus={same:'一致',changed:'有变化',incomplete:'观察不完整',not_exercised:'本局操作不足'};
+const display=value=>typeof value==='string'?JSON.stringify(value):String(value);
+const caption=(key,param)=>param.label?param.label+' · '+key:key;
+let selected = report.focus, original = false;
+el('stage').style.aspectRatio = canvas.width+'/'+canvas.height;
+el('stats').append(node('b','软件回放'),node('span',canvas.width+' × '+canvas.height),
+  node('span',report.duration.toFixed(2)+' 秒'),node('span',report.release_count+' 次松开'),
+  node('span',report.mark_count+' 处标记'));
+if(previous.length) el('stats').append(node('span',differences.length+' 处差异'));
+if(previous.length&&points[0].actions&&previous[0].actions) el('stats').append(
+  node('span','规则 '+report.rule_difference_count+' 帧 · 画面与文字 '+report.visual_difference_count+' 帧'));
+el('then').hidden = !previous.length;
+el('now').textContent = modes[report.mode];
+el('jump').hidden = !differences.length;
+const targetDiff=report.first_target_difference;
+el('jumpTarget').hidden = !targetDiff || targetDiff.index===differences[0]?.index;
+if(targetDiff) el('jumpTarget').onclick=()=>show(targetDiff.index);
+el('seek').max=points.length-1;
+if(report.regressions){
+  const {cases,status,artifact_sha256,message}=report.regressions;
+  const block=el('suite'), title=el('suiteTitle');
+  const passed=cases.filter(row=>row.status==='passed').length;
+  block.hidden=false;
+  block.open=status!=='passed';
+  title.classList.toggle('failed',block.open);
+  title.textContent=(report.mode==='compare'?'新版回归':'本版回归')+' · '+
+    (cases.length?passed+' / '+cases.length+' 通过':'未完成');
+  block.append(node('small','独立运行 · '+artifact_sha256.slice(0,10)));
+  if(message) block.append(node('p',message));
+  for(const row of cases){
+    const line=node('p',row.name);
+    const count=node('span',row.failure?'未通过':row.executed+' 项通过');
+    count.title='已执行 '+row.executed+' / '+row.expected+' 条断言';
+    line.append(count);
+    if(row.failure){
+      line.className='failed';
+      const {index,message,expected,actual}=row.failure;
+      line.append(node('small',row.id+(index?' · 第 '+index+' 条':'')+' · '+(message||'未通过')));
+      if(expected!==undefined) line.append(node('small','预期 '+display(expected)+'　实际 '+display(actual)));
+    }
+    block.append(line);
+  }
+}
+if(scope || report.binding.component_map){
+  el('scope').hidden=false;
+  el('scopeTitle').textContent=scope?'实例对照':'玩法实例';
+  el('scopeText').textContent=scope ? scope.reason||outcomes[scope.status] : '可查看参数来源和局部覆盖';
+  if(scope?.outside?.length) el('scopeText').textContent+=' · '+scope.outside.join('、');
+  if(scope?.status==='no_effect'){
+    const unchanged=scope.targets.filter(name=>!scope.changed.includes(name));
+    el('scopeText').textContent+=' · '+unchanged.join('、');
+  }
+  el('scopeText').classList.toggle('caution',!!scope && !['same','within_observations','linked'].includes(scope.status));
+  for(const chain of Object.values(scope?.linked||{})){
+    for(const link of chain)el('links').append(node('p',link.from+' → '+link.to+' · '+link.reason));
+  }
+  if(el('links').childElementCount)el('links').append(node('small','来自工程声明，实际因果仍需核对。'));
+  for(const {instance,slot,before,after} of scope?.binding_changes||[]){
+    el('diffs').append(node('p',instance+' · '+slot+'　'+(before??'无')+' → '+(after??'无')));
+  }
+  for(const change of [...(scope?.composition_changes||[]),...(scope?.changes||[])]){
+    const {instance,parameter,before,after}=change;
+    const same=before.value===after.value;
+    const values=same?'仍为 '+display(after.value):display(before.value)+' → '+display(after.value);
+    const line=node('p',instance+' · '+caption(parameter,after)+'　'+values);
+    const origin=same && before.source===after.source?'默认值 '+display(after.default):
+      after.source==='composition' && after.via?'继承 '+after.via:origins[after.source];
+    line.append(node('small','　'+origin));
+    el('diffs').append(line);
+  }
+  for(const row of scope?.instances||[]){
+    const line=node('div','');
+    line.className='instance';
+    const count=row.original_presses!=null && row.original_presses!==row.presses ?
+      row.original_presses+' → '+row.presses : row.presses;
+    line.append(node('b',row.instance),node('small',count+' 次按下'+(row.actions?' · '+row.actions+' 次动作':'')));
+    if(row.first_difference){
+      const button=node('button','定位差异');
+      button.onclick=()=>show(row.first_difference.index);
+      line.append(button);
+    }else line.append(node('small',instanceStatus[row.status]));
+    el('instances').append(line);
+    if(row.unresolved.length) el('instances').append(node('small','缺失或重名 · '+row.unresolved.join('、')));
+  }
+}
+function previewImpact(map,controls,active){
+  const area=el('impact');
+  area.replaceChildren();
+  if(!active)return;
+  const direct=new Set(),retained=[],changedSlots=[];
+  for(const {name,key,member,param,value,link,slot} of controls){
+    if(slot){
+      if(value!==param.value)changedSlots.push(name+'/'+key);
+      continue;
+    }
+    if(!member && map.instances[name].members)continue;
+    const path=member?name+'/'+member:name;
+    if(value!==param.value)direct.add(path);
+    else if(link && link.value!==param.default && value!==link.value)retained.push(path+'.'+key);
+  }
+  const lines=[direct.size?'生效参数将改变 · '+[...direct].join('、'):'生效参数保持原值'];
+  if(retained.length)lines.push('局部覆盖保留原值 · '+retained.join('、'));
+  const seen=new Set(direct);
+  for(const path of seen){
+    for(const {from,to,reason} of map.wiring?.links||[]){
+      if(path!==from||seen.has(to))continue;
+      seen.add(to);
+      lines.push('建议复测 '+to+' · '+reason);
+    }
+  }
+  if(changedSlots.length)lines.push('重新核对绑定 '+changedSlots.join('、')+'，复盘将保留坐标对照。');
+  if(direct.size && !map.wiring?.links?.length)lines.push('未声明下游关系，请试玩核对影响范围。');
+  for(const line of lines)area.append(node('p',line));
+}
+function inspectParameters(){
+  const binding=original?report.original_binding:report.binding;
+  const map=binding.component_map;
+  el('panelTitle').textContent='实例参数 · '+(original?'原记录':modes[report.mode])+' · '+binding.artifact_sha256.slice(0,10);
+  const fields=el('fields'), exportButton=el('export'), controls=[];
+  fields.replaceChildren();
+  let draft;
+  const fixedNames=new Set();
+  function update(){
+    const edits=Object.create(null), used=new Set(fixedNames);
+    let count=0, invalid=false;
+    for(const control of controls){
+      const {name,key,param,input,info,member,link,slot,row}=control;
+      const fallback=link?link.value:param.default;
+      const overridden=param.source==='override';
+      const following=!control.dirty && (control.reset || !overridden);
+      if(following && link) control.assign(fallback);
+      const value=input.type==='checkbox'?input.checked:input.type==='number'?input.valueAsNumber:input.value;
+      control.value=value;
+      const changed=control.reset || control.dirty && value!==(link && !overridden?fallback:control.initial);
+      if(!changed && !overridden)control.dirty=false;
+      let error='';
+      if(slot){
+        if(!value.trim()) error='请填写控件名';
+        else if(used.has(value)) error='控件名重复';
+        used.add(value);
+      }else if(!input.checkValidity() || param.type==='integer' && !Number.isSafeInteger(value)){
+        error=input.validity.rangeUnderflow?'最小值为 '+param.min:
+          input.validity.rangeOverflow?'最大值为 '+param.max:param.type==='integer'?'请填写有效整数':'请填写有效数字';
+      }
+      invalid ||= !!error;
+      row.toggleAttribute('data-invalid',!!error);
+      row.toggleAttribute('data-changed',changed && !error);
+      control.button.disabled=control.reset || (!changed && !overridden);
+      const origin=slot?'默认绑定':link?'继承 '+param.via:(origins[param.default_source]||'默认')+'值';
+      const label=origin+' '+display(fallback);
+      info.textContent=error || (control.reset?'待恢复 · '+label:changed?'待覆盖 · '+label:
+        overridden?'实例覆盖 · '+label:label);
+      if(!changed) continue;
+      count++;
+      let edit=edits[name]??=Object.create(null);
+      if(member){
+        const children=edit.members??=Object.create(null);
+        edit=children[member]??=Object.create(null);
+      }
+      if(control.reset) (edit[slot?'unbind':'reset']??=[]).push(key);
+      else (edit[slot?'bind':'set']??=Object.create(null))[key]=value;
+    }
+    draft={base_script_sha256:map.script_sha256,edits};
+    exportButton.disabled=!count||invalid;
+    previewImpact(map,controls,!exportButton.disabled);
+    el('exportStatus').textContent=invalid?'请修正无效参数或绑定':count?'已修改 '+Object.keys(edits).length+' 个实例的 '+count+' 项设置':'尚未修改';
+  }
+  function field(parent,name,key,param,{member,link,slot}={}){
+    const row=node('div',''), title=node('label',caption(key,param)), info=node('small','');
+    row.className='field';
+    const input=document.createElement(param.type==='string' && !slot?'textarea':'input');
+    input.id='parameter-'+controls.length;
+    title.htmlFor=input.id;
+    title.append(info);
+    if(param.type==='boolean') input.type='checkbox';
+    else if(param.type!=='string'){
+      input.type='number';input.required=true;input.step=param.type==='integer'?'1':'any';
+      if(param.min!=null) input.min=param.min;
+      if(param.max!=null) input.max=param.max;
+    }
+    const assign=v=>{if(input.type==='checkbox') input.checked=v;else input.value=Number.isNaN(v)?'':v};
+    assign(param.value);
+    const button=node('button',slot?'恢复绑定':'恢复默认');
+    const initial=param.type==='string'?input.value:param.value;
+    const control={name,key,param,input,info,reset:false,dirty:false,button,initial,member,link,slot,row,assign};
+    controls.push(control);
+    button.onclick=()=>{
+      assign(link?link.value:param.default);
+      control.reset=param.source==='override';
+      control.dirty=false;
+      update();
+    };
+    input.oninput=()=>{control.reset=false;control.dirty=true;update()};
+    row.append(title,input,button);
+    parent.append(row);
+    return control;
+  }
+  for(const [name,instance] of Object.entries(map.instances)){
+    const group=node('fieldset',''), exposed=new Map();
+    group.append(node('legend',name+' · '+instance.type+(instance.members?' · 组合':'')));
+    for(const [key,param] of Object.entries(instance.parameters)){
+      exposed.set(key,field(group,name,key,param));
+    }
+    if(instance.members){
+      for(const [member,child] of Object.entries(instance.members)){
+        const details=node('details','');
+        const local=Object.values(child.parameters).filter(p=>p.source==='override').length;
+        details.append(node('summary',member+' · '+child.type+(local?' · '+local+' 项覆盖':'')));
+        details.open=local>0;
+        for(const [key,param] of Object.entries(child.parameters)){
+          field(details,name,key,param,{member,link:exposed.get(param.via)});
+        }
+        if(!Object.keys(child.parameters).length) details.append(node('small','此成员没有参数'));
+        group.append(details);
+      }
+      const slots=Object.entries(instance.bindings);
+      if(slots.length){
+        const details=node('details','');
+        details.append(node('summary','控件绑定 · '+slots.length+' 项'));
+        for(const [key,binding] of slots){
+          field(details,name,key,{...binding,type:'string',value:instance.controls[key],
+            label:binding.member+' / '+binding.role},{slot:true});
+        }
+        group.append(details);
+      }
+    }else for(const value of Object.values(instance.controls)) fixedNames.add(value);
+    fields.append(group);
+  }
+  exportButton.onclick=()=>download(draft,'component-edits.json');
+  update();
+  el('parameters').showModal();
+}
+el('inspect').onclick=inspectParameters;
+el('closeParams').onclick=()=>el('parameters').close();
+function download(data,filename){
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}));
+  link.download=filename;link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+function wiringAt(map,p){
+  const area=el('wiringRows');
+  area.replaceChildren();
+  el('wiring').hidden=!map;
+  if(!map)return;
+  const links=map.wiring?.links||[], deps=new Set([...(map.wiring?.required||[]),...(map.wiring?.optional||[])]);
+  for(const {from,to,reason} of links)area.append(node('p',from+' → '+to+' · '+reason));
+  for(const [id,row] of Object.entries(map.instances)){
+    const unresolved=Object.entries(row.controls).filter(([,name])=>p.controls?.[name]?.status!=='observed');
+    const text=[!deps.has(id)?'入口依赖未声明':'',unresolved.length?'本帧缺失或重名 '+unresolved.map(([role])=>role).join('、'):''].filter(Boolean);
+    if(text.length)area.append(node('p',id+' · '+text.join(' · ')));
+  }
+  const rules=original?report.original_rules:report.rules;
+  if(rules.unobserved.length)
+    area.append(node('p','本局未观察到 '+rules.unobserved.join('、')));
+  if(!area.childElementCount)area.append(node('p','本帧未发现缺失的绑定。'));
+}
+function actionPoint(list){
+  const p=list[selected];
+  if(p.actions?.length || !['mark','end'].includes(p.kind))return p;
+  for(let i=selected-1;i>=0;i--){
+    if(list[i].event!==p.event)break;
+    if(list[i].kind==='release')return list[i];
+  }
+  return p;
+}
+function feedback(map,point,event){
+  const [id,member]=event.instance.split('/');
+  const instance=member?map.instances[id].members[member]:map.instances[id];
+  const port=instance.interface.actions[event.action];
+  const roles=(port.feedback||[]).map(role=>{
+    const control=point.controls[instance.controls[role]];
+    if(control?.status!=='observed')return role+' 待核对';
+    return control.text==null?role:role+' '+display(control.text);
+  });
+  return [port.input?'声明输入 '+instance.controls[port.input]:'',roles.length?'本帧反馈 '+roles.join('，'):''].filter(Boolean).join(' · ');
+}
+function showRules(map,p,fields){
+  wiringAt(map,p);
+  const list=original?previous:points,source=actionPoint(list),events=source.actions||[];
+  el('rulePanel').hidden=!map;
+  el('ruleTitle').textContent=source===p?'规则反馈':'上次操作的规则反馈';
+  el('draft').hidden=!map || !['release','mark'].includes(p.kind);
+  const rows=el('ruleRows');
+  rows.replaceChildren();
+  const value=v=>v===null?'未报告':display(v);
+  const i=source===p?selected:list.indexOf(source);
+  const compare=previous.length && changed.get(i)?.includes('rule');
+  function eventRows(current,point,version){
+    const items=point.actions||[];
+    if(!items.length && version)rows.append(node('p',version+'没有动作报告'));
+    for(const event of items){
+      const div=node('div',''),tag=node('b',event.accepted?'接受':'拒绝');
+      if(!event.accepted)tag.className='rejected';
+      div.append(tag,node('span',version+event.label+(event.reason?' · '+event.reason:'')),
+        node('small',event.owner+'　'+value(event.before)+' → '+value(event.after)+'　·　第 '+event.occurrence+' 次 · '+stamp(event)));
+      const detail=feedback(current,point,event);
+      if(detail)div.append(node('small',detail));
+      rows.append(div);
+    }
+  }
+  if(compare){
+    eventRows(report.original_binding.component_map,previous[i],'原版 · ');
+    eventRows(report.binding.component_map,points[i],'新版 · ');
+  }else eventRows(map,source,'');
+  const hint=el('ruleHint');
+  hint.textContent=compare?'同一段输入下，两版脚本的动作报告不同。':events.length?'来自当前版本脚本的主动报告。':source.actions?
+    '这一段没有动作报告，无法判断规则是否执行。':'此版本未开启动作观察，规则结果未知。';
+  if(fields.includes('rule')&&!fields.some(v=>['control_text','picture','paint'].includes(v)))
+    hint.textContent='两版规则反馈不同，未观察到画面或文字差异。';
+}
+el('cancelCase').onclick=()=>el('draftCase').close();
+el('draft').onclick=()=>{
+  const list=original?previous:points,p=list[selected];
+  const map=(original?report.original_binding:report.binding).component_map;
+  const events=report.inputs.slice(0,p.event);
+  const target=el('caseTarget'), choices=[];
+  target.replaceChildren();
+  function add(text,value){target.append(new Option(text,String(choices.length)));choices.push(value)}
+  for(const e of actionPoint(list).actions||[]){
+    add('判定 · '+e.instance+' · '+e.label+' · 第 '+e.occurrence+' 次',
+      {kind:'decision',action:[e.instance,e.action],occurrence:e.occurrence});
+  }
+  for(const [name,row] of Object.entries(map.instances))for(const [role,control] of Object.entries(row.controls)){
+    if(typeof p.controls?.[control]?.text==='string')add('文字 · '+name+'/'+role+' · '+control,
+      {kind:'control',binding:[name,role],field:'text'});
+  }
+  el('draftSource').textContent='第 '+(selected+1)+' 帧 · '+stamp(p)+' · '+p.event+' 个输入事件 · 脚本 '+map.script_sha256.slice(0,10);
+  el('caseId').value='check-'+(selected+1);
+  el('caseName').value=p.note||'检查第 '+(selected+1)+' 个关键帧';
+  el('expected').value=el('decision').value='';
+  el('emptyText').checked=false;
+  function update(){
+    const id=el('caseId').value.trim(),name=el('caseName').value.trim();
+    const choice=choices[target.selectedIndex],isDecision=choice?.kind==='decision',empty=el('emptyText').checked;
+    el('decisionField').hidden=!isDecision;
+    el('textField').hidden=el('emptyField').hidden=isDecision;
+    el('expected').disabled=empty;
+    const error=!choice?'没有可验证的动作或文字，请选择其他关键帧。':
+      !/^[A-Za-z][A-Za-z0-9_.-]*$/.test(id)||!name?'请填写名称，标识以英文字母开头。':
+      report.regressions?.cases.some(c=>c.id===id)?'已有同名用例，请换个标识。':
+      (isDecision?!el('decision').value:!empty&&!el('expected').value)?'请先填写预期结果。':'';
+    el('draftError').textContent=error;
+    el('saveCase').disabled=!!error;
+    if(error)return;
+    const equals=isDecision?el('decision').value==='yes':empty?'':el('expected').value;
+    return {base_script_sha256:map.script_sha256,additional_regressions:{
+      [id]:{name,events,asserts:[{...choice,at:p.at,equals}]}}};
+  }
+  el('draftCase').oninput=update;
+  target.onchange=()=>{el('expected').value=el('decision').value='';el('emptyText').checked=false;update()};
+  el('saveCase').onclick=()=>{const data=update();if(data)download(data,'regression-addition.json')};
+  update();el('draftCase').showModal();
+};
+const buttons = points.map((p,i)=>{
+  const row = node('button','');
+  row.append(node('time',stamp(p)),node('span',label(p)));
+  if(changed.has(i)) row.append(node('em',changed.get(i).includes('rule')?'规则差异':'有差异'));
+  else if(p.kind==='mark') row.append(node('em','标记'));
+  row.onclick=()=>show(i);
+  el('list').append(row);
+  return row;
+});
+function show(index){
+  selected = Math.max(0, Math.min(index, points.length-1));
+  const p=(original ? previous : points)[selected];
+  const binding=original ? report.original_binding : report.binding;
+  const rules=original?report.original_rules:report.rules;
+  const jump=el('jumpRejection');
+  jump.hidden=rules?.first_rejection==null;
+  if(!jump.hidden){
+    const next=(original?previous:points).findIndex((p,i)=>i>selected&&p.actions?.some(a=>!a.accepted));
+    const index=next<0?rules.first_rejection:next;
+    jump.textContent=(original?'原版':'本次')+'拒绝 '+rules.rejected+' 次 · '+(index===rules.first_rejection?'定位首次':'下一处');
+    jump.onclick=()=>show(index);
+  }
+  el('inspect').hidden=!binding.component_map;
+  el('then').setAttribute('aria-pressed', String(original));
+  el('now').setAttribute('aria-pressed', String(!original));
+  el('build').textContent=(binding.kind==='gil'?'GIL ':'场景 ')+binding.artifact_sha256.slice(0,10);
+  el('build').title='产物 '+binding.artifact_sha256+'\n配置 '+binding.spec_sha256;
+  el('seek').value=selected;
+  el('prev').disabled=selected===0;
+  el('next').disabled=selected===points.length-1;
+  el('index').textContent=(selected+1)+' / '+points.length;
+  el('time').textContent=stamp(p)+'  ·  第 '+p.frame+' 帧  ·  已处理 '+p.event+' 个输入事件';
+  const fields=changed.get(selected)||[];
+  el('action').textContent=[names[p.kind],...fields.map(key=>reasons[key])].join(' · ');
+  const prior=(original ? previous : points)[selected-1];
+  const samePicture=(a,b)=>a?.image && a.image===b?.image;
+  el('hint').textContent=fields.includes('control_text') && samePicture(previous[selected],points[selected])
+    ? '两版控件文字不同，截图相同。请检查文字是否被裁剪或遮挡。'
+    : samePicture(prior,p) && p.change_count ? '控件文字发生变化，截图与上一步相同。' : '';
+  el('note').textContent=p.note||'';
+  showRules(binding.component_map,p,fields);
+  const img=el('screen');
+  const absent=missing=>{img.hidden=missing; el('absent').hidden=!missing};
+  img.onerror=()=>absent(true);
+  if(p.image){absent(false);img.src='frames/'+p.image+'.png'}else{img.removeAttribute('src');absent(true)}
+  const ptr=p.pointer, control=target(p), box=control?.box;
+  el('box').hidden=!el('overlay').checked || !box;
+  el('dot').hidden=!el('overlay').checked || !ptr;
+  const px=x=>(100*x/canvas.width)+'%', py=y=>(100*y/canvas.height)+'%';
+  if(box) Object.assign(el('box').style,{left:px(box.left),bottom:py(box.bottom),width:px(box.width),height:py(box.height)});
+  if(ptr) Object.assign(el('dot').style,{left:px(ptr.x),bottom:py(ptr.y)});
+  const position=v=>'('+Math.round(v.x)+', '+Math.round(v.y)+')';
+  el('hit').textContent=ptr ? (p.kind==='release'?'':'上次操作 · ')+
+    (ptr.down?'按下 '+position(ptr.down)+' → ':'')+'松开 '+position(ptr)+'  ·  '+
+    (control?'按下目标 '+control.name+' ('+control.kind+')':'没有观察到唯一按下目标') : '';
+  el('changes').replaceChildren();
+  const describe=v=>v===null?'未显示':v===''?'空文本':v;
+  for(const change of p.changes){
+    const row=node('li','');
+    row.append(node('span',change.name+'　'),document.createTextNode(describe(change.before)+' → '+describe(change.after)));
+    if(change.no_visible_lines) row.append(node('strong','　软件排版未显示任何文字行'));
+    el('changes').append(row);
+  }
+  if(!p.change_count) el('changes').append(node('li',selected?'与上一个关键帧相比，没有观察到控件文字变化。':'初始画面没有文字控件。'));
+  if(p.change_count>p.changes.length) el('changes').append(node('li','另有 '+(p.change_count-p.changes.length)+' 处文字变化。'));
+  el('logs').hidden=!p.recent_logs.length;
+  el('lines').replaceChildren(...p.recent_logs.map(log=>node('p',stamp(log)+'  '+log.level+'  '+log.text)));
+  buttons.forEach((b,i)=>{
+    b.setAttribute('aria-current',String(i===selected));
+    b.children[1].textContent=label((original?previous:points)[i]);
+  });
+  const list=el('list'), row=buttons[selected];
+  const offset=row.getBoundingClientRect().top-list.getBoundingClientRect().top;
+  if(offset<0 || offset+row.offsetHeight>list.clientHeight) list.scrollTop+=offset-list.clientHeight/2;
+}
+el('seek').oninput=e=>show(Number(e.target.value));
+el('prev').onclick=()=>show(selected-1);
+el('next').onclick=()=>show(selected+1);
+el('jump').onclick=()=>show(differences[0].index);
+el('overlay').onchange=()=>show(selected);
+el('then').onclick=()=>{original=true;show(selected)};
+el('now').onclick=()=>{original=false;show(selected)};
+document.addEventListener('keydown',e=>{
+  if(el('parameters').open || el('draftCase').open || e.target===el('seek') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(selected+(e.key==='ArrowRight'?1:-1))}
+});
+show(selected);
+</script>
+</html>
