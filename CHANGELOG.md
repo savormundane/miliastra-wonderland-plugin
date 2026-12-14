@@ -4,11 +4,14 @@
 
 ## Unreleased
 
+## 1.5.0
+
 - 新增[玩法组件](references/workflows/gameplay-components.md)：计数器、开关、容量、单次触发等行为可以多次实例化，每个实例单独调参和绑定控件，也能恢复默认值。多个行为可以组成可复用的组合，跨工程提取使用。
 - 新增 [Starter Kit](references/workflows/gameplay-components.md#starter-kit)：可从空目录创建「阶段目标」或「达标确认」，也能把已有组件工程在离线页面挑选后保存成自己的模板，只需 `kit.json` 就能复用。[本地组件库](references/workflows/gameplay-components.md#浏览本地库与升级)支持检索、比较版本和在新目录升级。
 - 新增[试玩录制与复盘](references/workflows/playtest-recording.md)：桌面试玩可以录一局并按 F8 标记问题，之后在原版重放，或用同一段操作对照新版。复盘页和 `simulate` 会指出首次差异，区分参数直接影响、声明的下游和其他变化，并显示规则接受或拒绝的原因。
 - 新增[回归用例](references/workflows/playtest-recording.md#回归用例)：可从问题标记生成用例，由作者填写预期；`produce` 制作时逐条运行，列出断言数量和失败位置。以上结果均为软件观察，千星编辑器导入和游戏内表现仍需另验。
 - 客户端 Lua 检查新增可选的类型检查：`client_check` 传 `check_types=true`（命令行 `--check-types`）时，调用本机的 lua-language-server，按随包的社区类型注解检查参数类型、方法名拼写和未定义的全局变量。结果仅供参考，不影响检查结论。LuaLS 不随包，可从 PATH、编辑器的 Lua 扩展或 `MILIASTRA_WONDERLAND_LUALS` 找到。
+- DSH 插件详情页改写为和 README 一致的三种用法，并加上新手网站和教程链接。
 
 ## 1.4.5
 

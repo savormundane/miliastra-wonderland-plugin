@@ -6,6 +6,8 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 > [!TIP]
 > **第一次接触？** [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/)有一步一步的安装说明、跟做教程、[名词解释](https://savormundane.github.io/miliastra-wonderland-plugin/glossary.html)和[常见问题](https://savormundane.github.io/miliastra-wonderland-plugin/faq.html)，不需要编程基础。
+>
+> **做好了作品？** 愿意公开的关卡（GIL）和节点图（GIA），欢迎[分享到资产中心](https://savormundane.github.io/miliastra-wonderland-hub/share.html)。审核通过后，其他创作者可以下载参考，插件也能从真实的作品里发现要改进的地方。
 
 [安装](#安装) · [快速开始](#快速开始) · [更多文档](#更多文档) · [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/)
 
@@ -36,7 +38,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 需要 Windows x64。 [运行要求](docs/installation.md#运行要求) · [安装自检](docs/installation.md#安装自检)
 
-**当前版本 `1.4.5`**。 [发行与下载](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.4.5) · [版本记录](CHANGELOG.md)
+**当前版本 `1.5.0`**。 [发行与下载](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.5.0) · [版本记录](CHANGELOG.md)
 
 ## 快速开始
 

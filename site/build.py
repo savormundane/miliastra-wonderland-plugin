@@ -40,7 +40,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--teal);outline-offse
 .btn{display:inline-flex;align-items:center;min-height:46px;padding:0 22px;border-radius:10px;background:var(--gold);color:var(--navy);font-weight:700;text-decoration:none}
 .btn.ghost{background:transparent;color:#fff;border:1.5px solid var(--teal)}
 .btn:hover{color:var(--navy);filter:brightness(1.05)}.btn.ghost:hover{color:#fff;background:rgba(44,224,194,.12)}
-.btns .text{color:#d9dcf0;font-size:15px;margin-left:6px}.btns .text:hover{color:#fff}
 .shot img{display:block;width:100%;max-width:340px;height:auto;aspect-ratio:5/6;object-fit:cover;filter:drop-shadow(0 14px 32px rgba(8,10,40,.4))}
 .hero .shot img{margin:0 auto}
 figure.shot{margin:28px 0}figure.shot img{max-width:300px;border:0;border-radius:0;filter:drop-shadow(0 8px 20px rgba(24,29,70,.18))}
@@ -196,7 +195,7 @@ JS = r'''
   window.addEventListener('hashchange', open); open();
 })();
 '''
-NAV = [('', '首页'), ('install.html', '安装'), ('ai.html', 'AI 制作'), ('tutorials/', '教程'), ('glossary.html', '名词解释'), ('faq.html', '常见问题')]
+NAV = [('', '首页'), ('install.html', '安装'), ('tutorials/', '教程'), ('glossary.html', '名词解释'), ('faq.html', '常见问题')]
 
 def toc_items(body):
     """Give every <h2> an id (its own text) and return [(id, text)] for the on-page table of contents."""
@@ -253,7 +252,7 @@ def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None,
 </head><body>
 <header class="nav"><div class="w"><a class="brand" href="{home}"><img src="{up}img/icon.svg" alt="" width="30" height="30">千星奇域开发插件</a><nav class="links" aria-label="主导航">{nav}<a href="{HUB}">资产中心</a><a href="{GH}">GitHub</a></nav></div></header>
 {main}
-<footer><div class="w"><span>千星奇域开发插件（Miliastra Wonderland）是社区维护的开源非官方插件，采用 GPL-3.0 许可，插件本身免费。</span><div class="cols"><nav aria-label="上手"><a href="{up}install.html">安装</a> · <a href="{up}tutorials/">教程</a> · <a href="{up}ai.html">AI 制作</a></nav><nav aria-label="帮助"><a href="{up}faq.html">常见问题</a> · <a href="{up}glossary.html">名词解释</a> · <a href="{up}dsh.html">DSH</a></nav><nav aria-label="项目"><a href="{HUB}">资产中心</a> · <a href="{HUB}share.html">分享作品</a> · <a href="{GH}">GitHub</a> · <a href="{GH}/releases/latest">下载与版本</a> · <a href="{GH}/issues/new/choose">反馈问题</a></nav></div></div></footer>
+<footer><div class="w"><span>千星奇域开发插件（Miliastra Wonderland）是社区维护的开源非官方插件，采用 GPL-3.0 许可，插件本身免费。</span><div class="cols"><nav aria-label="上手"><a href="{up}install.html">安装</a> · <a href="{up}tutorials/">教程</a></nav><nav aria-label="帮助"><a href="{up}faq.html">常见问题</a> · <a href="{up}glossary.html">名词解释</a> · <a href="{up}dsh.html">DSH</a></nav><nav aria-label="项目"><a href="{HUB}">资产中心</a> · <a href="{HUB}share.html">分享作品</a> · <a href="{GH}">GitHub</a> · <a href="{GH}/releases/latest">下载与版本</a> · <a href="{GH}/issues/new/choose">反馈问题</a></nav></div></div></footer>
 <script src="{up}site.js" defer></script>
 </body></html>
 '''
@@ -305,8 +304,8 @@ hero = f'''<div class="hero"><div class="w"><div>
 <span class="eyebrow">Miliastra Wonderland · 开源 · 免费</span>
 <h1>用 AI 制作和开发<span class="nw">原神「千星奇域」关卡</span></h1>
 <p>用中文告诉 AI 你想做什么，它帮你查资料、写节点图和脚本、检查和修改关卡文件。做好的文件导入千星奇域编辑器，就能进游戏试玩。不会写代码也能用。</p>
-<ul class="chips"><li class="lbl">可在这些客户端里用</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness（DSH）')]) + '''<li class="more-c"><a href="install.html#更多">更多 →</a></li></ul>
-<div class="btns"><a class="btn" href="#安装">安装插件</a><a class="btn ghost" href="ai.html">看看怎么用</a><a class="text" href="tutorials/">或先看教程 →</a></div>
+<ul class="chips"><li class="lbl">可在这些客户端里用</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness（DSH）')]) + f'''<li class="more-c"><a href="install.html#更多">更多 →</a></li></ul>
+<div class="btns"><a class="btn" href="#安装">安装插件</a><a class="btn ghost" href="tutorials/">看教程</a><a class="btn ghost" href="{HUB}share.html">分享 GIL、GIA</a></div>
 </div><figure class="shot"><img src="img/tic-tac-toe.png" width="1600" height="900" alt="用插件做出的同屏双人井字棋：X 在第一行获胜，棋盘下方有「再来一局」按钮。"><figcaption>一句话做出的井字棋，来自插件的软件回放截图。</figcaption></figure>
 </div></div>'''
 def band(sid, title, intro, inner, cls=''):
@@ -447,7 +446,7 @@ urls.append(page('glossary.html', '名词解释：GIL、GIA、节点图、Lua �
 
 # ---------- FAQ ----------
 faqs = [
- ('ai', '不会写代码，能用 AI 做千星奇域关卡吗？', '能。你用中文说清想做什么、想改哪里，代码由 AI 来写和检查。你要做的是：说清楚想要什么，看一眼 AI 的修改计划，把做好的文件导入编辑器，进游戏试玩。', [('ai.html', '看看完整流程')]),
+ ('ai', '不会写代码，能用 AI 做千星奇域关卡吗？', '能。你用中文说清想做什么、想改哪里，代码由 AI 来写和检查。你要做的是：说清楚想要什么，看一眼 AI 的修改计划，把做好的文件导入编辑器，进游戏试玩。', [('tutorials/', '看看完整流程')]),
  ('名词', 'GIL、GIA、节点图、Lua 这些词是什么意思？', 'GIL 是整个关卡的文件，GIA 是单独的一份资源（比如一张节点图），节点图是用连线写游戏逻辑的方式，Lua 是写界面脚本的编程语言。', [('glossary.html', '名词解释')]),
  ('客户端', '支持哪些 AI 客户端？', '主要支持 ChatGPT/Codex、Claude/Claude Code 和 DeepSeek Harness（DSH），每次发版都会实测。VS Code（GitHub Copilot）、Cursor、Kiro、Google Antigravity、智谱 ZCode 等支持 Agent Plugins 插件标准的客户端也能安装。网页聊天（比如 Claude 网页版）只能查资料，不能处理文件。', [('install.html#更多', '更多客户端的安装步骤')]),
  ('准备', '安装前电脑要准备什么？', '一台 64 位 Windows 电脑，装好 Node.js（22 或更新，DSH 要 24.9 或更新）和 uv。uv 会自动准备 Python，你不用自己装 Python。', [('install.html#准备', '一步步准备')]),
@@ -473,42 +472,6 @@ ld_faq = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
     {"@type": "Question", "name": qq, "acceptedAnswer": {"@type": "Answer", "text": a}} for _, qq, a, _ in faqs]}
 urls.append(page('faq.html', '常见问题：千星奇域 AI 开发插件', '千星奇域开发插件常见问题：不会写代码能不能用 AI 做千星奇域关卡、支持哪些 AI 客户端、安装前要准备什么、怎么确认装好了、会不会改坏关卡、关卡文件会不会被上传。', body, h1='常见问题', ld=[ld_faq], crumbs=[('', '首页')], toc=[(i, qq) for i, qq, _, _ in faqs]))
 
-
-# ---------- AI 制作与开发 ----------
-body = f'''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek Harness（DSH）里的 AI 就能用你电脑上的工具：查千星奇域的资料，写节点图和脚本，检查和修改关卡文件。你用中文说想做什么，它来动手。</p>
-<h2 id="分工">AI 做什么，你做什么</h2>
-<div class="grid">
-<div class="card"><b>AI 负责</b><span>查节点和 Lua 的真实用法，写节点图和脚本，按报错修好；改关卡前先列出修改计划，你同意后另存新文件并自动核对；把图片做成界面素材；不开编辑器先给你看预览。</span></div>
-<div class="card"><b>你负责</b><span>说清想做什么、想改哪里；看一眼修改计划，同意了再让它动手；把做好的文件导入编辑器，进游戏试玩，决定留什么、改什么。</span></div>
-</div>
-<h2 id="流程">从一句话到能导入的关卡</h2>
-<ol class="steps">
-<li><b>安装插件</b>准备一台 64 位 Windows 电脑，装好 Node.js 和 uv，再在你的 AI 客户端里装上插件。ChatGPT/Codex、Claude 从插件市场装，DSH 按包名装，其他客户端填 GitHub 地址或导入 ZIP。 <a href="install.html">安装步骤</a></li>
-<li><b>打开一个文件夹</b>从零开始做，就新建一个空文件夹；改已有的关卡，就打开放着关卡文件（GIL）的文件夹。AI 客户端会问你是否允许访问，选允许。</li>
-<li><b>用一句话说清玩法</b>写明谁来玩、怎么操作、什么时候算赢、结束后怎么办。说得越具体，第一版越接近你想要的。
-{q('帮我做一个同屏双人井字棋。X 先手，两个人用鼠标轮流落子。三子连线获胜，下满还没连线就平局。我要能再来一局，也要能接着改规则。')}</li>
-<li><b>等 AI 做好并检查</b>节点图会先检查接线再转换，脚本会先查语法再核对用法。要改已有关卡时，它会先给你看修改计划，你同意后才另存新文件，原文件不动。</li>
-<li><b>导入编辑器试玩</b>把做好的 GIL 或 GIA 文件导入千星奇域编辑器，进游戏玩一遍。游戏里的显示效果和流畅度，要你自己看过才算数。</li>
-</ol>
-<figure class="shot"><img src="img/tic-tac-toe.png" width="1600" height="900" alt="用插件做出的同屏双人井字棋：X 在第一行获胜，棋盘下方有「再来一局」按钮。" loading="lazy"><figcaption>上面那句话做出的井字棋，来自插件的软件回放截图。 <a href="tutorials/tic-tac-toe.html">完整教程</a></figcaption></figure>
-<h2 id="例子">还能让 AI 做这些</h2>
-<div class="rows">''' + ''.join(f'<a class="row" href="tutorials/{f}"><b>{t}</b><span>{d}</span></a>' for f, t, d in [
- ('tic-tac-toe.html', '做小游戏原型', '一句话做出能试玩的第一版，再改规则、放进别的关卡。'),
- ('node-graph.html', '写节点图', '说出想要的效果，AI 连好图，转成能导入的文件。'),
- ('lua-errors.html', '修好 Lua 报错', '找到出错的那一行，改好后再检查一遍。'),
- ('gil-review.html', '改已有的关卡', '先看修改计划，同意后另存新文件，原文件不动。'),
- ('png-assets.html', '把图片做成界面素材', '做成图标或小动画，先看预览再决定。'),
-]) + f'''</div>
-<h2 id="限制">开始前要知道的</h2>
-<ul>
-<li>完整功能只支持 64 位 Windows。在 Mac 或 Linux 上，AI 只能查资料，不能生成或修改文件。</li>
-<li>这是社区做的开源插件，不是官方的，插件本身免费；AI 客户端按它自己的方式收费。</li>
-<li>插件不会直接改你的原关卡文件，但导入编辑器前，还是建议你自己再看一眼。</li>
-</ul>
-<p>看不懂的词可以查<a href="glossary.html">名词解释</a>，其他问题见<a href="faq.html">常见问题</a>。</p>'''
-urls.append(page('ai.html', '千星奇域 AI 制作与开发：用 AI 做原神千星奇域关卡的完整流程',
-    '用千星奇域插件让 AI 制作和开发原神千星奇域关卡：AI 查节点和 Lua、写节点图、修 Lua 报错、按计划另存关卡，你负责说清玩法、确认修改和在编辑器里试玩。',
-    body, h1='用 AI 制作和开发千星奇域关卡', crumbs=[('', '首页')]))
 
 # ---------- DSH ----------
 body = f'''<p class="lead">如果你用的是 DeepSeek Harness（DSH），按包名就能装上千星奇域开发插件。装好后，在对话里就能查节点和 Lua、写节点图、检查和修改关卡文件。</p>
@@ -536,7 +499,7 @@ dsh_faqs = [
 ]
 body += '<h2 id="dsh-常见问题">DSH 常见问题</h2><dl class="faq">' + ''.join(
     f'<dt id="{i}">{qq}</dt><dd>{html.escape(a)}</dd>' for i, qq, a in dsh_faqs) + '</dl>'
-body += '<p>想先了解 AI 能帮你做到哪一步，看<a href="ai.html">千星奇域 AI 制作与开发</a>。</p>'
+body += '<p>想先了解 AI 能帮你做到哪一步，看<a href="tutorials/">千星奇域开发教程</a>。</p>'
 ld_dsh = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
     {"@type": "Question", "name": qq, "acceptedAnswer": {"@type": "Answer", "text": a}} for _, qq, a in dsh_faqs]}
 urls.append(page('dsh.html', 'DSH 千星奇域插件：在 DeepSeek Harness 中安装原神千星奇域开发插件', 'DSH 千星奇域插件安装和使用：在 DeepSeek Harness 中输入包名 dsh-miliastra-wonderland 并启用，然后用中文查节点、写节点图、修 Lua、改关卡。附支持的 DSH 版本和更新方法。', body, h1='在 DeepSeek Harness（DSH）中使用千星奇域插件', ld=[ld_dsh], crumbs=[('', '首页'), ('install.html', '安装')]))
@@ -549,11 +512,43 @@ TUT = [
  ('gil-review.html', '安全地修改千星奇域关卡', '先看修改计划，同意后另存新文件，原文件一点不动。', ['示例关卡 entrance.gil（可下载）']),
  ('png-assets.html', '把图片做成千星奇域界面素材', '把图片做成界面图标或小动画，先看预览再决定。', ['一张 PNG 图片', '界面还能放多少个控件']),
 ]
-body = '<p class="lead">每篇都告诉你两件事：发什么话给 AI，以及你应该看到什么。开始前先<a href="../install.html">装好插件</a>；看不懂的词可以查<a href="../glossary.html">名词解释</a>。</p><div class="rows">' + ''.join(
+body = '''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek Harness（DSH）里的 AI 就能用你电脑上的工具：查千星奇域的资料，写节点图和脚本，检查和修改关卡文件。你用中文说想做什么，它来动手。下面每篇教程都告诉你两件事：发什么话给 AI，以及你应该看到什么。</p>
+<h2 id="教程">跟着做</h2>
+<div class="rows">''' + ''.join(
     f'<a class="row" href="{f}"><b>{t}</b><span>{d}</span><span class="prep">' + ''.join(f'<i>{x}</i>' for x in prep) + '</span></a>' for f, t, d, prep in TUT) + f'''</div>
-<div class="more">不知道从哪篇开始，先看<a href="../ai.html">千星奇域 AI 制作与开发</a>。想看更技术的版本（工具参数、命令行复现），见 GitHub 上的<a href="{BLOB}samples/creator-demos/README.md">创作者教程</a>。</div>'''
-urls.append(page('tutorials/index.html', '千星奇域开发教程：用 AI 做关卡、节点图和 Lua', '千星奇域开发插件教程：从一句话做井字棋、用 AI 写节点图、修好 Lua 报错、安全地修改关卡、把图片做成界面素材。', body, h1='千星奇域开发教程', crumbs=[('', '首页')]))
-
+<p>没装插件的话，先<a href="../install.html">装好插件</a>；看不懂的词可以查<a href="../glossary.html">名词解释</a>。</p>
+<h2 id="流程">从一句话到能导入的关卡</h2>
+<p>不管做什么，大致都是这五步。</p>
+<ol class="steps">
+<li><b>安装插件</b>准备一台 64 位 Windows 电脑，装好 Node.js 和 uv，再在你的 AI 客户端里装上插件。ChatGPT/Codex、Claude 从插件市场装，DSH 按包名装，其他客户端填 GitHub 地址或导入 ZIP。 <a href="../install.html">安装步骤</a></li>
+<li><b>打开一个文件夹</b>从零开始做，就新建一个空文件夹；改已有的关卡，就打开放着关卡文件（GIL）的文件夹。AI 客户端会问你是否允许访问，选允许。</li>
+<li><b>用一句话说清玩法</b>写明谁来玩、怎么操作、什么时候算赢、结束后怎么办。说得越具体，第一版越接近你想要的。
+{q('帮我做一个同屏双人井字棋。X 先手，两个人用鼠标轮流落子。三子连线获胜，下满还没连线就平局。我要能再来一局，也要能接着改规则。')}</li>
+<li><b>等 AI 做好并检查</b>节点图会先检查接线再转换，脚本会先查语法再核对用法。要改已有关卡时，它会先给你看修改计划，你同意后才另存新文件，原文件不动。</li>
+<li><b>导入编辑器试玩</b>把做好的 GIL 或 GIA 文件导入千星奇域编辑器，进游戏玩一遍。游戏里的显示效果和流畅度，要你自己看过才算数。</li>
+</ol>
+<figure class="shot"><img src="../img/tic-tac-toe.png" width="1600" height="900" alt="用插件做出的同屏双人井字棋：X 在第一行获胜，棋盘下方有「再来一局」按钮。" loading="lazy"><figcaption>上面那句话做出的井字棋，来自插件的软件回放截图。 <a href="tic-tac-toe.html">完整教程</a></figcaption></figure>
+<h2 id="分工">AI 做什么，你做什么</h2>
+<div class="grid">
+<div class="card"><b>AI 负责</b><span>查节点和 Lua 的真实用法，写节点图和脚本，按报错修好；改关卡前先列出修改计划，你同意后另存新文件并自动核对；把图片做成界面素材；不开编辑器先给你看预览。</span></div>
+<div class="card"><b>你负责</b><span>说清想做什么、想改哪里；看一眼修改计划，同意了再让它动手；把做好的文件导入编辑器，进游戏试玩，决定留什么、改什么。</span></div>
+</div>
+<h2 id="限制">开始前要知道的</h2>
+<ul>
+<li>完整功能只支持 64 位 Windows。在 Mac 或 Linux 上，AI 只能查资料，不能生成或修改文件。</li>
+<li>这是社区做的开源插件，不是官方的，插件本身免费；AI 客户端按它自己的方式收费。</li>
+<li>插件不会直接改你的原关卡文件，但导入编辑器前，还是建议你自己再看一眼。</li>
+</ul>
+<h2 id="分享">做好了，分享出来</h2>
+<p>愿意公开的关卡（GIL）和节点图（GIA），可以分享到<a href="{HUB}">资产中心</a>。审核通过后，其他创作者可以下载参考，插件也能从真实的作品里发现要改进的地方。 <a href="{HUB}share.html">分享作品</a></p>
+<div class="more">其他问题见<a href="../faq.html">常见问题</a>。想看更技术的版本（工具参数、命令行复现），见 GitHub 上的<a href="{BLOB}samples/creator-demos/README.md">创作者教程</a>。</div>'''
+urls.append(page('tutorials/index.html', '千星奇域开发教程：用 AI 制作关卡、写节点图、修 Lua', '用千星奇域插件让 AI 制作和开发原神千星奇域关卡：完整流程、AI 和你各自负责什么，以及从一句话做井字棋、写节点图、修 Lua 报错、安全地修改关卡、把图片做成界面素材五篇教程。', body, h1='用 AI 制作千星奇域关卡', crumbs=[('', '首页')]))
+# 旧的「AI 制作」页已并入教程，保留地址跳转，旧链接和锚点不失效。
+(OUT / 'ai.html').write_text(f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>已移到教程 · 千星奇域开发插件</title>
+<meta name="robots" content="noindex"><link rel="canonical" href="{BASE}tutorials/"><meta http-equiv="refresh" content="0; url=tutorials/">
+<script>location.replace('tutorials/' + location.hash)</script></head>
+<body><p>这一页已并入<a href="tutorials/">千星奇域开发教程</a>。</p></body></html>
+''', encoding='utf-8')
 def tut(fname, h1, desc, body, src):
     k = [t[0] for t in TUT].index(fname)
     pn = ''
@@ -563,7 +558,7 @@ def tut(fname, h1, desc, body, src):
     m = re.match(r'\s*(<p class="lead">.*?</p>)', body, re.S)
     body = (m.group(1) + prep + body[m.end():]) if m else prep + body
     body += f'<nav class="pn" aria-label="上一篇和下一篇">{pn}</nav>'
-    body += f'<div class="more">想看更技术的版本（工具参数、命令行复现），见 GitHub 上的<a href="{BLOB}{src}">原教程</a>。<br>另见：<a href="../ai.html">千星奇域 AI 制作与开发</a> · <a href="../glossary.html">名词解释</a> · <a href="../faq.html">常见问题</a></div>'
+    body += f'<div class="more">想看更技术的版本（工具参数、命令行复现），见 GitHub 上的<a href="{BLOB}{src}">原教程</a>。<br>另见：<a href="./">教程目录</a> · <a href="../glossary.html">名词解释</a> · <a href="../faq.html">常见问题</a></div>'
     urls.append(page('tutorials/' + fname, h1 + ' · 千星奇域开发插件', desc, body, h1=h1, crumbs=[('', '首页'), ('tutorials/', '教程')]))
 
 tut('tic-tac-toe.html', '从一句话做出千星奇域井字棋', '用千星奇域开发插件，一句话做出能试玩的同屏双人井字棋关卡，再改先手、放进已有的大厅。', f'''
@@ -672,7 +667,7 @@ RAW = 'https://raw.githubusercontent.com/savormundane/miliastra-wonderland-plugi
 
 - [首页]({BASE})：插件简介和安装
 - [安装]({BASE}install.html)：支持的客户端、准备 Node.js 和 uv、各客户端安装步骤、ZIP 安装、自检和排障
-- [千星奇域 AI 制作与开发]({BASE}ai.html)：用 AI 做关卡的完整流程，AI 和你各自负责什么
+- [千星奇域开发教程]({BASE}tutorials/)：用 AI 做关卡的完整流程、AI 和你各自负责什么，以及五篇跟做教程
 - [DSH 千星奇域插件]({BASE}dsh.html)：在 DeepSeek Harness 中安装和使用，支持的 DSH 版本
 - [常见问题]({BASE}faq.html)
 - [名词解释]({BASE}glossary.html)：GIL、GIA、节点图、Lua、控件、修改计划等常用名词
