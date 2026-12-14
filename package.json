@@ -46,6 +46,7 @@
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "PUBLIC_SOURCES.json",
+    "VISION.md",
     "!.ruff_cache/**",
     "!node_modules/**",
     "!samples/seeds/**",

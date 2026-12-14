@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- 客户端 Lua 检查新增可选的类型检查：`client_check` 传 `check_types=true`（命令行 `--check-types`）时，调用本机的 lua-language-server，按随包的社区类型注解检查参数类型、方法名拼写和未定义的全局变量。结果仅供参考，不影响检查结论。LuaLS 不随包，可从 PATH、编辑器的 Lua 扩展或 `MILIASTRA_WONDERLAND_LUALS` 找到。
+
 ## 1.4.5
 
 - DeepSeek Harness 的插件版本范围扩展至 0.3 系列，保留原有的 0.2 支持范围。

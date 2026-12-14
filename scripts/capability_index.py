@@ -93,6 +93,7 @@ TASK_ENTRYPOINTS = {
         'cli': [
             'knowledge api SYMBOL',
             'client check INPUT --check-api',
+            'client check INPUT --check-types',
             *CLIENT_ASSEMBLY_CLI,
         ],
         'mcp': ['api_lookup', 'client_check', 'simulate'],

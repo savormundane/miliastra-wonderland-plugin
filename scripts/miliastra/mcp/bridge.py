@@ -22,7 +22,7 @@ READ_FILE_OPERATIONS={
     'native_inspect':('sha256',),'native_audit':('sha256',),
     'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit','expected_files'),
     'native_diff':('sha256','other_sha256','allowed_top_level_fields'),
-    'client_check':('sha256','contract','contract_sha256','mapping','check_api','source_map','source_map_sha256'),
+    'client_check':('sha256','contract','contract_sha256','mapping','check_api','check_types','source_map','source_map_sha256'),
     'diagnose':('sha256',), 'logs_diagnose':('sha256',),
     'scene_catalogue':('sha256',), 'experiment_compare':('sha256','other_sha256'),
     'graph_check':('sha256','job','job_sha256','bindings','bindings_sha256'),
@@ -129,6 +129,8 @@ class Bridge:
 
     async def call(self,operation,arguments,progress=None,*,roots=()):
         build=operation in ('produce','native_apply','asset_fit','graph_build') or operation=='verify' and arguments.get('rebuild')
+        if operation == 'client_check' and arguments.get('check_types'):
+            build = True  # LuaLS can take longer than the ordinary request timeout.
         kind = 'build' if build else 'ordinary'
         seconds = self.timeouts[kind]
         try:
@@ -209,6 +211,8 @@ class Bridge:
         if 'contract_sha256'in args and 'contract'not in args:raise ValueError('Contract path required')
         if 'check_api' in args and type(args['check_api']) is not bool:
             raise ValueError('check_api 必须是布尔值')
+        if 'check_types' in args and type(args['check_types']) is not bool:
+            raise ValueError('check_types 必须是布尔值')
         if 'mapping'in args and (not isinstance(args['mapping'],str) or not args['mapping']):
             raise ValueError('Nonempty Lua mapping required')
         if 'catalogue_sha256' in args and 'catalogue' not in args:raise ValueError('Catalogue path required')
@@ -275,7 +279,14 @@ class Bridge:
         ):
             scratch=Path(temporary);request=scratch/'request.json';result_path=scratch/'result.json'
             if destination:args['output']=str(scratch/'delivery')
+            luals = None
+            if operation == 'client_check' and args.get('check_types'):
+                # Discover from the server environment. The worker cannot enumerate editor profiles.
+                from miliastra.client.luals import find
+                executable, source = find()
+                luals = (str(executable) if executable else None, source)
             write_json(request,{'operation':operation,'arguments':args,'inputs':bound,
+                               'luals':luals,
                                'project':str(project) if project else None,
                                'output_root':str(output_root) if output_root else None,'scratch':str(scratch),
                                'build_scratch':build_scratch,

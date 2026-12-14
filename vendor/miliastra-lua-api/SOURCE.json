@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "name": "miliastra-lua-api",
+  "version": "4817bce",
+  "source": "https://github.com/haminpants/miliastra-lua-api/tree/4817bce32f11bad5f166af5d7edaffa670f3bb4c",
+  "license": "MIT",
+  "files": {
+    "LICENSE": {
+      "sha256": "04c1c785df09ed70ed27f0ad3a90f22c4a27bbf6562813a1c49b62d753773f98",
+      "git_blob_sha1": "2b4e2683c88d612263e45702eac096eee5891e01"
+    },
+    "library/Color.d.lua": {
+      "sha256": "d8826fee6239c6fde9009d602eb841534528c79a8c8376bf55f3657bb8c2817e",
+      "git_blob_sha1": "784e40ac061729bb824f4c137fcae2188c99b016"
+    },
+    "library/Global.d.lua": {
+      "sha256": "b3ef378248d05ecc668147b4b76dada9a11bb6bc7c53e5d296183e12b7fad0a3",
+      "git_blob_sha1": "3a1785b0d81ff1f06da9576765ec560e54a3d529"
+    },
+    "library/Script.d.lua": {
+      "sha256": "a7595ae640a0698c66c001d75de76198b08687d3495587b8df597991e088be90",
+      "git_blob_sha1": "4d2e5b43f66438e2bd0d5c0cea409043eac2b43f"
+    },
+    "library/ServerSignal.d.lua": {
+      "sha256": "9794ada015a818fb19517251eb3ba8a8eb4f331cd1eb502f4a3e69b42f380358",
+      "git_blob_sha1": "04b456523594e48fad3b6a8325372c121b148181"
+    },
+    "library/Tween.d.lua": {
+      "sha256": "a211276ee550f25158f9ef567f6ec9e5576051c2c17248d4de943a3ca25afb50",
+      "git_blob_sha1": "e42a33748e64d819b830723ac0982a51c99d3e6e"
+    },
+    "library/TweenSequence.d.lua": {
+      "sha256": "77ecfcb70ba70671bac5e67070083afdd9fd864aa7ac73297625d0d608998b30",
+      "git_blob_sha1": "36980cc2bfba411243d66feb80128a2387b16856"
+    },
+    "library/addons/Aliases.d.lua": {
+      "sha256": "e225b5c8d0bb3d977e43ce6577e0c7f887f2749e43ce4c0a395578acba1a0b02",
+      "git_blob_sha1": "becd87148ebc1a664d2844884a77d9f14dafd9bb"
+    },
+    "library/addons/TweenTarget.d.lua": {
+      "sha256": "bd8a8110ff097bde39e316be1f1699a0a125cfc47606476d3ab3bd8a8a24bb91",
+      "git_blob_sha1": "d12838e17bc2b2888d63899b988c97fcb2468b37"
+    },
+    "library/addons/VSCodeAddons.d.lua": {
+      "sha256": "50d0e4a4bb6e7f9019809f9e0c25ce2cbb21d48bdbefe5a9d4bdcb6c658edae8",
+      "git_blob_sha1": "f50be6659ecd253e5a600002e9d80a091f3bd9be"
+    },
+    "library/addons/Vector3.d.lua": {
+      "sha256": "06e8d38b19e86f72340bab3f67cd238fe82f975d5a656df1976e3c34b9566902",
+      "git_blob_sha1": "f2e5138cba72260b1990ddcc12fdeacb661ce4e1"
+    },
+    "library/client_controls/AnimationControl.d.lua": {
+      "sha256": "f859fd6ec9b29955ecbbb2e46f8d8ce23ce6fa019b77b98a405cd6a6fc758202",
+      "git_blob_sha1": "5ef3b5603f05b7dcd324cd4a93bc773710e0cf2c"
+    },
+    "library/client_controls/BaseControl.d.lua": {
+      "sha256": "05b239bb91b68c9f3ea23db25546a0f2998676e84b3325f4fcec68d0bb6aacf8",
+      "git_blob_sha1": "9263fc7054aedac3805c1a7843dc6aada5a37bf2"
+    },
+    "library/client_controls/ContainerControl.d.lua": {
+      "sha256": "35e80102b83f56b0bf529f9fa6a5d3d6096e8ab0e53cb1169d9beecdb5de203a",
+      "git_blob_sha1": "e6f048e2f55670b14a5b59e55f5f7ab86eeb29fd"
+    },
+    "library/client_controls/CursorEventAreaControl.d.lua": {
+      "sha256": "4ea4be452895dfb10302b66aee1892ec25b3231086f4eaf3e8fa69608f603459",
+      "git_blob_sha1": "cabc34737a2e7713018df1eaa88db0baf53d6e71"
+    },
+    "library/client_controls/FullscreenAnimationControl.d.lua": {
+      "sha256": "812fb8127063f9def6a4086117eb668de9f9eaa754204d6ee11161cc26cf31d1",
+      "git_blob_sha1": "2db7502e63d6012d703964b7cd8d9e630d253b21"
+    },
+    "library/client_controls/GridScrollerControl.d.lua": {
+      "sha256": "68c248a9d00585968f46e1a0881336e44fbff83cf47e10208be62e43df576d46",
+      "git_blob_sha1": "bc93e1c8f51aea1df967e2360c28a378c9917eac"
+    },
+    "library/client_controls/ImageControl.d.lua": {
+      "sha256": "b226cb42210df94a9adb0cda81bbae704353344e19c86a7d1b1d0e1e2dff01eb",
+      "git_blob_sha1": "20ea6da0191413bf92f9ccc864c22d81aa4e7f49"
+    },
+    "library/client_controls/KeyHintControl.d.lua": {
+      "sha256": "635a3bfc89a20e3adfaae73ee351816236010225ca0096f7530211cb820aa6ca",
+      "git_blob_sha1": "a15a6bf31698a24380083110142192eaf3a29eef"
+    },
+    "library/client_controls/PresetButtonControl.d.lua": {
+      "sha256": "e78d69697286afbae239ef31c33cbcf11be3efd6e4062b92a24b251da4eb78a7",
+      "git_blob_sha1": "8350a4d61f833ad8b741ea19d22705f8526fef87"
+    },
+    "library/client_controls/ReferenceControl.d.lua": {
+      "sha256": "40567032c93601f0fdce58cd51c3df07ae1382f9a7d4638015f2e360ba46552b",
+      "git_blob_sha1": "22e2a421cb387dc7f873ed3911778546b6783a8c"
+    },
+    "library/client_controls/TextBoxControl.d.lua": {
+      "sha256": "0f479a28fb5e524a0139363cf06b2416a8ec769f6fe31acf522f80d466e7747a",
+      "git_blob_sha1": "a6d7f0f548f163a210df1c9868b8f9ad867db173"
+    },
+    "library/client_controls/TextWindowControl.d.lua": {
+      "sha256": "c2831d2b6ccfe774493edfc004d9c3d1b6a01f3bc68a1ab62a460fb275662039",
+      "git_blob_sha1": "52dbdc1dbc56d8cd12d860c5f1949d8f101a7612"
+    },
+    "library/enums/Enum.d.lua": {
+      "sha256": "99d73b17a8b62ba06a9a87000f29ccc340ca3d50cf3a47c04c1104f15f6ea432",
+      "git_blob_sha1": "3c4d62588e9cda52d5ec974724fa68a23221830d"
+    },
+    "library/enums/EnumItem.d.lua": {
+      "sha256": "fbebd2034cc9f596c0e5f230b89958d689edce55bbdf4a37c13ef77639600b6c",
+      "git_blob_sha1": "726a369feebbfd7ff95d86c86429b36a5cd2c332"
+    },
+    "library/event_data/CursorEventData.d.lua": {
+      "sha256": "9d6e20af498f548fd10946cf85da16b7cfdb5752ab32ef1355aeefa9d4eaaca2",
+      "git_blob_sha1": "f9ac56d984a450dda01efd4bcea440db9d598867"
+    },
+    "library/game.d.lua": {
+      "sha256": "f690929609fb00f1efb839c9e879fdbcd60b95d23cc55b4ac87ff7d4b095d259",
+      "git_blob_sha1": "b0781ed0d736e4ff72a8bbc04053f91ab8e907df"
+    },
+    "library/math.d.lua": {
+      "sha256": "b77cada4508e978b294a21dc08414f20bbeb207f9e15b98140ccd44153dea357",
+      "git_blob_sha1": "216af75f9026e1b3d0c4ff3d58d6df736a317485"
+    }
+  }
+}

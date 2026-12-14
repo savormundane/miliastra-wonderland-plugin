@@ -7,6 +7,7 @@
 ```text
 python scripts/qianxing.py client check client.lua
 python scripts/qianxing.py client check client.lua --check-api
+python scripts/qianxing.py client check client.lua --check-types
 python scripts/qianxing.py client check level.gil --out NEW_REPORT.json
 python scripts/qianxing.py client check level.gil --mapping main.lua
 python scripts/qianxing.py client check level.gil --source-map source-map.json
@@ -25,6 +26,24 @@ GIL 脚本正文使用已校准的字节字段 5。字段缺省时按空正文�
 第二种：已有GIL包含`panel.lua`和`worker.lua`。只替换panel.lua时，仍须检查worker.lua；在 `worker.lua` 中引入语法错误后，`client check --mapping panel.lua`可以通过，但不带`--mapping`的完整检查及produce必须失败。改回合法正文后，显式portable制作可在原输入路径不可用时独立重建。
 
 上面是参数化检查场景，使用[原生结构生成](../../gil/native-authoring.md)的源码映射及[原生维护](../../gil/native-maintenance.md)的已有基底合同，不携带游戏页面或布局。
+
+## 类型检查（可选）
+
+传 `check_types=true`（命令行 `--check-types`）时，插件调用本机的 lua-language-server（LuaLS），按随包的客户端 API 类型注解检查每份通过语法检查的正文，可以发现参数类型不符、参数个数不对、方法名拼错、读取未定义的全局变量，以及使用运行时不提供的 `io`、`coroutine` 库。
+
+LuaLS 不随插件打包，按以下顺序查找：
+
+1. `MILIASTRA_WONDERLAND_LUALS` 指定的可执行文件，或其所在目录的绝对路径。
+2. PATH 上的 `lua-language-server`。
+3. VS Code、Cursor、Windsurf、Trae 等编辑器安装的 Lua 扩展（sumneko.lua）自带的 LuaLS，有多个版本时取最新版。
+
+MCP 服务在启动检查进程前按同样的顺序查找。Codex 需在 `env_vars` 中列出 `MILIASTRA_WONDERLAND_LUALS`，才会把该变量传给 MCP。启用类型检查时使用 MCP 的构建超时设置。
+
+找不到 LuaLS、检查异常退出或没有可读的诊断报告时，`checks.types` 为 `not_checked`，`type_check.reason` 和 `next_steps` 说明原因和处理方式，其余检查照常进行。
+
+类型检查的结果只作参考，不改变报告的 `status` 和退出码。报告的 `checks.types` 为 `passed`、`warnings`、`not_checked` 或 `not_applicable`；每份脚本的 `types.diagnostics` 给出 LuaLS 的诊断代码、原文、行号和列号，有源码映射时附带 `origin`。`type_check` 记录 LuaLS 版本和类型注解的来源版本。
+
+类型注解来自社区项目 [miliastra-lua-api](https://github.com/haminpants/miliastra-lua-api)（MIT），随包副本及其校验值见 [SOURCE.json](../../../vendor/miliastra-lua-api/SOURCE.json)。注解由社区整理，可能缺少新接口或与实机不一致，遇到对不上的诊断时，以 `check_api` 的结果和实机日志为准。为减少误报，检查关闭了 `need-check-nil`，参数可能为 nil 时不报类型不符，也忽略局部变量先赋 nil 后赋值造成的误报。超过约一万个字符的单行会在逗号处换行后再交给 LuaLS，诊断仍按原文件的行列号报告。
 
 ## 行号与装配
 

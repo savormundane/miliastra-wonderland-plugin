@@ -160,6 +160,8 @@ class ReleaseTests(unittest.TestCase):
                 'assets/private.txt',
             }
             retained = {
+                'README.md',
+                'VISION.md',
                 'samples/seeds-guide.txt',
                 'vendor/tool/index.js',
                 'assets/private-example.txt',

@@ -42,12 +42,13 @@ def main(argv=None):
     a.add_argument('--source-map')
     a.add_argument('--contract')
     a.add_argument('--check-api', action='store_true', help='同时按随包 API 说明检查调用')
+    a.add_argument('--check-types', action='store_true', help='同时用本机的 lua-language-server 做类型检查（仅供参考）')
     a.add_argument('--out')
     a=p.parse_args(argv)
     if a.op=='assemble':result=build(a.spec,a.out)
     elif a.op=='check':
         from miliastra.client.check import inspect
-        result=inspect(a.input, mapping=a.mapping, check_api=a.check_api,
+        result=inspect(a.input, mapping=a.mapping, check_api=a.check_api, check_types=a.check_types,
                        source_map=read_json(a.source_map) if a.source_map else None,
                        contract=read_json(a.contract) if a.contract else None)
         if a.out:

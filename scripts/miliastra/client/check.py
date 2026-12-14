@@ -7,7 +7,10 @@ from authoring_io import sha, schema, canonical
 from miliastra.client.assembly import locate
 
 
-def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None, check_api=False) -> dict[str, Any]:
+def check(
+    raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None, check_api=False,
+    check_types=False, luals=None,
+) -> dict[str, Any]:
     if kind not in ('lua', 'gil'):
         raise ValueError('Client check accepts lua or gil')
     if kind == 'lua':
@@ -143,6 +146,7 @@ def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None
             'source_map': 'passed' if source_map is not None else 'not_applicable',
             'api': 'not_checked',
             'references': 'not_checked',
+            'types': 'not_checked',
         },
         'lua_model': 'not_checked',
         'editor': 'not_checked',
@@ -201,6 +205,8 @@ def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None
                     )
                 item['status'] = item['api']['status']
             report['scripts'].append(item)
+        if check_types:
+            check_lua_types(report, bodies, source_map, mapped, luals)
     if check_api or contract is not None:
         statuses = [s.get('api', {}).get('status', 'not_checked') for s in report['scripts']]
         report['checks']['api'] = next(
@@ -270,6 +276,15 @@ def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None
                     'message': '如需核对 API 调用，可传 check_api=true（命令行 --check-api）。检查工程专用变量或信号约定时再提供 contract。',
                 }
             )
+        if report['checks']['types'] == 'not_checked' and check_types:
+            next_steps.append(
+                {
+                    'code': 'luals_missing',
+                    'message': TYPE_CHECK_UNAVAILABLE.get(
+                        report['type_check'].get('reason'), TYPE_CHECK_UNAVAILABLE['not_found']
+                    ),
+                }
+            )
         if report['checks']['syntax'] == 'passed':
             next_steps.append(
                 {
@@ -281,7 +296,48 @@ def check(raw: bytes, kind: str, *, mapping=None, source_map=None, contract=None
     return report
 
 
-def inspect(path, *, mapping=None, source_map=None, contract=None, check_api=False):
+TYPE_CHECK_UNAVAILABLE = {
+    'not_found': '类型检查需要本机的 lua-language-server（LuaLS）。安装 VS Code 的 Lua 扩展（sumneko.lua）即可自动找到；也可把 LuaLS 加入 PATH，或用 MILIASTRA_WONDERLAND_LUALS 指向可执行文件。',
+    'env_invalid': 'MILIASTRA_WONDERLAND_LUALS 指向的位置找不到 lua-language-server 可执行文件，请改为可执行文件或其所在目录的绝对路径。',
+    'not_runnable': '找到了 lua-language-server，但无法运行它，请确认该文件可以执行。',
+    'check_failed': 'lua-language-server 异常退出，未完成类型检查。请检查本机 LuaLS 或更新版本后重试。',
+    'timeout': 'lua-language-server 检查超时，可以用 mapping 只检查一个脚本后重试。',
+    'unreadable_output': 'lua-language-server 没有给出可读的结果，可以升级 LuaLS 后重试。',
+}
+
+
+def check_lua_types(report, bodies, source_map, mapped, luals):
+    """Advisory type check with LuaLS. Findings never change the overall status."""
+    from miliastra.client.luals import typecheck
+
+    checked = [
+        (item, body)
+        for item, body in zip(report['scripts'], bodies)
+        if not any(d.get('error') == 'lua_syntax' for d in item['diagnostics'])
+    ]
+    if not checked:
+        report['checks']['types'] = 'not_applicable'
+        return
+    result = typecheck([body['code'] for _, body in checked], luals=luals)
+    report['type_check'] = {
+        key: result[key] for key in ('tool', 'annotations', 'reason') if key in result
+    }
+    report['type_check']['advisory'] = True
+    report['checks']['types'] = result['status']
+    if result['status'] == 'not_checked':
+        return
+    for (item, body), diagnostics, long_line in zip(checked, result['results'], result['long_lines']):
+        for diagnostic in diagnostics:
+            diagnostic['origin'] = locate(source_map, diagnostic['line']) if body is mapped else None
+        item['types'] = {
+            'status': 'warnings' if diagnostics else 'passed',
+            'diagnostics': diagnostics,
+        }
+        if long_line:
+            item['types']['note'] = '脚本中有超过一万个字符的单行，LuaLS 对这一行之后位置的判断可能不准。'
+
+
+def inspect(path, *, mapping=None, source_map=None, contract=None, check_api=False, check_types=False, luals=None):
     path = Path(path)
     return check(
         path.read_bytes(),
@@ -290,4 +346,6 @@ def inspect(path, *, mapping=None, source_map=None, contract=None, check_api=Fal
         source_map=source_map,
         contract=contract,
         check_api=check_api,
+        check_types=check_types,
+        luals=luals,
     )

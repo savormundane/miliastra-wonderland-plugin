@@ -337,6 +337,7 @@ def main():
             from miliastra.client.check import inspect
             result = inspect(
                 args['input'], mapping=args.get('mapping'), check_api=args.get('check_api', False),
+                check_types=args.get('check_types', False), luals=request.get('luals'),
                 contract=read_json(args['contract']) if 'contract' in args else None,
                 source_map=read_json(args['source_map']) if 'source_map' in args else None,
             )

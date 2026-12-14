@@ -72,7 +72,7 @@ def marketplace_files(root):
         'files': [
             'cordis.patch.yml', 'plugin.json', 'locale/', 'assets/', 'docs/', 'references/',
             'skills/', 'scripts/', 'samples/', 'vendor/', 'pyproject.toml', 'uv.lock',
-            'LICENSE', 'THIRD_PARTY_NOTICES.md', 'PUBLIC_SOURCES.json',
+            'LICENSE', 'THIRD_PARTY_NOTICES.md', 'PUBLIC_SOURCES.json', 'VISION.md',
         ] + exclusions,
         'dsh': {'bundle': {'patch': './cordis.patch.yml'}},
         'exports': {'./locale/*.json': './locale/*.json', './package.json': './package.json'},

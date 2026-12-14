@@ -358,13 +358,14 @@ def server(bridge):
         contract_sha256: Annotated[str | None, Field(description='contract 文件的 SHA-256 校验值。')] = None,
         mapping: Annotated[str | None, Field(description='GIL 内要检查的 Lua 映射名称。')] = None,
         check_api: Annotated[bool, Field(description='同时按随包 API 签名检查调用，动态类型会标为待确认。')] = False,
+        check_types: Annotated[bool, Field(description='同时用本机的 lua-language-server 按随包类型注解检查参数类型、拼错的方法和未定义变量；结果仅供参考，不影响检查结论。')] = False,
         source_map: Annotated[str | None, Field(description='装配生成的 source-map.json，用于定位原始 Lua 片段。')] = None,
         source_map_sha256: Annotated[str | None, Field(description='source_map 文件的 SHA-256 校验值。')] = None,
     ) -> dict[str, Any]:
         """定位 Lua 或关卡内脚本的语法错误，按需检查 API 调用并定位回原始片段。"""
         return await call('client_check',ctx,input=input,sha256=sha256,contract=contract,
                           contract_sha256=contract_sha256,mapping=mapping,check_api=check_api,
-                          source_map=source_map,source_map_sha256=source_map_sha256)
+                          check_types=check_types,source_map=source_map,source_map_sha256=source_map_sha256)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def produce(
         spec: Annotated[str, Field(description='描述制作步骤及输入文件的任务配置 JSON 路径。')],
