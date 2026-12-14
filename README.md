@@ -65,6 +65,8 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 ## 参与项目
 
+插件想做什么、不做什么，见[构想](VISION.md)。
+
 - 分享做法、交流项目经验或提出新想法。[交流与建议](https://github.com/savormundane/miliastra-wonderland-plugin/discussions)
 - 遇到报错、结果不符或资料有误，附上插件版本和能复现问题的步骤。[反馈问题](https://github.com/savormundane/miliastra-wonderland-plugin/issues/new/choose)
 - 欢迎补充平台资料、制作公开样例、纠正文档或提交代码。[参与贡献](CONTRIBUTING.md)

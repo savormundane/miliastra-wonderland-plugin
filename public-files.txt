@@ -25,6 +25,7 @@ PUBLIC_SOURCES.json
 README.md
 SECURITY.md
 THIRD_PARTY_NOTICES.md
+VISION.md
 assets/icon.png
 assets/icon.svg
 assets/logo.png
