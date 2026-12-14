@@ -12,6 +12,8 @@ BLOB = GH + '/blob/main/'
 NPM = 'https://www.npmjs.com/package/dsh-miliastra-wonderland'
 # Google Search Console 验证码（meta 标签 content 的值）；留空则不输出。
 GOOGLE_SITE_VERIFICATION = 'hsC_CDnnFEdUbAC4tRTvli8yMLtsVorJyDsXQHVncFA'
+# Bing Webmaster Tools 验证码（msvalidate.01 的 content 值）；留空则不输出。
+BING_SITE_VERIFICATION = '845B43DC7F872A64A17A115576893AFC'
 CSS = r'''
 :root{color-scheme:light dark;--navy:#181D46;--night:linear-gradient(135deg,#102C5A 0%,#181D46 46%,#381F56 100%);--teal:#2CE0C2;--gold:#FFC341;--bg:light-dark(#ffffff,#0f1530);--ink:light-dark(#181D46,#eceef8);--mut:light-dark(#4f5478,#aab0cf);--line:light-dark(#e1e4f0,#2b3360);--soft:light-dark(#f4f5fb,#19203f)}
 *{box-sizing:border-box;min-width:0}
@@ -78,6 +80,8 @@ def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None,
             {"@type": "ListItem", "position": i, "name": name, "item": url} for i, (url, name) in enumerate(trail, 1)]})
     lds = ''.join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in ld)
     verify = f'\n<meta name="google-site-verification" content="{html.escape(GOOGLE_SITE_VERIFICATION)}">' if GOOGLE_SITE_VERIFICATION and not depth and path == 'index.html' else ''
+    if BING_SITE_VERIFICATION and not depth and path == 'index.html':
+        verify += f'\n<meta name="msvalidate.01" content="{html.escape(BING_SITE_VERIFICATION)}">'
     main = hero if hero else f'<main class="page"><div class="w">{crumb}<h1>{h1 or title}</h1>{body}</div></main>'
     if hero: main = hero + f'<main class="page"><div class="w">{body}</div></main>'
     doc = f'''<!DOCTYPE html>
