@@ -1,6 +1,6 @@
 # 界面脚本预览
 
-检查已有界面的布局、Lua 行为或断言时，用内置预览执行脚本并读取画面和日志。回执里的 `external_lua_model` 和 `software_preview` 分别记录行为与画面。底层控件会话和画布源自 Beyond，由本项目随包维护。[运行环境](../../docs/runtime-environment.md) · [架构与来源](../../docs/contributing/architecture.md#随插件运行的上游能力)
+检查已有界面的布局、Lua 行为或断言时，用内置预览执行脚本并读取画面和日志。回执里的 `external_lua_model` 和 `software_preview` 分别记录行为与画面。底层控件会话和画布源自 Beyond，由本项目随包维护。[运行环境](../../docs/runtime-environment.md) · [架构与来源](../../docs/how-it-works.md#随插件运行的上游组件)
 
 ```text
 python scripts/qianxing.py simulate preview samples/beyond-button/preview.json --out NEW_PREVIEW

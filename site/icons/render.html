@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!-- 网站图标的 PNG 版本由 assets/icon.svg 生成。换图标后在仓库根目录运行：
+     node -e "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();for(const [n,s,bg] of [['favicon-48',48,0],['apple-touch-icon',180,1],['icon-192',192,1],['icon-512',512,1]]){const p=await b.newPage({viewport:{width:s,height:s}});await p.goto('file://'+process.cwd()+'/site/icons/render.html'+(bg?'?bg':''));await p.screenshot({path:'site/icons/'+n+'.png',omitBackground:!bg});await p.close()}await b.close()})()"
+     带 ?bg 时铺星空底色（苹果设备和安装到桌面时会自己切圆角，透明底会被填成黑色）。 -->
+<html><head><style>
+html,body{margin:0;width:100%;height:100%;background:transparent}
+body.bg{background:linear-gradient(135deg,#102C5A 0%,#181D46 46%,#381F56 100%)}
+img{display:block;width:100%;height:100%}
+body.bg img{width:76%;height:76%;margin:12%}
+</style></head><body><img src="../../assets/icon.svg" alt="">
+<script>if(location.search.includes('bg'))document.body.className='bg'</script></body></html>

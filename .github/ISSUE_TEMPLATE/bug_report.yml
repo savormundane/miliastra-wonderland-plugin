@@ -20,7 +20,13 @@ body:
     id: client
     attributes:
       label: 客户端和安装方式
-      placeholder: 例如 Codex 市场、Claude Code、DeepSeek Harness 或 Agent Plugins ZIP
+      placeholder: 例如 Codex 市场、Claude Code、DeepSeek Harness 或导入 Agent Plugins ZIP
+  - type: textarea
+    id: selfcheck
+    attributes:
+      label: 安装自检结果
+      description: "工具连不上或启动失败时，贴上安装自检的输出，或日志里以 `Miliastra Wonderland: [代码]` 开头的整段报错。自检方法见 docs/installation.md 的「安装自检」。"
+      render: text
   - type: textarea
     id: context
     attributes:

@@ -41,4 +41,4 @@ native inspect的custom_variables返回section、entity_id、name、type_id、�
 
 produce使用最终GIL执行相同审计和工程索引，不需增加另一个变量配置。已有工程通过native.spec/plan继续迭代；所有必需检查通过后，工具才会提交正式输出。`portable` 收集原基底和补丁，在独立重建时重新执行变量检查。读取器保留原始输入、默认值和无关字节。
 
-修改模板默认值时，回读模板、实例覆盖与继承引用。对真实关卡参数的影响用编辑器导入及游戏内运行确认。[修改流程复现](../../docs/contributing/development.md#复现已有工程的修改流程)
+修改模板默认值时，回读模板、实例覆盖与继承引用。对真实关卡参数的影响用编辑器导入及游戏内运行确认。[修改流程复现](../../samples/creator-demos/gil/README.md#审阅并另存)

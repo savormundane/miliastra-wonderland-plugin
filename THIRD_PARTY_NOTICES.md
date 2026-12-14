@@ -6,15 +6,15 @@
 
 | 内容 | 来源与许可 | 本项目中的使用 |
 | --- | --- | --- |
-| Ayaya | [上游](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)，[GPLv3](vendor/ayaya/LICENSE) | 选定的无界面子集；修改和文件摘要见[NOTICE](vendor/ayaya/NOTICE.md)与[VENDORED](vendor/ayaya/VENDORED.json) |
+| Ayaya | [上游](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)，[GPLv3](vendor/ayaya/LICENSE) | 选定的无界面子集；修改和文件摘要见 [NOTICE](vendor/ayaya/NOTICE.md)与 [VENDORED](vendor/ayaya/VENDORED.json) |
 | Beyond | [上游](https://github.com/1475505/miliastra-beyond-simulator)，[GPL-3.0-only](vendor/beyond/LICENSE) | 无界面预览源码。上游提交见[修订锁](scripts/beyond-revision.json)，随包文件及其校验值见[bundle](vendor/beyond/bundle.json) |
-| luaparse | Oskar Schöldström，[MIT](vendor/luaparse/LICENSE) | Lua语法解析器 |
-| Genshin-Impact-UGC-File-Converter | にゃが，[MIT](vendor/ayaya/LICENSES/Genshin-Impact-UGC-File-Converter.MIT.txt) | Ayaya保留的转换器版权声明 |
-| genshin-ts | josStorer，[MIT](vendor/ayaya/LICENSES/genshin-ts.MIT.txt) | Ayaya定义与报告相关来源 |
-| NodeEditorPack | Wu-Yijun，[MIT](vendor/ayaya/LICENSES/NodeEditorPack.MIT.txt) | Ayaya节点定义相关来源 |
-| perfectPixel | theAmusing，[MIT](vendor/ayaya/LICENSES/perfectPixel.MIT.txt) | Ayaya保留的图像处理相关声明 |
+| luaparse | Oskar Schöldström，[MIT](vendor/luaparse/LICENSE) | Lua 语法解析器 |
+| Genshin-Impact-UGC-File-Converter | にゃが，[MIT](vendor/ayaya/LICENSES/Genshin-Impact-UGC-File-Converter.MIT.txt) | Ayaya 保留的转换器版权声明 |
+| genshin-ts | josStorer，[MIT](vendor/ayaya/LICENSES/genshin-ts.MIT.txt) | Ayaya 定义与报告相关来源 |
+| NodeEditorPack | Wu-Yijun，[MIT](vendor/ayaya/LICENSES/NodeEditorPack.MIT.txt) | Ayaya 节点定义相关来源 |
+| perfectPixel | theAmusing，[MIT](vendor/ayaya/LICENSES/perfectPixel.MIT.txt) | Ayaya 保留的图像处理相关声明 |
 
-第三方模块的版权、许可证文本及原始头注释保留。GPL代码使用和分发应遵循其源码及通知义务；参考过一个项目不表示它的所有实现都被打包。Beyond 随包保留无界面预览的 Lua 执行、控件布局、场景和信号、GIA 读写及 Canvas 绘制源码。依赖版本和原始文件摘要见 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json)。
+第三方模块的版权、许可证文本及原始头注释保留。GPL 代码使用和分发应遵循其源码及通知义务；参考过一个项目不表示它的所有实现都被打包。Beyond 随包保留无界面预览的 Lua 执行、控件布局、场景和信号、GIA 读写及 Canvas 绘制源码。依赖版本和原始文件摘要见 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json)。
 
 ## GEIMG 资料
 
@@ -35,9 +35,9 @@
 
 `native_audit` 的交叉引用提示和编辑器上限沿用 [miliastra-search](https://github.com/klee-windtrace/miliastra-search/tree/d264ea5695ae508ed67434a97e761a2f40a8099d) 的规则名称、判定方式和游戏 7.1.0 上限数值，在本插件的原生模型上重新实现，未打包其代码。miliastra-search 采用 0BSD 许可。 [上游许可](https://github.com/klee-windtrace/miliastra-search/blob/d264ea5695ae508ed67434a97e761a2f40a8099d/LICENSE) · [本插件实现](scripts/miliastra/native/lint.py)
 
-感谢[genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)、[genshin-miliastra-file-format](https://github.com/script-1024/genshin-miliastra-file-format)与[UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)。本节仅表示研究参考，不声称打包了它们完整的代码或获得额外许可。
+感谢 [genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)、[genshin-miliastra-file-format](https://github.com/script-1024/genshin-miliastra-file-format)与 [UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)。本节仅表示研究参考，不声称打包了它们完整的代码或获得额外许可。
 
-## 随包Node依赖
+## 随包 Node 依赖
 
 | 包 | 版本 | 包声明的许可证 | 随包许可文件 |
 | --- | --- | --- | --- |
@@ -52,6 +52,6 @@
 
 Python 依赖按安装器的锁文件安装，适用各自的许可。 [依赖锁](scripts/runtime-requirements.lock)
 
-如需更正署名、来源或许可记录，请通过仓库Issue提供对应文件和依据。
-
 分发变更、移出条目的原 SHA-256、随包 Node 版本与许可文件路径由来源清单登记。 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json) · [上游维护与发行](docs/contributing/maintenance.md)
+
+如需更正署名、来源或许可记录，请通过仓库 Issue 提供对应文件和依据。

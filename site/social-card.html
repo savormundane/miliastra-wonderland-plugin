@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- 分享预览卡的源文件。改完后重新生成 site/social-card.jpg（1280 × 640，JPEG 控制在几百 KB 以内，部分平台不显示过大的预览图）：
+     node -e "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1280,height:640}});await p.goto('file://'+process.cwd()+'/site/social-card.html');await p.screenshot({path:'site/social-card.jpg',type:'jpeg',quality:90});await b.close()})()" -->
+<html lang="zh-CN"><head><meta charset="utf-8"><style>
+html,body{margin:0}
+body{width:1280px;height:640px;overflow:hidden;position:relative;color:#fff;
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","WenQuanYi Zen Hei",sans-serif;
+  background:linear-gradient(135deg,#102C5A 0%,#181D46 46%,#381F56 100%)}
+.glow{position:absolute;right:-120px;top:-160px;width:620px;height:620px;border-radius:50%;background:radial-gradient(circle,rgba(44,224,194,.22),transparent 65%)}
+.star{position:absolute;color:#8f97c9;opacity:.7}
+.wrap{position:absolute;inset:0;display:flex;align-items:center;gap:64px;padding:0 96px}
+.icon{width:280px;height:280px;flex:none;filter:drop-shadow(0 18px 40px rgba(0,0,0,.35))}
+h1{font-size:72px;line-height:1.15;margin:0 0 18px;letter-spacing:2px}
+p{font-size:34px;line-height:1.5;margin:0 0 34px;color:#d9dcf0}
+.chips{display:flex;gap:14px;flex-wrap:wrap}
+.chips span{font-size:24px;padding:6px 20px;border-radius:999px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07)}
+.chips .gold{background:#FFC341;border-color:#FFC341;color:#181D46;font-weight:700}
+.foot{position:absolute;left:96px;bottom:40px;font-size:22px;color:#9aa3cf;letter-spacing:1px}
+</style></head><body>
+<div class="glow"></div>
+<span class="star" style="left:520px;top:70px;font-size:26px">✦</span>
+<span class="star" style="left:1150px;top:520px;font-size:20px">✦</span>
+<span class="star" style="left:70px;top:520px;font-size:16px">✦</span>
+<div class="wrap">
+  <img class="icon" src="../assets/icon.svg" alt="">
+  <div>
+    <h1>千星奇域开发插件</h1>
+    <p>用中文和 AI 一起做原神「千星奇域」关卡</p>
+    <div class="chips"><span class="gold">开源 · 免费</span><span>ChatGPT/Codex</span><span>Claude</span><span>DSH</span></div>
+  </div>
+</div>
+<div class="foot">savormundane.github.io/miliastra-wonderland-plugin</div>
+</body></html>

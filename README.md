@@ -1,17 +1,22 @@
 # <img src="assets/icon.svg" width="38" height="38" align="absmiddle" alt=""> 千星奇域开发插件
 
-Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI 开发插件，可在 ChatGPT/Codex、Claude 和 DeepSeek Harness（DSH）中使用。用中文和 AI 对话，就能查节点和 Lua API、写节点图、排查 Lua 报错、审阅关卡 GIL、制作界面素材，再把做好的文件导入千星奇域编辑器。
+[![最新版本](https://img.shields.io/github/v/release/savormundane/miliastra-wonderland-plugin?label=版本)](https://github.com/savormundane/miliastra-wonderland-plugin/releases/latest) [![npm](https://img.shields.io/npm/v/dsh-miliastra-wonderland?label=DSH%20包)](https://www.npmjs.com/package/dsh-miliastra-wonderland) [![许可证](https://img.shields.io/badge/许可证-GPL--3.0-blue)](LICENSE) [![平台](https://img.shields.io/badge/平台-Windows%20x64-lightgrey)](docs/installation.md#运行要求)
 
-[安装](#安装) · [快速开始](#快速开始) · [常见问题](#常见问题) · [更多文档](#更多文档) · [网站](https://savormundane.github.io/miliastra-wonderland-plugin/)
+Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI 开发插件，开源免费，可在 ChatGPT/Codex、Claude、DeepSeek Harness（DSH）及其他兼容 Agent Plugins 的客户端中使用。用中文和 AI 对话，就能查节点和 Lua API、写节点图、排查 Lua 报错、审阅关卡 GIL、制作界面素材，再把做好的文件导入千星奇域编辑器。
+
+> [!TIP]
+> **第一次接触？** [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/)有一步一步的安装说明、跟做教程、[名词解释](https://savormundane.github.io/miliastra-wonderland-plugin/glossary.html)和[常见问题](https://savormundane.github.io/miliastra-wonderland-plugin/faq.html)，不需要编程基础。
+
+[安装](#安装) · [快速开始](#快速开始) · [更多文档](#更多文档) · [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/)
 
 ## 可以做什么
 
 | Skill | 适用任务 |
 | --- | --- |
-| [Miliastra Editor](skills/miliastra-editor/SKILL.md) | 查平台规则和 Lua API，定位关卡对象、制作布景、找出[界面脚本](references/editor/lua/runtime-rules.md#调试和交付)的报错行。 |
-| [Miliastra Graph Code](skills/miliastra-graph-code/SKILL.md) | 查询节点端口，检查节点图或复合节点，直接把图源码编译成 GIA。 |
-| [Miliastra GIL](skills/miliastra-gil/SKILL.md) | 查看关卡对象的原值和引用，审阅修改后另存副本，核对写入结果。 |
-| [Miliastra Assets](skills/miliastra-assets/SKILL.md) | 按控件预算把 PNG 做成界面图标或分层动画，预览效果，生成可挂载的 Lua。 |
+| [Miliastra Editor](skills/miliastra-editor/SKILL.md) | 查平台规则、客户端 Lua API，以及模型、模板、音效和特效资源；定位工程里的对象；从一句话做出可试玩的原型；编写和检查界面 Lua，在软件预览里试玩；搭建静态布景。 |
+| [Miliastra Graph Code](skills/miliastra-graph-code/SKILL.md) | 查节点签名、端口和事件；编写和检查服务端、客户端节点图及复合节点，编译成 GIA；需要时挂进已有关卡。 |
+| [Miliastra GIL](skills/miliastra-gil/SKILL.md) | 查看关卡 GIL 和资源 GIA 里的对象、变量和引用；审计类型、引用和编辑器上限；比较两个版本的差异；把节点图、脚本和界面接进已有关卡，审阅修改计划后另存副本并核对。 |
+| [Miliastra Assets](skills/miliastra-assets/SKILL.md) | 把 PNG 或 GEIMG 图层做成界面图标和拟 L2D 分层动画；按控件预算比较画质和控件数；预览效果，生成可挂载的 Lua。 |
 
 [![同一枚翠鸟胸针的三种做法。左为 3350 个矩形逐像素还原，中为 240 个矩形拟合，右为 115 个文本框运行挂载脚本的素材预览。下排放大同一处羽翼。](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针)
 
@@ -25,11 +30,11 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 | --- | --- |
 | ChatGPT/Codex/Claude | 在「插件 → 添加市场」输入 `savormundane/miliastra-wonderland-plugin` |
 | DeepSeek Harness | 在「插件 → 添加插件」输入 `dsh-miliastra-wonderland` |
-| Agent Plugins | 在支持 GitHub 市场的客户端添加 `savormundane/miliastra-wonderland-plugin` |
+| Agent Plugins | 在支持 GitHub 市场的客户端添加 `savormundane/miliastra-wonderland-plugin`，或导入 [ZIP](https://github.com/savormundane/miliastra-wonderland-plugin/releases/latest) 安装 |
 
 **其他安装方式**。[本地安装](docs/installation.md#本地安装) · [CLI 安装](docs/installation.md#cli-安装)
 
-完整本地工具需要 Windows x64。 [运行要求](docs/installation.md#运行要求) · [安装自检](docs/installation.md#安装自检)
+需要 Windows x64。 [运行要求](docs/installation.md#运行要求) · [安装自检](docs/installation.md#安装自检)
 
 **当前版本 `1.4.5`**。 [发行与下载](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.4.5) · [版本记录](CHANGELOG.md)
 
@@ -42,7 +47,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 直接问节点、Lua API 或平台规则，不用准备工程文件。
 节点端口、Lua API 和随包的规则要点可以离线查询。部分平台资料只收录了索引和官方链接，细节需要点开原文查看。
 
-> 千星奇域的服务端「创建实体」节点怎么用？请列出输入和输出端口，注明适用版本和资料来源。
+> 我想让玩家踩到机关后过 3 秒再开门，节点图该怎么连？有哪些容易踩的坑？
 
 ### 从零开始做原型
 
@@ -56,45 +61,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 打开已有工程，给出关卡文件或源码，告诉助手你想弄清楚什么、打算改什么。
 
-> 先只读检查这份 GIL，说明入口机关和节点图、脚本的关系，再为把入口机关的等待值改为 12 准备修改计划，等我确认后另存并核对差异。
-
-## 常见问题
-
-**能用 AI 开发千星奇域关卡吗？要先会写代码吗？**
-
-可以。插件让 AI 助手调用本机工具查节点、写 Lua、编译节点图、检查和另存关卡。用中文说清玩法或要改的地方就能开始，代码由助手来写。导入编辑器、在游戏里试玩和最后的取舍仍由你来做。 [井字棋教程](samples/creator-demos/board/README.md)
-
-**支持哪些 AI 客户端？**
-
-ChatGPT/Codex、Claude 和 DeepSeek Harness（DSH），以及支持 Agent Plugins 的其他客户端。Claude 网页对话只能读 Skill 说明，要调用本地工具需在 Cowork 或 Claude Code 里使用。 [安装指南](docs/installation.md)
-
-**DSH 怎么安装千星奇域插件？**
-
-在 DeepSeek Harness 的「插件 → 添加插件」中输入 `dsh-miliastra-wonderland`，安装后点「立即启用」。DSH 0.3 需要插件 1.4.5 或更新版本。 [DSH 安装](docs/installation.md#deepseek-harness)
-
-**能用 AI 写千星奇域节点图吗？**
-
-能。助手可以查节点端口和事件，检查节点图或复合节点，再把 Graph Code 源码编译成可导入的 GIA。要挂到已有关卡上时，会先给出修改计划等你确认。 [图制作与写回](references/graph-code/node-graph-workflow.md)
-
-**千星奇域 Lua 报错怎么查？**
-
-把脚本或关卡交给助手，它会指出出错的行号和原因，检查 API 参数类型，改好后再检查一遍。 [排查 Lua 报错](samples/creator-demos/lua/README.md)
-
-**会不会改坏我的关卡？**
-
-改 GIL 前，助手先给出修改计划和预计差异，你确认后才另存为新文件，原文件保持不变。另存后会核对 SHA-256 和前后差异。导入编辑器前，仍建议自己再看一遍。 [审阅并另存 GIL](samples/creator-demos/gil/README.md)
-
-**支持 Mac 吗？需要联网吗？**
-
-完整的本地工具只支持 Windows x64。在 macOS 或 Linux 上只能读 Skill 里的资料。首次启动准备依赖时可能需要联网，之后查询随包资料可以离线进行。 [运行要求](docs/installation.md#运行要求)
-
-**能接入其他 MCP 客户端吗？**
-
-能。插件自带本地 stdio MCP 服务，支持本地 MCP 的客户端都可以手动接入。 [本地 MCP 服务](docs/mcp.md)
-
-**是官方插件吗？收费吗？**
-
-不是官方插件。插件本身开源（GPL-3.0），不收费。所用的 AI 客户端按各自的方式计费。
+> 我这关玩家走到终点有时候不算通关，帮我找找是哪里出了问题，改好后另存一份给我。
 
 ## 参与项目
 
@@ -105,7 +72,9 @@ ChatGPT/Codex、Claude 和 DeepSeek Harness（DSH），以及支持 Agent Plugin
 
 ## 更多文档
 
+- **新手入门**。一步一步的安装说明、跟做教程、名词解释和常见问题。[新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/) · [常见问题](https://savormundane.github.io/miliastra-wonderland-plugin/faq.html)
 - **使用文档**。安装、排错、工程绑定、MCP 和终端工具。[文档目录](docs/README.md)
+- **工作原理**。插件由哪几部分组成，改关卡时怎样避免写坏原文件，工具能验证到哪一层，29 个 MCP 工具一览。[工作原理](docs/how-it-works.md)
 - **教程与样例**。跟做井字棋、关卡审阅、Lua 排错或图片转图元。[教程目录](samples/creator-demos/README.md)
 - **技术参考**。平台资料来源、文件格式、工具流程和验证范围。[参考目录](references/README.md)
 
@@ -120,6 +89,6 @@ ChatGPT/Codex、Claude 和 DeepSeek Harness（DSH），以及支持 Agent Plugin
 
 ## 许可证
 
-本项目自有代码采用 GPL-3.0-only。随包的第三方代码、资料和素材保留各自的权利与许可。
+本项目是社区维护的非官方插件，插件本身免费。自有代码采用 GPL-3.0-only。随包的第三方代码、资料和素材保留各自的权利与许可。
 
 [许可证](LICENSE) · [来源清单](PUBLIC_SOURCES.json) · [第三方声明](THIRD_PARTY_NOTICES.md)

@@ -84,4 +84,4 @@ project-report.json记录最终文件摘要、对象及引用，project_referenc
 
 [节点图变量声明与默认值](../graph-code/native-graph-variables.md)保留图作用域、类型和默认值摘要，并记录显式结构体消费者。静态读写消费者使用graph_variable_read/write关系，动态名称单列访问记录；动态目标、实体覆写及未显式保存的结构体身份仍列unindexed，不按形状推断迁移目标。
 
-对象身份、引用查询与修改计划可通过[公开回归](../../docs/contributing/development.md#复现已有工程的修改流程)复现。
+对象身份、引用查询与修改计划可通过[公开回归](../../scripts/test_mcp_native_workflow.py)复现。

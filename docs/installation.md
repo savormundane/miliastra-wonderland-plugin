@@ -12,27 +12,19 @@
 | Python | CPython x64 3.11–3.14。MCP 启动器会复用已装好依赖的 Python，没有时用 PATH 上的 uv 自动准备。PowerShell 安装器需要本机已有兼容的 Python。 |
 | Node.js | MCP 启动器和内置界面预览需要 x64 Node.js 22 或以上。DeepSeek Harness 需要 24.9 或以上，并满足所用 DSH 版本自己的 Node.js 要求。 |
 | DeepSeek Harness | 支持的版本见 [`engines.dsh`](../package.json)。DSH 0.3 需要插件 1.4.5 或更新版本。 |
-| 客户端 | 要调用工具，客户端得能启动本地 stdio MCP，或者直接在终端运行 CLI。只能载入 Skill 的客户端可以用随包资料辅助创作，但调用不了工具。 |
+| 客户端 | 要调用工具，客户端得能启动本地 stdio MCP，或者直接在终端运行 CLI。只能载入 Skill 的会话可以用随包资料辅助创作，但调用不了工具，见下表最后一列。 |
 
 Python 版本和依赖以 [`pyproject.toml`](../pyproject.toml) 和 [`uv.lock`](../uv.lock) 为准。发行 ZIP 已带界面预览用的 Windows 画布组件。通过 Git 或 Cordis 安装时，第一次运行预览会检查本地组件，缺少就下载并校验。首次准备依赖和下载组件可能需要联网。 [启动配置](runtime-environment.md) · [画布组件下载与代理](runtime-environment.md#预览组件首次下载)
 
 ## 安装协议与客户端
 
-| 协议 | 客户端与安装入口 |
-| --- | --- |
-| Agent Plugins | [ChatGPT/Codex](#chatgptcodex)、[Codex CLI](#codex-cli)及[其他 Agent Plugins 客户端](#agent-plugins)。 |
-| Claude | [Claude](#claude) 和 [Claude Code](#claude-code)。 |
-| DSH | 在 [DeepSeek Harness 插件页](#deepseek-harness)按 npm 包名安装，通过 Cordis Bundle 接入。 |
+| 协议 | 客户端与安装入口 | 本机工具在哪里能用 |
+| --- | --- | --- |
+| Agent Plugins | [ChatGPT/Codex](#chatgptcodex)、[Codex CLI](#codex-cli)及其他[兼容 Agent Plugins 的客户端](#agent-plugins) | 支持本地 MCP 的会话 |
+| Claude | [Claude](#claude) 和 [Claude Code](#claude-code) | 能连接本机的 Cowork 和 Claude Code。网页对话只能用 Skill 的说明。 [Claude 插件说明](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) |
+| DSH | 在 [DeepSeek Harness 插件页](#deepseek-harness)按 npm 包名安装，通过 Cordis Bundle 接入 | 安装并启用插件后的 DSH 会话。DeepSeek 普通网页对话调用不了工具。 |
 
-不装插件、只在终端用工具，见[独立 CLI](runtime-environment.md#只用-cli)。
-
-## 在哪里能调用本机工具
-
-- **DeepSeek**。普通网页对话只能根据公开资料介绍插件。在 [DeepSeek Harness](#deepseek-harness) 里安装并启用插件后，才能调用工具查询随包资料、编译节点图和处理本机文件。
-- **Claude**。Claude 网页对话能用 Skill 的说明，但本地 MCP 工具只在能连接本机的 Cowork 或 [Claude Code](#claude-code) 里运行。 [Claude 插件说明](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)
-- **ChatGPT/Codex 和其他 Agent Plugins 客户端**。在支持本地 MCP 的会话里调用工具。
-
-要处理本机的工程文件，还需要[授权工程目录](runtime-environment.md#连接-mcp-或切换工程)。
+不装插件、只在终端用工具，见[只用 CLI](runtime-environment.md#只用-cli)。要处理本机的工程文件，还需要[授权工程目录](runtime-environment.md#连接-mcp-或切换工程)。
 
 ## 市场安装
 
@@ -42,7 +34,7 @@ Python 版本和依赖以 [`pyproject.toml`](../pyproject.toml) 和 [`uv.lock`](
 
 ### Claude
 
-在「自定义 → 插件 → 添加市场」里选择从仓库添加，输入 `savormundane/miliastra-wonderland-plugin`，再安装 **Miliastra Wonderland**。组织账号如果限制了可添加的市场，需要管理员在插件设置里放开。 [能调用工具的会话](#在哪里能调用本机工具) · [Claude 插件能力范围](https://claude.com/docs/plugins/platform-support)
+在「自定义 → 插件 → 添加市场」里选择从仓库添加，输入 `savormundane/miliastra-wonderland-plugin`，再安装 **Miliastra Wonderland**。组织账号如果限制了可添加的市场，需要管理员在插件设置里放开。 [能调用工具的会话](#安装协议与客户端) · [Claude 插件能力范围](https://claude.com/docs/plugins/platform-support)
 
 ### DeepSeek Harness
 
@@ -56,7 +48,7 @@ dsh-miliastra-wonderland
 
 ### Agent Plugins
 
-在支持 GitHub 市场的客户端里添加 `savormundane/miliastra-wonderland-plugin`，安装 `miliastra-wonderland`。也可以用[本地安装](#本地安装)。
+在支持 GitHub 市场的客户端里添加 `savormundane/miliastra-wonderland-plugin`，安装 `miliastra-wonderland`。客户端不支持 GitHub 市场时，改用[导入 ZIP](#本地安装)。
 
 ## CLI 安装
 
@@ -91,7 +83,7 @@ claude plugin install miliastra-wonderland@miliastra-wonderland
 
 ## 本地安装
 
-### 从本地目录导入
+### 导入 ZIP 或目录
 
 在[本版发行页](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.4.5)下载 **Agent Plugins Windows x64 ZIP**。客户端能导入 ZIP 就直接上传；只能导入目录的话，解压到一个单独的文件夹，选择里面有 `plugin.json` 的那一层。 [Agent Plugins 规范](https://agent-plugins.org/specification)
 

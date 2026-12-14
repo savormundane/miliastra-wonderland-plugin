@@ -1,6 +1,6 @@
 # 本地 MCP 服务
 
-插件的本地工具（查资料、读取和审阅工程文件、制作关卡与素材）都通过一个 stdio MCP 服务提供。这一页写给要手动连接 MCP、查工具参数或调整超时的人。工具只负责生成和检查文件，导入编辑器和进游戏运行的结果要另外核对，见[验证等级](../references/workflows/validation.md)。
+插件的本地工具（查资料、读取和审阅工程文件、制作关卡与素材）都通过一个 stdio MCP 服务提供。这一页写给要手动连接 MCP、自己写调用、查路径和校验值规则或调整超时的人。工具只负责生成和检查文件，导入编辑器和进游戏运行的结果要另外核对，见[验证等级](../references/workflows/validation.md)。
 
 ## 依赖与启动
 
@@ -14,7 +14,7 @@ python scripts/qianxing.py mcp serve --project PATH_TO_PROJECT --output-root PAT
 
 ## 工具与参数
 
-想看有哪些工具、每个参数是什么类型、默认值是多少：客户端里用 `tools/list`，终端里用下面的命令，两边看到的是同一份。不知道某个任务该用哪个工具时，先调用 `capabilities`。 [创作者教程](../samples/creator-demos/README.md) · [任务路由](../scripts/capability_index.py)
+想看有哪些工具、每个参数是什么类型、默认值是多少：客户端里用 `tools/list`，终端里用下面的命令，两边看到的是同一份。不知道某个任务该用哪个工具时，先调用 `capabilities`。29 个工具按用途分组的一览见[工作原理](how-it-works.md#mcp-工具一览)。 [创作者教程](../samples/creator-demos/README.md) · [任务路由](../scripts/capability_index.py)
 
 ```text
 python scripts/qianxing.py mcp schema
@@ -22,22 +22,6 @@ python scripts/qianxing.py mcp schema native_plan
 ```
 
 [关卡修改](../references/gil/native-changes.md) · [素材试算与生成](../references/assets/image-to-primitives.md) · [自己编写可试玩玩法](../references/workflows/staged-production.md#从一句话到可试玩的客户端原型)
-
-## 文件路径和校验值
-
-连续修改玩法时，从 `produce` 的 `result.continuation` 找到原配置和源文件。使用内置预览且脚本、控件都来自成品关卡时，`produce` 在副本旁交付 `play.json`。用返回的 `result.play_arguments` 加一个新 `output` 调用 `simulate`，或在插件根目录用 `node scripts/mcp_launcher.cjs --play 配置路径` 打开鼠标试玩。原工程继续修改后，旧版仍运行自己目录里的 GIL。 [玩法制作与修订](../references/workflows/staged-production.md#从一句话到可试玩的客户端原型)
-
-输入可以使用相对工程根目录的路径，或工程根、输出根内的绝对路径。Windows 路径比较会统一同一文件夹的长短名称。`output` 指向输出根内尚不存在的目录，其父目录须存在。工具可创建按工程生成的默认输出根。若目录经过 Windows 目录联接或符号链接，请改用文件夹的实际位置。 [工程与输出根目录](runtime-environment.md#连接-mcp-或切换工程)
-
-通过 MCP Roots 同时授权多个工程时，先调用 `doctor`。在 `result.project_context.output_roots` 中按工程目录找到对应的输出根，给 `project_start.output` 填写该根下新目录的绝对路径。续改时沿用上一步返回的输入文件绝对路径。若多个工程共用输出根，新建时请只打开目标工程或显式绑定工程目录。
-
-MCP 从 2026-07-28 协议版本起将 Roots 标为弃用。接入不提供 Roots 的客户端时，从客户端配置或 `runtime.json` 绑定目录。 [MCP SDK 弃用说明](https://py.sdk.modelcontextprotocol.io/deprecated/)
-
-`sha256` 对应输入文件原始字节。`native_plan` 返回的 `result.apply_arguments` 包含 `input`、`sha256`、`plan` 和 `plan_sha256`，其中最后一项对应已保存的计划文件；文件内部的同名字段用于核对计划内容。
-
-只读诊断、样本采集和观察报告比较可直接传入选定文件，工具计算校验值并在 `inputs_sha256` 按参数名返回。主动传入校验值时，文件变化会使调用失败。编辑既有 GIL 时把 `inputs_sha256.input` 交给 `native_plan`；审阅、按计划另存和可信重建分别沿用上一步确认的校验值。
-
-调用步骤见 [PNG 试算与生成](../references/assets/image-to-primitives.md#单张-png-试算与生成) · [拟合与预览](../references/assets/asset-fit.md#生成可挂载的-lua-和软件预览) · [静态布景](../references/editor/native-scene.md) · [诊断日志](../references/workflows/log-diagnostics.md#读取编辑器调试日志) · [审阅并另存已有工程](../references/gil/native-changes.md#审阅并另存已有工程)。
 
 ## CLI 与 MCP 共同约定
 
@@ -51,9 +35,27 @@ python scripts/qianxing.py mcp call request.json --project PATH_TO_PROJECT --out
 
 CLI 和 MCP 共用同一套任务调度逻辑。结果包含 `schema`、`operation`、`status`、`result` 和 `output`。参数错误由 SDK 返回。执行失败时，工具会返回结构化的结果和诊断信息，CLI 则以非零退出码退出。产物报告记录检查范围和结果。
 
+## 文件路径和校验值
+
+输入可以使用相对工程根目录的路径，或工程根、输出根内的绝对路径。Windows 路径比较会统一同一文件夹的长短名称。`output` 指向输出根内尚不存在的目录，其父目录须存在。工具可创建按工程生成的默认输出根。若目录经过 Windows 目录联接或符号链接，请改用文件夹的实际位置。 [工程与输出根目录](runtime-environment.md#连接-mcp-或切换工程)
+
+通过 MCP Roots 同时授权多个工程时，先调用 `doctor`。在 `result.project_context.output_roots` 中按工程目录找到对应的输出根，给 `project_start.output` 填写该根下新目录的绝对路径。续改时沿用上一步返回的输入文件绝对路径。若多个工程共用输出根，新建时请只打开目标工程或显式绑定工程目录。
+
+MCP 从 2026-07-28 协议版本起将 Roots 标为弃用。接入不提供 Roots 的客户端时，从客户端配置或 `runtime.json` 绑定目录。 [MCP SDK 弃用说明](https://py.sdk.modelcontextprotocol.io/deprecated/)
+
+`sha256` 对应输入文件原始字节。`native_plan` 返回的 `result.apply_arguments` 包含 `input`、`sha256`、`plan` 和 `plan_sha256`，其中最后一项对应已保存的计划文件；文件内部的同名字段用于核对计划内容。
+
+只读诊断、样本采集和观察报告比较可直接传入选定文件，工具计算校验值并在 `inputs_sha256` 按参数名返回。主动传入校验值时，文件变化会使调用失败。编辑既有 GIL 时把 `inputs_sha256.input` 交给 `native_plan`；审阅、按计划另存和可信重建分别沿用上一步确认的校验值。
+
+调用步骤见 [PNG 试算与生成](../references/assets/image-to-primitives.md#单张-png-试算与生成) · [拟合与预览](../references/assets/asset-fit.md#生成可挂载的-lua-和软件预览) · [静态布景](../references/editor/native-scene.md) · [诊断日志](../references/workflows/log-diagnostics.md#读取编辑器调试日志) · [审阅并另存已有工程](../references/gil/native-changes.md#审阅并另存已有工程)。
+
 ## 取消和输出保护
 
 工程文件在检查校验值后读入。修改、取消与失败会保留原文件；成功后才写入新的交付目录。编译、制作、便携重建执行工程输入，请只使用可信来源。 [路径和权限](runtime-environment.md#连接-mcp-或切换工程)
+
+## 连续修改与试玩
+
+连续修改玩法时，从 `produce` 的 `result.continuation` 找到原配置和源文件。使用内置预览且脚本、控件都来自成品关卡时，`produce` 在副本旁交付 `play.json`。用返回的 `result.play_arguments` 加一个新 `output` 调用 `simulate`，或在插件根目录用 `node scripts/mcp_launcher.cjs --play 配置路径` 打开鼠标试玩。原工程继续修改后，旧版仍运行自己目录里的 GIL。 [玩法制作与修订](../references/workflows/staged-production.md#从一句话到可试玩的客户端原型)
 
 ## 调整客户端超时
 
