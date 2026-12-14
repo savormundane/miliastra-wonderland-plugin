@@ -212,12 +212,13 @@ def toc_items(body):
 def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None, hero=None, toc=None):
     depth = path.count('/')
     up = BASE if path == '404.html' else '../' * depth
+    home = up or './'
     canon = BASE + (path[:-10] if path.endswith('index.html') else path)
     def cur(href): return ' aria-current="page"' if path == href or (href.endswith('/') and path.startswith(href)) else ''
     nav = ''.join(f'<a href="{up}{href}"{cur(href)}>{label}</a>' for href, label in NAV[1:])
     crumb = ''
     if crumbs:
-        crumb = '<nav class="crumbs" aria-label="位置">' + ' / '.join(f'<a href="{up}{h}">{l}</a>' for h, l in crumbs) + '</nav>'
+        crumb = '<nav class="crumbs" aria-label="位置">' + ' / '.join(f'<a href="{up + h if h else home}">{l}</a>' for h, l in crumbs) + '</nav>'
     ld = list(ld or [])
     if crumbs:
         trail = [(BASE + h, l) for h, l in crumbs] + [(canon, h1 or title)]
@@ -249,7 +250,7 @@ def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None,
 <link rel="apple-touch-icon" href="{up}img/apple-touch-icon.png"><link rel="manifest" href="{up}site.webmanifest">
 <link rel="stylesheet" href="{up}style.css">{lds}
 </head><body>
-<header class="nav"><div class="w"><a class="brand" href="{up}"><img src="{up}img/icon.svg" alt="" width="30" height="30">千星奇域开发插件</a><nav class="links" aria-label="主导航">{nav}<a href="{GH}">GitHub</a></nav></div></header>
+<header class="nav"><div class="w"><a class="brand" href="{home}"><img src="{up}img/icon.svg" alt="" width="30" height="30">千星奇域开发插件</a><nav class="links" aria-label="主导航">{nav}<a href="{GH}">GitHub</a></nav></div></header>
 {main}
 <footer><div class="w"><span>千星奇域开发插件（Miliastra Wonderland）是社区维护的开源非官方插件，采用 GPL-3.0 许可，插件本身免费。</span><div class="cols"><nav aria-label="上手"><a href="{up}install.html">安装</a> · <a href="{up}tutorials/">教程</a> · <a href="{up}ai.html">AI 制作</a></nav><nav aria-label="帮助"><a href="{up}faq.html">常见问题</a> · <a href="{up}glossary.html">名词解释</a> · <a href="{up}dsh.html">DSH</a></nav><nav aria-label="项目"><a href="{GH}">GitHub</a> · <a href="{GH}/releases/latest">下载与版本</a> · <a href="{GH}/issues/new/choose">反馈问题</a></nav></div></div></footer>
 <script src="{up}site.js" defer></script>
