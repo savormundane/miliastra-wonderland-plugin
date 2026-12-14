@@ -11,7 +11,7 @@ GH = 'https://github.com/savormundane/miliastra-wonderland-plugin'
 BLOB = GH + '/blob/main/'
 NPM = 'https://www.npmjs.com/package/dsh-miliastra-wonderland'
 # Google Search Console 验证码（meta 标签 content 的值）；留空则不输出。
-GOOGLE_SITE_VERIFICATION = ''
+GOOGLE_SITE_VERIFICATION = 'hsC_CDnnFEdUbAC4tRTvli8yMLtsVorJyDsXQHVncFA'
 CSS = r'''
 :root{color-scheme:light dark;--navy:#181D46;--night:linear-gradient(135deg,#102C5A 0%,#181D46 46%,#381F56 100%);--teal:#2CE0C2;--gold:#FFC341;--bg:light-dark(#ffffff,#0f1530);--ink:light-dark(#181D46,#eceef8);--mut:light-dark(#4f5478,#aab0cf);--line:light-dark(#e1e4f0,#2b3360);--soft:light-dark(#f4f5fb,#19203f)}
 *{box-sizing:border-box;min-width:0}
