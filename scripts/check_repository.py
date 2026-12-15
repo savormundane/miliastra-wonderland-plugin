@@ -41,6 +41,9 @@ DOC_VERSIONS = {
         "download tag": rf"https://github\.com/{REPO}/releases/download/v({SEMVER})/",
         "ZIP filename": ZIP_VERSION,
     },
+    "README.en.md": {
+        "current version": rf"\*\*Current version `({SEMVER})`\*\*",
+    },
     "docs/installation.md": {
         "release tag": rf"https://github\.com/{REPO}/releases/tag/v({SEMVER})\b",
         "install command tag": INSTALL_TAG,
@@ -52,6 +55,10 @@ SOURCE_ARCHIVE_TAG = rf"https://github\.com/{REPO}/archive/refs/tags/v({SEMVER})
 SOURCE_DOC_VERSIONS = {
     "README.md": {
         "current version": DOC_VERSIONS["README.md"]["current version"],
+        "release tag": RELEASE_TAG,
+    },
+    "README.en.md": {
+        "current version": DOC_VERSIONS["README.en.md"]["current version"],
         "release tag": RELEASE_TAG,
     },
     "docs/installation.md": {

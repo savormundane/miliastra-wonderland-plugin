@@ -9,7 +9,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 >
 > **做好了作品？** 愿意公开的关卡（GIL）和节点图（GIA），欢迎[分享到资产中心](https://savormundane.github.io/miliastra-wonderland-hub/share.html)。审核通过后，其他创作者可以下载参考，插件也能从真实的作品里发现要改进的地方。
 
-[安装](#安装) · [快速开始](#快速开始) · [更多文档](#更多文档) · [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/)
+[安装](#安装) · [快速开始](#快速开始) · [更多文档](#更多文档) · [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/) · [English](README.en.md)
 
 ## 可以做什么
 

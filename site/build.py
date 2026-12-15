@@ -17,6 +17,7 @@ GOOGLE_SITE_VERIFICATION = 'hsC_CDnnFEdUbAC4tRTvli8yMLtsVorJyDsXQHVncFA'
 BING_SITE_VERIFICATION = '845B43DC7F872A64A17A115576893AFC'
 CSS = r'''
 :root{color-scheme:light dark;--navy:#181D46;--night:linear-gradient(135deg,#102C5A 0%,#181D46 46%,#381F56 100%);--teal:#2CE0C2;--gold:#FFC341;--bg:light-dark(#ffffff,#0f1530);--ink:light-dark(#181D46,#eceef8);--mut:light-dark(#4f5478,#aab0cf);--line:light-dark(#e1e4f0,#2b3360);--soft:light-dark(#f4f5fb,#19203f);--acc:light-dark(#00806F,var(--teal))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:20px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
@@ -31,6 +32,13 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--teal);outline-offse
 .links{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none}
 .links a{white-space:nowrap;color:#d9dcf0;padding:4px 0;border-bottom:2px solid transparent}
 .links a:hover{color:#fff}.links a[aria-current]{color:#fff;border-bottom-color:var(--gold)}
+.tools{display:flex;gap:8px;align-items:center}
+.tools a,.tools button{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:32px;padding:0 9px;border-radius:8px;border:1px solid #3a4374;background:none;color:#d9dcf0;font:600 13px/1 inherit;font-family:inherit;cursor:pointer;text-decoration:none}
+.tools a:hover,.tools button:hover{color:#fff;border-color:var(--teal)}
+.tools .menu{display:none}
+.tools svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.theme .sun,:root[data-theme=dark] .theme .moon{display:none}:root[data-theme=dark] .theme .sun{display:block}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .theme .moon{display:none}:root:not([data-theme=light]) .theme .sun{display:block}}
 .hero{background:var(--night);color:#fff;padding:56px 0 64px}
 .hero .w{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:48px;align-items:center}
 .hero h1{font-size:clamp(32px,5vw,50px);line-height:1.15;margin:0 0 18px;text-wrap:balance}
@@ -75,6 +83,7 @@ a.card:hover{border-color:var(--gold);transform:translateY(-2px);color:inherit}
 .steps>li:last-child{padding-bottom:0}.steps>li:last-child::after{display:none}
 .steps>li>b:first-child{display:block;font-size:18px;line-height:34px}
 blockquote{margin:16px 0;padding:14px 18px;background:var(--soft);border-left:4px solid var(--teal);border-radius:0 10px 10px 0}
+html[lang=en] .prompt::before{content:"Say to the AI"}
 .prompt::before{content:"对 AI 说";display:block;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--acc);line-height:28px;margin:-4px 0 4px}
 code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
 pre{background:var(--navy);color:#eceef8;padding:16px;border-radius:10px;overflow-x:auto;font-size:14px;line-height:1.6}
@@ -134,12 +143,17 @@ footer .w{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-betwee
 footer .cols{display:flex;flex-wrap:wrap;gap:10px 28px}
 @media(max-width:960px){.doc{grid-template-columns:minmax(0,1fr)}.toc{display:none}}
 @media(max-width:800px){.hero{padding:32px 0 40px}.hero .w{grid-template-columns:minmax(0,1fr);gap:24px}.hero .shot img{max-width:180px}.hero figcaption{font-size:13px}.band{padding:44px 0}}
-@media(max-width:700px){.nav .brand{padding:12px 0 4px}.links{flex-basis:100%;flex-wrap:wrap;gap:2px 18px;padding-bottom:8px;overflow:visible}.links a{font-size:14px}h2{font-size:23px}.pn{grid-template-columns:minmax(0,1fr)}.pn .nx{grid-column:1}.client{padding:16px}.tp{padding:16px}}
+@media(max-width:700px){.nav .w{column-gap:8px;padding:0 16px}.nav .brand{font-size:15px;gap:8px}.nav img{width:26px;height:26px}.tools{gap:4px}.tools a,.tools button{min-width:32px;padding:0 6px}.tools{order:1}.js .tools .menu{display:inline-flex}.links{order:2;flex-basis:100%;flex-direction:column;gap:0;padding:0 0 10px;overflow:visible}.js .links{display:none}.js .nav.open .links{display:flex}.links a{font-size:15px;padding:11px 2px;border-bottom:0;border-top:1px solid #2b3360}.links a[aria-current]{color:var(--gold)}.hero .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hero .btns .btn{justify-content:center;padding:0 12px;text-align:center}.hero .btns .btn:first-child{grid-column:1/-1}.tl{display:grid;grid-template-columns:1fr 1fr;overflow:visible}.tl button{white-space:normal}.cmd code{font-size:12.5px}th:first-child,td:first-child{min-width:6.5em}th,td{padding:10px 12px}.demo pre{white-space:pre-wrap;font-size:12.5px;padding:18px}h2{font-size:23px}.pn{grid-template-columns:minmax(0,1fr)}.pn .nx{grid-column:1}.client{padding:16px}.tp{padding:16px}}
+@media(max-width:420px){.bx{display:none}}
+@media(max-width:340px){.nav .brand img{display:none}.nw{white-space:normal}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 '''
 JS = r'''
 // 给「对 AI 说」的示例请求和安装命令加复制按钮；没有脚本时页面照常可读。
 (function () {
+  var en = document.documentElement.lang === 'en';
+  var L = en ? {copy: 'Copy', done: 'Copied', fail: 'Copy manually', prompt: 'Copy this request', cmd: 'Copy command'}
+             : {copy: '复制', done: '已复制', fail: '请手动复制', prompt: '复制这段请求', cmd: '复制命令'};
   function copy(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
     return new Promise(function (ok, fail) {
@@ -152,16 +166,16 @@ JS = r'''
   }
   function add(box, text, label) {
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'copy'; b.textContent = '复制'; b.setAttribute('aria-label', label);
+    b.type = 'button'; b.className = 'copy'; b.textContent = L.copy; b.setAttribute('aria-label', label);
     b.addEventListener('click', function () {
-      copy(text).then(function () { b.textContent = '已复制'; b.classList.add('ok'); },
-                      function () { b.textContent = '请手动复制'; });
-      clearTimeout(b._t); b._t = setTimeout(function () { b.textContent = '复制'; b.classList.remove('ok'); }, 1800);
+      copy(text).then(function () { b.textContent = L.done; b.classList.add('ok'); },
+                      function () { b.textContent = L.fail; });
+      clearTimeout(b._t); b._t = setTimeout(function () { b.textContent = L.copy; b.classList.remove('ok'); }, 1800);
     });
     box.appendChild(b);
   }
-  document.querySelectorAll('.prompt').forEach(function (q) { add(q, q.textContent.trim(), '复制这段请求'); });
-  document.querySelectorAll('.cmd').forEach(function (c) { add(c, c.querySelector('code').textContent.trim(), '复制命令'); });
+  document.querySelectorAll('.prompt').forEach(function (q) { add(q, q.textContent.trim(), L.prompt); });
+  document.querySelectorAll('.cmd').forEach(function (c) { add(c, c.querySelector('code').textContent.trim(), L.cmd); });
 })();
 // 首页安装区的客户端切换。没有脚本时所有客户端依次排开。
 (function () {
@@ -194,8 +208,54 @@ JS = r'''
   }
   window.addEventListener('hashchange', open); open();
 })();
+// 手机上的菜单按钮：展开或收起导航。没有脚本时导航直接列出来。
+(function () {
+  var b = document.querySelector('.menu'), nav = document.querySelector('header.nav');
+  if (!b || !nav) return;
+  b.addEventListener('click', function () {
+    var open = !nav.classList.contains('open');
+    nav.classList.toggle('open', open); b.setAttribute('aria-expanded', open);
+  });
+})();
+// 深色和浅色切换。默认跟随系统；点过之后记住选择。没有脚本时按钮不显示，页面照样跟随系统。
+(function () {
+  var b = document.querySelector('.theme'), root = document.documentElement;
+  if (!b) return;
+  var dark = window.matchMedia('(prefers-color-scheme: dark)');
+  function current() { return root.dataset.theme || (dark.matches ? 'dark' : 'light'); }
+  function label() { b.setAttribute('aria-pressed', current() === 'dark'); }
+  b.hidden = false; label();
+  b.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem('theme', next); } catch (e) {}
+    label();
+  });
+  if (dark.addEventListener) dark.addEventListener('change', label);
+})();
 '''
-NAV = [('', '首页'), ('install.html', '安装'), ('tutorials/', '教程'), ('glossary.html', '名词解释'), ('faq.html', '常见问题')]
+# 中文在根目录，英文在 en/ 下，两边的页面一一对应。LANG 在生成英文页之前切换。
+LANG = 'zh'
+UI = {
+ 'zh': dict(nav=[('install.html', '安装'), ('tutorials/', '教程'), ('glossary.html', '名词解释'), ('faq.html', '常见问题')],
+            brand='千星奇域开发插件', hub='资产中心', nav_label='主导航', crumbs_label='位置', toc='本页目录',
+            switch='EN', switch_name='English', switch_lang='en', theme='切换深色或浅色模式', menu='菜单', hub_url=HUB, html_lang='zh-CN', locale='zh_CN',
+            og_alt='千星奇域开发插件：用中文和 AI 一起做原神「千星奇域」关卡',
+            footer='千星奇域开发插件（Miliastra Wonderland）是社区维护的开源非官方插件，采用 GPL-3.0 许可，插件本身免费。',
+            f_start=('上手', '安装', '教程'), f_help=('帮助', '常见问题', '名词解释'),
+            f_proj=('项目', '资产中心', '分享作品', '下载与版本', '反馈问题')),
+ 'en': dict(nav=[('install.html', 'Install'), ('tutorials/', 'Tutorials'), ('glossary.html', 'Glossary'), ('faq.html', 'FAQ')],
+            brand='Miliastra Wonderland<span class="bx"> Plugin</span>', hub='Asset Hub', nav_label='Main', crumbs_label='Breadcrumb', toc='On this page',
+            switch='中文', switch_name='简体中文', switch_lang='zh-CN', theme='Toggle dark or light mode', menu='Menu', hub_url=HUB + 'en/', html_lang='en', locale='en_US',
+            og_alt='Miliastra Wonderland plugin: build Genshin Impact Miliastra Wonderland levels with AI',
+            footer='The Miliastra Wonderland plugin is an unofficial, open-source plugin maintained by the community and licensed under GPL-3.0. The plugin itself is free.',
+            f_start=('Get started', 'Install', 'Tutorials'), f_help=('Help', 'FAQ', 'Glossary'),
+            f_proj=('Project', 'Asset Hub', 'Share your work', 'Downloads and releases', 'Report an issue')),
+}
+THEME_ICONS = ('<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>'
+               '<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>')
+# 在页面绘制前读出上次选的主题，避免先闪一下另一种颜色。
+THEME_BOOT = "<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>"
 
 def toc_items(body):
     """Give every <h2> an id (its own text) and return [(id, text)] for the on-page table of contents."""
@@ -209,25 +269,37 @@ def toc_items(body):
         return f'<h2 id="{hid}">{inner}</h2>'
     return re.sub(r'<h2([^>]*)>(.*?)</h2>', fix, body), items
 
+def bare(path): return path[:-10] if path.endswith('index.html') else path
+
 def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None, hero=None, toc=None):
-    depth = path.count('/')
+    """path is relative to the language root; English pages are written under en/."""
+    u = UI[LANG]
+    pfx = 'en/' if LANG == 'en' else ''
+    full = pfx + path
+    depth = full.count('/')
     up = BASE if path == '404.html' else '../' * depth
-    home = up or './'
-    canon = BASE + (path[:-10] if path.endswith('index.html') else path)
+    root = up + pfx
+    home = root or './'
+    canon = BASE + bare(full)
+    alt_zh, alt_en = BASE + bare(path), BASE + 'en/' + (bare(path) if path != '404.html' else '')
+    switch = up + ('' if LANG == 'en' else 'en/') + (bare(path) if path != '404.html' else '')
+    switch = switch or './'
     def cur(href): return ' aria-current="page"' if path == href or (href.endswith('/') and path.startswith(href)) else ''
-    nav = ''.join(f'<a href="{up}{href}"{cur(href)}>{label}</a>' for href, label in NAV[1:])
+    nav = ''.join(f'<a href="{root}{href}"{cur(href)}>{label}</a>' for href, label in u['nav'])
     crumb = ''
     if crumbs:
-        crumb = '<nav class="crumbs" aria-label="位置">' + ' / '.join(f'<a href="{up + h if h else home}">{l}</a>' for h, l in crumbs) + '</nav>'
+        crumb = f'<nav class="crumbs" aria-label="{u["crumbs_label"]}">' + ' / '.join(f'<a href="{root + h if h else home}">{l}</a>' for h, l in crumbs) + '</nav>'
     ld = list(ld or [])
     if crumbs:
-        trail = [(BASE + h, l) for h, l in crumbs] + [(canon, h1 or title)]
+        trail = [(BASE + pfx + h, l) for h, l in crumbs] + [(canon, h1 or title)]
         ld.append({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": i, "name": name, "item": url} for i, (url, name) in enumerate(trail, 1)]})
     lds = ''.join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in ld)
-    verify = f'\n<meta name="google-site-verification" content="{html.escape(GOOGLE_SITE_VERIFICATION)}">' if GOOGLE_SITE_VERIFICATION and not depth and path == 'index.html' else ''
-    if BING_SITE_VERIFICATION and not depth and path == 'index.html':
+    verify = f'\n<meta name="google-site-verification" content="{html.escape(GOOGLE_SITE_VERIFICATION)}">' if GOOGLE_SITE_VERIFICATION and full == 'index.html' else ''
+    if BING_SITE_VERIFICATION and full == 'index.html':
         verify += f'\n<meta name="msvalidate.01" content="{html.escape(BING_SITE_VERIFICATION)}">'
+    alternates = '' if path == '404.html' else (f'\n<link rel="alternate" hreflang="zh-CN" href="{alt_zh}"><link rel="alternate" hreflang="en" href="{alt_en}">'
+                                                f'<link rel="alternate" hreflang="x-default" href="{alt_zh}">')
     if hero:
         main = hero + f'<main>{body}</main>'
     else:
@@ -235,28 +307,30 @@ def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None,
         items = toc if toc is not None else items
         aside = ''
         if len(items) >= 2:
-            aside = '<nav aria-label="本页目录"><b>本页目录</b><ol>' + ''.join(f'<li><a href="#{i}">{html.escape(t)}</a></li>' for i, t in items) + '</ol></nav>'
+            aside = f'<nav aria-label="{u["toc"]}"><b>{u["toc"]}</b><ol>' + ''.join(f'<li><a href="#{i}">{html.escape(t)}</a></li>' for i, t in items) + '</ol></nav>'
         main = f'<main class="page"><div class="w doc"><article>{crumb}<h1>{h1 or title}</h1>{body}</article><aside class="toc">{aside}</aside></div></main>'
+    fs, fh, fp = u['f_start'], u['f_help'], u['f_proj']
     doc = f'''<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="{u['html_lang']}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{THEME_BOOT}
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
-<link rel="canonical" href="{canon}">
-<meta property="og:type" content="website"><meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{BASE}img/social-card.jpg"><meta property="og:locale" content="zh_CN">
-<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="千星奇域开发插件：用中文和 AI 一起做原神「千星奇域」关卡">
+<link rel="canonical" href="{canon}">{alternates}
+<meta property="og:type" content="website"><meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{BASE}img/social-card.jpg"><meta property="og:locale" content="{u['locale']}">
+<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="{html.escape(u['og_alt'])}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#181D46">{verify}{'<meta name="robots" content="noindex">' if path == '404.html' else ''}
 <link rel="icon" href="{up}img/favicon.svg" type="image/svg+xml"><link rel="icon" href="{up}img/favicon-48.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="{up}img/apple-touch-icon.png"><link rel="manifest" href="{up}site.webmanifest">
 <link rel="stylesheet" href="{up}style.css">{lds}
 </head><body>
-<header class="nav"><div class="w"><a class="brand" href="{home}"><img src="{up}img/icon.svg" alt="" width="30" height="30">千星奇域开发插件</a><nav class="links" aria-label="主导航">{nav}<a href="{HUB}">资产中心</a><a href="{GH}">GitHub</a></nav></div></header>
+<header class="nav"><div class="w"><a class="brand" href="{home}"><img src="{up}img/icon.svg" alt="" width="30" height="30"><span>{u['brand']}</span></a><nav class="links" id="nav-links" aria-label="{u['nav_label']}">{nav}<a href="{u['hub_url']}">{u['hub']}</a><a href="{GH}">GitHub</a></nav><div class="tools"><a class="lang" href="{switch}" hreflang="{u['switch_lang']}" lang="{u['switch_lang']}" title="{u['switch_name']}" aria-label="{u['switch_name']}">{u['switch']}</a><button class="theme" type="button" hidden aria-label="{u['theme']}" title="{u['theme']}">{THEME_ICONS}</button><button class="menu" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="{u['menu']}" title="{u['menu']}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></div></header>
 {main}
-<footer><div class="w"><span>千星奇域开发插件（Miliastra Wonderland）是社区维护的开源非官方插件，采用 GPL-3.0 许可，插件本身免费。</span><div class="cols"><nav aria-label="上手"><a href="{up}install.html">安装</a> · <a href="{up}tutorials/">教程</a></nav><nav aria-label="帮助"><a href="{up}faq.html">常见问题</a> · <a href="{up}glossary.html">名词解释</a> · <a href="{up}dsh.html">DSH</a></nav><nav aria-label="项目"><a href="{HUB}">资产中心</a> · <a href="{HUB}share.html">分享作品</a> · <a href="{GH}">GitHub</a> · <a href="{GH}/releases/latest">下载与版本</a> · <a href="{GH}/issues/new/choose">反馈问题</a></nav></div></div></footer>
+<footer><div class="w"><span>{u['footer']}</span><div class="cols"><nav aria-label="{fs[0]}"><a href="{root}install.html">{fs[1]}</a> · <a href="{root}tutorials/">{fs[2]}</a></nav><nav aria-label="{fh[0]}"><a href="{root}faq.html">{fh[1]}</a> · <a href="{root}glossary.html">{fh[2]}</a> · <a href="{root}dsh.html">DSH</a></nav><nav aria-label="{fp[0]}"><a href="{u['hub_url']}">{fp[1]}</a> · <a href="{u['hub_url']}share.html">{fp[2]}</a> · <a href="{GH}">GitHub</a> · <a href="{GH}/releases/latest">{fp[3]}</a> · <a href="{GH}/issues/new/choose">{fp[4]}</a></nav></div></div></footer>
 <script src="{up}site.js" defer></script>
 </body></html>
 '''
-    out = OUT / path
+    out = OUT / full
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(doc, encoding='utf-8')
     return canon
@@ -269,7 +343,7 @@ urls = []
 # 兼容客户端的菜单名称各家会改，这里只写到「去哪类设置里、填什么」，细节链接到它们的官方说明。
 REPO = 'savormundane/miliastra-wonderland-plugin'
 ZIP = GH + '/releases/latest'
-def cmd(t): return f'<div class="cmd"><code>{t}</code></div>'
+def cmd(t): return '<div class="cmd"><code>' + re.sub(r'(?<=[/@])(?=\w)', '<wbr>', t) + '</code></div>'
 # 主推三家：每次发版都会实际安装、调用一遍。其余兼容 Agent Plugins 标准的客户端统一放进「更多」。
 MAIN = [
  ('chatgpt', 'ChatGPT / Codex', '桌面版和 Codex CLI', f'''<h4>桌面版</h4><ol><li>打开「插件」，找到 <b>Miliastra Wonderland</b> 市场，安装同名插件。</li>
@@ -549,17 +623,24 @@ urls.append(page('tutorials/index.html', '千星奇域开发教程：用 AI 制�
 <script>location.replace('tutorials/' + location.hash)</script></head>
 <body><p>这一页已并入<a href="tutorials/">千星奇域开发教程</a>。</p></body></html>
 ''', encoding='utf-8')
+TUT_WORDS = {
+ 'zh': dict(prev='← 上一篇', next='下一篇 →', pn='上一篇和下一篇', prep='准备：', sep='；', end='。', suffix=' · 千星奇域开发插件', home='首页', tut='教程',
+            more='想看更技术的版本（工具参数、命令行复现），见 GitHub 上的<a href="{src}">原教程</a>。<br>另见：<a href="./">教程目录</a> · <a href="../glossary.html">名词解释</a> · <a href="../faq.html">常见问题</a>'),
+ 'en': dict(prev='← Previous', next='Next →', pn='Previous and next tutorial', prep='You need: ', sep='; ', end='.', suffix=' · Miliastra Wonderland Plugin', home='Home', tut='Tutorials',
+            more='For the technical version (tool arguments, command-line reproduction), see the <a href="{src}">original tutorial</a> on GitHub (in Chinese).<br>See also: <a href="./">All tutorials</a> · <a href="../glossary.html">Glossary</a> · <a href="../faq.html">FAQ</a>'),
+}
 def tut(fname, h1, desc, body, src):
-    k = [t[0] for t in TUT].index(fname)
+    T, w = (TUT if LANG == 'zh' else TUT_EN), TUT_WORDS[LANG]
+    k = [t[0] for t in T].index(fname)
     pn = ''
-    if k > 0: pn += f'<a class="pv" href="{TUT[k-1][0]}"><small>← 上一篇</small>{TUT[k-1][1]}</a>'
-    if k < len(TUT) - 1: pn += f'<a class="nx" href="{TUT[k+1][0]}"><small>下一篇 →</small>{TUT[k+1][1]}</a>'
-    prep = '<p class="note">准备：' + '；'.join(TUT[k][3]) + '。</p>'
+    if k > 0: pn += f'<a class="pv" href="{T[k-1][0]}"><small>{w["prev"]}</small>{T[k-1][1]}</a>'
+    if k < len(T) - 1: pn += f'<a class="nx" href="{T[k+1][0]}"><small>{w["next"]}</small>{T[k+1][1]}</a>'
+    prep = '<p class="note">' + w['prep'] + w['sep'].join(T[k][3]) + w['end'] + '</p>'
     m = re.match(r'\s*(<p class="lead">.*?</p>)', body, re.S)
     body = (m.group(1) + prep + body[m.end():]) if m else prep + body
-    body += f'<nav class="pn" aria-label="上一篇和下一篇">{pn}</nav>'
-    body += f'<div class="more">想看更技术的版本（工具参数、命令行复现），见 GitHub 上的<a href="{BLOB}{src}">原教程</a>。<br>另见：<a href="./">教程目录</a> · <a href="../glossary.html">名词解释</a> · <a href="../faq.html">常见问题</a></div>'
-    urls.append(page('tutorials/' + fname, h1 + ' · 千星奇域开发插件', desc, body, h1=h1, crumbs=[('', '首页'), ('tutorials/', '教程')]))
+    body += f'<nav class="pn" aria-label="{w["pn"]}">{pn}</nav>'
+    body += '<div class="more">' + w['more'].format(src=BLOB + src) + '</div>'
+    urls.append(page('tutorials/' + fname, h1 + w['suffix'], desc, body, h1=h1, crumbs=[('', w['home']), ('tutorials/', w['tut'])]))
 
 tut('tic-tac-toe.html', '从一句话做出千星奇域井字棋', '用千星奇域开发插件，一句话做出能试玩的同屏双人井字棋关卡，再改先手、放进已有的大厅。', f'''
 <p class="lead">装好插件后，新建一个空文件夹，在 AI 客户端里打开它，然后用一句话说清玩法。</p>
@@ -644,9 +725,353 @@ tut('png-assets.html', '把图片做成千星奇域界面素材', '用千星奇�
 ''', 'samples/creator-demos/png/README.md')
 
 
+# ================= English =================
+# 英文页和上面的中文页一一对应，写在 en/ 下。链接里的锚点用英文，图片多退一层目录。
+LANG = 'en'
+MAIN_EN = [
+ ('chatgpt', 'ChatGPT / Codex', 'Desktop app and Codex CLI', f'''<h4>Desktop app</h4><ol><li>Open "Plugins", find the <b>Miliastra Wonderland</b> marketplace and install the plugin of the same name.</li>
+<li>If the marketplace isn't listed yet, register it first by running this command in a terminal, then reopen the Plugins page.</li></ol>{cmd('codex plugin marketplace add ' + REPO)}
+<h4>Codex CLI</h4><p>Run these in a terminal, then check with <code>codex plugin list</code> that it is enabled.</p>{cmd('codex plugin marketplace add ' + REPO)}{cmd('codex plugin add miliastra-wonderland@miliastra-wonderland')}''',
+  [('https://learn.chatgpt.com/docs/plugins', 'ChatGPT plugins'), ('https://learn.chatgpt.com/docs/developer-commands', 'Codex CLI plugin commands')]),
+ ('claude', 'Claude / Claude Code', 'Desktop app (Cowork) and Claude Code', f'''<h4>Claude desktop app</h4><ol><li>Open "Customize → Plugins → Add marketplace", choose to add from a repository, and paste:</li></ol>{cmd(REPO)}<ol start="2"><li>Find <b>Miliastra Wonderland</b> in the list and install it.</li></ol>
+<p>For the AI to work with files on your computer, use it in Cowork; web chat can only read the plugin's guidance. If your work or school account restricts plugin marketplaces, ask your administrator to allow it.</p>
+<h4>Claude Code</h4><p>Run in a terminal:</p>{cmd('claude plugin marketplace add ' + REPO)}{cmd('claude plugin install miliastra-wonderland@miliastra-wonderland')}
+<p>You can also type <code>/plugin marketplace add {REPO}</code> in a Claude Code conversation, then <code>/plugin install miliastra-wonderland@miliastra-wonderland</code>.</p>''',
+  [('https://support.claude.com/en/articles/13837440-use-plugins-in-claude', 'Claude plugins'), ('https://code.claude.com/docs/en/plugins/install', 'Claude Code plugins')]),
+ ('dsh', 'DeepSeek Harness (DSH)', 'Install by package name', f'''<ol><li>Open "Plugins → Add plugin" and paste this into the package name or URL field:</li></ol>{cmd('dsh-miliastra-wonderland')}<ol start="2"><li>When it is installed, click "Enable now" and start a new conversation.</li></ol>
+<p>If you installed it from the GitHub URL before, uninstall the old one first, then reinstall by package name. <a href="dsh.html">DSH details and version requirements</a></p>''',
+  [(NPM, 'npm package page')]),
+]
+MORE_EN = [
+ ('vscode', 'VS Code / GitHub Copilot', f'''<ol><li>Make sure <code>chat.plugins.enabled</code> is turned on in settings. On work accounts an administrator may set this.</li>
+<li>Open the Command Palette, run "Chat: Install Plugin from Source" and enter the repository URL:</li></ol>{cmd(GH)}<p>The first time you install from a new source, VS Code asks whether you trust it. Confirm.</p>''', ('https://code.visualstudio.com/docs/copilot/customization/agent-plugins', 'VS Code agent plugins')),
+ ('cursor', 'Cursor', f'''<ol><li>In Cursor's plugin settings, choose to add from a GitHub repository and enter:</li></ol>{cmd(REPO)}<ol start="2"><li>Install <b>Miliastra Wonderland</b>, then start a new Agent conversation.</li></ol>''', ('https://cursor.com/docs/plugins', 'Cursor plugins')),
+ ('kiro', 'Kiro', f'''<ol><li>Open the Powers panel, add a custom Power, choose to import from GitHub and enter the repository URL:</li></ol>{cmd(GH)}<p>You can also <a href="{ZIP}">download the ZIP</a>, extract it, and install the folder that contains <code>plugin.json</code>.</p>''', ('https://kiro.dev/docs/powers/installation/', 'Kiro Powers installation')),
+ ('antigravity', 'Google Antigravity', f'''<ol><li>In the Plugins settings, choose to install from a GitHub URL and enter:</li></ol>{cmd(GH)}<p>You can also <a href="{ZIP}">download the ZIP</a>, extract it and install from the local folder.</p>''', ('https://antigravity.google/docs/plugins', 'Antigravity plugins')),
+ ('zcode', 'Zhipu ZCode', f'''<ol><li><a href="{ZIP}">Download the ZIP</a> and extract it to a folder of its own.</li>
+<li>On the Plugins page in settings, add a marketplace, choose the folder you just extracted, then install <b>Miliastra Wonderland</b>.</li><li>Start a new session.</li></ol>''', None),
+ ('other', 'Other clients', f'''<p>Clients that support the Agent Plugins standard and can start a local MCP server can usually install it: if you can enter a GitHub address, enter <code>{REPO}</code>; if you can only import files, <a href="{ZIP}">download the ZIP</a> and import it directly, or extract it and choose the folder that contains <code>plugin.json</code>.</p>''', ('https://agent-plugins.org/', 'Agent Plugins standard')),
+]
+MORE_NAMES_EN = ', '.join(n for i, n, _, _ in MORE_EN if i != 'other')
+
+# ---------- en: index ----------
+hero = f'''<div class="hero"><div class="w"><div>
+<span class="eyebrow">Miliastra Wonderland · Open source · Free</span>
+<h1>Build Genshin Impact <span class="nw">Miliastra Wonderland</span> levels with AI</h1>
+<p>Tell the AI what you want to make. It looks things up, writes node graphs and scripts, and checks and edits your level files. Import the results into the Miliastra Wonderland editor and play them in the game. No coding required.</p>
+<ul class="chips"><li class="lbl">Works in</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness (DSH)')]) + f'''<li class="more-c"><a href="install.html#more">More →</a></li></ul>
+<div class="btns"><a class="btn" href="#install">Install the plugin</a><a class="btn ghost" href="tutorials/">Tutorials</a><a class="btn ghost" href="{HUB}en/share.html">Share GIL / GIA</a></div>
+</div><figure class="shot"><img src="../img/tic-tac-toe.png" width="1600" height="900" alt="Two-player tic-tac-toe made with the plugin: X wins on the top row, with a Play again button below the board."><figcaption>Tic-tac-toe made from one sentence, captured from the plugin's software replay.</figcaption></figure>
+</div></div>'''
+body = band('what', 'What it can do', 'Not sure what GIL, node graph or Lua mean? See the <a href="glossary.html">glossary</a>.', '''<div class="grid">
+<a class="card" href="tutorials/tic-tac-toe.html"><b>Make a mini-game from one sentence</b><span>Describe how to play, the controls and when someone wins. The AI makes a playable first version, and you keep refining it.</span></a>
+<a class="card" href="tutorials/node-graph.html"><b>Write node graphs</b><span>Describe the effect, like "open the door 3 seconds after stepping on a trap". The AI looks up the nodes, wires the graph and turns it into a file the editor can import.</span></a>
+<a class="card" href="tutorials/lua-errors.html"><b>Fix script errors</b><span>When a script fails, the AI tells you which line and why, fixes it and checks it again.</span></a>
+<a class="card" href="tutorials/gil-review.html"><b>Edit an existing level</b><span>The AI reads your level first and says what it plans to change. Once you agree, it saves the edited version as a new file and leaves the original alone.</span></a>
+<a class="card" href="tutorials/png-assets.html"><b>Turn images into UI assets</b><span>Turn an image into an icon or small animation for the game UI. Preview it first and use it once you're happy.</span></a>
+<a class="card" href="faq.html#reference"><b>Ask anytime</b><span>How a node works, how to write some Lua, what the platform limits are: just ask, no project needed.</span></a>
+</div>''')
+body += band('results', 'What it makes', 'Everything below was actually made by the plugin. Click a card to see how.', '''<div class="grid">
+<a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="../img/kingfisher-comparison.png" width="668" height="309" alt="The same 96 × 96 kingfisher made three ways: 3350 rectangles redrawn pixel by pixel, 240 fitted rectangles, and 115 text boxes drawn by mounted Lua; the bottom row enlarges the same part of the wing." loading="lazy"></div>
+<div class="body"><b>Images become UI icons</b><span>A kingfisher brooch built from 115 text boxes. The gold lines on the wing and the beak stay sharp, better than with 240 rectangles.</span></div></a>
+<a class="card demo" href="tutorials/png-assets.html#animation"><div class="media"><img src="../img/kingfisher-motion.webp" width="492" height="221" alt="A 96 × 96 kingfisher on the left and its main wing enlarged four times on the right. A warm white highlight slides along the gold edge toward the wing root, pauses, then returns to the tip." loading="lazy"></div>
+<div class="body"><b>Animate an icon</b><span>A highlight slides back and forth along the gold edge of the wing.</span></div></a>
+<a class="card demo" href="tutorials/lua-errors.html"><div class="media"><pre><code><span class="c">-- Line 3: missing an end</span>
+local function on_click()
+    print("clicked")
+<ins>end</ins>
+
+<span class="c">-- This needs false, not the text "false"</span>
+script:EnableUpdate(<del>"false"</del><ins>false</ins>)</code></pre></div>
+<div class="body"><b>Fix script errors</b><span>A missing end or a wrong argument type: the AI finds it and gives you the fixed code.</span></div></a>
+</div>''', ' alt')
+body += band('prepare', 'What you need', 'Three things. Without any one of them it won\'t work.', '''<div class="grid">
+<div class="card"><b>1. A Windows computer</b><span>64-bit Windows, plus two free tools: Node.js and uv. On Mac and Linux the AI can only look things up; it can't create or edit files for you. <a href="install.html#prepare">How to install them</a></span></div>
+<div class="card"><b>2. An AI client</b><span>Pick one of ChatGPT/Codex, Claude or DeepSeek Harness (DSH). For Claude, use Claude Code or Cowork; web chat can only look things up. Other clients that support plugins work too; see <a href="install.html#more">more clients</a>.</span></div>
+<div class="card"><b>3. The Miliastra Wonderland editor</b><span>Files the AI makes are imported into the editor, then played in the game. Whether it's fun is something only you can tell by playing it.</span></div>
+</div>''')
+tabs = ''.join(f'<button type="button" role="tab" id="t-{i}" aria-controls="p-{i}" aria-selected="false">{n}</button>' for i, n in TABS) + '<button type="button" role="tab" id="t-more" aria-controls="p-more" aria-selected="false">More</button>'
+panels = ''.join(f'<div class="tp" role="tabpanel" id="p-{i}" aria-labelledby="t-{i}"><h3>{n}</h3>{steps}</div>' for i, n, _, steps, _ in MAIN_EN)
+panels += f'''<div class="tp" role="tabpanel" id="p-more" aria-labelledby="t-more"><h3>More clients</h3><p class="plain">{MORE_NAMES_EN}, and other clients compatible with Agent Plugins, can all install this plugin. See the <a href="install.html#more">install page</a> for each client's steps.</p>
+<p class="plain">If your client can only import files, <a href="{ZIP}">download the ZIP</a> and import it, or extract it and choose the folder that contains <code>plugin.json</code>.</p></div>'''
+body += band('install', 'Install', 'Choose your AI client. Once installed, start a new conversation and it\'s ready. Before installing, make sure <a href="install.html#prepare">Node.js and uv</a> are on your computer. If it won\'t install, look <a href="install.html#troubleshoot">here</a>.',
+    f'<div class="itabs"><div class="tl" role="tablist" aria-label="Choose an AI client">{tabs}</div>{panels}</div>', ' alt')
+body += band('start', 'Three ways to start', 'Once installed, pick the one that matches what you want to do. Copy a request below, send it to the AI, then adapt it to your own case.', f'''<div class="grid">
+<div class="card"><b>Ask how to do it</b><span>No project needed: which nodes to use, how to write the Lua, what the limits are.</span>{q('I want a door to open 3 seconds after the player steps on a trap. How should I wire the node graph, and what are the common pitfalls?')}</div>
+<div class="card"><b>Make a mini-game from scratch</b><span>Create an empty folder, open it in your AI client, then describe the gameplay and controls.</span>{q('Make a tic-tac-toe game for two players taking turns on the same screen. Three in a row wins, a full board is a draw, and the players can start a new round afterwards. Let me play it, and keep an editable project.')}</div>
+<div class="card"><b>Edit your own level</b><span>Open the folder with your level and say what to change. The AI shows you an edit plan first; after you confirm, it saves a copy and leaves the original alone.</span>{q("On my level, reaching the finish sometimes doesn't count as clearing it. Find out what's wrong, fix it and save a separate copy for me.")}</div>
+</div>''')
+body += band('questions', 'Still have questions?', 'Will it break my level, does it support Mac, does it need the internet, is it official… it\'s all in the FAQ.', '<div class="btns"><a class="btn" href="faq.html">Read the FAQ</a><a class="btn ghost" href="glossary.html">Glossary</a></div>', ' alt cta')
+ld_app_en = dict(ld_app, name="Miliastra Wonderland Plugin", alternateName=["千星奇域开发插件", "千星奇域插件", "dsh-miliastra-wonderland"],
+                 description="Open-source AI development plugin for creators of Genshin Impact's Miliastra Wonderland. Works in ChatGPT/Codex, Claude, DeepSeek Harness (DSH) and other Agent Plugins clients: look up nodes and Lua APIs, write node graphs, fix Lua errors, review GIL levels and make UI assets.",
+                 url=BASE + 'en/', inLanguage="en")
+ld_site_en = dict(ld_site, name="Miliastra Wonderland Plugin", alternateName=["千星奇域插件", "千星奇域开发插件"], url=BASE + 'en/', inLanguage="en")
+urls.append(page('index.html', 'Miliastra Wonderland Plugin: build Genshin Impact Miliastra Wonderland levels with AI',
+    'The Miliastra Wonderland plugin is an open-source AI development tool for ChatGPT/Codex, Claude and DeepSeek Harness (DSH): have the AI prototype levels, write node graphs, fix Lua errors, review GIL levels and make UI assets.',
+    body, hero=hero, ld=[ld_site_en, ld_app_en]))
+
+# ---------- en: install ----------
+def srcs_en(docs): return '<p class="src">Official docs: ' + ' · '.join(f'<a href="{u}">{t}</a>' for u, t in docs) + '</p>' if docs else ''
+cl = '<ul class="cl">' + ''.join(f'<li><a href="#{i}"><b>{n}</b><span>{sub}</span></a></li>' for i, n, sub, _, _ in MAIN_EN) + \
+     '<li><a class="dash" href="#more"><b>More</b><span>' + MORE_NAMES_EN.replace(', ', ' · ') + ' and others</span></a></li></ul>'
+blocks = ''.join(f'<section class="client" id="{i}"><h3>{n}</h3>{steps}{srcs_en(docs)}</section>' for i, n, _, steps, docs in MAIN_EN)
+more = ''.join(f'<details class="client" id="{i}"><summary><b>{n}</b></summary>{steps}{srcs_en([doc] if doc else [])}</details>' for i, n, steps, doc in MORE_EN)
+body = f'''<p class="lead">Three steps: prepare your computer, install the plugin in your AI client, and start a new conversation to check it works.</p>
+<h2 id="clients">Supported clients</h2>
+<p>These three are the main ones. Every release is actually installed in each of them and its tools are called. For other clients that support plugins, see "More".</p>
+{cl}
+<p class="note">For the AI to create and edit files, the client must be able to run tools on your computer (local MCP). Web-only chats, such as Claude on the web or DeepSeek on the web, can only answer questions from the plugin's reference material.</p>
+<h2 id="prepare">Prepare your computer</h2>
+<p>The plugin's tools run on your own computer. You need a 64-bit Windows computer and two free tools. Skip this if you already have them.</p>
+<ol class="steps">
+<li><b>Install Node.js</b>Download the LTS version from the <a href="https://nodejs.org/en/download">Node.js website</a>: version 22 or later, or 24.9 or later for DSH. Or run this in PowerShell:{cmd('winget install OpenJS.NodeJS.LTS')}</li>
+<li><b>Install uv</b>uv prepares Python for the plugin automatically, so you don't need to install Python yourself. Run this in PowerShell:{cmd('powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"')}<a href="https://docs.astral.sh/uv/getting-started/installation/">uv installation guide</a></li>
+<li><b>Reopen your AI client</b>Newly installed tools are only picked up after the client restarts. The first time you use the plugin, uv downloads what it needs; this needs an internet connection and can take a minute or two.</li>
+</ol>
+<h2 id="steps">Installation steps</h2>
+{blocks}
+<h2 id="more">More clients</h2>
+<p>These clients support the same plugin standard (Agent Plugins) and can also install the Miliastra Wonderland plugin. They aren't each tested, and menu names may differ from the client's own documentation. Open one to see the steps.</p>
+{more}
+<h2 id="zip">Install from the ZIP</h2>
+<p>If your client can't add from GitHub, or you want to stay on a specific version: download the <b>Agent Plugins Windows x64 ZIP</b> from the <a href="{ZIP}">downloads page</a>. If the client can import a ZIP, import it directly; if it can only choose a folder, extract it to a folder of its own and choose the level that contains <code>plugin.json</code>.</p>
+<p>To install with PowerShell and register it with Codex or Claude Code in one go, see the <a href="{BLOB}docs/installation.md#用-powershell-安装本地-zip">installation guide</a> (in Chinese).</p>
+<h2 id="check">Check it works</h2>
+<p>Start a new conversation and ask:</p>
+{q('Check whether the Miliastra Wonderland plugin works: are the tools connected, and are Python and the project folder ready?')}
+<p>The AI runs the plugin's self-check and tells you what is working and what is missing. In DSH you can also type <code>/miliastra-check</code> in the input box to see the result without waiting for the AI.</p>
+<h2 id="update">Update and uninstall</h2>
+<ul><li><b>Installed from a marketplace or GitHub</b>: update or uninstall on the client's Plugins page, then start a new conversation.</li>
+<li><b>DSH</b>: open the plugin details and check for a new version.</li>
+<li><b>Installed from a ZIP</b>: download the new ZIP and import it again. Keep the old folder for now so you can switch back if the new version has problems.</li></ul>
+<p>Uninstalling the plugin doesn't touch your project folder. If you didn't set an output folder, files the AI made are in the plugin's own data folder; copy out what you want to keep before uninstalling.</p>
+<h2 id="troubleshoot">Can't install or can't use it</h2>
+<div class="scroll"><table><thead><tr><th>What you see</th><th>Try this first</th></tr></thead><tbody>
+<tr><td>The plugin isn't in the list</td><td>Check that you pasted <code>{REPO}</code> and that the marketplace was added.</td></tr>
+<tr><td>Installed, but the AI says it can't call the tools</td><td>Make sure the plugin is enabled and start a new conversation. If it still fails, ask the AI as in "Check it works" above, or look for errors in the client's log.</td></tr>
+<tr><td>Node.js is too old, or uv isn't found</td><td>Go back to <a href="#prepare">Prepare your computer</a>, install them, then <b>fully quit</b> and reopen the client.</td></tr>
+<tr><td>The first start takes too long or times out</td><td>The first start downloads components. Wait a while and try again in a new conversation; on a slow network, see <a href="{BLOB}docs/runtime-environment.md#使用-pypi-镜像">using a mirror</a> (in Chinese).</td></tr>
+<tr><td>The log shows a code like <code>[runtime.xxx]</code></td><td>Look the code up in the <a href="{BLOB}docs/troubleshooting.md#按报错代码查">error code table</a> (in Chinese).</td></tr>
+</tbody></table></div>
+<p>Still not working? <a href="{GH}/issues/new/choose">Report an issue</a> on GitHub with the self-check result and the exact error.</p>'''
+urls.append(page('install.html', 'Install the Miliastra Wonderland plugin: ChatGPT/Codex, Claude, DeepSeek Harness (DSH)',
+    'How to install the Miliastra Wonderland plugin: prepare Node.js and uv, install in ChatGPT/Codex, Claude, Claude Code or DeepSeek Harness (DSH), or in VS Code, Cursor, Kiro and more, install from the ZIP, then run the self-check.',
+    body, h1='Install the Miliastra Wonderland plugin', crumbs=[('', 'Home')],
+    toc=[('clients', 'Supported clients'), ('prepare', 'Prepare your computer'), ('steps', 'Installation steps'), ('more', 'More clients'), ('zip', 'Install from the ZIP'), ('check', 'Check it works'), ('update', 'Update and uninstall'), ('troubleshoot', "Can't install or can't use it")]))
+
+# ---------- en: glossary ----------
+terms_en = [
+ ('miliastra-wonderland', 'Miliastra Wonderland', "Genshin Impact's level-creation mode. Players use the official editor to make their own levels and mini-games and publish them for others to play."),
+ ('editor', 'Miliastra Wonderland editor', 'The official desktop program for making levels. Every file the plugin makes is imported here, then played in the game.'),
+ ('ai-client', 'AI client', 'The app you chat with the AI in, such as ChatGPT/Codex, Claude or DeepSeek Harness (DSH). The plugin is installed inside it.'),
+ ('plugin', 'Plugin', "An extension installed in the AI client. With it, the AI can use tools on your computer: look up Miliastra Wonderland material and read and write your level files."),
+ ('project', 'Project (project folder)', "The folder that holds your level files. The AI can only read and write folders you allow it to access; this is called authorizing. To start from scratch, just create an empty folder."),
+ ('gil', 'GIL file', 'The file for a whole level, with the extension .gil, which can be imported into the Miliastra Wonderland editor. When the AI edits a level, this is what it edits.'),
+ ('gia', 'GIA file', 'A single resource, with the extension .gia, such as one node graph. After importing it into the editor, attach it to an object in the level.'),
+ ('node-graph', 'Node graph', 'The way to write game logic in the editor by connecting nodes. Each block is a node, and lines connect them, like "player enters area → wait 3 seconds → open door".'),
+ ('port', 'Port', "The connection points on a node, split into inputs and outputs. Wire them wrong and the node graph won't work correctly."),
+ ('graph-code', 'Graph Code', 'A way to write node graphs as text. The AI writes the node graph as text first, then the plugin turns it into a GIA file the editor can import. You usually never need to look at it.'),
+ ('lua', 'Lua', 'A programming language. In Miliastra Wonderland it is used for UI scripts, such as "what happens after the button is clicked".'),
+ ('lua-api', 'Lua API', 'Ready-made functions the editor provides to Lua scripts. Each one specifies what it expects (its arguments). For example, writing "false" where false is expected causes an error.'),
+ ('control', 'Control', 'One element of the game UI, such as a text box, a rectangle or an image. Each UI has a limit on how many controls it can hold.'),
+ ('edit-plan', 'Edit plan', 'Before editing a level, the AI lists what it plans to change and from what to what. It only goes ahead after you have read and agreed to it.'),
+ ('save-copy', 'Save as a copy', 'The edited level is saved as a new file and the original stays as it was. If something goes wrong, you can go back to the original.'),
+ ('software-preview', 'Software preview', "The plugin simulates the result on your computer without opening the editor, to show you roughly what it looks like. The real result still has to be checked in the editor and in the game."),
+ ('skill', 'Skill', "Guidance inside the plugin written for the AI, telling it Miliastra Wonderland's rules and how to do things."),
+ ('mcp', 'MCP', "A common way for AI clients to call tools on your computer. A normal plugin install doesn't involve it; you only need it when connecting another client by hand."),
+ ('dsh', 'DSH', 'Short for DeepSeek Harness, an AI client that can install plugins.'),
+ ('agent-plugins', 'Agent Plugins', 'A common format for AI plugins. Plugins built in this format can be installed in Cursor, VS Code, Kiro and other clients that support it. The Miliastra Wonderland plugin is built this way.'),
+ ('nodejs-uv', 'Node.js and uv', 'Two free tools the plugin needs to run on your computer. Node.js starts the plugin, and uv prepares Python. You only install them once.'),
+]
+body = '<p class="lead">You\'ll often see these words when using the plugin. No need to memorize them; come back when you run into one.</p><dl class="faq">' + ''.join(
+    f'<dt id="{i}">{t}</dt><dd>{d}</dd>' for i, t, d in terms_en) + '</dl><p>Still something unclear? <a href="' + GH + '/discussions">Ask</a> on GitHub.</p>'
+ld_terms_en = {"@context": "https://schema.org", "@type": "DefinedTermSet", "name": "Miliastra Wonderland development glossary", "hasDefinedTerm": [
+    {"@type": "DefinedTerm", "name": t, "description": d} for _, t, d in terms_en]}
+urls.append(page('glossary.html', 'Glossary: what GIL, GIA, node graph and Lua mean · Miliastra Wonderland Plugin', 'Common Miliastra Wonderland development terms: GIL and GIA files, node graphs and ports, Lua and the Lua API, controls, edit plans, saving a copy, Skills and MCP.', body, h1='Glossary', ld=[ld_terms_en], crumbs=[('', 'Home')], toc=[(i, t) for i, t, _ in terms_en]))
+
+# ---------- en: FAQ ----------
+faqs_en = [
+ ('ai', "I can't code. Can I make Miliastra Wonderland levels with AI?", "Yes. You describe what you want to make or change, and the AI writes and checks the code. Your part: say clearly what you want, look over the AI's edit plan, import the files into the editor and play them in the game.", [('tutorials/', 'See the whole workflow')]),
+ ('terms', 'What do GIL, GIA, node graph and Lua mean?', 'A GIL is the file for a whole level, a GIA is a single resource (such as one node graph), a node graph is game logic written by connecting nodes, and Lua is the programming language for UI scripts.', [('glossary.html', 'Glossary')]),
+ ('clients', 'Which AI clients are supported?', 'Mainly ChatGPT/Codex, Claude/Claude Code and DeepSeek Harness (DSH), each tested with every release. VS Code (GitHub Copilot), Cursor, Kiro, Google Antigravity, Zhipu ZCode and other clients that support the Agent Plugins standard can install it too. Web chats (such as Claude on the web) can only look things up and cannot work with files.', [('install.html#more', 'Install steps for more clients')]),
+ ('prepare', 'What does my computer need before installing?', "A 64-bit Windows computer with Node.js (22 or later; 24.9 or later for DSH) and uv. uv prepares Python automatically, so you don't need to install Python yourself.", [('install.html#prepare', 'Step-by-step preparation')]),
+ ('installed', 'How do I know the plugin is installed?', 'Start a new conversation and ask the AI to "check whether the Miliastra Wonderland plugin works". It runs the plugin\'s self-check and tells you what works and what is missing. In DSH you can also type /miliastra-check.', [('install.html#check', 'Check it works')]),
+ ('dsh', 'How do I install the plugin in DSH?', 'In DeepSeek Harness, open "Plugins → Add plugin", enter dsh-miliastra-wonderland, and click "Enable now" when it is installed. DSH 0.3 needs plugin version 1.4.5 or later.', [('dsh.html', 'DSH install and use')]),
+ ('node-graphs', 'Can AI write Miliastra Wonderland node graphs?', 'Yes. Describe the effect you want; the AI looks up the nodes, wires the graph, checks the connections and turns it into a GIA file the editor can import. When it goes into an existing level, it shows you an edit plan first.', [('tutorials/node-graph.html', 'Write node graphs with AI')]),
+ ('lua', 'What do I do when a Lua script fails?', 'Give the script to the AI. It tells you which line and why, gives you the fixed code and checks it again.', [('tutorials/lua-errors.html', 'Fix Lua errors')]),
+ ('safety', 'Will it break my level?', "It never edits your original file directly. The AI gives you an edit plan first; after you agree, it saves the edited version as a new file and checks automatically that the original wasn't touched and that the new file only changed what the plan said. Before importing it into the editor, it's still worth taking a look yourself.", [('tutorials/gil-review.html', 'Edit levels safely')]),
+ ('mac', 'Does it support Mac? Does it need the internet?', "Full features need 64-bit Windows. On Mac or Linux the AI can only look up the plugin's material; it can't create or edit files. On first start uv downloads components, which needs the internet; after that, looking things up works offline. Whether your AI client needs the internet depends on that client.", [(BLOB + 'docs/installation.md#运行要求', 'Detailed requirements (in Chinese)')]),
+ ('reference', 'Can I ask about nodes and Lua without a project?', "Yes. Node inputs and outputs, how to call Lua functions, platform limits: just ask. For a small part of the platform material the plugin only stores official links; the AI will give you the link, and the details are in the original.", []),
+ ('mcp', "My client isn't listed. Can I use it?", 'If it supports the Agent Plugins standard, install it as described under "More clients" on the install page: enter the GitHub address or import the ZIP. Clients that only support local MCP, not plugins, can connect to the plugin\'s MCP server by hand, which needs some technical background.', [(BLOB + 'docs/mcp.md', 'Manual connection guide (in Chinese)')]),
+ ('privacy', 'Are my level files uploaded?', "The plugin's tools run on your own computer, only read and write folders you allow, and never send files to the plugin's authors. However, what the AI reads in the conversation (such as parts of files it looks at) is sent to your AI client's provider and handled under that provider's privacy rules.", []),
+ ('preview', 'What if the software preview looks different from the game?', 'The software preview is simulated by the plugin on your computer to give you a rough idea. Fonts, frame rate and real textures follow the game. Describe what you see in the game to the AI, or attach a screenshot, and let it adjust to the real result.', [('glossary.html#software-preview', 'What is the software preview')]),
+ ('update', 'How do I update the plugin?', 'If you installed from a marketplace or GitHub, update it on the client\'s Plugins page; in DSH, check for a new version in the plugin details; if you used a ZIP, download the new one and import it again. Start a new conversation afterwards.', [('install.html#update', 'Update and uninstall')]),
+ ('official', 'Is it official? Does it cost money?', "It isn't an official plugin. It's a community open-source project (GPL-3.0), and the plugin itself is free. Your AI client charges in its own way.", []),
+]
+body = '<p class="lead">The most common questions about the Miliastra Wonderland plugin. Didn\'t find your answer? <a href="' + GH + '/discussions">Ask</a> on GitHub.</p><dl class="faq">' + ''.join(
+    f'<dt id="{i}">{html.escape(qq)}</dt><dd>{html.escape(a)}{links(l)}</dd>' for i, qq, a, l in faqs_en) + '</dl>'
+ld_faq_en = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+    {"@type": "Question", "name": qq, "acceptedAnswer": {"@type": "Answer", "text": a}} for _, qq, a, _ in faqs_en]}
+urls.append(page('faq.html', 'FAQ: Miliastra Wonderland AI development plugin', "Common questions about the Miliastra Wonderland plugin: can you make levels with AI without coding, which AI clients are supported, what to prepare, how to check it's installed, whether it can break your level, and whether files are uploaded.", body, h1='FAQ', ld=[ld_faq_en], crumbs=[('', 'Home')], toc=[(i, qq) for i, qq, _, _ in faqs_en]))
+
+# ---------- en: DSH ----------
+body = f'''<p class="lead">If you use DeepSeek Harness (DSH), you can install the Miliastra Wonderland plugin by its package name. Once installed, you can look up nodes and Lua, write node graphs, and check and edit level files right in the conversation.</p>
+<h2 id="install">Install</h2>
+<ol class="steps"><li><b>Open the Plugins page</b>In DeepSeek Harness, open "Plugins → Add plugin".</li>
+<li><b>Enter the package name</b>Paste <code>dsh-miliastra-wonderland</code> into the package name or URL field and click install.</li>
+<li><b>Enable it</b>When it is installed, click "Enable now", then start a new conversation.</li></ol>
+<p>DSH 0.3 needs plugin version 1.4.5 or later. If you installed it from the GitHub URL before, uninstall the old one first, then reinstall by package name. <a href="{NPM}">npm package page</a></p>
+<h2 id="requirements">Computer requirements</h2>
+<ul><li>A 64-bit Windows computer.</li><li>Node.js 24.9 or later (DSH needs it too). If you don't have it, download it from the Node.js website.</li><li>uv. The plugin uses it to prepare Python automatically, so you don't need to install Python yourself. The first setup needs the internet. <a href="install.html#prepare">How to install Node.js and uv</a></li></ul>
+<p><a href="{BLOB}docs/installation.md#运行要求">Full requirements</a> (in Chinese)</p>
+<h2 id="use">Start using it</h2>
+<p>For questions (how a node works, how to write Lua), just ask. To have the AI create or edit files, first choose your project folder in the conversation and allow access.</p>
+<ul><li><b>Edit a level</b>: tell the AI the level file and what to change. It shows you an edit plan first; after you agree, it saves a copy and leaves the original alone. <a href="tutorials/gil-review.html">Tutorial</a></li>
+<li><b>Make a node graph</b>: describe the effect; the AI wires the graph, checks it and turns it into a GIA file you can import. <a href="tutorials/node-graph.html">Tutorial</a></li>
+<li><b>Fix scripts, make UI</b>: give the AI a failing Lua script to fix, or turn an image into UI icons and small animations. <a href="tutorials/lua-errors.html">Lua tutorial</a> · <a href="tutorials/png-assets.html">Asset tutorial</a></li></ul>
+<h2 id="not-working">Installed but not working</h2>
+<p>Type <code>/miliastra-check</code> in the DSH input box to see the plugin's self-check and spot the problem. If it says the plugin is incompatible with the current version, check which version is installed in the plugin details: 1.4.4 and earlier can't run on DSH 0.3; update to the latest version. <a href="{BLOB}docs/troubleshooting.md">Common errors</a> (in Chinese)</p>
+'''
+dsh_faqs_en = [
+ ('dsh-versions', 'Which DSH versions does the plugin support?', 'DSH 0.2.2-rc.5 and later, below 0.4. Every update is actually installed and tested on DSH 0.2.2-rc.5, 0.2.3-alpha.2 and 0.3.0-rc.1. DSH 0.3 needs plugin version 1.4.5 or later.'),
+ ('dsh-package', "What is the plugin's DSH package name?", "dsh-miliastra-wonderland. Install it by this name in DeepSeek Harness; there's no need to enter the GitHub URL."),
+ ('dsh-update', 'How do I update the plugin in DSH?', 'Open the plugin details and check for and install the new version. If you installed from the GitHub URL before, uninstall the old one first, then reinstall by package name and enable it.'),
+ ('dsh-difference', 'Is using it in DSH different from ChatGPT/Codex or Claude?', 'It can do exactly the same things. Only installation differs: DSH installs by package name, the others from a plugin marketplace. DSH also lets you type /miliastra-check to see the self-check directly.'),
+]
+body += '<h2 id="dsh-faq">DSH FAQ</h2><dl class="faq">' + ''.join(
+    f'<dt id="{i}">{html.escape(qq)}</dt><dd>{html.escape(a)}</dd>' for i, qq, a in dsh_faqs_en) + '</dl>'
+body += '<p>To see how far the AI can take you first, read the <a href="tutorials/">tutorials</a>.</p>'
+ld_dsh_en = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+    {"@type": "Question", "name": qq, "acceptedAnswer": {"@type": "Answer", "text": a}} for _, qq, a in dsh_faqs_en]}
+urls.append(page('dsh.html', 'Miliastra Wonderland plugin for DSH: install in DeepSeek Harness', 'Install and use the Miliastra Wonderland plugin in DeepSeek Harness: enter the package name dsh-miliastra-wonderland and enable it, then look up nodes, write node graphs, fix Lua and edit levels. Includes supported DSH versions and how to update.', body, h1='Use the Miliastra Wonderland plugin in DeepSeek Harness (DSH)', ld=[ld_dsh_en], crumbs=[('', 'Home'), ('install.html', 'Install')]))
+
+# ---------- en: tutorials ----------
+TUT_EN = [
+ ('tic-tac-toe.html', 'Make tic-tac-toe from one sentence', 'Make a playable two-player tic-tac-toe from one sentence, then change who goes first and put it in another level.', ['An empty folder', 'To add it to a lobby: the lobby\'s GIL']),
+ ('node-graph.html', 'Write node graphs with AI', 'Describe the effect; the AI looks up nodes, wires the graph and turns it into a file the editor can import.', ['The effect you want', 'To put it in a level: your GIL']),
+ ('lua-errors.html', 'Fix Lua errors', 'Find the failing line and the reason, fix it and check it again.', ['The failing Lua file, or two lines of sample code']),
+ ('gil-review.html', 'Edit a level safely', 'Review the edit plan first; after you agree, a new file is saved and the original is never touched.', ['The sample level entrance.gil (downloadable)']),
+ ('png-assets.html', 'Turn images into UI assets', 'Turn an image into a UI icon or small animation, and preview it before deciding.', ['A PNG image', 'How many more controls the UI can hold']),
+]
+body = '''<p class="lead">With the plugin installed, the AI in ChatGPT/Codex, Claude or DeepSeek Harness (DSH) can use tools on your computer: look up Miliastra Wonderland material, write node graphs and scripts, and check and edit level files. You say what you want and it does the work. Each tutorial below tells you two things: what to send to the AI, and what you should see.</p>
+<h2 id="tutorials">Follow along</h2>
+<div class="rows">''' + ''.join(
+    f'<a class="row" href="{f}"><b>{t}</b><span>{d}</span><span class="prep">' + ''.join(f'<i>{x}</i>' for x in prep) + '</span></a>' for f, t, d, prep in TUT_EN) + f'''</div>
+<p>Haven't installed it yet? <a href="../install.html">Install the plugin</a> first. For unfamiliar words, see the <a href="../glossary.html">glossary</a>.</p>
+<h2 id="workflow">From one sentence to an importable level</h2>
+<p>Whatever you make, it's roughly these five steps.</p>
+<ol class="steps">
+<li><b>Install the plugin</b>Prepare a 64-bit Windows computer with Node.js and uv, then install the plugin in your AI client. ChatGPT/Codex and Claude install from the plugin marketplace, DSH by package name, and other clients by GitHub address or ZIP. <a href="../install.html">Installation steps</a></li>
+<li><b>Open a folder</b>To start from scratch, create an empty folder; to edit an existing level, open the folder that holds the level file (GIL). When your AI client asks whether to allow access, allow it.</li>
+<li><b>Describe the gameplay in one sentence</b>Say who plays, how they control it, when someone wins and what happens at the end. The more specific you are, the closer the first version gets.
+{q('Make me a two-player tic-tac-toe on the same screen. X goes first, and the two players take turns placing pieces with the mouse. Three in a row wins; a full board with no line is a draw. I want to be able to play again, and to keep changing the rules.')}</li>
+<li><b>Let the AI build and check it</b>Node graphs are checked for wiring before conversion, and scripts are checked for syntax and then for API usage. When editing an existing level, it shows you an edit plan first and only saves a new file after you agree; the original is never touched.</li>
+<li><b>Import into the editor and play</b>Import the GIL or GIA file into the Miliastra Wonderland editor and play it through in the game. How it looks and how smoothly it runs only counts once you've seen it yourself.</li>
+</ol>
+<figure class="shot"><img src="../../img/tic-tac-toe.png" width="1600" height="900" alt="Two-player tic-tac-toe made with the plugin: X wins on the top row, with a Play again button below the board." loading="lazy"><figcaption>Tic-tac-toe made from the sentence above, captured from the plugin's software replay. <a href="tic-tac-toe.html">Full tutorial</a></figcaption></figure>
+<h2 id="roles">What the AI does, what you do</h2>
+<div class="grid">
+<div class="card"><b>The AI</b><span>Looks up how nodes and Lua actually work, writes node graphs and scripts, and fixes them from errors; lists an edit plan before changing a level, then saves a new file after you agree and checks it automatically; turns images into UI assets; shows you a preview without opening the editor.</span></div>
+<div class="card"><b>You</b><span>Say what you want to make or change; look over the edit plan and only then let it go ahead; import the files into the editor, play them in the game, and decide what to keep and what to change.</span></div>
+</div>
+<h2 id="limits">Before you start</h2>
+<ul>
+<li>Full features need 64-bit Windows. On Mac or Linux the AI can only look things up; it can't create or edit files.</li>
+<li>This is a community open-source plugin, not an official one, and the plugin itself is free; your AI client charges in its own way.</li>
+<li>The plugin never edits your original level file directly, but it's still worth taking a look yourself before importing into the editor.</li>
+</ul>
+<h2 id="share">Made something? Share it</h2>
+<p>Levels (GIL) and node graphs (GIA) you're happy to make public can be shared on the <a href="{HUB}en/">Asset Hub</a>. Once reviewed, other creators can download them for reference, and real work helps the plugin find what to improve. <a href="{HUB}en/share.html">Share your work</a></p>
+<div class="more">Other questions? See the <a href="../faq.html">FAQ</a>. For the technical version (tool arguments, command-line reproduction), see the <a href="{BLOB}samples/creator-demos/README.md">creator tutorials</a> on GitHub (in Chinese).</div>'''
+urls.append(page('tutorials/index.html', 'Miliastra Wonderland tutorials: make levels, write node graphs and fix Lua with AI', 'Have AI build Genshin Impact Miliastra Wonderland levels with the plugin: the whole workflow, who does what, and five tutorials: tic-tac-toe from one sentence, node graphs, Lua errors, safe level edits and UI assets from images.', body, h1='Build Miliastra Wonderland levels with AI', crumbs=[('', 'Home')]))
+
+tut('tic-tac-toe.html', 'Make tic-tac-toe from one sentence', 'Use the Miliastra Wonderland plugin to make a playable two-player tic-tac-toe level from one sentence, then change who goes first and add it to an existing lobby.', f'''
+<p class="lead">With the plugin installed, create an empty folder, open it in your AI client, and describe the gameplay in one sentence.</p>
+<h2>Make it and let me play</h2>
+{q('Make me a two-player tic-tac-toe on the same screen. X goes first, and the two players take turns placing pieces with the mouse. Three in a row wins; a full board with no line is a draw. I want to be able to play again, and to keep changing the rules.')}
+<p>The AI first sets up the board's project, then generates the level file <code>level.gil</code>. If your AI client can run commands, you can also have it open a play window: click a square to place a piece, taken squares can't be used again, the winner's three squares change color, and "Play again" clears the board.</p>
+<figure class="shot"><img src="../../img/tic-tac-toe.png" width="1600" height="900" alt="X wins on the top row, with a Play again button below the board." loading="lazy"><figcaption>The first version, captured from the software replay. The play window only opens on Windows.</figcaption></figure>
+<h2>Change one thing, keep the rest</h2>
+{q('Make O go first instead. Keep the board look, colors, win rules and restart button. Keep the first version too; I want to compare them with the same moves.')}
+<p>The AI changes only who moves first and saves it as a second version. Played with the same moves, the first version shows "X wins" and the second "O wins", and the boards look identical.</p>
+<h2>Put it in another level</h2>
+{q("Connect the O-first board to this lobby, keeping the lobby's title and scripts. Tell me where you plan to mount it first, and wait for my confirmation before saving a copy.")}
+<p>Give the AI the lobby's level file. It finds a suitable place in the UI for the board and writes it into an edit plan for you. After you agree, you get a new level file with everything from the lobby still there. Finally, import it into the editor and play a round in the game to confirm.</p>
+''', 'samples/creator-demos/board/README.md')
+
+tut('node-graph.html', 'Write node graphs with AI', 'Use the Miliastra Wonderland plugin to have AI look up nodes, write a node graph, check the wiring and turn it into a GIA file the editor can import.', f'''
+<p class="lead">Node graphs are how you write game logic in the editor by connecting nodes. Just say what effect you want: the AI looks up the nodes, wires the graph, and once it checks out, turns it into a GIA file the editor can import.</p>
+<h2>1. Say what you want</h2>
+<p>Be clear about when it starts (for example "when the player destroys an object"), what to check, what data to change and what happens at the end. Also say what should happen on errors or restarts.</p>
+{q('I want this: the player scores 1 point when they destroy an object in the scene. Look up which nodes and events I need, write the node graph, check the wiring and convert it to a GIA file.')}
+<h2>2. The AI looks up real nodes</h2>
+<p>The AI doesn't write from memory. It looks up each node's real inputs, outputs and types and checks them against the official documentation. For "score on destroying an object" it uses the "When entity is destroyed" event, places it on the level as the official docs describe, and checks that the destroyed entity is that object. The result notes which section of the official documentation each node comes from.</p>
+<h2>3. Check the wiring</h2>
+<p>Once written, the AI checks it first: whether any wire goes to the wrong port and whether values have the right types. If something is wrong, it tells you the line and port and fixes it.</p>
+<h2>4. Convert to a GIA file</h2>
+<p>When the check passes, the AI converts the node graph into a GIA file and tells you where it is saved and how many nodes it has. Import the file into the editor and attach it to the right object.</p>
+<h2>5. Put it in an existing level</h2>
+<p>To put it straight into an existing level file (GIL), the AI shows you an edit plan first; after you agree, it saves a new file and leaves the original level alone. <a href="gil-review.html">Edit a level safely</a></p>
+''', 'references/graph-code/node-graph-workflow.md')
+
+tut('lua-errors.html', 'Fix Lua errors', 'Use the Miliastra Wonderland plugin to fix Lua errors: find the failing line and the reason, check argument types, then fix and check again.', f'''
+<p class="lead">Give the failing script to the AI. It tells you which line and why, gives you the fixed code and checks it again. If you only let the AI read files, not write them, it sends you the fixed code and leaves your files alone.</p>
+<h2>Example 1: a missing end</h2>
+<p>Create <code>button.lua</code> in your project folder with these two lines:</p>
+<pre><code>local function on_click()
+    print("clicked")</code></pre>
+{q('Find out why button.lua fails. Give me the original line number and the fix, then save it and check again. Keep my source file.')}
+<p>The AI tells you: the file ends at line 3, and the function that starts on line 1 is missing the <code>end</code> that closes it. It saves the fixed version as <code>button-fixed.lua</code> and checks it again to confirm.</p>
+<pre><code>local function on_click()
+    print("clicked")
+end</code></pre>
+<h2>Example 2: no error, but a wrong argument</h2>
+<p>Some mistakes don't show up right away. Say the script has <code>script:EnableUpdate("false")</code>: this needs <code>false</code> (a yes/no value), but it was given the quoted text <code>"false"</code>. Ask the AI to check this line; it finds the problem against the plugin's Lua API reference, changes it to <code>script:EnableUpdate(false)</code> and checks again, and both checks pass.</p>
+<p>To check that the button responds when clicked, continue with the <a href="{BLOB}samples/beyond-button/README.md">button click preview</a> (in Chinese) to see the UI and logs without opening the editor.</p>
+''', 'samples/creator-demos/lua/README.md')
+
+tut('gil-review.html', 'Edit a level safely', 'Use the Miliastra Wonderland plugin to edit a GIL level: the AI reads it first, gives an edit plan, saves a new file after you agree, and checks automatically that the original was not changed.', f'''
+<p class="lead">The AI never edits your original file directly when changing a level. It works in three steps: look without changing, show you an edit plan, and after you agree, save a new file and check automatically that the edit is right. This walkthrough uses a sample level, <a href="{DL}samples/creator-demos/gil/entrance.gil">entrance.gil</a> (click to download); put it in your project folder to follow along.</p>
+<h2>1. Look first, don't change</h2>
+{q('Using the Miliastra Wonderland plugin, inspect entrance.gil in the current project read-only. Find ActivationDelay and tell me which template the variable is defined in, which instance in the scene inherits it, and the references found.')}
+<p>ActivationDelay is the wait time of the entrance mechanism in this level. The AI tells you: it is currently 7, defined in an entrance mechanism template, and one mechanism in the scene uses that template. If you only want to understand the level, you can stop here.</p>
+<h2>2. Get an edit plan</h2>
+{q('Change the default value of ActivationDelay in the entrance mechanism template of entrance.gil to 12. First locate the variable, its template and the instances that inherit it, and give me a plan to review and the scope it may change. Wait for my confirmation before saving a copy.')}
+<p>The AI lists the edit plan: what to change, and from what to what. Look it over and confirm it contains only this one change.</p>
+<h2>3. Save a copy after you agree</h2>
+{q("I confirm the plan. Save entrance.gil as edited/level.gil according to this plan. Verify the original file's SHA-256, the before-and-after difference and the written value, and tell me how to use the saved file.")}
+<p>The AI saves the edited level as <code>edited/level.gil</code> and then checks automatically:</p>
+<div class="scroll"><table><thead><tr><th>What is checked</th><th>Result</th></tr></thead><tbody>
+<tr><td>Original file</td><td>Exactly the same as before, untouched</td></tr>
+<tr><td>New file</td><td>Matches the result the edit plan predicted</td></tr>
+<tr><td>What changed</td><td>Only ActivationDelay, from 7 to 12</td></tr>
+<tr><td>Read back again</td><td>The value read from the new file matches the plan, and other references are intact</td></tr>
+</tbody></table></div>
+<p>Finally, import the new GIL into the editor and check the value and the mechanism.</p>
+''', 'samples/creator-demos/gil/README.md')
+
+tut('png-assets.html', 'Turn images into UI assets', 'Use the Miliastra Wonderland plugin to turn a PNG into a UI icon or small animation: compare approaches, preview first, then generate a Lua script ready to use.', f'''
+<p class="lead">Miliastra Wonderland's UI can't show arbitrary images directly, but many small controls (rectangles, text boxes) can build an image. The plugin compares several approaches, shows you a preview, and generates a Lua script that displays it once mounted in the UI.</p>
+<h2 id="kingfisher">Kingfisher brooch</h2>
+<p>Goal: shrink a 192 × 192 kingfisher brooch (<a href="{DL}samples/creator-demos/png/kingfisher.png">download the original</a>) into a 96 × 96 icon slot. The UI has a limit on controls; assume at most 240 more can be used.</p>
+<figure><img src="../../img/kingfisher-comparison.png" width="668" height="309" alt="The same 96 × 96 kingfisher made three ways: left, 3350 rectangles redrawn pixel by pixel; middle, 240 fitted rectangles; right, an asset preview of 115 text boxes after running the mount Lua. The bottom row enlarges the same part of the wing three times." loading="lazy"><figcaption>Left: 3350 rectangles, one per pixel, for comparison only. Middle: 240 rectangles. Right: 115 text boxes.</figcaption></figure>
+{q('Make kingfisher.png into a 96 × 96 UI brooch. After existing controls and reserves, I can add at most 240. Compare rectangles and text boxes, show me the wing-edge detail, then generate the mount script with the text box template index I provide and run the software preview.')}
+<p>Result: 240 rectangles blur the gold lines on the wing into blocks of color; 115 text boxes can color each row in segments, keeping the gold lines and beak sharp while using fewer controls.</p>
+<h2>Put it in your own level</h2>
+<ol><li>In the editor's UI control group library, under client control templates, create a template with a text box as its root and note its number (the template index).</li>
+<li>Open the Lua script the AI generated and replace the template number in the first line with yours.</li>
+<li>Mount the script where the brooch goes in the middle of the UI, and check the wing edges, the beak and the seams between rows in the game.</li></ol>
+<h2 id="animation">Make the gold edge move</h2>
+<p>The same kingfisher can also get a highlight that slides along the gold edge. Playback only moves one outer container; the whole bird is not redrawn.</p>
+<figure><img src="../../img/kingfisher-motion.webp" width="492" height="221" alt="A 96 × 96 kingfisher on the left and its main wing enlarged four times on the right. A warm white highlight slides along the gold edge toward the wing root, pauses, then returns to the tip." loading="lazy"><figcaption>A looping animation in the software preview. How it looks and how smoothly it runs in the game is still for you to confirm.</figcaption></figure>
+{q("Keep the kingfisher's beak tip, eye and fine wing lines, and make a pearly highlight slide along the gold edge. At most 240 controls on the screen, including the brooch's mount root. Give me the mount Lua and a looping preview, and tell me exactly what is updated during playback.")}
+''', 'samples/creator-demos/png/README.md')
+LANG = 'zh'
+
 # ---------- 404 ----------
 page('404.html', '找不到这个页面 · 千星奇域开发插件', '页面不存在。', f'''<p class="lead">这个地址没有页面，可能是链接写错了，或者页面换了位置。</p>
-<div class="grid"><a class="card" href="{BASE}install.html"><b>安装插件</b><span>各客户端的安装步骤。</span></a><a class="card" href="{BASE}tutorials/"><b>看教程</b><span>做小游戏、写节点图、修 Lua、改关卡、做素材。</span></a><a class="card" href="{BASE}faq.html"><b>常见问题</b><span>安装、隐私、收费等问题。</span></a></div>''', h1='找不到这个页面')
+<div class="grid"><a class="card" href="{BASE}install.html"><b>安装插件</b><span>各客户端的安装步骤。</span></a><a class="card" href="{BASE}tutorials/"><b>看教程</b><span>做小游戏、写节点图、修 Lua、改关卡、做素材。</span></a><a class="card" href="{BASE}faq.html"><b>常见问题</b><span>安装、隐私、收费等问题。</span></a></div>
+<p lang="en">This page doesn't exist. <a href="{BASE}en/">Go to the English site</a>.</p>''', h1='找不到这个页面')
 
 # ---------- robots, sitemap, llms ----------
 (OUT / 'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {BASE}sitemap.xml\n', encoding='utf-8')
@@ -666,6 +1091,7 @@ RAW = 'https://raw.githubusercontent.com/savormundane/miliastra-wonderland-plugi
 ## 网站
 
 - [首页]({BASE})：插件简介和安装
+- [English site]({BASE}en/)：英文版网站，页面和中文版一一对应
 - [安装]({BASE}install.html)：支持的客户端、准备 Node.js 和 uv、各客户端安装步骤、ZIP 安装、自检和排障
 - [千星奇域开发教程]({BASE}tutorials/)：用 AI 做关卡的完整流程、AI 和你各自负责什么，以及五篇跟做教程
 - [DSH 千星奇域插件]({BASE}dsh.html)：在 DeepSeek Harness 中安装和使用，支持的 DSH 版本

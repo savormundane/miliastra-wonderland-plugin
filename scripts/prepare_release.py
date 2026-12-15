@@ -150,7 +150,9 @@ def package_npm(tree: Path, output: Path, version: str) -> dict:
         names = [entry.name.removeprefix("package/") for entry in entries]
         validate_windows_names(names)
         if approved is not None:
-            included = {"package.json", "README.md", *(path for path in package["files"] if not path.startswith("!"))}
+            # npm always packs package.json and the root README files, whatever "files" says.
+            included = {"package.json", "README.md", "README.en.md",
+                        *(path for path in package["files"] if not path.startswith("!"))}
             directories = tuple(path for path in included if path.endswith("/"))
             # npm itself omits .gitignore even under an explicitly included directory.
             expected = {
