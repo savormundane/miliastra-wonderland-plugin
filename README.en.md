@@ -1,15 +1,25 @@
-# <img src="assets/icon.svg" width="38" height="38" align="absmiddle" alt=""> Miliastra Wonderland Plugin
+<div align="center">
+
+<img src="assets/icon.svg" width="96" height="96" alt="">
+
+# Miliastra Wonderland Plugin
+
+**An AI-assisted development plugin for creators of Genshin Impact's Miliastra Wonderland** · [Getting-started site](https://savormundane.github.io/miliastra-wonderland-plugin/en/)
+
+Language: **English** | [简体中文](README.md)
 
 [![Latest release](https://img.shields.io/github/v/release/savormundane/miliastra-wonderland-plugin?label=release)](https://github.com/savormundane/miliastra-wonderland-plugin/releases/latest) [![npm](https://img.shields.io/npm/v/dsh-miliastra-wonderland?label=DSH%20package)](https://www.npmjs.com/package/dsh-miliastra-wonderland) [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey)](docs/installation.md#运行要求)
+
+</div>
 
 Miliastra Wonderland is an unofficial, open-source and free AI development plugin for creators of Genshin Impact's Miliastra Wonderland. It works in ChatGPT/Codex, Claude, DeepSeek Harness (DSH) and other clients that support Agent Plugins. Talk to the AI to look up nodes and Lua APIs, write node graphs, fix Lua errors, review GIL level files and make UI assets, then import the results into the Miliastra Wonderland editor.
 
 > [!TIP]
 > **New here?** The [getting-started site](https://savormundane.github.io/miliastra-wonderland-plugin/en/) has step-by-step installation, follow-along tutorials, a [glossary](https://savormundane.github.io/miliastra-wonderland-plugin/en/glossary.html) and a [FAQ](https://savormundane.github.io/miliastra-wonderland-plugin/en/faq.html). No programming background needed.
 >
-> **Made something?** If you are happy to make a level (GIL) or node graph (GIA) public, [share it on the Asset Hub](https://savormundane.github.io/miliastra-wonderland-hub/en/share.html). Once reviewed, other creators can download it for reference, and real work helps the plugin find what to improve.
+> **Made something?** To help improve the plugin and help other creators build, you are welcome to share your levels, assets and node graphs (GIL and GIA files) on the [Asset Hub](https://savormundane.github.io/miliastra-wonderland-hub/en/share.html).
 
-[Install](#install) · [Quick start](#quick-start) · [More documentation](#more-documentation) · [Getting-started site](https://savormundane.github.io/miliastra-wonderland-plugin/en/) · [简体中文](README.md)
+[Install](#install) · [Quick start](#quick-start) · [More documentation](#more-documentation) · [Getting-started site](https://savormundane.github.io/miliastra-wonderland-plugin/en/)
 
 ## What it can do
 

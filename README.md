@@ -1,15 +1,25 @@
-# <img src="assets/icon.svg" width="38" height="38" align="absmiddle" alt=""> 千星奇域开发插件
+<div align="center">
+
+<img src="assets/icon.svg" width="96" height="96" alt="">
+
+# 千星奇域开发插件
+
+**面向原神「千星奇域」创作者的 AI 辅助开发插件** · [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/)
+
+语言：**简体中文** | [English](README.en.md)
 
 [![最新版本](https://img.shields.io/github/v/release/savormundane/miliastra-wonderland-plugin?label=版本)](https://github.com/savormundane/miliastra-wonderland-plugin/releases/latest) [![npm](https://img.shields.io/npm/v/dsh-miliastra-wonderland?label=DSH%20包)](https://www.npmjs.com/package/dsh-miliastra-wonderland) [![许可证](https://img.shields.io/badge/许可证-GPL--3.0-blue)](LICENSE) [![平台](https://img.shields.io/badge/平台-Windows%20x64-lightgrey)](docs/installation.md#运行要求)
+
+</div>
 
 Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI 开发插件，开源免费，可在 ChatGPT/Codex、Claude、DeepSeek Harness（DSH）及其他兼容 Agent Plugins 的客户端中使用。用中文和 AI 对话，就能查节点和 Lua API、写节点图、排查 Lua 报错、审阅关卡 GIL、制作界面素材，再把做好的文件导入千星奇域编辑器。
 
 > [!TIP]
 > **第一次接触？** [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/)有一步一步的安装说明、跟做教程、[名词解释](https://savormundane.github.io/miliastra-wonderland-plugin/glossary.html)和[常见问题](https://savormundane.github.io/miliastra-wonderland-plugin/faq.html)，不需要编程基础。
 >
-> **做好了作品？** 愿意公开的关卡（GIL）和节点图（GIA），欢迎[分享到资产中心](https://savormundane.github.io/miliastra-wonderland-hub/share.html)。审核通过后，其他创作者可以下载参考，插件也能从真实的作品里发现要改进的地方。
+> **做好了作品？** 希望帮助插件改进和帮助其他创作者开发，欢迎分享你的关卡、资产和节点图（GIL、GIA文件）到[资产中心](https://savormundane.github.io/miliastra-wonderland-hub/share.html)。
 
-[安装](#安装) · [快速开始](#快速开始) · [更多文档](#更多文档) · [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/) · [English](README.en.md)
+[安装](#安装) · [快速开始](#快速开始) · [更多文档](#更多文档) · [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/)
 
 ## 可以做什么
 

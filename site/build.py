@@ -16,8 +16,7 @@ GOOGLE_SITE_VERIFICATION = 'hsC_CDnnFEdUbAC4tRTvli8yMLtsVorJyDsXQHVncFA'
 # Bing Webmaster Tools 验证码（msvalidate.01 的 content 值）；留空则不输出。
 BING_SITE_VERIFICATION = '845B43DC7F872A64A17A115576893AFC'
 CSS = r'''
-:root{color-scheme:light dark;--navy:#181D46;--night:linear-gradient(135deg,#102C5A 0%,#181D46 46%,#381F56 100%);--teal:#2CE0C2;--gold:#FFC341;--bg:light-dark(#ffffff,#0f1530);--ink:light-dark(#181D46,#eceef8);--mut:light-dark(#4f5478,#aab0cf);--line:light-dark(#e1e4f0,#2b3360);--soft:light-dark(#f4f5fb,#19203f);--acc:light-dark(#00806F,var(--teal))}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--navy:#181D46;--night:linear-gradient(135deg,#102C5A 0%,#181D46 46%,#381F56 100%);--teal:#2CE0C2;--gold:#FFC341;--bg:light-dark(#ffffff,#0f1530);--ink:light-dark(#181D46,#eceef8);--mut:light-dark(#4f5478,#aab0cf);--line:light-dark(#e1e4f0,#2b3360);--soft:light-dark(#f4f5fb,#19203f);--acc:light-dark(#00806F,var(--teal))}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:20px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
@@ -37,8 +36,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--teal);outline-offse
 .tools a:hover,.tools button:hover{color:#fff;border-color:var(--teal)}
 .tools .menu{display:none}
 .tools svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.theme .sun,:root[data-theme=dark] .theme .moon{display:none}:root[data-theme=dark] .theme .sun{display:block}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .theme .moon{display:none}:root:not([data-theme=light]) .theme .sun{display:block}}
 .hero{background:var(--night);color:#fff;padding:56px 0 64px}
 .hero .w{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:48px;align-items:center}
 .hero h1{font-size:clamp(32px,5vw,50px);line-height:1.15;margin:0 0 18px;text-wrap:balance}
@@ -47,6 +44,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--teal);outline-offse
 .btns{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .btn{display:inline-flex;align-items:center;min-height:46px;padding:0 22px;border-radius:10px;background:var(--gold);color:var(--navy);font-weight:700;text-decoration:none}
 .btn.ghost{background:transparent;color:#fff;border:1.5px solid var(--teal)}
+.hero .btns{align-items:stretch}.btn.sub{flex-direction:column;justify-content:center;gap:2px;line-height:1.3;padding:7px 22px;text-align:center}.btn small{font-size:12px;font-weight:500;color:#b9c6d8;text-wrap:balance}
 .btn:hover{color:var(--navy);filter:brightness(1.05)}.btn.ghost:hover{color:#fff;background:rgba(44,224,194,.12)}
 .shot img{display:block;width:100%;max-width:340px;height:auto;aspect-ratio:5/6;object-fit:cover;filter:drop-shadow(0 14px 32px rgba(8,10,40,.4))}
 .hero .shot img{margin:0 auto}
@@ -143,7 +141,7 @@ footer .w{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-betwee
 footer .cols{display:flex;flex-wrap:wrap;gap:10px 28px}
 @media(max-width:960px){.doc{grid-template-columns:minmax(0,1fr)}.toc{display:none}}
 @media(max-width:800px){.hero{padding:32px 0 40px}.hero .w{grid-template-columns:minmax(0,1fr);gap:24px}.hero .shot img{max-width:180px}.hero figcaption{font-size:13px}.band{padding:44px 0}}
-@media(max-width:700px){.nav .w{column-gap:8px;padding:0 16px}.nav .brand{font-size:15px;gap:8px}.nav img{width:26px;height:26px}.tools{gap:4px}.tools a,.tools button{min-width:32px;padding:0 6px}.tools{order:1}.js .tools .menu{display:inline-flex}.links{order:2;flex-basis:100%;flex-direction:column;gap:0;padding:0 0 10px;overflow:visible}.js .links{display:none}.js .nav.open .links{display:flex}.links a{font-size:15px;padding:11px 2px;border-bottom:0;border-top:1px solid #2b3360}.links a[aria-current]{color:var(--gold)}.hero .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hero .btns .btn{justify-content:center;padding:0 12px;text-align:center}.hero .btns .btn:first-child{grid-column:1/-1}.tl{display:grid;grid-template-columns:1fr 1fr;overflow:visible}.tl button{white-space:normal}.cmd code{font-size:12.5px}th:first-child,td:first-child{min-width:6.5em}th,td{padding:10px 12px}.demo pre{white-space:pre-wrap;font-size:12.5px;padding:18px}h2{font-size:23px}.pn{grid-template-columns:minmax(0,1fr)}.pn .nx{grid-column:1}.client{padding:16px}.tp{padding:16px}}
+@media(max-width:700px){.nav .w{column-gap:8px;padding:0 16px}.nav .brand{font-size:15px;gap:8px}.nav img{width:26px;height:26px}.tools{gap:4px}.tools a,.tools button{min-width:32px;padding:0 6px}.tools{order:1}.js .tools .menu{display:inline-flex}.links{order:2;flex-basis:100%;flex-direction:column;gap:0;padding:0 0 10px;overflow:visible}.js .links{display:none}.js .nav.open .links{display:flex}.links a{font-size:15px;padding:11px 2px;border-bottom:0;border-top:1px solid #2b3360}.links a[aria-current]{color:var(--gold)}.hero .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hero .btns .btn{justify-content:center;padding:0 12px;text-align:center}.hero .btns .btn:first-child{grid-column:1/-1}.hero .btns .btn.sub{padding:6px 8px}.tl{display:grid;grid-template-columns:1fr 1fr;overflow:visible}.tl button{white-space:normal}.cmd code{font-size:12.5px}th:first-child,td:first-child{min-width:6.5em}th,td{padding:10px 12px}.demo pre{white-space:pre-wrap;font-size:12.5px;padding:18px}h2{font-size:23px}.pn{grid-template-columns:minmax(0,1fr)}.pn .nx{grid-column:1}.client{padding:16px}.tp{padding:16px}}
 @media(max-width:420px){.bx{display:none}}
 @media(max-width:340px){.nav .brand img{display:none}.nw{white-space:normal}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -217,45 +215,27 @@ JS = r'''
     nav.classList.toggle('open', open); b.setAttribute('aria-expanded', open);
   });
 })();
-// 深色和浅色切换。默认跟随系统；点过之后记住选择。没有脚本时按钮不显示，页面照样跟随系统。
-(function () {
-  var b = document.querySelector('.theme'), root = document.documentElement;
-  if (!b) return;
-  var dark = window.matchMedia('(prefers-color-scheme: dark)');
-  function current() { return root.dataset.theme || (dark.matches ? 'dark' : 'light'); }
-  function label() { b.setAttribute('aria-pressed', current() === 'dark'); }
-  b.hidden = false; label();
-  b.addEventListener('click', function () {
-    var next = current() === 'dark' ? 'light' : 'dark';
-    root.dataset.theme = next;
-    try { localStorage.setItem('theme', next); } catch (e) {}
-    label();
-  });
-  if (dark.addEventListener) dark.addEventListener('change', label);
-})();
 '''
 # 中文在根目录，英文在 en/ 下，两边的页面一一对应。LANG 在生成英文页之前切换。
 LANG = 'zh'
 UI = {
  'zh': dict(nav=[('install.html', '安装'), ('tutorials/', '教程'), ('glossary.html', '名词解释'), ('faq.html', '常见问题')],
             brand='千星奇域开发插件', hub='资产中心', nav_label='主导航', crumbs_label='位置', toc='本页目录',
-            switch='EN', switch_name='English', switch_lang='en', theme='切换深色或浅色模式', menu='菜单', hub_url=HUB, html_lang='zh-CN', locale='zh_CN',
+            switch='EN', switch_name='English', switch_lang='en', menu='菜单', hub_url=HUB, html_lang='zh-CN', locale='zh_CN',
             og_alt='千星奇域开发插件：用中文和 AI 一起做原神「千星奇域」关卡',
             footer='千星奇域开发插件（Miliastra Wonderland）是社区维护的开源非官方插件，采用 GPL-3.0 许可，插件本身免费。',
             f_start=('上手', '安装', '教程'), f_help=('帮助', '常见问题', '名词解释'),
             f_proj=('项目', '资产中心', '分享作品', '下载与版本', '反馈问题')),
  'en': dict(nav=[('install.html', 'Install'), ('tutorials/', 'Tutorials'), ('glossary.html', 'Glossary'), ('faq.html', 'FAQ')],
             brand='Miliastra Wonderland<span class="bx"> Plugin</span>', hub='Asset Hub', nav_label='Main', crumbs_label='Breadcrumb', toc='On this page',
-            switch='中文', switch_name='简体中文', switch_lang='zh-CN', theme='Toggle dark or light mode', menu='Menu', hub_url=HUB + 'en/', html_lang='en', locale='en_US',
+            switch='中文', switch_name='简体中文', switch_lang='zh-CN', menu='Menu', hub_url=HUB + 'en/', html_lang='en', locale='en_US',
             og_alt='Miliastra Wonderland plugin: build Genshin Impact Miliastra Wonderland levels with AI',
             footer='The Miliastra Wonderland plugin is an unofficial, open-source plugin maintained by the community and licensed under GPL-3.0. The plugin itself is free.',
             f_start=('Get started', 'Install', 'Tutorials'), f_help=('Help', 'FAQ', 'Glossary'),
             f_proj=('Project', 'Asset Hub', 'Share your work', 'Downloads and releases', 'Report an issue')),
 }
-THEME_ICONS = ('<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>'
-               '<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>')
-# 在页面绘制前读出上次选的主题，避免先闪一下另一种颜色。
-THEME_BOOT = "<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>"
+# 页面绘制前标记脚本可用，手机菜单按钮据此显示。
+JS_BOOT = "<script>document.documentElement.classList.add('js');</script>"
 
 def toc_items(body):
     """Give every <h2> an id (its own text) and return [(id, text)] for the on-page table of contents."""
@@ -312,7 +292,7 @@ def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None,
     fs, fh, fp = u['f_start'], u['f_help'], u['f_proj']
     doc = f'''<!DOCTYPE html>
 <html lang="{u['html_lang']}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-{THEME_BOOT}
+{JS_BOOT}
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
 <link rel="canonical" href="{canon}">{alternates}
@@ -324,7 +304,7 @@ def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None,
 <link rel="apple-touch-icon" href="{up}img/apple-touch-icon.png"><link rel="manifest" href="{up}site.webmanifest">
 <link rel="stylesheet" href="{up}style.css">{lds}
 </head><body>
-<header class="nav"><div class="w"><a class="brand" href="{home}"><img src="{up}img/icon.svg" alt="" width="30" height="30"><span>{u['brand']}</span></a><nav class="links" id="nav-links" aria-label="{u['nav_label']}">{nav}<a href="{u['hub_url']}">{u['hub']}</a><a href="{GH}">GitHub</a></nav><div class="tools"><a class="lang" href="{switch}" hreflang="{u['switch_lang']}" lang="{u['switch_lang']}" title="{u['switch_name']}" aria-label="{u['switch_name']}">{u['switch']}</a><button class="theme" type="button" hidden aria-label="{u['theme']}" title="{u['theme']}">{THEME_ICONS}</button><button class="menu" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="{u['menu']}" title="{u['menu']}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></div></header>
+<header class="nav"><div class="w"><a class="brand" href="{home}"><img src="{up}img/icon.svg" alt="" width="30" height="30"><span>{u['brand']}</span></a><nav class="links" id="nav-links" aria-label="{u['nav_label']}">{nav}<a href="{u['hub_url']}">{u['hub']}</a><a href="{GH}">GitHub</a></nav><div class="tools"><a class="lang" href="{switch}" hreflang="{u['switch_lang']}" lang="{u['switch_lang']}" title="{u['switch_name']}" aria-label="{u['switch_name']}">{u['switch']}</a><button class="menu" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="{u['menu']}" title="{u['menu']}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></div></header>
 {main}
 <footer><div class="w"><span>{u['footer']}</span><div class="cols"><nav aria-label="{fs[0]}"><a href="{root}install.html">{fs[1]}</a> · <a href="{root}tutorials/">{fs[2]}</a></nav><nav aria-label="{fh[0]}"><a href="{root}faq.html">{fh[1]}</a> · <a href="{root}glossary.html">{fh[2]}</a> · <a href="{root}dsh.html">DSH</a></nav><nav aria-label="{fp[0]}"><a href="{u['hub_url']}">{fp[1]}</a> · <a href="{u['hub_url']}share.html">{fp[2]}</a> · <a href="{GH}">GitHub</a> · <a href="{GH}/releases/latest">{fp[3]}</a> · <a href="{GH}/issues/new/choose">{fp[4]}</a></nav></div></div></footer>
 <script src="{up}site.js" defer></script>
@@ -379,7 +359,7 @@ hero = f'''<div class="hero"><div class="w"><div>
 <h1>用 AI 制作和开发<span class="nw">原神「千星奇域」关卡</span></h1>
 <p>用中文告诉 AI 你想做什么，它帮你查资料、写节点图和脚本、检查和修改关卡文件。做好的文件导入千星奇域编辑器，就能进游戏试玩。不会写代码也能用。</p>
 <ul class="chips"><li class="lbl">可在这些客户端里用</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness（DSH）')]) + f'''<li class="more-c"><a href="install.html#更多">更多 →</a></li></ul>
-<div class="btns"><a class="btn" href="#安装">安装插件</a><a class="btn ghost" href="tutorials/">看教程</a><a class="btn ghost" href="{HUB}share.html">分享 GIL、GIA</a></div>
+<div class="btns"><a class="btn" href="#安装">安装插件</a><a class="btn ghost" href="tutorials/">看教程</a><a class="btn ghost sub" href="{HUB}share.html"><span>分享 GIL、GIA</span><small>帮插件改进，也帮其他创作者</small></a></div>
 </div><figure class="shot"><img src="img/tic-tac-toe.png" width="1600" height="900" alt="用插件做出的同屏双人井字棋：X 在第一行获胜，棋盘下方有「再来一局」按钮。"><figcaption>一句话做出的井字棋，来自插件的软件回放截图。</figcaption></figure>
 </div></div>'''
 def band(sid, title, intro, inner, cls=''):
@@ -760,7 +740,7 @@ hero = f'''<div class="hero"><div class="w"><div>
 <h1>Build Genshin Impact <span class="nw">Miliastra Wonderland</span> levels with AI</h1>
 <p>Tell the AI what you want to make. It looks things up, writes node graphs and scripts, and checks and edits your level files. Import the results into the Miliastra Wonderland editor and play them in the game. No coding required.</p>
 <ul class="chips"><li class="lbl">Works in</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness (DSH)')]) + f'''<li class="more-c"><a href="install.html#more">More →</a></li></ul>
-<div class="btns"><a class="btn" href="#install">Install the plugin</a><a class="btn ghost" href="tutorials/">Tutorials</a><a class="btn ghost" href="{HUB}en/share.html">Share GIL / GIA</a></div>
+<div class="btns"><a class="btn" href="#install">Install the plugin</a><a class="btn ghost" href="tutorials/">Tutorials</a><a class="btn ghost sub" href="{HUB}en/share.html"><span>Share GIL / GIA</span><small>Help improve the plugin and other creators</small></a></div>
 </div><figure class="shot"><img src="../img/tic-tac-toe.png" width="1600" height="900" alt="Two-player tic-tac-toe made with the plugin: X wins on the top row, with a Play again button below the board."><figcaption>Tic-tac-toe made from one sentence, captured from the plugin's software replay.</figcaption></figure>
 </div></div>'''
 body = band('what', 'What it can do', 'Not sure what GIL, node graph or Lua mean? See the <a href="glossary.html">glossary</a>.', '''<div class="grid">
