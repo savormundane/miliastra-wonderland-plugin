@@ -144,6 +144,14 @@ def difference(before,after,allowed=None,*,include_spatial=True,include_points=T
                 result['validation'][side]['status']='failed'
         if reports[1]['issues']:
             result['status']='failed'
+    # Issues the input already had (official templates keep UI instances whose
+    # template prototype was deleted) do not block a change; new ones still do.
+    # Stored plans compare this record exactly, so it only gains a field in that case.
+    sides=result['validation']
+    introduced=Counter(canonical(i)for i in sides['after']['issues'])-Counter(canonical(i)for i in sides['before']['issues'])
+    if sides['after']['status']=='failed'and not introduced and not sides['after']['unresolved']:
+        sides['after']['issues_already_in_input']=True
+        result['status']='passed'if protected is None or protected['unchanged']else'failed'
     return result
 
 
