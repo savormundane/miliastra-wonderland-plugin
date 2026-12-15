@@ -12,7 +12,7 @@ from unittest.mock import patch
 import zipfile
 
 from check_repository import check, check_task_routes, MANIFESTS, REQUIRED_FILES, REPO, SOURCE_ARCHIVE
-from prepare_release import package_npm, prepare
+from prepare_release import check_npm, package_npm, prepare
 from package_release import build_release
 
 
@@ -365,6 +365,27 @@ class ReleaseTests(unittest.TestCase):
         for name, digest in report["assets"].items():
             self.assertEqual(hashlib.sha256((actual / "release" / name).read_bytes()).hexdigest(),
                              digest)
+
+    def test_npm_preview_uses_only_committed_files_and_discards_output(self):
+        self.fixture()
+        self.write("README.en.md", "Committed documentation")
+        self.write("public-files.txt", "README.en.md\n")
+        self.git("add", "README.en.md", "public-files.txt")
+        self.git("commit", "--quiet", "-m", "add English README")
+        self.write("README.en.md", "Local edits")
+        self.write("README.local.md", "Not part of the commit")
+
+        def pack(tree, output, version):
+            self.assertEqual(version, "1.2.3")
+            self.assertEqual((tree / "README.en.md").read_text(), "Committed documentation")
+            self.assertFalse((tree / "README.local.md").exists())
+            (output / "preview.tgz").touch()
+            return {"files": 1}
+
+        with patch("prepare_release.package_npm", side_effect=pack) as npm:
+            self.assertEqual(check_npm(self.root), {"files": 1})
+        self.assertFalse(npm.call_args.args[1].exists())
+        self.assertEqual((self.root / "README.en.md").read_text(), "Local edits")
 
     def test_wrong_npm_name_cannot_be_packed_for_release(self):
         self.fixture()

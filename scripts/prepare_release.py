@@ -184,6 +184,34 @@ def package_npm(tree: Path, output: Path, version: str) -> dict:
     return {"filename": filename, "files": len(names), "sha256": sha256_file(tgz)}
 
 
+def export_source(source: Path, commit: str, temporary: Path) -> Path:
+    """Use only committed files, excluding local environments and generated files."""
+    snapshot = temporary / "source.zip"
+    subprocess.run(["git", "-C", str(source), "archive", "--format=zip",
+                    "--output=" + str(snapshot), commit], check=True)
+    tree = temporary / "source"
+    tree.mkdir()
+    with zipfile.ZipFile(snapshot) as archive:
+        validate_windows_names(archive.namelist())
+        for member in archive.infolist():
+            if not (tree / member.filename).resolve().is_relative_to(tree) or (member.external_attr >> 16) & 0o170000 == 0o120000:
+                raise ValueError("Unsafe or linked source entry: " + member.filename)
+        archive.extractall(tree)
+    return tree
+
+
+def check_npm(source: Path) -> dict:
+    """Check the committed npm package without building or retaining release assets."""
+    from check_public_scope import POLICY
+    with tempfile.TemporaryDirectory(prefix="miliastra-npm-") as folder:
+        temporary = Path(folder)
+        tree = export_source(source, "HEAD", temporary)
+        if not (tree / POLICY).is_file():
+            raise ValueError("Missing approved public file list")
+        version = json.loads((tree / "plugin.json").read_bytes())["version"]
+        return package_npm(tree, temporary, version)
+
+
 def prepare(
     source: Path, output: Path, notes: Path | None = None, *,
     expected_version: str | None = None, with_npm: bool = False,
@@ -202,22 +230,10 @@ def prepare(
     if git("status", "--porcelain", "--untracked-files=normal"):
         raise ValueError("Commit or remove pending changes before preparing release assets")
     commit = git("rev-parse", "HEAD")
-    # Only committed inputs are exported. Ignored environments and local files
-    # cannot accidentally enter the distribution through a filesystem scan.
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="miliastra-release-", dir=output.parent) as temporary:
         temporary = Path(temporary)
-        snapshot = temporary / "source.zip"
-        subprocess.run(["git", "-C", str(source), "archive", "--format=zip",
-                        "--output=" + str(snapshot), commit], check=True)
-        tree = temporary / "source"
-        tree.mkdir()
-        with zipfile.ZipFile(snapshot) as archive:
-            validate_windows_names(archive.namelist())
-            for member in archive.infolist():
-                if not (tree / member.filename).resolve().is_relative_to(tree) or (member.external_attr >> 16) & 0o170000 == 0o120000:
-                    raise ValueError("Unsafe or linked source entry: " + member.filename)
-            archive.extractall(tree)
+        tree = export_source(source, commit, temporary)
         from check_public_scope import POLICY, check_tree
         if source == ROOT or (source / POLICY).is_file():
             problems = check_tree(tree)
@@ -271,16 +287,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path)
+    mode.add_argument("--check-npm", action="store_true", help="Pack and check HEAD offline, then discard the TGZ")
     mode.add_argument("--set-version", help="Synchronize versioned files for a release PR")
     parser.add_argument("--notes", type=Path, help="Use a separate notes file instead of CHANGELOG.md")
     parser.add_argument("--expected-version")
     parser.add_argument("--with-npm", action="store_true")
     parser.add_argument("--beyond-native-archive", type=Path)
     args = parser.parse_args()
+    if args.output is None and (args.notes or args.expected_version or args.with_npm or args.beyond_native_archive):
+        parser.error("Package flags require --output")
     try:
-        if args.set_version is not None:
-            if args.notes or args.expected_version or args.with_npm or args.beyond_native_archive:
-                parser.error("Package flags require --output")
+        if args.check_npm:
+            print(json.dumps(check_npm(ROOT), ensure_ascii=False))
+        elif args.set_version is not None:
             set_release_version(ROOT, args.set_version)
             print(f"Synchronized release files to {args.set_version}")
         else:

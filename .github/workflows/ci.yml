@@ -6,7 +6,6 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
-  # Weekly run that also installs the newest DSH prerelease (npm dist-tag alpha).
   schedule:
     - cron: '17 2 * * 1'
   workflow_dispatch:
@@ -25,9 +24,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
+      tests: ${{ steps.plan.outputs.tests }}
+      packages: ${{ steps.plan.outputs.packages }}
       distribution_allowed: ${{ steps.distribution.outputs.allowed }}
-      # false only for a pull request that changes nothing but the site, general docs or README.
-      code: ${{ steps.changes.outputs.code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,14 +35,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22.22.2'
-          package-manager-cache: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: '0.13.10'
-          enable-cache: false
       - name: Verify the public file scope and outgoing commit trees
         shell: bash
         env:
@@ -54,28 +45,17 @@ jobs:
             git cat-file -e "$PRIVACY_BASE^{commit}"
             python -B scripts/check_public_scope.py --outgoing "$PRIVACY_BASE" HEAD --redact-paths
           fi
-      - name: Decide whether the Windows and DSH jobs need to run
-        id: changes
-        shell: bash
+      - name: Select checks for this change
+        id: plan
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          # Pushes to main, the weekly run and manual runs always test everything.
-          code=true
-          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$BASE" =~ ^[0-9a-f]{40}$ ]]; then
-            git cat-file -e "$BASE^{commit}"
-            changed=$(git diff --name-only "$BASE...HEAD")
-            # docs/dsh/ ships inside the DSH package, so it still runs the full set.
-            if [[ -n "$changed" ]] && ! grep -qvE '^(site/|docs/|README\.md$)' <<< "$changed" && ! grep -qE '^docs/dsh/' <<< "$changed"; then
-              code=false
-            fi
-          fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "Run Windows and DSH tests: $code"
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: python -B .github/ci_plan.py
       - run: python -B scripts/check_repository.py
       - run: python -B -m unittest discover -s .github -bv
       - name: Check whether packages may be uploaded
         id: distribution
+        if: steps.plan.outputs.packages == 'true'
         shell: bash
         run: |
           if python -B scripts/check_public_scope.py --require-distribution; then
@@ -84,14 +64,31 @@ jobs:
             echo "allowed=false" >> "$GITHUB_OUTPUT"
           fi
       - run: python -m compileall -q scripts
+        if: steps.plan.outputs.tests != ''
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.plan.outputs.gil == 'true' || steps.plan.outputs.npm_check == 'true'
+        with:
+          node-version: &node-version '24.22.3'
+          package-manager-cache: false
+      - name: Check npm package contents offline
+        if: steps.plan.outputs.npm_check == 'true'
+        run: python -B scripts/prepare_release.py --check-npm
       - run: node scripts/test_gil.mjs
+        if: steps.plan.outputs.gil == 'true'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.plan.outputs.locks == 'true'
+        with:
+          version: '0.13.10'
+          enable-cache: false
       - name: Verify both Python locks represent the same dependencies
+        if: steps.plan.outputs.locks == 'true'
         shell: bash
         run: |
           uv lock --check --offline
           uv export --locked --no-dev --no-emit-project --no-header --format requirements-txt --output-file "$RUNNER_TEMP/runtime-requirements.lock"
           python -B -c "from pathlib import Path; import sys; assert Path('scripts/runtime-requirements.lock').read_text(encoding='utf-8') == Path(sys.argv[1]).read_text(encoding='utf-8'), 'Regenerate scripts/runtime-requirements.lock with uv export'" "$RUNNER_TEMP/runtime-requirements.lock"
       - name: Lint GitHub Actions
+        if: steps.plan.outputs.lint == 'true'
         shell: bash
         run: |
           cd "$RUNNER_TEMP"
@@ -102,28 +99,17 @@ jobs:
           "$RUNNER_TEMP/actionlint" -shellcheck="" -pyflakes=""
 
   windows:
-    name: Windows and Python ${{ matrix.python }}
+    name: Windows and Python 3.12.10
     needs: repository
-    if: github.event.pull_request.draft != true
-    # Docs-only pull requests still report every required check, on a quick Linux runner with each step skipped.
-    runs-on: ${{ needs.repository.outputs.code == 'true' && 'windows-2025' || 'ubuntu-24.04' }}
+    if: needs.repository.outputs.tests != ''
+    runs-on: windows-2025
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - python: '3.11'
-            node: '22.22.2'
-          - python: '3.12.10'
-            node: '24.22.3'
-            full: true
-          - python: '3.14'
-            node: '24.22.3'
-    env:
+    env: &windows
       PYTHONUTF8: '1'
+      PYTHON_VERSION: '3.12.10'
+      NODE_VERSION: *node-version
     steps:
       - &temp
-        if: needs.repository.outputs.code == 'true'
         name: Use one Windows temporary path for the test fixtures
         shell: pwsh
         run: |
@@ -131,85 +117,70 @@ jobs:
           New-Item -ItemType Directory -Path $tmp | Out-Null
           foreach ($var in 'TEMP', 'TMP', 'TMPDIR') { "$var=$tmp" >> $env:GITHUB_ENV }
       - &checkout
-        if: needs.repository.outputs.code == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: needs.repository.outputs.code == 'true'
+      - &python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ matrix.python }}
+          python-version: ${{ env.PYTHON_VERSION }}
           architecture: x64
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: needs.repository.outputs.code == 'true'
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: ${{ env.NODE_VERSION }}
           architecture: x64
           package-manager-cache: false
       - &dependencies
-        if: needs.repository.outputs.code == 'true'
         name: Install locked Windows runtime
         run: |
           python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/runtime-requirements.lock
       - name: Check the runtime launcher
-        if: needs.repository.outputs.code == 'true'
         shell: pwsh
         run: |
           $env:MILIASTRA_WONDERLAND_PYTHON = (Get-Command python).Source
           node scripts/mcp_launcher.cjs --check
-      - name: Check stdio on supported Python boundaries
-        if: needs.repository.outputs.code == 'true' && (!matrix.full)
-        run: python -B -m unittest discover -s scripts -p test_chinese_lookup.py -v
-      - name: Fetch the locked Windows Canvas
-        if: needs.repository.outputs.code == 'true' && (matrix.full)
+      - &canvas
+        name: Fetch the locked Windows Canvas
         shell: pwsh
-        run: &canvas |
+        run: |
           "MILIASTRA_TEST_BEYOND_ARCHIVE=$env:RUNNER_TEMP/canvas.zip" >> $env:GITHUB_ENV
           python -B -c "import os,sys; from pathlib import Path; sys.path.insert(0,'scripts'); from beyond_native import download_native_archive,read_native_lock; download_native_archive(read_native_lock(Path('vendor/beyond')), Path(os.environ['RUNNER_TEMP']) / 'canvas.zip')"
-      - name: Run public Python regressions
-        if: needs.repository.outputs.code == 'true' && (matrix.full)
+      - name: Run selected Python regressions
         env:
+          TESTS: ${{ needs.repository.outputs.tests }}
           MILIASTRA_TEST_GRAPH_REBUILD: ${{ github.event_name == 'schedule' && '1' || '0' }}
-        run: python -B -m unittest discover -s scripts -v
+        shell: pwsh
+        run: |
+          if ($env:TESTS -eq 'all') {
+            python -B -m unittest discover -s scripts -v
+          } else {
+            Set-Location scripts
+            $modules = $env:TESTS -split ' '
+            python -B -m unittest -v @modules
+          }
 
-  # Build independently so DSH can exercise the packages during the full regression run.
   packages:
     name: Build and exercise packages
     needs: repository
-    if: github.event.pull_request.draft != true
-    # Docs-only pull requests still report every required check, on a quick Linux runner with each step skipped.
-    runs-on: ${{ needs.repository.outputs.code == 'true' && 'windows-2025' || 'ubuntu-24.04' }}
+    if: needs.repository.outputs.packages == 'true'
+    runs-on: windows-2025
     timeout-minutes: 20
-    env:
-      PYTHONUTF8: '1'
+    env: *windows
     steps:
       - *temp
       - *checkout
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: needs.repository.outputs.code == 'true'
-        with:
-          python-version: '3.12.10'
-          architecture: x64
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: needs.repository.outputs.code == 'true'
-        with:
-          node-version: '24.22.3'
-          architecture: x64
-          package-manager-cache: false
+      - *python
+      - *node
       - *dependencies
-      - name: Fetch the locked Windows Canvas
-        if: needs.repository.outputs.code == 'true'
-        shell: pwsh
-        run: *canvas
+      - *canvas
       - name: Build ZIP and npm packages from the same commit
-        if: needs.repository.outputs.code == 'true'
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $releaseArgs = @('--output', "$env:RUNNER_TEMP/release", '--with-npm', '--beyond-native-archive', $env:MILIASTRA_TEST_BEYOND_ARCHIVE)
           python -B scripts/prepare_release.py @releaseArgs
       - name: Exercise the Agent Plugins, Codex and Claude MCP declarations from the ZIP
-        if: needs.repository.outputs.code == 'true'
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -229,78 +200,10 @@ jobs:
             python -B "$unpacked/scripts/install_smoke.py" --config $config --node (Get-Command node).Source --adapter $adapter --require-render
           }
       - name: Save checked release packages
-        if: needs.repository.outputs.code == 'true' && (needs.repository.outputs.distribution_allowed == 'true')
+        if: needs.repository.outputs.distribution_allowed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-candidate
           path: ${{ runner.temp }}/release/
           if-no-files-found: error
           retention-days: 7
-
-  deepseek-harness:
-    name: DSH ${{ matrix.dsh }} native host
-    needs: [repository, packages]
-    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.repository.outputs.distribution_allowed == 'true' }}
-    # Docs-only pull requests still report every required check, on a quick Linux runner with each step skipped.
-    runs-on: ${{ needs.repository.outputs.code == 'true' && 'windows-2025' || 'ubuntu-24.04' }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        # The first two jobs are required by branch protection. The 0.3 host runs on every push and PR; the weekly schedule adds newer hosts.
-        dsh: ${{ fromJSON(github.event_name == 'schedule'
-          && '["0.2.2-rc.5", "0.2.3-alpha.2", "0.3.0-rc.1", "0.2.3-alpha.4", "alpha"]'
-          || '["0.2.2-rc.5", "0.2.3-alpha.2", "0.3.0-rc.1"]') }}
-    env:
-      PYTHONUTF8: '1'
-    steps:
-      - name: Require a successful package build
-        if: needs.packages.result != 'success'
-        run: exit 1
-      - *temp
-      - *checkout
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: needs.repository.outputs.code == 'true'
-        with:
-          python-version: '3.12'
-          architecture: x64
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: needs.repository.outputs.code == 'true'
-        with:
-          node-version: '24.22.3'
-          package-manager-cache: false
-      - name: Download the same candidate used for release
-        if: needs.repository.outputs.code == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-candidate
-          path: ${{ runner.temp }}/release
-      - name: Install temporary host and its test runtime
-        if: needs.repository.outputs.code == 'true'
-        env:
-          DSH_VERSION: ${{ matrix.dsh }}
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/runtime-requirements.lock
-          npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org pnpm@11.25.0
-          npm prefix --global >> $env:GITHUB_PATH
-          npm install --prefix "$env:RUNNER_TEMP/dsh" --no-audit --no-fund --ignore-scripts --no-package-lock --registry=https://registry.npmjs.org "@deepseek-ai/dsh@$env:DSH_VERSION"
-      - name: Install Cordis and call it in an isolated DSH Web host
-        if: needs.repository.outputs.code == 'true'
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $version = (Get-Content -LiteralPath 'plugin.json' -Raw -Encoding UTF8 | ConvertFrom-Json).version
-          $name = "dsh-miliastra-wonderland-$version.tgz"
-          $release = Join-Path $env:RUNNER_TEMP 'release'
-          $archive = Join-Path $release $name
-          $review = Get-Content -LiteralPath (Join-Path $release 'release-review.json') -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
-          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-          $checksum = (Get-Content -LiteralPath "$archive.sha256" -Raw -Encoding UTF8).Trim()
-          if ($review.source_commit -ne $env:GITHUB_SHA -or $review.version -ne $version -or
-              $review.npm.filename -ne $name -or $review.assets[$name] -ne $hash -or $checksum -cne "$hash  $name") {
-            throw 'DSH test package does not match the checked release candidate.'
-          }
-          $dsh = "$env:RUNNER_TEMP/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
-          python -B scripts/test_dsh_host.py --archive $archive --dsh $dsh

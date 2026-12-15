@@ -37,12 +37,29 @@ python -B scripts/prepare_beyond_revision.py studio/play/session.js --reason "�
 
 - **可移植 Windows ZIP 和 Cordis 包**。共有排除规则来自 [distribution.json](../../distribution.json)。规则变化后运行 `python -B scripts/marketplace_release.py` 同步生成的文件。Cordis 打包会把实际文件清单和字节与预期源文件逐项核对，漏收文件即报错。 [npm 收录规则](https://docs.npmjs.com/files/package.json/#files)
 - **Windows ZIP**。从候选产出，核对完整性、根目录清单、四个 Skill、许可证及锁定的 Canvas 模块和 ICU 数据。在空目录解包，用成品做启动自检、MCP 节点查询和 Beyond 软件预览。用户的安装入口见安装指南。 [本地安装](../installation.md#本地安装)
-- **Git 市场与 Cordis**。以对应提交的文件核对市场声明和依赖。DSH 验收从发行候选下载同一份 TGZ，核对提交、版本和 SHA-256 后安装并调用 MCP。变更 Canvas 或下载链路时，另测首次获取、校验与离线缓存复用。 [运行环境](../runtime-environment.md)
+- **Git 市场与 Cordis**。以对应提交的文件核对市场声明和依赖。正式发布时只安装一次 `@deepseek-ai/dsh@latest`，在 Release 任务摘要记录实际版本。使用同一份候选 TGZ，核对提交、版本和 SHA-256 后安装并调用 MCP。变更 Canvas 或下载链路时，另测首次获取、校验与离线缓存复用。 [运行环境](../runtime-environment.md)
 - **来源记录**。被移出的上游文件、保留的依赖及许可证以机器清单为准。发行材料核对实际分发内容。 [来源清单](../../PUBLIC_SOURCES.json) · [第三方声明](../../THIRD_PARTY_NOTICES.md)
 
 ## 定版与发行
 
-先在本地汇总改动，再推送候选。草稿 PR 运行仓库、发布逻辑和工作流检查，转为可审阅时触发完整 CI。普通 PR 和 `main` 仍执行完整检查。每周额外覆盖旧版 DSH、最新 alpha 和节点图便携重建。修改导出器或重建逻辑时，可在本地设置 `MILIASTRA_TEST_GRAPH_REBUILD=1` 运行 `test_release_behaviors.py` 中的 `test_portable_graph_reuses_export_time_and_checks_exact_bytes`。
+先在本地汇总改动，再推送候选。CI 按[改动范围](../../.github/ci_plan.py)选择任务。
+
+| 触发条件 | 执行范围 |
+| --- | --- |
+| 草稿 PR、普通文档或站点 PR、版本未变的 `main` 推送 | 仓库与公开范围检查，含 CI 和发布逻辑的离线用例 |
+| 可审阅的 PR 改动根目录 README、包配置、分发清单或打包脚本 | 在仓库检查中额外执行一次离线 npm 打包，核对文件清单和内容，检查后删除临时包 |
+| 可审阅的代码 PR，含安装、宿主接入和定版改动 | 仓库检查加一项 Windows Python 3.12 测试。按文件选择用例，未分类的共享代码运行完整 Python 套件。安装器和宿主接口用离线用例检查 |
+| `main` 上 `plugin.json` 版本变化、手动运行 CI | Python 3.12 完整回归，构建 ZIP 和 npm 候选包，检查解包后的启动入口 |
+| 每周定时运行 | Python 3.12 完整回归和节点图便携重建 |
+| 正式发布 | 在 Windows Python 3.12 上用 npm 的 DSH `latest` 验收候选包。通过后才创建标签并发布 |
+
+改动组件定义或接口时，Windows 任务同时检查组件、组合、接口、模板提取、Starter Kit 和组件库升级，并通过 MCP 查询组件目录。若同一批改动已选中整个 MCP 测试模块，目录查询只执行一次。
+
+如需复现 npm 清单问题，可运行 `python -B scripts/prepare_release.py --check-npm`。它从当前 Git 提交读取输入，忽略工作区中尚未提交的修改。此命令不生成发行 ZIP、不上传工件，也不启动 DSH。
+
+Python 验收只用 3.12。已有环境在安装清单允许的范围内可继续使用，其他 Python 版本和旧版 DSH 不单独适配或回归。若 DSH `latest` 超出 `engines.dsh` 的声明范围，先核对上游接口并更新兼容声明，禁止回退到旧宿主完成发布。
+
+修改导出器或重建逻辑时，可在本地设置 `MILIASTRA_TEST_GRAPH_REBUILD=1` 运行 `test_release_behaviors.py` 中的 `test_portable_graph_reuses_export_time_and_checks_exact_bytes`。
 
 根目录 `plugin.json` 是发行版本的来源。确认目标版本和 `Unreleased` 内容后，在以远端 `main` 为基线的任务分支运行以下命令。它同步插件与 npm 清单、安装器、版本链接，并将待发行条目归入指定版本。
 
@@ -53,13 +70,13 @@ python -B scripts/prepare_release.py --set-version 1.3.2
 ### 从已验证的提交发布
 
 1. **合入版本变更。** 若最后一个功能 PR 合并前已确定要发布，可把定版文件放进同一个 PR。功能已合入时，单独提交定版差异。版本已经同步的提交可以直接进入下一步。
-2. **核对 main 的 [CI](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/workflows/ci.yml)。** Windows 回归与打包并行。成品检查通过后，DSH 在三个固定版本上安装同一份 TGZ 并调用工具。等整轮 CI 成功后，查看该提交的 `release-candidate` 工件和 `release-review.json`。PR 工件仅用于验收改动。
-3. **运行 [Release](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/workflows/release.yml)。** 选择 `main`，填写清单中的版本，勾选 `publish` 才会发布。工作流先按完整提交号查找同仓库、同版本的成功构建，锁定运行和工件 ID，核对 ZIP、TGZ、发行说明及 SHA-256。只需预检时，保持 `publish` 未勾选。两种方式都复用 CI 工件。
+2. **核对 main 的 [CI](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/workflows/ci.yml)。** 版本变更合入后自动生成发布候选。若定版后又合入修复，在最新的 `main` 提交上手动运行一次 CI。检查通过后，查看该提交的 `release-candidate` 工件和 `release-review.json`。
+3. **运行 [Release](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/workflows/release.yml)。** 选择 `main`，填写清单中的版本。工作流按完整提交号查找同仓库、同版本的成功构建，锁定运行和工件 ID，核对 ZIP、TGZ、发行说明及 SHA-256。未勾选 `publish` 时到此结束。勾选后才用 DSH `latest` 验收同一工件，再发布到 GitHub 和 npm。单独恢复 npm 时复用原发行结果。
 4. **核对公开结果。** 检查标签指向、GitHub 下载件、npm 版本与 `latest`。GitHub 先验证草稿附件再公开，npm 使用可信发布。客户端安装、软件预览、编辑器导入和游戏内运行分别记录。
 
 ### 中断与恢复
 
-- **找不到工件。** 确认该提交的 CI 已成功且允许分发。工件保留 7 天。过期后可在同一提交仍为 `main` 时手动运行 CI，再运行 Release。工作流拒绝使用其他提交、PR、定时任务和未通过的构建。
+- **找不到工件。** 确认该提交跑过完整 CI 且允许分发。普通合入只做基础检查。工件保留 7 天，过期后可在同一提交仍为 `main` 时手动运行 CI，再运行 Release。工作流拒绝使用其他提交、PR、定时任务和未通过的构建。
 - **发布中断。** 先核实已公开内容，再重跑失败的任务。标签必须指向原提交，附件必须与原候选一致。npm 版本、下载地址和 `latest` 可能先后可用。短暂的 404 会自动重查，校验值或发布来源不符则停止。
 - **单独恢复 npm。** 仅在 GitHub 版本已公开时使用。运行 Release，开启 `publish`，在 `npm_candidate_run` 填原 **CI** 运行 ID。旧流程若由 Release 自行构建，则填原 Release 运行 ID。需保留该次工件，且当前清单版本仍与目标版本一致。工作流另核对标签和 GitHub 公开 ZIP 的摘要。
 

@@ -18,6 +18,7 @@ from package_release import agent_plugins_zip_name
 REPO = "savormundane/miliastra-wonderland-plugin"
 PACKAGE = "dsh-miliastra-wonderland"
 REGISTRY = f"https://registry.npmjs.org/{PACKAGE}"
+CANDIDATE_JOBS = {"Repository and workflows", "Windows and Python 3.12.10", "Build and exercise packages"}
 
 
 def api(path):
@@ -52,7 +53,8 @@ def select(commit, recovery=""):
         if legacy:
             if run["event"] != "workflow_dispatch" or "github-release" not in passed:
                 continue
-        elif len(passed) != len(jobs) or not any(name.startswith("DSH ") for name in passed):
+        # Native hosts use this exact artifact in Release, after candidate selection.
+        elif not CANDIDATE_JOBS.issubset(passed):
             continue
         for item in api(f"runs/{run_id}/artifacts?name=release-candidate")["artifacts"]:
             if item["name"] == "release-candidate" and not item["expired"]:

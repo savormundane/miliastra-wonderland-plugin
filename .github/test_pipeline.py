@@ -1,4 +1,4 @@
-"""Offline release checks. Tests never run npm, create tags or upload packages."""
+"""Offline CI and release checks. Tests never run npm, create tags or upload packages."""
 
 import hashlib
 import json
@@ -8,7 +8,74 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
+import ci_plan
 import release
+
+
+class CiPlan(unittest.TestCase):
+    def test_repository_only(self):
+        fast = ("", False)
+        self.assertEqual(ci_plan.plan("pull_request", ["install.ps1"], draft=True), fast)
+        self.assertEqual(ci_plan.plan("pull_request", ["docs/a.md", "site/build.py", "README.en.md"]), fast)
+        self.assertEqual(ci_plan.plan("push", ["plugin.json", "scripts/mcp_worker.py"]), fast)
+
+    def test_npm_preview_stays_in_the_repository_job(self):
+        for path in ("README.md", "README.en.md", "README.fr.md", "package.json", "plugin.json",
+                     "public-files.txt", "distribution.json", "PUBLIC_SOURCES.json", "scripts/prepare_release.py",
+                     "scripts/package_release.py", "scripts/marketplace_release.py", "scripts/check_public_scope.py"):
+            with self.subTest(path=path):
+                self.assertTrue(ci_plan.needs_npm_check([path]))
+                self.assertFalse(ci_plan.plan("pull_request", [path])[1])
+        self.assertFalse(ci_plan.needs_npm_check(["docs/README.md", "site/build.py", "scripts/playtest_session.py"]))
+        with patch.object(ci_plan.subprocess, "check_output", return_value=b"README.en.md\0public-files.txt\0"):
+            selection, paths = ci_plan.for_revision("pull_request", "a" * 40)
+            self.assertEqual(selection, ("", False))
+            self.assertTrue(ci_plan.needs_npm_check(paths))
+            for event, draft in (("pull_request", True), ("schedule", False), ("workflow_dispatch", False)):
+                _, paths = ci_plan.for_revision(event, "a" * 40, draft=draft)
+                self.assertFalse(ci_plan.needs_npm_check(paths))
+
+    def test_component_consumers_and_mcp_selection(self):
+        component = "scripts/miliastra/client/components.py"
+        expected = {"test_components", "test_compositions", "test_interfaces", "test_kit_authoring",
+                    "test_starter_kits", "test_library"}
+        selected, packages = ci_plan.plan("pull_request", [component])
+        self.assertFalse(packages)
+        self.assertEqual(set(selected.split()), expected | {ci_plan.MCP_CAPABILITIES})
+        mixed, _ = ci_plan.plan("pull_request", [component, "scripts/mcp_worker.py", "scripts/test_library.py"])
+        self.assertEqual(mixed.split(), sorted(expected | {"test_mcp_native_workflow"}))
+
+    def test_targeted_suites_and_shared_code(self):
+        paths = ["scripts/miliastra/client/library.py", "scripts/test_components.py", "README.md"]
+        self.assertEqual(ci_plan.plan("pull_request", paths), ("test_components test_library", False))
+        for path in ("scripts/new_shared.py", "scripts/test_removed.py"):
+            self.assertEqual(ci_plan.plan("pull_request", [path]), ("all", False))
+        for group in ci_plan.SUITES:
+            for selector in group.split():
+                module = selector.partition(".")[0]
+                self.assertTrue((Path(__file__).resolve().parents[1] / "scripts" / f"{module}.py").is_file(), selector)
+
+    def test_prs_use_offline_contracts_even_for_installer_and_host_changes(self):
+        packaging = ["scripts/prepare_release.py", "scripts/check_repository.py"]
+        self.assertEqual(ci_plan.plan("pull_request", packaging), ("test_distribution test_release", False))
+        for path in ("docs/dsh/overview.zh.md", "scripts/mcp_launcher.cjs", "scripts/test_dsh_host.py",
+                     "uv.lock", "plugin.json", "install.ps1"):
+            self.assertEqual(ci_plan.plan("pull_request", [path]), ("test_agent_protocols", False))
+        paths = ["scripts/mcp_worker.py", "scripts/miliastra/client/library.py", "scripts/mcp_launcher.cjs"]
+        self.assertEqual(ci_plan.plan("pull_request", paths),
+                         ("test_agent_protocols test_library test_mcp_native_workflow", False))
+
+    def test_full_ci_events(self):
+        self.assertEqual(ci_plan.plan("push", version_changed=True), ("all", True))
+        self.assertEqual(ci_plan.plan("workflow_dispatch"), ("all", True))
+        self.assertEqual(ci_plan.plan("schedule"), ("all", False))
+
+    def test_version_is_compared_only_after_merge(self):
+        with patch.object(ci_plan.subprocess, "check_output", side_effect=[
+            b"plugin.json\0install.ps1\0", b'{"version":"1.0.0"}', b'{"version":"1.0.1"}',
+        ]):
+            self.assertEqual(ci_plan.for_revision("pull_request", "a" * 40)[0], ("test_agent_protocols", False))
+            self.assertEqual(ci_plan.for_revision("push", "a" * 40)[0], ("all", True))
 
 
 class Candidate(unittest.TestCase):
@@ -23,7 +90,11 @@ class Candidate(unittest.TestCase):
             "status": "completed",
             "conclusion": "success",
         }
-        self.jobs = [{"name": "DSH test", "conclusion": "success"}]
+        self.jobs = [
+            {"name": "Build and exercise packages", "conclusion": "success"},
+            {"name": "Repository and workflows", "conclusion": "success"},
+            {"name": "Windows and Python 3.12.10", "conclusion": "success"},
+        ]
         self.artifact = {"id": 9, "name": "release-candidate", "expired": False}
         mock = patch.object(release, "api", side_effect=self.api)
         mock.start()
