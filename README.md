@@ -84,7 +84,8 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 ## 致谢
 
-- Ayaya 为节点图工具链提供了基础，内置软件预览沿用了 Beyond 的 Lua 执行与控件绘制机制。[Ayaya](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor) · [Beyond](https://github.com/1475505/miliastra-beyond-simulator)
+- 感谢 Ayaya 为节点图工具链提供了基础。 [Ayaya](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor) 
+- 感谢 Beyond 提供离线模拟和界面预览。 [Beyond](https://github.com/1475505/miliastra-beyond-simulator)
 - 感谢 Miliastra-knowledge 整理平台资料。[Miliastra-knowledge](https://github.com/1475505/Miliastra-knowledge)
 - 感谢没空放肆分享 GEIMG 的图元处理资料和拟 L2D 案例，并授权随插件分发。[GEIMG Wiki](https://docs.lumkfs.cn/GEIMG-WIKI/) · [拟 L2D 案例](https://docs.lumkfs.cn/GEIMG-WIKI/EG-L2D/)
 - 感谢 8itlab 及贡献者整理音效、特效资料和场景样例。[genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)
