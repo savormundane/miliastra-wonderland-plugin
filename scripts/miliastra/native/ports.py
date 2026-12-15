@@ -24,8 +24,15 @@ SERVER_STORED_ENUMS = {
     (389, 389, 2): (2820,2821),
     (395, 395, 3): (2810,2811,2812),
 }
-# The hidden nameplate editor action has a standard execution entrance.
-SERVER_EXTRA_FLOWS = {615:{1:1,2:1}}
+# The hidden nameplate editor action (615) has one flow in and one out. Nodes
+# from scripts/native-server-nodes.json take the flows of their class: an action
+# has one flow in and one out, an event one flow out, a query none.
+SUPPLEMENT_CLASS_FLOWS = {'Execution':{1:1,2:1},'Trigger':{1:0,2:1}}
+SERVER_EXTRA_FLOWS = {615:{1:1,2:1}} | {
+    row['ID']:dict(SUPPLEMENT_CLASS_FLOWS[row['Class']])
+    for row in read_json(PLUGIN/'scripts/native-server-nodes.json')['nodes']
+    if row['Class'] in SUPPLEMENT_CLASS_FLOWS
+}
 CLIENT_CATEGORIES = (20001,20002,20007)
 # Wire pin types from the two VarType enums. A client vector (11), for
 # example, must not be read as a server string-list (11).

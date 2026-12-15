@@ -181,6 +181,36 @@ class EntityTransformTests(unittest.TestCase):
                 plan(duplicated, patch(duplicated, STATIC, **vectors), root, root)
             self.assertEqual(error.exception.diagnostics[0]['code'], 'native.reference_ambiguous')
 
+    def test_change_plan_tolerates_issues_the_base_already_had(self):
+        # Official templates keep UI instances whose template prototype was deleted.
+        # Such an issue already in the input must not block an unrelated change,
+        # while an issue the change introduces still does.
+        from miliastra.native import changes
+
+        data, _ = fixture()
+        stale = {'error': 'dangling reference', 'source': 'level/control/2', 'target': 'level/control/1',
+                 'relation': 'ui_template', 'location': {}, 'resolution': 'missing'}
+        original = changes.snapshot
+
+        def with_issue(on):
+            def snapshot(raw):
+                index, objects, records, references = original(raw)
+                if on(raw):
+                    index = {**index, 'status': 'failed', 'issues': index['issues'] + [stale]}
+                return index, objects, records, references
+            return snapshot
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with mock.patch.object(changes, 'snapshot', with_issue(lambda raw: True)):
+                proposal = plan(data, patch(data, STATIC, scale=[1, 2, 1]), root, root)
+            self.assertEqual(proposal['difference']['status'], 'passed')
+            self.assertEqual(proposal['difference']['validation']['after']['issues'], [stale])
+            self.assertTrue(proposal['difference']['validation']['after']['issues_already_in_input'])
+            with mock.patch.object(changes, 'snapshot', with_issue(lambda raw: raw != data)):
+                with self.assertRaises(DiagnosticError):
+                    plan(data, patch(data, STATIC, scale=[1, 2, 1]), root, root)
+
     def test_legacy_difference_contract(self):
         data, _ = fixture()
         with tempfile.TemporaryDirectory() as tmp:

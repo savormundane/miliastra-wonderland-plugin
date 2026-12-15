@@ -314,6 +314,7 @@ scripts/miliastra/production.py
 scripts/miliastra/storage.py
 scripts/miliastra/storage_v3.py
 scripts/native-client-ports.json
+scripts/native-server-nodes.json
 scripts/node-contracts.json
 scripts/node_build.py
 scripts/node_contracts.py
@@ -378,6 +379,7 @@ scripts/test_log_diagnostics.py
 scripts/test_mcp_native_workflow.py
 scripts/test_native_entity_transform.py
 scripts/test_native_lint.py
+scripts/test_native_server_nodes.py
 scripts/test_playtest.py
 scripts/test_public_scope.py
 scripts/test_release.py

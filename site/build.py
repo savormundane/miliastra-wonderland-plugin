@@ -594,7 +594,7 @@ body = '''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek 
 <li>插件不会直接改你的原关卡文件，但导入编辑器前，还是建议你自己再看一眼。</li>
 </ul>
 <h2 id="分享">做好了，分享出来</h2>
-<p>愿意公开的关卡（GIL）和节点图（GIA），可以分享到<a href="{HUB}">资产中心</a>。审核通过后，其他创作者可以下载参考，插件也能从真实的作品里发现要改进的地方。 <a href="{HUB}share.html">分享作品</a></p>
+<p>希望帮助插件改进和帮助其他创作者开发，欢迎分享你的关卡、资产和节点图（GIL、GIA文件）到<a href="{HUB}">资产中心</a>。 <a href="{HUB}share.html">分享作品</a></p>
 <div class="more">其他问题见<a href="../faq.html">常见问题</a>。想看更技术的版本（工具参数、命令行复现），见 GitHub 上的<a href="{BLOB}samples/creator-demos/README.md">创作者教程</a>。</div>'''
 urls.append(page('tutorials/index.html', '千星奇域开发教程：用 AI 制作关卡、写节点图、修 Lua', '用千星奇域插件让 AI 制作和开发原神千星奇域关卡：完整流程、AI 和你各自负责什么，以及从一句话做井字棋、写节点图、修 Lua 报错、安全地修改关卡、把图片做成界面素材五篇教程。', body, h1='用 AI 制作千星奇域关卡', crumbs=[('', '首页')]))
 # 旧的「AI 制作」页已并入教程，保留地址跳转，旧链接和锚点不失效。
@@ -961,7 +961,7 @@ body = '''<p class="lead">With the plugin installed, the AI in ChatGPT/Codex, Cl
 <li>The plugin never edits your original level file directly, but it's still worth taking a look yourself before importing into the editor.</li>
 </ul>
 <h2 id="share">Made something? Share it</h2>
-<p>Levels (GIL) and node graphs (GIA) you're happy to make public can be shared on the <a href="{HUB}en/">Asset Hub</a>. Once reviewed, other creators can download them for reference, and real work helps the plugin find what to improve. <a href="{HUB}en/share.html">Share your work</a></p>
+<p>To help improve the plugin and help other creators build, you are welcome to share your levels, assets and node graphs (GIL and GIA files) on the <a href="{HUB}en/">Asset Hub</a>. <a href="{HUB}en/share.html">Share your work</a></p>
 <div class="more">Other questions? See the <a href="../faq.html">FAQ</a>. For the technical version (tool arguments, command-line reproduction), see the <a href="{BLOB}samples/creator-demos/README.md">creator tutorials</a> on GitHub (in Chinese).</div>'''
 urls.append(page('tutorials/index.html', 'Miliastra Wonderland tutorials: make levels, write node graphs and fix Lua with AI', 'Have AI build Genshin Impact Miliastra Wonderland levels with the plugin: the whole workflow, who does what, and five tutorials: tic-tac-toe from one sentence, node graphs, Lua errors, safe level edits and UI assets from images.', body, h1='Build Miliastra Wonderland levels with AI', crumbs=[('', 'Home')]))
 
