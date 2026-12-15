@@ -118,7 +118,12 @@ def compiler_nodes(scope, *, include_digest=False):
 @lru_cache(maxsize=1)
 def native_node_catalogue():
     index = json.loads((RUNTIME / FILE_TOOLS / 'node_data/index.json').read_text(encoding='utf-8-sig'))
-    return {row['ID']: row for row in index['NodesList']}, {
+    nodes = {row['ID']: row for row in index['NodesList']}
+    # Newer server nodes the bundled catalogue lacks; the bundled row wins on a shared ID.
+    extra = json.loads((PLUGIN / 'scripts/native-server-nodes.json').read_text(encoding='utf-8'))
+    for row in extra['nodes']:
+        nodes.setdefault(row['ID'], row)
+    return nodes, {
         row['Expression']: row['ID'] for row in index['TypesList']
     }
 
