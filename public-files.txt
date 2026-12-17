@@ -324,6 +324,7 @@ scripts/platform-sources.json
 scripts/platform_native.py
 scripts/platform_profiles.py
 scripts/platform_rules72.py
+scripts/platform_rules73.py
 scripts/platform_schema.py
 scripts/playtest_review.html
 scripts/playtest_session.mjs

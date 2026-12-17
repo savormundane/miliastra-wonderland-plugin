@@ -218,8 +218,9 @@ def difference(before,after,ident=None,*,source_root=None):
 def _profile(version,mode):
     if mode not in('classic','beyond'):raise ValueError('Unknown platform mode: '+str(mode))
     from platform_rules72 import SOURCES
+    from platform_rules73 import SOURCES as SOURCES73
     index,lineage,docs,digest=selection(version)
-    dependencies={k:(v,) for k,v in DOCUMENTS.items()}|SOURCES
+    dependencies={k:(v,) for k,v in DOCUMENTS.items()}|SOURCES|SOURCES73
     for kind in ('timer','combat_text_filter'):
         dependencies[kind]=(*dependencies[kind],DOCUMENTS['creature'])
     limits={};mode_limits={};rules={};mover_conflicts={}
@@ -280,7 +281,8 @@ def check(spec):
             'photo_button':('trigger','cooldown_origin'),'combat_text_filter':('entity_kind','filters_per_template'),
             'prefab_group':('members',)}
     from platform_rules72 import FIELDS,check as check72
-    fields.update(FIELDS)
+    from platform_rules73 import FIELDS as FIELDS73,check as check73
+    fields.update(FIELDS);fields.update(FIELDS73)
     checks=[];seen=set();sources={};timers={};photos=[];object_kinds={}
     def result(obj,rule,passed,detail):
         checks.append({'object':obj['id'],'rule':rule,'status':'passed'if passed else'failed','detail':detail})
@@ -301,6 +303,9 @@ def check(spec):
             if ident not in docs:raise ValueError('Platform rule source absent: '+ident)
         if kind in FIELDS:
             checks.extend(check72(obj,context['mode']))
+            continue
+        if kind in FIELDS73:
+            checks.extend(check73(obj,context['mode'],limits))
             continue
         if kind=='creature':
             count=obj['skill_count']

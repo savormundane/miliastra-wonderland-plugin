@@ -4,7 +4,7 @@
     "client_api": {
       "path": "references/platform/client-api.md",
       "kind": "maintainer_api_index",
-      "sha256": "323df312a9e9bcba60a29b01808f501a28e8d0e7ab93bdcfade07d2b1dab04e3",
+      "sha256": "f6d633ba76dc3280eb08727bff85b2205aa8142ecc562e6360c833dd691d1acf",
       "version": null,
       "updated_at": null,
       "original_url": null,
@@ -43,7 +43,7 @@
     "platform_catalogue": {
       "path": "scripts/platform-sources.json",
       "kind": "maintainer_platform_index",
-      "sha256": "8d9d6cf536c3aa28f124d98c3ea4d7ff3d3dcf51052c195ede546643e930e847",
+      "sha256": "43a0cd207400763721a36ccb0848d63701a068d135798e137bcff7684d0bab56",
       "version": null,
       "updated_at": null,
       "original_url": null,

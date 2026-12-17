@@ -4801,6 +4801,426 @@
       "status": "redistribution_permission_unverified"
     },
     {
+      "path": "references/platform/7.3/mh0pppib5eyc_小地图标识.md",
+      "sha256": "97cac0e39d80e0a125ed271e9c64ea89c0f4f7153ea4b6d75e68e7f7704442df",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh0ucw9e76f6_能力单元.md",
+      "sha256": "ed63c4a5c579f2c40f494aabd690646ac893e434f638436ed757eb6aab367645",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh2pir0hat1s_命中检测.md",
+      "sha256": "82069e64043113163592044908fd2e711a01d3087b06387552dd513cd905d9fc",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh4imrrhzdzi_经典模式角色编号一览.md",
+      "sha256": "fd08b8db6b2f1beb891f32963a09f9087cd6dbe14a6b5a708e003935cda8958b",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh5n160t2b6w_铭牌.md",
+      "sha256": "4d32b81134557f74fab6673b1749a141b707a6f2d318bbd8ef9ee50d54e4de7e",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh5y5001vqd4_背包组件.md",
+      "sha256": "1879c77dc361942850566a9c38afef16e35826fa3e837413260cfaee7fd62b8c",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh65jrr2yj3i_成就.md",
+      "sha256": "0bd094b37ac976f266b2cd0408d737f6a115601c74bd9e8659794a6c5fdd393f",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh6ate95agb6_技能资源.md",
+      "sha256": "b3bcfd2ac28acf9ed16c9fbde636cd3bfd93f9386a56a613c527e6d0205eedd9",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh6c3uri84h2_寻路阻挡.md",
+      "sha256": "0f5a0a119556d46c0c2ce22a09cd446c454a30cdcd8f071634d85eb419033892",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh6obvipqv1g_执行节点.md",
+      "sha256": "50c54f931e836572475037228db942a5bc83d0c58bca49e276e46ed201e49f82",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh796lr44x0e_复苏.md",
+      "sha256": "de2507590740444887b96d5da251e357bd6c656b7bcc6d2f15dada2e2ccb8e57",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh7ys59fhtvu_运算节点.md",
+      "sha256": "d095f7edb11ef47599fdd394b017e8c3895e5af12602b06b210be9a4e380e8a7",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh8w69rzuc3i_碰撞触发器.md",
+      "sha256": "c5c87404036af346841992191a264d75c599d44d06215f995d77effe13f3b310",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh9fj3rudd9q_多人试玩.md",
+      "sha256": "bf677ea66c3b17c25a6eb33cfdce59a2d215a88e2eb347774625a91ad1ea162d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhawd6rl5kpy_全局计时器.md",
+      "sha256": "676ba8079b4ce26b7645d889e20ea67101c8c110c3de922b2870628c4d964adb",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhb09x012qu8_执行节点.md",
+      "sha256": "b178dcdabd31224be73ccafc3496ce8f699dfcd0efcb1b534d31e1fd447f529f",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhb3ho0k5l2w_节点图编辑指引.md",
+      "sha256": "8dac9f939cc560f234ad44b88f1556ea48e66b12255e2fea4579f7a54da7cf8e",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhb4giryqciu_玩家通知.md",
+      "sha256": "d905787f9390022c03f3778c1fb8659e685b657ecd8a5f1ccefd0ad2dc5f032f",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhb5tu05hgfc_运算节点.md",
+      "sha256": "fd2246523331bf42718ce166937f1e788729a9d03495ba599e078b6a78efa730",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhbbdr09w60g_其它节点.md",
+      "sha256": "1f4316185751dbee8b72a84a2e430bdc02bd18b48f88d04c13a766de782d3082",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhbfkcr7jrp2_人物模型.md",
+      "sha256": "111a998e224c00a451798384075f6e42f1deb326a4ea3d9fc3a25d72bdfc1a8b",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhbgxf0nynww_客户端控件和客户端脚本.md",
+      "sha256": "ff5c0100d178053c0fd97f00e5d8816dd95f6007edc6bc350d55a69ba5b870fb",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhdznsie9up8_环境配置.md",
+      "sha256": "4549e0f3fea656ec85a394ed4cfe14f47d569220f79c730ad6a734ccaab22310",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhe1030vx380_特效.md",
+      "sha256": "35dc9a2de1ad8a1128e7cc4e701999fc64f9e3f513cb8d8400cddd1ea6a5f832",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhen7r0djxkg_弹窗界面控件.md",
+      "sha256": "adf32c6b05ca060f1a385a2304e008e248cc37bff6446c416edde23a87d58356",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhesro0hyn5k_计分板界面控件.md",
+      "sha256": "63f7b3dac6651a59b620d8c47c00978bb200b32f6597403b3f4ed29548b38884",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhewyi0fjfvs_界面控件组管理.md",
+      "sha256": "a241c8cf5390dc338ea61edde6abbc1943f1958633370669a957b51dc62566ee",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhexhcr1qjh2_战斗预设.md",
+      "sha256": "f3b2bc929fa0785cddae41723d9ca868bcbe84c0ec230bcff999d30a4437a3be",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhf9gq9ssw9e_执行节点.md",
+      "sha256": "14f44d4d8899e282e54d562110f32ec34d453de60d1bd7a7bbb9b5df08336414",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhfc0lr1tcke_扫描标签.md",
+      "sha256": "d26e1834ca81e4558875f49764bd312e5269c37bad2a34224d8c722a5b1dccd0",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhfmxw9fn6n6_运算节点.md",
+      "sha256": "6b7c3f6409ab0254ca30d4726e57f700c8ce6ba6a8aa963984c0ef07454b2087",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhftoirpwd46_复杂造物技能.md",
+      "sha256": "c7a5d255b2a6eba332a1485a6639336978a9e32bb39fbe19c402401406406412",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhfvn30ctm9c_预设点.md",
+      "sha256": "637ed6374d9167179b64a66479e0fcce981f3b4a6dc8b53f96c8c5e177a7c834",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhi9s7isvp50_商店.md",
+      "sha256": "90fa1425f851a04aea3f2a71ed7eb22cf8ae6d269f39ecca4df13e3345baa209",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhjk3t996oiy_场景生成模板.md",
+      "sha256": "f699ca5e3a1d18378d43832fbd719c90fa07ac35008e02532b756dc8ef014f0d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhjyvxrqz2fy_运算节点.md",
+      "sha256": "3fe5cd9b3fa14c87070d916826d98db8135d27e55d3994a5de15e228334d7782",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhk23ora1wom_基础概念.md",
+      "sha256": "1f62d1245d69e184226290c34cb6c2c60fa7aee6a19b7e47c8f667f55fe8f753",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhkrafr3w6um_自定义开关控件.md",
+      "sha256": "972b61e84adbfbda7f3d93a6244048e00bc9eabec29f9fe1cc2826fe41030a5a",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhmshmimtegs_自定义挂接点.md",
+      "sha256": "c26f9bd81e26cace711114ae6a94e4a0c2dfa2ca4a8b1f5d7942f9aad5b8b780",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhn7ko01v3yw_事件节点.md",
+      "sha256": "3905b5bbfba002342375ad08330ebd94bc331940808ed432d51376a57bee7064",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhn95di01j84_碰撞触发源.md",
+      "sha256": "d07ae30b55b072a56e9936033bfcf3d9036d15966db8be5c75333673125ef489",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhn9vpia00qc_关卡设置.md",
+      "sha256": "9218d73d1f1b864333764e8d26c1dd7114a59a5329d1bf082353da53dfa52d73",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhnd4l069tk0_运算节点.md",
+      "sha256": "887860d4bf2799344a9641a279c4869c71b11016086a0f5b0f55ab76d0fd7d2d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhnffmieeqbg_实体摆放.md",
+      "sha256": "2bf3e51ddc16019935deaf498db6fadad11e1be1ecd5768a3529ef67e187ddbb",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhnltrr3g966_文本框界面控件.md",
+      "sha256": "63777402552f7fed52ae445f9f54d8f3c7f081d19156fd09e74cda5ff5c5233c",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mho2hirgodxi_负载计算功能.md",
+      "sha256": "503a4b595c8bc48b018414aaec3bbf17547a1a774038a127c34bd86ed27b52b3",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mho2rt9ir6ay_排行榜.md",
+      "sha256": "88ac4b0964f36b6ad6a4c3dc1ffc92cbf99984adfcb1c91e42f4f2a077ecdd12",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mho82r0ip7v4_运算节点.md",
+      "sha256": "20df3f2edcb327933b1387d0d89eac407f5cb8b1faf5088db25ab15ca66b22a9",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhou93r2pxv2_单位状态效果池.md",
+      "sha256": "7d451acf635520ab2ee0d4d7e30786f13b86b4ffaaa4dd6831482f49744bfc33",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhqmrlr6h58e_实体布设组.md",
+      "sha256": "d4d77133d66f199ea25d8a191668d9624db3d86759da2445f0d7b237123a8d9c",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhs1f7ibtc6c_消息队列控件.md",
+      "sha256": "a58150be6c68bedf5978c0b7f3a34ac769223098ace446679a0ff064e2ae856d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhs2w008wf14_更新日志.md",
+      "sha256": "e32206ff548810b8f436655757566b750501c5c733792a8900b2122a8dc4041b",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhso1b9wjica_自定义变量.md",
+      "sha256": "687446f82d3074047167bce169cb754bfc91bf2ab884a16fbe126b191d08894d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhsqkq95pkk2_镜像存档.md",
+      "sha256": "ee89afc4fc3fe7e9d148388db00b18577a3f3fbeec5b987f64e5f3c94dcd285d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mht31vila3ms_其它节点.md",
+      "sha256": "2183b83834aab2436f105c7fdf9f5d2471112d4387f001cce1791f753df21fed",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhtakr07vej4_客户端控件API文档.md",
+      "sha256": "6edb0268599cebbd56eead77cb23c404f99757ad19e0eec528d35554397e5613",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhte5piu3it0_运算节点.md",
+      "sha256": "4dc8b9b9e543bea34780d768af939a32648d5e262f0487488553dd49e31f394b",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhtpwgitsigc_自定义按钮控件.md",
+      "sha256": "b46a3c8a02de751d0f8ea1266ff247687902c8d457ea1d64da638da950409896",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhtz0294z98y_人物模型动作单次循环时长表.md",
+      "sha256": "91538b883de2dd070845cb50d0019111f418a94c605152ad3973125f03d19d8e",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhuts59m9gju_跟随运动器.md",
+      "sha256": "45f731d3cc68b6601e158dc3548e1e1c76d48e6921448a38e66998a95e89d68c",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhv38jig94kk_文本视窗控件.md",
+      "sha256": "c5175280f14c466517aeddb85fc409e097dba71be542fb4061e06b3e59526f38",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhw3s1ig4g0k_预设状态.md",
+      "sha256": "96988003710c1c4e66c2143c5685501311a43a3321f63e4633e7df3322107483",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhw66orrrfkm_执行节点.md",
+      "sha256": "cd4af5302ca9775405a3235446a0c2344d997ba4fa5d9f205650e0c6e479d592",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhwbqlrw655q_查询节点.md",
+      "sha256": "d4a5d5a543288a5f815575f46474049c8d09a2c3d0294f8ce658d20e9b39eed3",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhwiv89yra02_音效播放器.md",
+      "sha256": "8324d6e0084131f0a7626f3c03b06db0ab01a76fd5e3052d21145a3f2c9ca4c2",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhwtz297kp6a_文本气泡.md",
+      "sha256": "6751ef23c7e26a2b0f7ef0c4f73df4d4ec045a5518c208feca4c28bcf67cc401",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhx1du08nhwo_关卡结算.md",
+      "sha256": "dd8887c39e0176225291d2c96d77f4d293fd653d7e9dee137d849551e4e42e04",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhxbd59urbfu_资产导入导出.md",
+      "sha256": "45f30157d43c4d111eb4b31c7af0b1160437c8c358080bafea25ea659ca84bbd",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhyg4i0inazs_造物行为模式图鉴.md",
+      "sha256": "214234321ed48b407605bf56cf784f2c46711ce8bade6ad2af4f78635a1f6b4b",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhzys1ic5eok_造物技能说明.md",
+      "sha256": "04f8abdeee0abb5b482c3e05b33ddf94d6240ef99764233387a991ae186042ef",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
       "path": "references/platform/community/client-controls-api.md",
       "sha256": "0a74b932020d11696c8bf68d963cee8a20c7969e2ad7d481808d33b26a6dd887",
       "group": "client_api_document",

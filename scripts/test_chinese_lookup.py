@@ -442,7 +442,7 @@ class ChineseLookupTests(unittest.TestCase):
                 catalog('创建实体', 'server', 1)
             self.assertEqual(catalog('打印字符串', 'server', 1)['nodes'][0]['name'], '打印字符串')
 
-        for version in ('7.1', '7.2'):
+        for version in ('7.1', '7.2', '7.3'):
             with self.subTest(version=version):
                 source = catalogue(version)['resources'][0]['source']
                 document = show(version, 'mh4imrrhzdzi')
@@ -490,6 +490,63 @@ class ChineseLookupTests(unittest.TestCase):
             diag, = failure['diagnostics']
             self.assertEqual(diag['code'], 'graph.no_value_output')
             self.assertEqual(diag['port_evidence']['source_version'], '7.1')
+
+    def test_platform_73_records_and_declared_rules(self):
+        from platform_profiles import check as check_platform, profile, selection
+
+        index, lineage, docs, _ = selection('7.3')
+        self.assertEqual(lineage, ['7.3', '7.2', '7.1'])
+        for ident in ('mhsqkq95pkk2', 'mhb4giryqciu', 'mhbfkcr7jrp2', 'mhtz0294z98y'):
+            self.assertEqual(docs[ident]['source_version'], '7.3')
+            self.assertNotIn(ident, documents('7.2'))
+        changed = {row['id']: row['status'] for row in difference('7.2', '7.3')['documents']}
+        self.assertEqual(changed['mhsqkq95pkk2'], 'added')
+        self.assertEqual(changed['mhn9vpia00qc'], 'changed')
+        self.assertEqual(changed['mh74ae9fsg8i'], 'unchanged')
+        self.assertIn('16', ' '.join(show('7.3', 'mhn9vpia00qc')['notes']))
+        for query, ident in (('10000147', 10000147), ('安娜丝塔夏', 10000149)):
+            (character,) = search_resources('7.3', query, 'character')['resources']
+            self.assertEqual(character['id'], ident)
+        self.assertEqual(search_resources('7.2', '10000147', 'character')['matches'], 0)
+        self.assertEqual(knowledge.official_api_usage('7.3').keys(), knowledge.official_api_usage('7.2').keys())
+        for name in ('取余运算', '余运算', '激活实体组件上的基础运动器'):
+            node, = catalog(name, 'server', 1)['nodes']
+            self.assertIn(name, node['aliases'])
+
+        beyond = profile('7.3', 'beyond')['limits']
+        self.assertEqual((beyond['level_players'], beyond['level_factions']), (16, 30))
+        self.assertNotIn('level_players', profile('7.3', 'classic')['limits'])
+        objects = [
+            {'id': 'level', 'kind': 'level_capacity', 'players': 16, 'factions': 30,
+             'spawn_points': 30, 'revive_points': None},
+            {'id': 'text', 'kind': 'text_outline', 'control': 'popup', 'outline': True, 'characters': 2166},
+            {'id': 'notice', 'kind': 'player_notification',
+             'members': [{'name': 'score', 'type': 'int', 'list': False}]},
+            {'id': 'mirror', 'kind': 'mirror_archive', 'enabled_templates': 1,
+             'initializes_on_enter': True, 'published_change': 'additive'},
+            {'id': 'photo', 'kind': 'photo_button', 'trigger': 'photo_close', 'cooldown_origin': 'photo_close'},
+        ]
+        spec = {'schema': 2, 'version': '7.3', 'mode': 'beyond', 'objects': objects}
+        result = check_platform(spec)
+        self.assertEqual({row['status'] for row in result['checks']}, {'passed', 'not_checked'})
+        self.assertEqual([row['rule'] for row in result['checks'] if row['status'] == 'not_checked'],
+                         ['player_notification.data_size'])
+        self.assertIn('mhsqkq95pkk2', result['sources'])
+        broken = [
+            {**objects[0], 'players': 17},
+            {**objects[1], 'characters': 2167},
+            {**objects[2], 'members': [{'name': 'who', 'type': 'player_credential', 'list': False}]},
+            {**objects[3], 'initializes_on_enter': False},
+        ]
+        failed = check_platform({**spec, 'objects': broken})
+        self.assertEqual({row['rule'] for row in failed['checks'] if row['status'] == 'failed'},
+                         {'level_capacity.players', 'text_outline.length',
+                          'player_notification.member_types', 'mirror_archive.initialization'})
+        self.assertTrue(all(row.get('message') for row in failed['checks'] if row['status'] == 'failed'))
+        older = check_platform({**spec, 'version': '7.2', 'objects': objects[:4]})
+        self.assertEqual({row['status'] for row in older['checks']}, {'not_checked'})
+        classic = check_platform({**spec, 'mode': 'classic', 'objects': objects[:1]})
+        self.assertEqual({row['status'] for row in classic['checks']}, {'not_checked'})
 
     def test_media_lookup_preserves_version_and_read_only_evidence(self):
         for query in ('10000002', ' １００００００２ '):

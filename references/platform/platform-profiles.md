@@ -9,10 +9,11 @@ python scripts/qianxing.py docs search "造物扰动装置" --version 7.2
 python scripts/qianxing.py docs show mh74ae9fsg8i --version 7.2
 python scripts/qianxing.py docs diff --from 7.1 --to 7.2
 python scripts/qianxing.py docs diff --from 7.1 --to 7.2 --id mhnmcmipncrg
+python scripts/qianxing.py docs diff --from 7.2 --to 7.3
 python scripts/qianxing.py platform profile --version 7.2 --mode classic
 ```
 
-显式选择已登记的平台版本，目前有 7.1 和 7.2。模式为 `classic`（经典）或 `beyond`（超限）。`search` 先匹配空格分隔的词，全角拉丁字母和数字可按半角形式匹配。未命中时，再按中文词片、标题匹配和相关度查找。`--limit` 接受 1 至 100。凭结果中的文档 ID 或官方文章链接再次调用 `docs_search`，可直接定位同一版本的条目。`show` 返回索引条目与可用的随包说明。`diff` 比较原文校验值，指定 `--id` 时也可查看两侧可读文本的差异。
+显式选择已登记的平台版本，目前有 7.1、7.2 和 7.3。模式为 `classic`（经典）或 `beyond`（超限）。`search` 先匹配空格分隔的词，全角拉丁字母和数字可按半角形式匹配。未命中时，再按中文词片、标题匹配和相关度查找。`--limit` 接受 1 至 100。凭结果中的文档 ID 或官方文章链接再次调用 `docs_search`，可直接定位同一版本的条目。`show` 返回索引条目与可用的随包说明。`diff` 比较原文校验值，指定 `--id` 时也可查看两侧可读文本的差异。
 
 `scripts/platform-sources.json` 记录文档 ID、来源类型、官方链接、原文校验值及所需技术事实。资料沿 `base` 逐级回溯，取最近版本的声明；结果提供 `requested_version`、`source_version` 和 `inherited`。`path` 和 `sha256` 对应随包索引，`source_sha256` 对应登记的原文。
 
@@ -130,3 +131,32 @@ python scripts/qianxing.py capabilities --platform 7.2 --mode classic --evidence
 | arrival | radius非负有限数、accept_precise_sliding布尔；零半径触发精准移动／滑步，未明确接受则not_checked，不当作非法字段。 |
 
 用 MCP `diagnose(spec=平台配置路径)` 或 CLI `platform check` 单独检查配置。声明的对象与限制可以在制作前检查，实际 GIL 中的绑定另用 `platform check 配置 --gil 关卡文件` 核对。在 `produce` 声明同一配置可复用检查。违反规则返回 `failed`，缺少适用依据返回 `not_checked`。必需阶段未通过时不提交正式输出。
+
+## 7.3补充声明规则
+
+7.3 新增以下 kind，写法与上一节相同。7.1 和 7.2 选择这些规则时返回 not_checked。7.3 的拍照按钮资料只调整了排版，photo_button 规则沿用 7.2。
+
+| kind | 必需字段与语义 |
+| --- | --- |
+| level_capacity | players、factions、spawn_points、revive_points 均为非负整数或 null，null 表示不检查该项。超限模式进关人数最多 16，阵营、出生点、复苏点各最多 30。资料没有给出经典模式的对应上限，经典模式返回 not_checked。 |
+| text_outline | control（text_box/popup/text_view）、outline 布尔、characters 非负整数。开启描边时超过 2166 个字失败，关闭描边时不受这项限制。 |
+| player_notification | members 每项包含唯一 name、type 和布尔 list。type 可用 guid、int、bool、float、string、faction、vector3、component_id、config_id；entity、player_credential、struct、dict 不支持，出现即失败。单条通知数据量上限为 1000，需按实际发送内容试玩确认，返回 not_checked。 |
+| mirror_archive | enabled_templates 非负整数、initializes_on_enter 布尔、published_change（none/additive/destructive）。同时启用的模板最多一个。镜像存档变量进关时不会自动声明，initializes_on_enter 为 false 时失败。已发布关卡只建议纯增量升级，声明 destructive 时失败。 |
+
+```json
+{
+  "schema": 2,
+  "version": "7.3",
+  "mode": "beyond",
+  "objects": [
+    {"id":"level-a","kind":"level_capacity","players":16,"factions":4,"spawn_points":12,"revive_points":null},
+    {"id":"text-a","kind":"text_outline","control":"text_box","outline":true,"characters":800},
+    {"id":"notice-a","kind":"player_notification","members":[{"name":"积分","type":"int","list":false},{"name":"奖励","type":"config_id","list":true}]},
+    {"id":"mirror-a","kind":"mirror_archive","enabled_templates":1,"initializes_on_enter":true,"published_change":"additive"}
+  ]
+}
+```
+
+反例：players 改为 17、characters 改为 3000、成员 type 改为 player_credential、initializes_on_enter 改为 false，均不通过。
+
+7.3 新增的节点（玩家昵称、好友存档凭证、玩家通知、镜像存档、物件模型参数等）可以在 `docs` 中查到说明，但目前没有可靠的原生类型编号，原生写入仍按 7.2 结构进行，暂不生成这些节点。改名节点按旧名和新名都能查到：取余运算（7.2 称余运算，原名模运算），激活实体组件上的基础运动器（原名激活基础运动器）。
