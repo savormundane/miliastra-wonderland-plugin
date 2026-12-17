@@ -1,6 +1,23 @@
 import { toJson } from '../json.js'
 import { walk } from '../ui/authoring.js'
 
+// Only exported client template roots can be passed to InstantiateClientUIControl.
+// For incremental packages the target may already exist in the destination.
+export function templateDependencyWarnings(server, client) {
+  const included = new Set(client?.root.children.map(node => Number(node.guid)))
+  const warnings = []
+  for (const project of [server, client]) {
+    if (!project) continue
+    walk(project.root, node => {
+      for (const value of [node.referencedPrefabId, node.itemPrefabId]) {
+        if (value && !included.has(Number(value))) warnings.push(`${node.name}：引用 ${value} 不在本次导出中，请同时导入对应模板。`)
+      }
+      if (node.giaRaw?.templateRefSlotBase64) warnings.push(`${node.name}：二进制模板引用原样保留，无法自动判断外部依赖。`)
+    })
+  }
+  return warnings
+}
+
 // Selection is authoring identity, never a name or an import-time GUID. Work on
 // copies: exporting a child as a template must not reparent the live project.
 export function clientExportChoices(project, scripts = []) {
@@ -46,15 +63,8 @@ export function prepareClientExport(project, scripts, { controlIds, includeScrip
   for (const row of roots) if (row.parentId) {
     warnings.push(`${row.name}：仅在导出副本中提升为独立模板，保留四平台局部变换；外部父级的缩放、旋转、遮罩及显隐不包含在内。`)
   }
-  const includedGuids = new Set([...ids].map(id => nodes.get(id).guid))
-  walk(copy.root, node => {
-    for (const key of ['referencedPrefabId', 'itemPrefabId']) {
-      const value = node[key]
-      if (value && !includedGuids.has(Number(value))) warnings.push(`${node.name}：引用 ${value} 不在本次导出中，请同时导入对应模板。`)
-    }
-    if (node.giaRaw?.templateRefSlotBase64) warnings.push(`${node.name}：二进制模板引用原样保留，无法自动判断外部依赖。`)
-    if (!includeScripts && node.scriptMappingIds?.length) node.scriptMappingIds = []
-  })
+  warnings.push(...templateDependencyWarnings(null, copy))
+  if (!includeScripts) walk(copy.root, node => { node.scriptMappingIds = [] })
   // Unmounted modules may be required dynamically. Do not guess dependencies by
   // searching Lua strings; include those registered modules, but no other mounts.
   const selectedScripts = includeScripts ? scripts.filter(script => !script.controlId || ids.has(script.controlId)) : []

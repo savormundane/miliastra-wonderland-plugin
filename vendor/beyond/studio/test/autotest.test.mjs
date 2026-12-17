@@ -149,6 +149,7 @@ test('saved server logic reacts to a client signal with PlayerSelf/Level writes 
     logic: {
       rules: [{
         id: 'earn-gold',
+        entityType: 'PlayerSelf',
         signalName: 'EarnGold',
         actions: [
           { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Gold', value: { fromSignalParam: 0 } },
@@ -250,7 +251,7 @@ test('logic enable settings survive archive round trips and are applied on the n
     { id: 'init', enabled: false, event: 'entityCreated', entityType: 'PlayerSelf', actions: [
       { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Gold', value: 10 },
     ] },
-    { id: 'earn', signalName: 'Earn', actions: [
+    { id: 'earn', entityType: 'PlayerSelf', signalName: 'Earn', actions: [
       { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Gold', value: 99 },
     ] },
   ]
@@ -279,13 +280,15 @@ end
   } finally { restored.playStop() }
 })
 
-test('multiplayer play isolates PlayerSelf per seat and view switches client snapshot', () => {
+test('16 clients isolate PlayerSelf, receive targeted and broadcast signals, and replay the selected seat', t => {
   const studio = createStudio()
+  t.after(() => studio.playStop())
   studio.patch({
     op: 'setServerLogic',
     logic: {
       rules: [{
         id: 'earn',
+        entityType: 'PlayerSelf',
         signalName: 'Earn',
         actions: [
           { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Gold', value: { fromSignalParam: 0 } },
@@ -311,10 +314,10 @@ end
 `,
   })
 
-  const started = studio.playStart({ playerCount: 2 })
-  assert.equal(started.playerCount, 2)
+  const started = studio.playStart({ playerCount: 16 })
+  assert.equal(started.playerCount, 16)
   assert.equal(started.viewPlayerIndex, 1)
-  assert.equal(started.players.length, 2)
+  assert.equal(started.players.length, 16)
 
   studio.playServerSet('PlayerSelf', 'Gold', 1)
   studio.playSetView(2)
@@ -333,8 +336,33 @@ end
   assert.equal(asOne.server.vars.PlayerSelf.Gold.value, 1)
   assert.match(asOne.logs.map((row) => row.text).join('\n'), /gold\t1/)
 
-  studio.playServerSend('Ping', ['all'], 'AllPlayers')
+  studio.playServerSend('Ack', ['private'], 'Player16')
+  studio.playServerSend('Ack', ['all'], 'AllPlayers')
+  for (let i = 1; i <= 16; i++) {
+    const logs = studio.playSetView(i).logs.map(row => row.text)
+    assert.equal(logs.includes('ack\tprivate'), i === 16)
+    assert.equal(logs.filter(text => text === 'ack\tall').length, 1)
+  }
+  studio.playServerSet('PlayerSelf', 'Gold', 160)
+  studio.playServerSet('AvatarSelf', 'Hp', 42)
+  const recording = studio.playSaveCase({ asserts: [
+    { kind: 'var', entityType: 'Player16', name: 'Gold', equals: 160 },
+    { kind: 'var', entityType: 'Avatar16', name: 'Hp', equals: 42 },
+    { kind: 'var', entityType: 'Player1', name: 'Gold', equals: 1 },
+    { kind: 'log', contains: 'gold\t160' },
+  ] })
   studio.playStop()
+  const replay = createStudio(studio.archiveData())
+  t.after(() => replay.playStop())
+  const report = replay.playRunCase(recording)
+  assert.equal(report.passed, true, JSON.stringify(report.results))
+  assert.throws(() => replay.playRunCase({ playerCount: 16, events: [{ kind: 'view', playerIndex: 17 }] }), /playerIndex/)
+  const queued = replay.playRunCase({ playerCount: 16, steps: [
+    { do: 'view', playerIndex: 16 },
+    { do: 'serverSet', entityType: 'PlayerSelf', name: 'Gold', value: 16 },
+    { assert: { kind: 'var', entityType: 'Player16', name: 'Gold', equals: 16 } },
+  ] })
+  assert.equal(queued.passed, true, JSON.stringify(queued.results))
 })
 
 test('replay of saved history plus JSON/lua asserts passes, and a failing assert keeps the snapshot', () => {
@@ -398,4 +426,54 @@ test('queue shorthand and unknown assert kinds are rejected instead of silently 
   assert.throws(() => normalizeCase({ events: [], asserts: [{ kind: 'unknown' }] }), /unsupported assert kind/)
   const judged = evaluateAssert({ kind: 'log', contains: 'hit' }, { logs: [{ level: 'info', text: 'hit', time: 0 }] })
   assert.equal(judged.ok, true)
+})
+
+test('64-bit signal values survive rule forwarding, JSON snapshots and recorded replay', (t) => {
+  const studio = createStudio()
+  t.after(() => studio.playStop())
+  const max = { $int64: '9223372036854775807' }
+  const min = { $int64: '-9223372036854775808' }
+  studio.patch({ op: 'setServerLogic', logic: { rules: [{
+    signalName: 'WideInput',
+    actions: [
+      { kind: 'setCustomVariable', entityType: 'Level', name: 'Score', value: { fromSignalParam: 0 } },
+      { kind: 'sendClientScriptSignal', target: 'AllPlayers', signalName: 'WideReply', params: [{ fromSignalParam: 0 }, { fromSignalParam: 1 }] },
+    ],
+  }] } })
+  studio.patch({ op: 'addScript', controlId: 'n1', controlAsset: 'server-control-template', path: 'wide', source: `
+function OnStart()
+  script:RegisterServerSignalHandler('WideStart', function(_, params)
+    assert(params[1] == math.maxinteger and params[2] == '9223372036854775807')
+    local signal = game.ServerSignal('WideInput')
+    signal:AddInt(params[1])
+    signal:AddIntList({math.mininteger, params[1], 7})
+    signal:SendSignal()
+  end)
+  script:RegisterServerSignalHandler('WideReply', function(_, params)
+    local score = game.GetGlobalCustomVariableValue(Enum.CustomVariableEntityType.Level, 'Score')
+    assert(score == 7)
+    assert(params[1] == math.maxinteger)
+    assert(params[2][1] == math.mininteger and params[2][2] == math.maxinteger and params[2][3] == 7)
+    print('wide round trip', params[1])
+  end)
+end
+` })
+  studio.playStart()
+  studio.playServerSet('Level', 'Score', 7)
+  assert.throws(() => studio.playServerSend('InvalidWide', [{ $int64: '9223372036854775808' }]), /outside the signed 64-bit range/)
+  const started = studio.playServerSend('WideStart', [max, '9223372036854775807'])
+  assert.deepEqual(started.server.inbound[0].params, [
+    { type: 'Int', value: max }, { type: 'IntList', value: [min, max, 7] },
+  ])
+  assert.equal(studio.playServerGet('Level', 'Score').value, 7)
+  assert.ok(started.serverLogs.some(row => row.text.includes('out of range 9223372036854775807')))
+
+  const saved = studio.playSaveCase({ asserts: [
+    { kind: 'log', contains: 'wide round trip\t9223372036854775807' },
+    { kind: 'signal', direction: 'outbound', name: 'WideReply', values: [max, [min, max, 7]] },
+    { kind: 'lua', source: 'assert(query.signals("inbound")[1].values[1] == math.maxinteger)' },
+  ] })
+  assert.deepEqual(saved.events.map(event => event.kind), ['serverSet', 'serverSend'])
+  const result = studio.playRunCase(JSON.parse(JSON.stringify(saved)))
+  assert.equal(result.passed, true, JSON.stringify(result.results))
 })

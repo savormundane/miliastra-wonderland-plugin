@@ -1,16 +1,18 @@
 import { createRequire } from 'node:module'
-import { imageFillRect } from './play/image-fill.js'
-import { imageMaskSpec, createMaskSampler, groupMaskedPaint } from './play/image-mask.js'
-import { applyMatrix, invertMatrix } from './ui/layout.js'
+import { EDITOR_CHECKER } from './constants.js'
+import { clipImageFill, imageFillClip } from './play/image-fill.js'
+import { imageMaskSpec, createMaskSampler, groupMaskedPaint, isHardRectMask } from './play/image-mask.js'
+import { applyMatrix, depthPolygon, invertMatrix, multiplyMatrix } from './ui/layout.js'
 import { tintedImage } from './assets/raster.js'
 import { rasterizeSlices, resolveImageType } from './assets/image-stretch.js'
 import { imageAssetKey } from './assets/catalog.js'
 import { drawPrimitiveShape } from './assets/primitives.js'
-import { scrollBarGeometry } from './play/scroll-geometry.js'
+import { rectClipPolygon, scrollBarGeometry } from './play/scroll-geometry.js'
 import { localFontStack } from './host/local-font.js'
 import { textLayout } from './play/text-layout.js'
+import { textAnchor } from './play/text-alignment.js'
 import { drawRichText } from './play/rich-text-paint.js'
-import { drawKeyHint, keyHintSize } from './play/key-hint-paint.js'
+import { drawKeyHint } from './play/key-hint-paint.js'
 
 const require = createRequire(import.meta.url)
 
@@ -124,8 +126,7 @@ function drawTextItem(ctx, item, width, height) {
   }
   const font = layout.fontSize
   const color = argb(item.fontColor, 0xffffffff)
-  const horizontal = item.horizontalAlignment === 'Right' ? 1 : item.horizontalAlignment === 'Middle' ? 0.5 : 0
-  const vertical = item.verticalAlignment === 'Bottom' ? 1 : item.verticalAlignment === 'Middle' ? 0.5 : 0
+  const { x: horizontal, y: vertical } = textAnchor(item)
   ctx.save()
   ctx.beginPath()
   ctx.rect(-width / 2, -height / 2, width, height)
@@ -134,7 +135,7 @@ function drawTextItem(ctx, item, width, height) {
   ctx.fillStyle = cssColor(color)
   ctx.textAlign = horizontal === 1 ? 'right' : horizontal === 0.5 ? 'center' : 'left'
   const scroll = item.kind === 'textwindow' ? item.scroll : null
-  ctx.textBaseline = scroll ? 'top' : vertical === 1 ? 'bottom' : vertical === 0.5 ? 'middle' : 'top'
+  ctx.textBaseline = vertical === 1 ? 'bottom' : vertical === 0.5 ? 'middle' : 'top'
   if (item.enableOutline) {
     const outline = argb(item.outlineColor, 0xff000000)
     ctx.strokeStyle = cssColor(outline)
@@ -145,7 +146,7 @@ function drawTextItem(ctx, item, width, height) {
   const y = vertical === 0 ? -height / 2 : vertical === 1 ? height / 2 : 0
   const lines = scroll?.lines || layout.lines.slice(0, layout.visibleLineCount ?? layout.lines.length)
   const lineHeight = scroll?.lineHeight || layout.lineHeight
-  const startY = scroll ? -height / 2 - scroll.offset + (scroll.max > 0 ? 0 : vertical * (height - scroll.contentLength))
+  const startY = scroll ? -height / 2 - scroll.offset
     : vertical === 0.5 ? y - (lines.length - 1) * lineHeight / 2 : vertical === 1 ? y - (lines.length - 1) * lineHeight : y
   for (let i = 0; i < lines.length; i += 1) {
     const lineY = startY + i * lineHeight
@@ -227,7 +228,18 @@ function drawPrimitive(ctx, item, width, height, assets) {
   ctx.fillRect(-width / 2, -height / 2, width, height)
 }
 
+function clipDepth(ctx, width, height, plane) {
+  // Only the cut should intersect the artwork. A coincident second edge
+  // multiplies antialias coverage and dims even the uncut end of the ruler.
+  const polygon = depthPolygon(width * 2, height * 2, plane)
+  ctx.beginPath()
+  polygon.forEach(({ x, y }, i) => i ? ctx.lineTo(x, -y) : ctx.moveTo(x, -y))
+  ctx.closePath()
+  ctx.clip()
+}
+
 function drawPaintItem(ctx, item, canvasHeight, assets) {
+  if (item.clipPolygons?.some(polygon => polygon.length < 3)) return
   const width = Math.max(0, finite(item.sourceWidth, finite(item.width)))
   const height = Math.max(0, finite(item.sourceHeight, finite(item.height)))
   ctx.save()
@@ -238,6 +250,7 @@ function drawPaintItem(ctx, item, canvasHeight, assets) {
     ctx.clip()
   }
   applyItemTransform(ctx, item, canvasHeight)
+  if (item.depthClip) clipDepth(ctx, width, height, item.depthClip)
   if (item.kind === 'textbox' || item.kind === 'textwindow') drawTextItem(ctx, item, width, height)
   else if (item.kind === 'keyhint') {
     ctx.translate(0, -height / 2)
@@ -245,13 +258,8 @@ function drawPaintItem(ctx, item, canvasHeight, assets) {
   }
   else if (item.kind === 'button') drawButtonItem(ctx, item, width, height)
   else if (item.kind !== 'grid') {
-    const clip = imageFillRect(item, width, height)
-    if (clip) {
-      ctx.beginPath()
-      ctx.rect(clip.x, clip.y, clip.width, clip.height)
-      ctx.clip()
-    }
-    drawPrimitive(ctx, item, width, height, assets)
+    const clip = item.kind === 'image' ? imageFillClip(item, width, height) : null
+    if (clipImageFill(ctx, clip)) drawPrimitive(ctx, item, width, height, assets)
   }
   drawScrollBar(ctx, item, width, height)
   ctx.restore()
@@ -259,16 +267,12 @@ function drawPaintItem(ctx, item, canvasHeight, assets) {
 
 function drawStageBackground(ctx, width, height, { checker = false } = {}) {
   if (checker) {
-    ctx.fillStyle = '#28313e'
+    const { base, alternate, size } = EDITOR_CHECKER
+    ctx.fillStyle = base
     ctx.fillRect(0, 0, width, height)
-    const size = 16
+    ctx.fillStyle = alternate
     for (let y = 0; y < height; y += size) {
-      for (let x = 0; x < width; x += size) {
-        if (((x / size) + (y / size)) % 2 === 0) {
-          ctx.fillStyle = 'rgba(255,255,255,0.04)'
-          ctx.fillRect(x, y, size, size)
-        }
-      }
+      for (let x = y % (size * 2); x < width; x += size * 2) ctx.fillRect(x, y, size, size)
     }
     ctx.strokeStyle = '#40b8cf'
     ctx.lineWidth = 1
@@ -283,19 +287,7 @@ function drawStageBackground(ctx, width, height, { checker = false } = {}) {
   ctx.fillRect(0, 0, width, height)
 }
 
-function multiplyAffine(outer, inner) {
-  return {
-    a: outer.a * inner.a + outer.c * inner.b,
-    b: outer.b * inner.a + outer.d * inner.b,
-    c: outer.a * inner.c + outer.c * inner.d,
-    d: outer.b * inner.c + outer.d * inner.d,
-    tx: outer.a * inner.tx + outer.c * inner.ty + outer.tx,
-    ty: outer.b * inner.tx + outer.d * inner.ty + outer.ty,
-  }
-}
-
-function sceneLocalMatrix(node) {
-  const raw = node?.matrix
+function sceneMatrix(raw) {
   if (!raw || typeof raw !== 'object') return { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }
   return {
     a: finite(raw.a, 1),
@@ -331,8 +323,9 @@ export function flattenScenePaint(scene) {
     if (!SCENE_PAINT_KINDS.has(node.kind)) return
     const width = Math.abs(finite(node.sourceWidth) * Math.hypot(world.a, world.b))
     const height = Math.abs(finite(node.sourceHeight) * Math.hypot(world.c, world.d))
+    const { projectedMatrix, ...paint } = node
     out.push({
-      ...node,
+      ...paint,
       left: world.tx - width / 2,
       bottom: world.ty - height / 2,
       width,
@@ -343,25 +336,20 @@ export function flattenScenePaint(scene) {
       ...(masks.length ? { masks } : {}),
     })
   }
-  function visit(parentKey, parentWorld, parentNode = null, clips = [], masks = []) {
+  function visit(parentKey, carrier, parentWorld = null, parentNode = null, clips = [], masks = []) {
     const list = children.get(parentKey) || []
     for (let i = list.length - 1; i >= 0; i -= 1) {
       const node = list[i]
-      const world = parentWorld
-        ? multiplyAffine(parentWorld, sceneLocalMatrix(node))
-        : sceneLocalMatrix(node)
+      const local = sceneMatrix(node.projectedMatrix || node.matrix)
+      const world = carrier ? multiplyMatrix(carrier, local) : local
       let itemClips = clips
       if (node.clipToParent && parentWorld && parentNode) {
-        const w = parentNode.sourceWidth / 2, h = parentNode.sourceHeight / 2
-        itemClips = [...clips, [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => ({
-          x: parentWorld.a * x + parentWorld.c * y + parentWorld.tx,
-          y: parentWorld.b * x + parentWorld.d * y + parentWorld.ty,
-        }))]
+        itemClips = [...clips, rectClipPolygon(parentNode.sourceWidth, parentNode.sourceHeight, parentWorld)]
       }
       const spec = imageMaskSpec(node, world)
       const nextMasks = spec ? [...masks, spec] : masks
       if (node.kind !== 'grid') emit(node, world, itemClips, nextMasks)
-      visit(String(node.id), world, node, itemClips, nextMasks)
+      visit(String(node.id), node.projectedMatrix ? carrier : world, world, node, itemClips, nextMasks)
       if (node.kind === 'grid') emit(node, world, itemClips, nextMasks)
     }
   }
@@ -374,7 +362,7 @@ export function renderScenePng(scene, canvasWidth, canvasHeight, options = {}) {
 }
 
 function maskPixelBounds(mask, target, size) {
-  if (!(mask.width > 0 && mask.height > 0) || !invertMatrix(mask.matrix)) return null
+  if (!(mask.width > 0 && mask.height > 0)) return null
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => {
     const p = applyMatrix(mask.matrix, x * mask.width / 2, y * mask.height / 2)
     return { x: p.x * size.pixelRatio, y: (size.height - p.y) * size.pixelRatio }
@@ -386,41 +374,12 @@ function maskPixelBounds(mask, target, size) {
   return right > x && bottom > y ? { x, y, width: right - x, height: bottom - y } : null
 }
 
-// Inverse coverage extends beyond the mask, but its intermediate layer only
-// needs the descendants' visible bounds. Small inverse masks must not allocate
-// and scan a full-screen buffer apiece.
-function inverseGroupBounds(entries, target, size, editor) {
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
-  const include = bounds => {
-    if (!bounds) return
-    left = Math.min(left, bounds.x); top = Math.min(top, bounds.y)
-    right = Math.max(right, bounds.x + bounds.width); bottom = Math.max(bottom, bounds.y + bounds.height)
-  }
-  for (const entry of entries) {
-    if (entry.mask) {
-      include(entry.mask.reverseMaskArea ? inverseGroupBounds(entry.children, target, size, editor) : maskPixelBounds(entry.mask, target, size))
-      continue
-    }
-    const item = entry.item, box = editor ? editorBoxStyle(item) : item
-    let width = Math.max(0, finite(box.sourceWidth, finite(box.width))), height = Math.max(0, finite(box.sourceHeight, finite(box.height)))
-    const angle = finite(box.rotationZ) * Math.PI / 180
-    const matrix = box.matrix || { a: Math.cos(angle), b: Math.sin(angle), c: -Math.sin(angle), d: Math.cos(angle),
-      tx: finite(box.left) + finite(box.width) / 2, ty: finite(box.bottom) + finite(box.height) / 2 }
-    if (item.kind === 'keyhint') width = keyHintSize(item, width, height).width
-    // Include Canvas strokes and antialias fringes in local coordinates.
-    const bounds = maskPixelBounds({ width: width + 4, height: height + 4, matrix }, target, size)
-    include(bounds)
-  }
-  return right > left && bottom > top ? { x: left, y: top, width: right - left, height: bottom - top } : null
-}
-
-function compositeMaskedGroup(target, layer, mask, size, assets) {
+function compositeMaskedGroup(target, layer, mask, inverse, size, assets) {
   const width = layer.canvas.width, height = layer.canvas.height
   const src = layer.ctx.getImageData(0, 0, width, height).data
   const dx = layer.x - target.x, dy = layer.y - target.y
   const image = target.ctx.getImageData(dx, dy, width, height)
   const dst = image.data
-  const inverse = invertMatrix(mask.matrix)
   const key = imageAssetKey(mask.imageId, mask.imageSource)
   const sample = createMaskSampler(mask, loadCanvas().createCanvas,
     { image: assets.images?.get(key), meta: assets.imageMetadata?.get(key) })
@@ -431,8 +390,8 @@ function compositeMaskedGroup(target, layer, mask, size, assets) {
       const i = (y * width + x) * 4
       if (!src[i + 3]) continue
       const worldX = (layer.x + x + 0.5) / size.pixelRatio
-      const localX = inverse ? inverse.a * worldX + inverse.c * worldY + inverse.tx : Infinity
-      const localY = inverse ? inverse.b * worldX + inverse.d * worldY + inverse.ty : Infinity
+      const localX = inverse.a * worldX + inverse.c * worldY + inverse.tx
+      const localY = inverse.b * worldX + inverse.d * worldY + inverse.ty
       const coverage = sample(localX, localY)
       const sa = Math.round(src[i + 3] * coverage) / 255
       if (!sa) continue
@@ -452,15 +411,17 @@ function compositeMaskedGroup(target, layer, mask, size, assets) {
 function drawPaintGroups(target, entries, size, assets, drawItem = drawPaintItem) {
   for (const entry of entries) {
     if (entry.item) { drawItem(target.ctx, entry.item, size.height, assets); continue }
-    const bounds = entry.mask.reverseMaskArea
-      ? inverseGroupBounds(entry.children, target, size, drawItem === drawEditorItem) : maskPixelBounds(entry.mask, target, size)
-    if (!bounds) continue // Enabled empty/singular mask means empty coverage.
+    const { mask } = entry
+    if (mask.reverseMaskArea && isHardRectMask(mask)) continue
+    const inverse = invertMatrix(mask.matrix)
+    const bounds = inverse && maskPixelBounds(mask, target, size)
+    if (!bounds) continue // Both directions clip to the projected mask rectangle.
     const canvas = loadCanvas().createCanvas(bounds.width, bounds.height)
     const ctx = canvas.getContext('2d')
     ctx.setTransform(size.pixelRatio, 0, 0, size.pixelRatio, -bounds.x, -bounds.y)
     const layer = { canvas, ctx, x: bounds.x, y: bounds.y }
     drawPaintGroups(layer, entry.children, size, assets, drawItem)
-    compositeMaskedGroup(target, layer, entry.mask, size, assets)
+    compositeMaskedGroup(target, layer, mask, inverse, size, assets)
   }
 }
 
@@ -519,6 +480,7 @@ function drawEditorItem(ctx, item, canvasHeight, assets) {
   if (box.width <= 0 || box.height <= 0) return
   ctx.save()
   applyItemTransform(ctx, box, canvasHeight)
+  if (item.depthClip) clipDepth(ctx, box.width, box.height, item.depthClip)
   const x = -box.width / 2
   const y = -box.height / 2
   if (item.kind === 'image') {
@@ -526,9 +488,9 @@ function drawEditorItem(ctx, item, canvasHeight, assets) {
     // Slice before parent/local scaling: borders are local UI units.
     const width = Math.max(0, finite(item.width, box.width)), height = Math.max(0, finite(item.height, box.height))
     ctx.scale(width ? box.width / width : 1, height ? box.height / height : 1)
-    const fill = item.enableFill ? imageFillRect(item, width, height) : null
-    if (fill) { ctx.beginPath(); ctx.rect(fill.x, fill.y, fill.width, fill.height); ctx.clip() }
-    drawPrimitive(ctx, item, width, height, assets)
+    if (clipImageFill(ctx, item.enableFill ? imageFillClip(item, width, height) : null)) {
+      drawPrimitive(ctx, item, width, height, assets)
+    }
     ctx.restore()
   } else if (item.kind === 'textbox' || item.kind === 'textwindow') {
     drawTextItem(ctx, item, box.width, box.height)

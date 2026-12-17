@@ -15,7 +15,7 @@
 | NodeEditorPack | Wu-Yijun，[MIT](vendor/ayaya/LICENSES/NodeEditorPack.MIT.txt) | Ayaya 节点定义相关来源 |
 | perfectPixel | theAmusing，[MIT](vendor/ayaya/LICENSES/perfectPixel.MIT.txt) | Ayaya 保留的图像处理相关声明 |
 
-第三方模块的版权、许可证文本及原始头注释保留。GPL 代码使用和分发应遵循其源码及通知义务；参考过一个项目不表示它的所有实现都被打包。Beyond 随包保留无界面预览的 Lua 执行、控件布局、场景和信号、GIA 读写及 Canvas 绘制源码。依赖版本和原始文件摘要见 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json)。
+第三方模块的版权、许可证文本及原始头注释保留。GPL 代码使用和分发应遵循其源码及通知义务；参考过一个项目不表示它的所有实现都被打包。Beyond 随包保留无界面预览的 Lua 执行、控件布局、场景和信号、GIA 读写及 Canvas 绘制源码。Lua 执行使用上游的 Lua 5.3.6 WebAssembly 构建，模块静态链接的第三方代码及其许可全文见 [NOTICE](vendor/beyond/client/lua-runtime/wasm/NOTICE.txt)，构建源码随包保留在同一目录。依赖版本和原始文件摘要见 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json)。
 
 ## GEIMG 资料
 
@@ -44,12 +44,8 @@
 | --- | --- | --- | --- |
 | @napi-rs/canvas | 0.1.100 | MIT | [LICENSE](vendor/beyond/node_modules/@napi-rs/canvas/LICENSE) |
 | @napi-rs/canvas-win32-x64-msvc | 0.1.100 | MIT | 参见包元数据及所属上游许可 |
-| fengari | 0.1.5 | MIT | [LICENSE](vendor/beyond/node_modules/fengari/LICENSE) |
 | long | 5.3.2 | Apache-2.0 | [LICENSE](vendor/beyond/node_modules/long/LICENSE) |
 | protobufjs | 8.7.2 | BSD-3-Clause | [LICENSE](vendor/beyond/node_modules/protobufjs/LICENSE) |
-| readline-sync | 1.4.10 | MIT | [LICENSE](vendor/beyond/node_modules/readline-sync/LICENSE) |
-| sprintf-js | 1.1.3 | BSD-3-Clause | [LICENSE](vendor/beyond/node_modules/sprintf-js/LICENSE) |
-| tmp | 0.2.7 | MIT | [LICENSE](vendor/beyond/node_modules/tmp/LICENSE) |
 
 Python 依赖按安装器的锁文件安装，适用各自的许可。 [依赖锁](scripts/runtime-requirements.lock)
 

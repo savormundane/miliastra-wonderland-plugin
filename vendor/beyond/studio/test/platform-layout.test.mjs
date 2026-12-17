@@ -15,6 +15,24 @@ const child = (studio) => studio.get().root.children[0].children.find(n => n.id 
 const set = (studio, key, value) => studio.patch({ op: 'set', id: 'n2', key, value })
 const geometry = (box) => [box.left, box.bottom, box.width, box.height]
 
+test('layout restore resolves parents first, preserves device overrides and rejects a partial update', () => {
+  const s = createStudio()
+  set(s, 'syncAllDevices', false)
+  set(s, 'text', 'Edited after pinning')
+  const initial = s.get()
+  const parent = initial.root.children[0].id
+  const mobile = child(s).transformByPlatform.TOUCHSCREEN
+  const rows = [{ id: 'n2', values: { posX: 350, posY: 520, width: 90, height: 41 } },
+    { id: parent, values: { posX: 600, width: 1300 } }]
+  const next = s.patch({ op: 'setRects', rows, expectedRevision: initial.version })
+  assert.equal(next.version, initial.version + 1)
+  assert.deepEqual(geometry(next.boxes.find(box => box.id === 'n2')), [305, 499.5, 90, 41])
+  assert.deepEqual(child(s).transformByPlatform.TOUCHSCREEN, mobile)
+  assert.equal(child(s).text, 'Edited after pinning')
+  assert.throws(() => s.patch({ op: 'setRects', rows: [{ id: parent, values: { width: 600 } }, { id: 'n2', values: { height: -1 } }] }), /negative/)
+  assert.deepEqual(s.get(), next)
+})
+
 test('four distinct platform layouts survive JSON and both GIA exports without canvas state', () => {
   const s = createStudio()
   const archive = s.archiveData()

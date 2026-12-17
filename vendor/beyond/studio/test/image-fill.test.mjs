@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { createRuntime } from '../../client/lua-runtime/src/index.js'
 import { paintList, playSnapshot } from '../play/session.js'
-import { renderPaintPng, renderScenePng } from '../host-png.js'
+import { renderPaintPng, renderScenePng, renderEditorPng } from '../host-png.js'
+import { imageFillClip } from '../play/image-fill.js'
 
 function fixture(t, imageId = 100001, children = []) {
   const runtime = createRuntime({ canvasWidth: 240, canvasHeight: 160 })
@@ -32,19 +33,35 @@ function FillVertical(direction, amount)
   image:SetFillVertical(Enum.ImageFillVerticalType[direction], amount)
   assert(image.fillVerticalType == Enum.ImageFillVerticalType[direction])
 end
+function FillRadial90(origin, amount) image:SetFillRadial90(Enum.ImageFillRadial90Type[origin], amount) end
+function FillRadial180(origin, amount) image:SetFillRadial180(Enum.ImageFillRadialType[origin], amount) end
+function FillRadial360(origin, amount) image:SetFillRadial360(Enum.ImageFillRadialType[origin], amount) end
+function RadialOrigin(origin) image.fillRadialType = Enum.ImageFillRadialType[origin] end
+function CornerOrigin(origin) image.fillRadial90Type = Enum.ImageFillRadial90Type[origin] end
+function TweenFill()
+  image:SetFillRadial360(Enum.ImageFillRadialType.Top, 0)
+  game.Tween(image, { fillAmount = 1 }, 1):SetEase(Enum.EaseType.Linear):Play()
+end
 function Unused() image:SetFillUnused() end
 function DirectFields()
   image.fillType = Enum.ImageFillType.Vertical
   image.fillVerticalType = Enum.ImageFillVerticalType.Bottom
   image.fillAmount = 0.5
 end
+function DirectRadialFields()
+  image.fillType = Enum.ImageFillType.Radial180
+  image.fillRadialType = Enum.ImageFillRadialType.Top
+  image.fillAmount = 0.5
+end
 ` })
   assert.deepEqual(runtime.mountErrors, [])
   const setFill = (axis, direction, amount) => runtime.invokeOn(script.env, 'Fill' + axis, [direction, amount])
-  const invoke = name => runtime.invokeOn(script.env, name, [])
+  const invoke = (name, ...args) => runtime.invokeOn(script.env, name, args)
   const scene = options => playSnapshot(session, { view: true, ...options }).scene
   const node = () => scene().nodes.find(item => item.name === 'Image')
-  return { runtime, root, control, session, setFill, invoke, scene, node }
+  const editorPng = (enabled = true) => renderEditorPng({ canvas: { width: 240, height: 160 },
+    boxes: paintList(session).filter(item => item.name === 'Image').map(item => ({ ...item, enableFill: enabled })) })
+  return { runtime, root, control, session, setFill, invoke, scene, node, editorPng }
 }
 
 async function pixels(png) {
@@ -113,6 +130,87 @@ test('PNG horizontal and vertical fill obey independent quarter pixels for 0, ha
   assert.deepEqual(quarterPoints.map(([x, y]) => isWhite(at(x, y))), [true, true, true, true], 'Unused cancels clipping even after amount zero')
 })
 
+test('radial fills match independent pixels in editor PNG and play PNG for all origins', async t => {
+  const f = fixture(t)
+  assert.equal(f.control.enableFill, false, 'Lua fill does not require the authoring switch')
+  for (const [mode, origin, amount, expected] of radialCases) {
+    f.setFill(mode, origin, amount)
+    const scene = f.scene()
+    const png = renderScenePng(scene, 240, 160)
+    const at = await pixels(png)
+    const label = `${mode}/${origin}/${amount}`
+    assert.deepEqual(radialSamples.map(([x, y]) => isWhite(at(x, y))), expected, label)
+    const editorAt = await pixels(f.editorPng())
+    assert.deepEqual(radialSamples.map(([x, y]) => isWhite(editorAt(x, y))), expected, `editor ${label}`)
+    assert.deepEqual(png.data, renderPaintPng(paintList(f.session), 240, 160).data, label)
+  }
+  for (const mode of ['Radial90', 'Radial180', 'Radial360']) for (const amount of [0, 1]) {
+    f.setFill(mode, mode === 'Radial90' ? 'TopLeft' : 'Top', amount)
+    const at = await pixels(renderScenePng(f.scene(), 240, 160))
+    assert.deepEqual(radialSamples.map(([x, y]) => isWhite(at(x, y))), radialSamples.map(() => amount === 1))
+    const editorAt = await pixels(f.editorPng())
+    assert.deepEqual(radialSamples.map(([x, y]) => isWhite(editorAt(x, y))), radialSamples.map(() => amount === 1))
+  }
+  f.invoke('Unused')
+  f.invoke('DirectRadialFields')
+  const at = await pixels(renderScenePng(f.scene(), 240, 160))
+  assert.deepEqual(radialSamples.map(([x, y]) => isWhite(at(x, y))), [false, true, false, true])
+  const disabledAt = await pixels(f.editorPng(false))
+  assert.deepEqual(radialSamples.map(([x, y]) => isWhite(disabledAt(x, y))), [true, true, true, true], 'authoring switch cancels the saved radial fill')
+})
+
+test('radial origin-only edits and Lua Tween progress reach scene deltas', async t => {
+  const f = fixture(t)
+  for (const [mode, edit, key, start, end] of [
+    ['Radial90', 'CornerOrigin', 'fillRadial90Type', 'BottomLeft', 'TopLeft'],
+    ['Radial360', 'RadialOrigin', 'fillRadialType', 'Top', 'Right'],
+  ]) {
+    f.setFill(mode, start, .25)
+    const before = f.scene()
+    f.invoke(edit, end)
+    const patch = f.scene({ sceneRev: before.revision })
+    assert.equal(patch.reset, false)
+    assert.equal(patch.changed.length, 1)
+    assert.equal(patch.changed[0][key], end)
+    assert.equal(patch.changed[0].fillAmount, .25)
+    assert.equal(f.control[key].Name, end)
+  }
+  f.invoke('TweenFill')
+  const before = f.scene()
+  f.runtime.step(.25)
+  const patch = f.scene({ sceneRev: before.revision })
+  assert.equal(patch.changed.find(item => item.name === 'Image')?.fillAmount, .25)
+  const at = await pixels(renderScenePng(f.scene(), 240, 160))
+  assert.deepEqual(radialSamples.map(([x, y]) => isWhite(at(x, y))), [false, true, false, false])
+  assert.deepEqual(f.runtime.logs.filter(item => item.level === 'error'), [])
+})
+
+test('Radial90 50% keeps the supplied device sample filled when the image is widened', async t => {
+  const f = fixture(t, 100003)
+  f.setFill('Radial90', 'BottomLeft', .5)
+  for (const [width, height] of [[140, 140], [200, 140], [140, 100]]) {
+    f.control.SetSizeDelta(width, height)
+    const at = await pixels(renderScenePng(f.scene(), 240, 160))
+    // 45% from the left and 50% from the top is inside both the triangle and cut.
+    assert.equal(isWhite(at(120 - width * .05, 80)), true, `${width}x${height}`)
+  }
+})
+
+test('all radial clip origins retain normalized vertices across nonuniform sizes', () => {
+  for (const fillType of ['Radial90', 'Radial180', 'Radial360']) {
+    const key = fillType === 'Radial90' ? 'fillRadial90Type' : 'fillRadialType'
+    const origins = fillType === 'Radial90' ? ['BottomLeft', 'TopLeft', 'TopRight', 'BottomRight'] : ['Bottom', 'Left', 'Top', 'Right']
+    for (const origin of origins) for (const fillAmount of [.13, .25, .37, .5, .73, .99]) {
+      const item = { fillType, [key]: origin, fillAmount }
+      const expected = imageFillClip(item, 1, 1).points
+      for (const [width, height] of [[140, 140], [200, 140], [140, 200], [800, 40]]) {
+        const actual = imageFillClip(item, width, height).points
+        assert.equal(actual.length, expected.length)
+        actual.forEach((value, i) => assert.ok(Math.abs(value / (i % 2 ? height : width) - expected[i]) < 1e-12))
+      }
+    }
+  }
+})
 
 test('circle fill clips the original circle instead of rescaling its shape', async t => {
   const f = fixture(t, 100002)
@@ -124,7 +222,7 @@ test('circle fill clips the original circle instead of rescaling its shape', asy
   assert.equal(isWhite(at(85, 45)), false, 'circle corner stays outside the source shape')
 })
 
-test('image-local fill rotates with its parent and does not clip child controls', async t => {
+test('image-local radial fill rotates with its parent and does not clip child controls', async t => {
   const f = fixture(t, 100001, [{
     name: 'Child', kind: 'image', active: true, visible: true,
     sizeDeltaX: 12, sizeDeltaY: 12,
@@ -132,7 +230,7 @@ test('image-local fill rotates with its parent and does not clip child controls'
     anchoredPositionX: 20, anchoredPositionY: -20,
     pivotX: 0.5, pivotY: 0.5, imageId: 100001, imageColor: 0xffff0000,
   }])
-  f.setFill('Vertical', 'Top', 0.5)
+  f.setFill('Radial360', 'Left', 0.5)
   let at = await pixels(renderScenePng(f.scene(), 240, 160))
   assert.deepEqual(at(140, 100), [255, 0, 0, 255], 'child in the cropped half remains visible')
   f.root.SetLocalRotation(0, 0, 90)

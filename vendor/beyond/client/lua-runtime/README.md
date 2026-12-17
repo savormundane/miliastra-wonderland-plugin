@@ -19,6 +19,7 @@ rt.destroy()
 ## 文档
 
 - [架构](docs/architecture.md)：VM、桥接、调度与实现位置。
+- [Lua 5.3.6 WASM 构建](wasm/BUILD.md)说明如何用官方源码重建并校验随包内核。
 - [观察契约](docs/observed-contract.md)：文档、真机观察和模拟器策略的边界。
 
 上级：[项目文档树](../../README.md#文档树)。

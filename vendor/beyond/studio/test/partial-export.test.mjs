@@ -4,6 +4,26 @@ import { createStudio } from '../index.js'
 import { importGia, inspectGia, validateGiaCompatibility } from '../gia/codec.js'
 import { exportFixture } from './fixtures/partial-export.js'
 
+test('changed-only export flags a starter reference whose target is outside the selection', () => {
+  const studio = createStudio()
+  const format = 'gia-changes', options = { format, baseline: studio.exportBaseline() }
+  assert.deepEqual(studio.exportChoices(options).rows, [])
+  const ref = studio.get().root.children[0].children.find(node => node.name === 'PicRef')
+  studio.patch({ op: 'set', id: ref.id, key: 'name', value: 'IconRef' })
+  const { revision, rows } = studio.exportChoices(options)
+  assert.deepEqual(rows.map(row => row.name), ['IconRef'])
+  const selection = { ...options, expectedRevision: revision, changeIds: [rows[0].id] }
+  const preview = studio.exportPreview(selection)
+  const exported = studio.exportData(format, '', selection)
+  for (const { warnings } of [preview, exported]) {
+    assert.ok(warnings.some(line => line.includes('IconRef') && line.includes(ref.referencedPrefabId)))
+  }
+  assert.equal(inspectGia(Buffer.from(exported.data, 'base64')).templateCount, 0)
+  assert.ok(!studio.exportData('combined').warnings.some(line => line.includes('IconRef')))
+  studio.patch({ op: 'newAsset', assetType: 'client-control-template' })
+  assert.ok(studio.exportData('combined').warnings.some(line => line.includes('IconRef')))
+})
+
 test('partial GIA exports the selected forest once, keeps order/identity/platforms and restores script mounts', () => {
   const studio = exportFixture(), before = studio.archiveData()
   const choices = studio.exportChoices()

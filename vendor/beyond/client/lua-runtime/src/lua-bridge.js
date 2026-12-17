@@ -1,8 +1,5 @@
-import fengari from 'fengari'
-
-const {
-  lua, lauxlib, lualib, to_luastring, to_jsstring,
-} = fengari
+import { lua, lauxlib, lualib, to_luastring, checkStack, withLuaStack } from '../wasm/index.js'
+import { installStandardLibrary } from './stdlib.js'
 
 const LUA_TNIL = lua.LUA_TNIL
 const LUA_TBOOLEAN = lua.LUA_TBOOLEAN
@@ -29,15 +26,35 @@ export function hostOf(ud) {
   return HOST.get(ud)
 }
 
-// Marks a number that Lua must receive as a float even when it is integral
-// (device rotation reads return 244.0, never the integer 244).
+// Carries Lua's float subtype even when the numeric value is integral.
 export class LuaFloat {
   constructor(value) {
     this.value = value
   }
 }
 
-export function pushValue(L, runtime, value) {
+// Project JSON uses string object keys and has no integer/float distinction.
+// Restore those types only for data with an explicit server declaration.
+export function customVariableValue(value, spec, type = spec?.type) {
+  if (value == null || !type) return value
+  if (type === 'Float') return new LuaFloat(value)
+  if (type.endsWith('List')) return value.map(item => customVariableValue(item, spec, type.slice(0, -4)))
+  if (type === 'Dict') {
+    const entries = Object.entries(value).map(([key, item]) => [
+      spec.keyType === 'String' ? key : Number(key), customVariableValue(item, spec, spec.valueType),
+    ])
+    return { [LUA_TABLE_ENTRIES]: entries }
+  }
+  if (type === 'Struct') {
+    return { [LUA_TABLE_ENTRIES]: spec.fields.map(field => [field.name, customVariableValue(value[field.name], field)]) }
+  }
+  if (type === 'Vector3') return { x: new LuaFloat(value.x), y: new LuaFloat(value.y), z: new LuaFloat(value.z) }
+  return value
+}
+
+export function pushValue(L, runtime, value, depth = 0) {
+  if (depth > 128) throw new RangeError('Lua host value is cyclic or nested too deeply')
+  if (depth && depth % 4 === 0) checkStack(L, 16)
   if (value instanceof LuaFloat) {
     lua.lua_pushnumber(L, value.value)
     return
@@ -51,12 +68,17 @@ export function pushValue(L, runtime, value) {
     lua.lua_pushboolean(L, value)
     return
   }
+  if (t === 'bigint') {
+    if (BigInt.asIntN(64, value) !== value) throw new RangeError('integer is outside the signed 64-bit range')
+    lua.lua_pushinteger(L, value)
+    return
+  }
+  if (Number.isSafeInteger(value)) {
+    lua.lua_pushinteger(L, value)
+    return
+  }
   if (t === 'number') {
-    if (Number.isInteger(value) && Math.abs(value) <= 0x7fffffff) {
-      lua.lua_pushinteger(L, value)
-    } else {
-      lua.lua_pushnumber(L, value)
-    }
+    lua.lua_pushnumber(L, value)
     return
   }
   if (t === 'string') {
@@ -71,8 +93,8 @@ export function pushValue(L, runtime, value) {
     const entries = value[LUA_TABLE_ENTRIES]
     lua.lua_createtable(L, Array.isArray(value) ? value.length : 0, entries.length)
     for (const [key, entryValue] of entries) {
-      pushValue(L, runtime, key)
-      pushValue(L, runtime, entryValue)
+      pushValue(L, runtime, key, depth + 1)
+      pushValue(L, runtime, entryValue, depth + 1)
       lua.lua_settable(L, -3)
     }
     return
@@ -80,7 +102,7 @@ export function pushValue(L, runtime, value) {
   if (Array.isArray(value)) {
     lua.lua_createtable(L, value.length, 0)
     for (let i = 0; i < value.length; i++) {
-      pushValue(L, runtime, value[i])
+      pushValue(L, runtime, value[i], depth + 1)
       lua.lua_rawseti(L, -2, i + 1)
     }
     return
@@ -112,7 +134,7 @@ export function pushValue(L, runtime, value) {
   if (t === 'object') {
     lua.lua_createtable(L, 0, Object.keys(value).length)
     for (const [k, v] of Object.entries(value)) {
-      pushValue(L, runtime, v)
+      pushValue(L, runtime, v, depth + 1)
       lua.lua_setfield(L, -2, sl(k))
     }
     return
@@ -121,13 +143,10 @@ export function pushValue(L, runtime, value) {
 }
 
 export function luaString(L, idx) {
-  if (lua.lua_isnil(L, idx) || lua.lua_type(L, idx) === lua.LUA_TNONE) return ''
-  if (!lua.lua_isstring(L, idx) && lua.lua_type(L, idx) !== lua.LUA_TNUMBER) {
-    return `lua_type=${lua.lua_type(L, idx)}`
-  }
   const s = lua.lua_tostring(L, idx)
-  if (s == null) return ''
-  return to_jsstring(s)
+  if (s !== null) return s
+  const type = lua.lua_type(L, idx)
+  return type <= LUA_TNIL ? '' : `lua_type=${type}`
 }
 
 export function hostFromLua(L, idx) {
@@ -144,14 +163,15 @@ export function hostFromLua(L, idx) {
   return null
 }
 
-export function toJs(L, runtime, idx) {
+export function toJs(L, runtime, idx, preserveFloats = false, parents) {
   idx = lua.lua_absindex(L, idx)
   const tp = lua.lua_type(L, idx)
   if (tp === LUA_TNIL) return null
   if (tp === LUA_TBOOLEAN) return !!lua.lua_toboolean(L, idx)
   if (tp === LUA_TNUMBER) {
     if (lua.lua_isinteger(L, idx)) return lua.lua_tointeger(L, idx)
-    return lua.lua_tonumber(L, idx)
+    const value = lua.lua_tonumber(L, idx)
+    return preserveFloats ? new LuaFloat(value) : value
   }
   if (tp === LUA_TSTRING) return luaString(L, idx)
   if (tp === LUA_TUSERDATA) {
@@ -162,20 +182,30 @@ export function toJs(L, runtime, idx) {
     return internLuaFunction(L, runtime, idx)
   }
   if (tp === LUA_TTABLE) {
+    checkStack(L, 4)
     const host = hostFromLua(L, idx)
     if (host) return host
+    // Native require and same-state Invoke keep cycles in Lua. The host value
+    // format has no backreferences, so reject them before overflowing the C stack.
+    parents ??= new Set()
+    const ptr = lua.lua_topointer(L, idx)
+    if (parents.has(ptr) || parents.size >= 128) throw new RangeError('Lua host value is cyclic or nested too deeply')
+    parents.add(ptr)
     const entries = []
     lua.lua_pushnil(L)
     while (lua.lua_next(L, idx) !== 0) {
-      const k = toJs(L, runtime, -2)
-      const v = toJs(L, runtime, -1)
+      const k = toJs(L, runtime, -2, false, parents)
+      const v = toJs(L, runtime, -1, preserveFloats, parents)
       entries.push([k, v])
       lua.lua_pop(L, 1)
     }
+    parents.delete(ptr)
     const numeric = new Map(entries.filter(([key]) => Number.isInteger(key) && key >= 1))
     let sequenceLength = 0
     while (numeric.has(sequenceLength + 1)) sequenceLength += 1
-    const value = sequenceLength > 0 ? [] : {}
+    // Cross-script tables are rebuilt from entries. A sparse integer key must
+    // not force Lua to preallocate a large array when the value is pushed back.
+    const value = sequenceLength > 0 && (!preserveFloats || sequenceLength === entries.length) ? [] : {}
     for (const [key, entryValue] of entries) {
       if (Array.isArray(value) && Number.isInteger(key) && key >= 1) value[key - 1] = entryValue
       else if (typeof key === 'string' || typeof key === 'number') value[key] = entryValue
@@ -188,34 +218,31 @@ export function toJs(L, runtime, idx) {
 
 function internLuaFunction(L, runtime, idx) {
   if (!runtime.luaFunctions) runtime.luaFunctions = new Map()
-  const ptr = typeof lua.lua_topointer === 'function' ? lua.lua_topointer(L, idx) : null
-  if (ptr != null && runtime.luaFunctions.has(ptr)) return runtime.luaFunctions.get(ptr)
+  // Native Lua C functions can have the same code pointer in different states.
+  const key = `${L.ptr}:${lua.lua_topointer(L, idx)}`
+  if (runtime.luaFunctions.has(key)) return runtime.luaFunctions.get(key)
   lua.lua_pushvalue(L, idx)
   const ref = lauxlib.luaL_ref(L, lua.LUA_REGISTRYINDEX)
   const fn = wrapLuaFunction(L, runtime, ref)
-  if (ptr != null) runtime.luaFunctions.set(ptr, fn)
+  runtime.luaFunctions.set(key, fn)
   return fn
 }
 
 function wrapLuaFunction(L, runtime, ref) {
   const fn = (...args) => {
+    if (L.closing) return // A different control may still hold this listener.
     if (fn.__luaRef == null) throw new Error('attempt to call a released Lua callback')
-    const top = lua.lua_gettop(L)
-    lua.lua_rawgeti(L, lua.LUA_REGISTRYINDEX, fn.__luaRef)
-    for (const a of args) pushValue(L, runtime, a)
-    const status = lua.lua_pcall(L, args.length, lua.LUA_MULTRET, 0)
-    if (status !== LUA_OK) {
-      const msg = luaString(L, -1)
-      lua.lua_settop(L, top)
-      throw new Error(msg)
-    }
-    const n = lua.lua_gettop(L) - top
-    const results = []
-    for (let i = 1; i <= n; i++) results.push(toJs(L, runtime, top + i))
-    lua.lua_settop(L, top)
-    if (results.length === 0) return undefined
-    if (results.length === 1) return results[0]
-    return results
+    return withLuaStack(L, top => {
+      lua.lua_rawgeti(L, lua.LUA_REGISTRYINDEX, fn.__luaRef)
+      for (const a of args) pushValue(L, runtime, a)
+      const status = lua.lua_pcall(L, args.length, lua.LUA_MULTRET, 0)
+      if (status !== LUA_OK) throw new Error(luaString(L, -1))
+      const results = []
+      for (let i = top + 1; i <= lua.lua_gettop(L); i++) results.push(toJs(L, runtime, i))
+      if (results.length === 0) return undefined
+      if (results.length === 1) return results[0]
+      return results
+    }, args.length)
   }
   fn.__luaRef = ref
   fn.__luaState = L
@@ -235,7 +262,7 @@ export function unrefLuaFunction(runtime, fn) {
     return
   }
   const L = fn.__luaState
-  if (!runtime?.luaStates || runtime.luaStates.has(L)) {
+  if (L.ptr && !L.vm.failed && (!runtime?.luaStates || runtime.luaStates.has(L))) {
     lauxlib.luaL_unref(L, lua.LUA_REGISTRYINDEX, fn.__luaRef)
   }
   fn.__luaRef = null
@@ -248,60 +275,72 @@ export function unrefLuaFunction(runtime, fn) {
 }
 
 function pushJsFunction(L, runtime, fn) {
-  lua.lua_pushlightuserdata(L, fn)
-  lua.lua_pushlightuserdata(L, runtime)
   lua.lua_pushcclosure(L, function cfun(LL) {
-    const f = lua.lua_touserdata(LL, lua.lua_upvalueindex(1))
-    const rt = lua.lua_touserdata(LL, lua.lua_upvalueindex(2))
     const n = lua.lua_gettop(LL)
     const args = []
-    for (let i = 1; i <= n; i++) args.push(toJs(LL, rt, i))
-    try {
-      const ret = f(...args)
-      if (Array.isArray(ret) && ret.__multi) {
-        for (const x of ret) pushValue(LL, rt, x)
-        return ret.length
-      }
-      if (ret === undefined) return 0
-      pushValue(LL, rt, ret)
-      return 1
-    } catch (err) {
-      lua.lua_pushstring(LL, sl(String(err && err.message ? err.message : err)))
-      return lua.lua_error(LL)
+    for (let i = 1; i <= n; i++) args.push(toJs(LL, runtime, i))
+    const ret = fn(...args)
+    if (Array.isArray(ret) && ret.__multi) {
+      checkStack(LL, ret.length + 8)
+      for (const x of ret) pushValue(LL, runtime, x)
+      return ret.length
     }
-  }, 2)
+    if (ret === undefined) return 0
+    pushValue(LL, runtime, ret)
+    return 1
+  }, 0)
 }
 
 export {
   lua, lauxlib, lualib, to_luastring, sl,
-  LUA_OK,
+  LUA_OK, checkStack, withLuaStack,
 }
 
 export function closeLuaState(L) {
-  if (!L || typeof lua.lua_close !== 'function') return
   lua.lua_close(L)
 }
 
+// Rebinding a host-owned name must not run script __newindex outside pcall.
+export function setHostGlobal(L, name) {
+  lua.lua_pushglobaltable(L)
+  lua.lua_pushstring(L, sl(name))
+  lua.lua_pushvalue(L, -3)
+  lua.lua_rawset(L, -3)
+  lua.lua_pop(L, 2)
+}
+
+// Keep user-defined global lookup (including __index) in the protected call.
+export function pushGlobalCall(L, name) {
+  lua.lua_rawgeti(L, lua.LUA_REGISTRYINDEX, L.globalCall)
+  lua.lua_pushstring(L, sl(name))
+}
+
 export function installSandbox(L) {
-  // Fengari gives strings a Lua-style metatable with `__index = string`.
+  installStandardLibrary(L)
+  // The VM gives strings a Lua-style metatable with `__index = string`.
   // The official client keeps string method syntax working, but hides that
   // metatable from the global getmetatable probe. Wrap only that observation;
   // removing the metatable would break real scripts using p:gsub(...).
-  const hideStringMetatable = lauxlib.luaL_loadstring(L, sl([
+  const status = lauxlib.luaL_loadstring(L, sl([
     'local nativeGetMetatable = getmetatable',
     'getmetatable = function(value)',
     '  if type(value) == "string" then return nil end',
     '  return nativeGetMetatable(value)',
     'end',
+    'local globals, kind = _G, type',
+    'return function(name, ...)',
+    '  local fn = globals[name]',
+    '  if kind(fn) == "function" then return fn(...) end',
+    'end',
   ].join('\n')))
-  if (hideStringMetatable === LUA_OK) lua.lua_pcall(L, 0, 0, 0)
-  lua.lua_settop(L, 0)
+  if (status !== LUA_OK || lua.lua_pcall(L, 0, 1, 0) !== LUA_OK) throw new Error(luaString(L, -1))
+  L.globalCall = lauxlib.luaL_ref(L, lua.LUA_REGISTRYINDEX)
   lua.lua_pushnil(L)
   lua.lua_setglobal(L, sl('_VERSION'))
   lua.lua_getglobal(L, sl('string'))
   if (!lua.lua_isnil(L, -1)) {
     // The official client keeps the Lua string library, but removes all
-    // source/bytecode loading helpers.  Fengari exposes these by default;
+    // source/bytecode loading helpers. The VM exposes these by default;
     // leaving them visible makes a probe report capabilities the client does
     // not provide.
     for (const name of ['dump', 'pack', 'unpack']) {
@@ -362,6 +401,4 @@ export function installSandbox(L) {
   lua.lua_setglobal(L, sl('collectgarbage'))
   lua.lua_pushnil(L)
   lua.lua_setglobal(L, sl('coroutine'))
-  lua.lua_pushnil(L)
-  lua.lua_setglobal(L, sl('fengari'))
 }

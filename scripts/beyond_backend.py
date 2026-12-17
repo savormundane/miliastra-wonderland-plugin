@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse,json,re,subprocess,tempfile,shutil
 from authoring_io import read_json,sha,sha_file,schema,resolve,output_directory,write_json,finish
 from beyond_native import LOCK_NAME, native_canvas_environment, native_library_path, read_native_lock
-PIN='02a5ea2cd38bb5bcf7a7ce6dd745be3bb1ae655c'
+PIN='d2f0f4612f983043e466f99753d04bb03c493c38'
 BUNDLED=Path(__file__).resolve().parent.parent/'vendor/beyond'
 REVISION_PIN = Path(__file__).with_name('beyond-revision.json')
 # npm-compatible Git installations omit these upstream ignore rules.

@@ -7,8 +7,7 @@
     ".github/",
     "site/",
     "vendor/beyond/node_modules/gifuct-js/demo/",
-    "vendor/beyond/node_modules/js-binary-schema-parser/example/",
-    "vendor/beyond/node_modules/fengari/test/"
+    "vendor/beyond/node_modules/js-binary-schema-parser/example/"
   ],
   "exclude_files": [
     "runtime.json",

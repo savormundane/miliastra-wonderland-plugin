@@ -47,7 +47,7 @@ function clonePlatformMap(src) {
 }
 
 
-export function createNode(kind, extras = {}) {
+export function createNode(kind, extras = {}, options = {}) {
   if (!KIND_LABELS[kind]) throw new Error(`unknown kind: ${kind}`)
   if (Object.hasOwn(extras, 'transformByCanvas')) assertPlatformNode(extras)
   const isRootContainer = extras.isRootContainer === true
@@ -172,8 +172,9 @@ export function createNode(kind, extras = {}) {
     if (!Object.hasOwn(extras.giaRaw || {}, 'gridField511')) node.giaRaw.gridField511 = Math.trunc(node.previewCount)
   }
   if (kind === 'keyhint') {
-    for (const [device, rawKey] of [['keyboard', 'keyHintField502'], ['controller', 'keyHintField501']]) {
-      const value = normalizeKeyHintCode(extras[`${device}KeyCode`] ?? extras.giaRaw?.[rawKey] ?? 1, device)
+    node.keyHintFieldOrder = 2
+    for (const [device, rawKey] of [['keyboard', 'keyHintField501'], ['controller', 'keyHintField502']]) {
+      const value = normalizeKeyHintCode(extras[`${device}KeyCode`] ?? extras.giaRaw?.[rawKey] ?? 1, device, options)
       node[`${device}KeyCode`] = value
       if (typeof value === 'number') node.giaRaw[rawKey] = value
     }
@@ -192,7 +193,7 @@ export function createNode(kind, extras = {}) {
   return node
 }
 
-export function createDefaultProject() {
+export function createDefaultProject({ templates = [] } = {}) {
   resetIdSeq(1)
   const server = createNode('server-container', { id: 'sc1', name: '客户端控件容器' })
   const root = createNode('container', {
@@ -206,7 +207,13 @@ export function createDefaultProject() {
     text: '文本',
   })
   const cursor = createNode('cursor', { id: 'n3', name: '光标检测区域' })
-  const reference = createNode('reference', { id: 'n4', name: '模板引用控件' })
+  const references = templates.length ? templates.map((template, index) => createNode('reference', {
+    id: index === 0 ? 'n4' : `${template.id}Ref`,
+    name: `${template.name}Ref`,
+    visible: false,
+    referencedPrefabId: String(template.guid),
+    transformByPlatform: emptyPlatformMap(() => createRectTransform({ size: [1, 1] })),
+  })) : [createNode('reference', { id: 'n4', name: '模板引用控件' })]
   const grid = createNode('grid', { id: 'n5', name: '网格视窗' })
   const button = createNode('button', { id: 'n6', name: '预设按钮' })
   const textwindow = createNode('textwindow', { id: 'n7', name: '文本视窗' })
@@ -219,14 +226,14 @@ export function createDefaultProject() {
   }
   place(text, -300, 250)
   place(cursor, -300, 140)
-  place(reference, -300, 30)
+  if (!templates.length) place(references[0], -300, 30)
   place(grid, -300, -100)
   place(button, 0, 0)
   place(textwindow, 300, 250)
   place(keyhint, 300, 140)
   place(image, 300, 30)
   place(animation, 300, -100)
-  root.children.push(text, cursor, reference, grid, button, textwindow, keyhint, image, animation, fullscreen)
+  root.children.push(text, cursor, ...references, grid, button, textwindow, keyhint, image, animation, fullscreen)
   server.children.push(root)
   resetIdSeq(12)
   stampMissingGuids(server)
@@ -286,14 +293,40 @@ export function createDefaultClientTemplateProject() {
   const resize = (node, x, y) => {
     for (const rt of Object.values(node.transformByPlatform)) rt.size = { x, y }
   }
+  const imageWithFill = createNode('image', {
+    id: 'n6',
+    guid: 1073742105,
+    name: 'imageWithFill',
+    imageId: 100006,
+    imageType: 'Basic',
+    enableFill: true,
+    fillType: 'Radial360',
+    fillRadialType: 'Top',
+    fillAmount: 1,
+  })
+  const imageWithoutFill = createNode('image', {
+    id: 'n7',
+    guid: 1073742106,
+    name: 'imageWithoutFill',
+    imageId: 100006,
+    imageType: 'Basic',
+    enableFill: false,
+    fillType: 'Radial360',
+    fillRadialType: 'Top',
+    fillAmount: 1,
+  })
   resize(root, 520, 320)
   place(title, 0, 110)
   place(icon, 0, 0)
   place(button, 0, -110)
   button.children.push(buttonText)
   root.children.push(title, icon, button)
-  server.children.push(root)
-  resetIdSeq(6)
+  resize(imageWithFill, 162, 162)
+  resize(imageWithoutFill, 162, 162)
+  place(imageWithFill, -350, 0)
+  place(imageWithoutFill, 350, 0)
+  server.children.push(root, imageWithFill, imageWithoutFill)
+  resetIdSeq(8)
   const project = {
     version: 1,
     layoutSchemaVersion: LAYOUT_SCHEMA_VERSION,
@@ -313,6 +346,34 @@ export function createDefaultClientTemplateProject() {
   }
   ensureClientAssetIndices(project)
   return project
+}
+
+// Only a new complete save owns both ends of these links. A single-asset
+// import or reset cannot assume which templates exist in the other tree.
+export function createStarterProjects() {
+  const client = createDefaultClientTemplateProject()
+  const template = (kind, name, size, props) => createNode(kind, {
+    id: name, name, transformByPlatform: emptyPlatformMap(() => createRectTransform({ size })), ...props,
+  })
+  const templates = [
+    template('container', 'Group', [100, 100]),
+    template('image', 'Pic', [80, 80], {
+      imageSource: 'StaticReference', imageId: 100001, imageType: 'Basic', imageColor: 0xffffffff,
+    }),
+    template('textbox', 'Text', [160, 44], {
+      fontSize: 24, bgColor: 0, fontColor: 0xffffffff, enableOutline: false,
+      horizontalAlignment: 'Middle', verticalAlignment: 'Middle',
+    }),
+    template('cursor', 'Hit', [160, 64]),
+    template('keyhint', 'KeyHint', [40, 40], { keyboardKeyCode: 0, controllerKeyCode: 24 }),
+    template('animation', 'PawnFx', [100, 100], {
+      visible: false, animationId: 10001073, playSoundEffect: false, layer: 'AboveAllControls',
+    }),
+  ]
+  client.root.children.push(...templates)
+  stampMissingGuids(client.root, new Set(), { skipServerContainer: true })
+  ensureClientAssetIndices(client)
+  return { server: createDefaultProject({ templates }), client }
 }
 
 export function walk(node, fn, parent = null) {
@@ -450,8 +511,13 @@ export function sanitizeNode(node) {
     extras.previewCount = node.previewCount
   }
   if (node.kind === 'keyhint') {
-    extras.keyboardKeyCode = node.keyboardKeyCode ?? null
-    extras.controllerKeyCode = node.controllerKeyCode ?? null
+    const legacy = node.keyHintFieldOrder === undefined
+    // Old imports saved the numbers under the opposite device. Recover the wire
+    // values, while keeping any explicit enum names under their chosen device.
+    extras.keyboardKeyCode = legacy && typeof node.keyboardKeyCode !== 'string'
+      ? node.giaRaw?.keyHintField501 ?? node.keyboardKeyCode : node.keyboardKeyCode
+    extras.controllerKeyCode = legacy && typeof node.controllerKeyCode !== 'string'
+      ? node.giaRaw?.keyHintField502 ?? node.controllerKeyCode : node.controllerKeyCode
   }
   if (node.kind === 'animation' || node.kind === 'fullscreen') {
     extras.animationId = node.animationId ?? null
@@ -459,7 +525,7 @@ export function sanitizeNode(node) {
     if (node.kind === 'animation') extras.layer = node.layer ?? null
   }
   extras.isRootContainer = node.kind === 'container' && looksFullscreen(node.transformByPlatform)
-  const clean = createNode(node.kind, extras)
+  const clean = createNode(node.kind, extras, { preserveInvalidKeyHint: true })
   clean.children = (node.children || []).map((c) => sanitizeNode(c))
   return clean
 }

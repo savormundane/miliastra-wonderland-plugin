@@ -54,7 +54,6 @@
     "!site/**",
     "!vendor/beyond/node_modules/gifuct-js/demo/**",
     "!vendor/beyond/node_modules/js-binary-schema-parser/example/**",
-    "!vendor/beyond/node_modules/fengari/test/**",
     "!runtime.json",
     "!public-files.txt",
     "!.agents/plugins/marketplace.json",

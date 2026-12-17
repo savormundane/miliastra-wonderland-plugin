@@ -359,7 +359,7 @@ SUPPORT = {
     'simulation': {
         'optional_external_backend': {
             'entry': 'beyond',
-            'commit': '02a5ea2cd38bb5bcf7a7ce6dd745be3bb1ae655c',
+            'commit': 'd2f0f4612f983043e466f99753d04bb03c493c38',
             'dependency': 'bundled Windows x64 runtime; Node 22+',
             'gil_controls': ['container', 'text', 'area', 'button'],
             'rendering': 'software PNG',

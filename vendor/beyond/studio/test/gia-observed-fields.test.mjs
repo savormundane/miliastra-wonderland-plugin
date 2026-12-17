@@ -13,6 +13,7 @@ const msg = (n, b) => cat(vi(n * 8 + 2), vi(b.length), b)
 const num = (n, v) => cat(vi(n * 8), vi(v))
 const str = (n, v) => msg(n, Buffer.from(v))
 const hex = s => Buffer.from(s, 'hex')
+const float = (n, v) => { const b = Buffer.alloc(4); b.writeFloatLE(v); return cat(vi(n * 8 + 5), b) }
 function envelope(payload) {
   const head = Buffer.alloc(20), tail = Buffer.alloc(4)
   ;[payload.length + 20, 1, 0x326, 3, payload.length].forEach((v, i) => head.writeUInt32BE(v, i * 4))
@@ -36,21 +37,234 @@ const all = (b, n) => fields(b).filter(([k]) => k === n).map(([, v]) => v)
 const first = (b, n) => all(b, n)[0] ?? Buffer.alloc(0)
 const details = u => all(first(first(u, 19), 1), 505).map(d => first(d, 503))
 const slot = (n, value) => msg(505, msg(503, msg(n, value)))
-test('key hint native keyboard sample 502=24 is preserved, and explicit None clears the old raw slot', () => {
-  // Independent wire leaf from the key-hint single-variable sample (7.1.0).
-  // field501=1 is only an unchanged default; no controller mapping is asserted.
+function clientSlotFixture(field, bytes, extraSlots = []) {
   const platforms = PLATFORMS.map((_, i) => msg(501, cat(num(501, i), msg(502, Buffer.alloc(0)))))
-  const content = cat(num(501, 1073744900), slot(13, msg(12, cat(...platforms))), slot(83, hex('a81f01b01f18')))
-  const input = envelope(msg(1, cat(msg(1, num(4, 1073744900)), str(3, 'hint'), num(5, 70), msg(19, msg(1, content)))))
+  const content = cat(num(501, 1073744900), slot(13, msg(12, cat(...platforms))), slot(field, bytes), ...extraSlots)
+  return envelope(msg(1, cat(msg(1, num(4, 1073744900)), str(3, 'hint'), num(5, 70), msg(19, msg(1, content)))))
+}
+const keyHintFixture = wire => clientSlotFixture(83, hex(wire))
+
+test('zero and single-axis feather widths survive native GIA import, JSON reload and export', () => {
+  // Proto3 may omit zero components even when the vector message is present.
+  // Only a missing vector uses the editor's fallback; an empty vector is (0, 0).
+  for (const [border, expected] of [
+    [null, [8, 8]],
+    [Buffer.alloc(0), [0, 0]],
+    [cat(float(501, 0), float(502, 0)), [0, 0]],
+    [float(501, 16), [16, 0]],
+    [float(502, 32), [0, 32]],
+    [cat(float(501, 0), float(502, 4)), [0, 4]],
+  ]) {
+    const config = cat(num(501, 1), num(509, 1), num(510, 1), ...(border === null ? [] : [msg(511, border)]))
+    const { project } = importGia(clientSlotFixture(85, config, [slot(84, cat(num(502, 0x00ffffff), num(503, 100001)))]))
+    const check = n => {
+      assert.equal(n.enableMask, true)
+      assert.equal(n.enableSoftEdge, true)
+      assert.equal(n.softEdgeMode, 'Pixel')
+      assert.deepEqual([n.softEdgeWidthX, n.softEdgeWidthY], expected)
+    }
+    check(project.root.children[0])
+    const restored = createStudio(createStudio(project).archiveData()).archiveData().assets.client
+    check(restored.root.children[0])
+    const output = exportGia(restored).buffer
+    const image = all(output.subarray(20, -4), 1).flatMap(details).flatMap(d => all(d, 85))[0]
+    const vector = first(image, 511)
+    assert.deepEqual([501, 502].map(key => all(vector, key)[0]?.readFloatLE() ?? 0), expected)
+    check(importGia(output).project.root.children[0])
+  }
+})
+
+test('transparent black remains transparent when the image color scalar is zero or omitted', () => {
+  for (const [encodedColor, expected] of [
+    [null, 0], [0, 0], [0x00ffffff, 0x00ffffff], [0x80000000, 0x80000000], [0xffffffff, 0xffffffff],
+  ]) {
+    const slotBytes = cat(num(503, 100001), ...(encodedColor === null ? [] : [num(502, encodedColor)]))
+    const { project } = importGia(clientSlotFixture(84, slotBytes, [slot(85, Buffer.alloc(0))]))
+    assert.equal(project.root.children[0].imageColor >>> 0, expected)
+    const restored = createStudio(createStudio(project).archiveData()).archiveData().assets.client
+    assert.equal(restored.root.children[0].imageColor >>> 0, expected)
+    const output = exportGia(restored).buffer
+    const imageSlot = all(output.subarray(20, -4), 1).flatMap(details).flatMap(d => all(d, 84))[0]
+    assert.equal(all(imageSlot, 502)[0] ?? 0, expected)
+    assert.equal(importGia(output).project.root.children[0].imageColor >>> 0, expected)
+  }
+  const absentSlot = importGia(clientSlotFixture(85, num(501, 1))).project.root.children[0]
+  assert.equal(absentSlot.imageColor >>> 0, 0xffffffff, 'a missing color slot retains the editor fallback')
+})
+
+test('native progress origins survive import, JSON reload and edited GIA export', () => {
+  // Slot 85: the TORDER-01 Top-origin 180/360 samples use field507=2.
+  // Other direction slots use the editor mapping; this is a codec regression,
+  // not additional device coverage for every origin.
+  for (const [type, field, key, names] of [
+    [1, 503, 'fillHorizontalType', ['Left', 'Right']],
+    [2, 504, 'fillVerticalType', ['Bottom', 'Top']],
+    [3, 506, 'fillRadial90Type', ['BottomLeft', 'TopLeft', 'TopRight', 'BottomRight']],
+    [4, 507, 'fillRadialType', ['Bottom', 'Left', 'Top', 'Right']],
+    [5, 507, 'fillRadialType', ['Bottom', 'Left', 'Top', 'Right']],
+  ]) for (const [value, name] of names.entries()) {
+    const config = cat(num(514, 1), num(515, type), num(508, 25), ...(value ? [num(field, value)] : []))
+    const imported = importGia(clientSlotFixture(85, config, [slot(84, num(503, 100001))])).project
+    const node = imported.root.children[0]
+    assert.equal(node[key], name, `wire ${field}=${value}`)
+    assert.equal(node.fillAmount, .25)
+    const studio = createStudio(createStudio(imported).archiveData())
+    const exportedOrigin = () => {
+      const bytes = exportGia(studio.archiveData().assets.client).buffer
+      const wire = all(bytes.subarray(20, -4), 1).flatMap(details).flatMap(d => all(d, 85))[0]
+      return all(wire, field)[0] ?? 0
+    }
+    assert.equal(exportedOrigin(), value, 'unchanged JSON reload retains the origin')
+    const next = (value + 1) % names.length
+    studio.patch({ op: 'set', id: node.id, key, value: names[next] })
+    const exported = exportGia(studio.archiveData().assets.client)
+    const wire = all(exported.buffer.subarray(20, -4), 1).flatMap(details).flatMap(d => all(d, 85))[0]
+    assert.equal(all(wire, field)[0] ?? 0, next)
+    assert.equal(importGia(exported.buffer).project.root.children[0][key], names[next])
+    studio.patch({ op: 'set', id: node.id, key: `giaRaw.imageField${field}`, value })
+    assert.equal(studio.archiveData().assets.client.root.children[0][key], name, 'known raw edits update the semantic origin')
+    assert.equal(exportedOrigin(), value)
+    studio.patch({ op: 'set', id: node.id, key: `giaRaw.imageField${field}`, value: 31 })
+    assert.equal(exportedOrigin(), 31, 'unknown direction survives export')
+    const unknown = createStudio(studio.archiveData())
+    assert.equal(importGia(exportGia(unknown.archiveData().assets.client).buffer).project.root.children[0].giaRaw[`imageField${field}`], 31)
+    studio.patch({ op: 'set', id: node.id, key, value: name })
+    assert.equal(exportedOrigin(), value, 'explicit origin edit replaces the unknown raw enum')
+  }
+})
+
+test('#31 migrates legacy decimal effect IDs to a nested integer and rejects invalid text', () => {
+  const { project } = importGia(clientSlotFixture(86, Buffer.from('10001017')))
+  const studio = createStudio(project)
+  const id = project.root.children[0].id
+  const output = () => exportGia(studio.archiveData().assets.client).buffer.subarray(20, -4)
+  const effect = () => all(output(), 1).flatMap(details).flatMap(d => all(d, 86))[0]
+  assert.deepEqual(effect(), cat(num(501, 10001017), num(502, 1)))
+  studio.patch({ op: 'set', id, key: 'animationId', value: '' })
+  assert.deepEqual(effect(), Buffer.alloc(0))
+  for (const value of ['effect-index-1007', '-1', '4294967296']) {
+    studio.patch({ op: 'set', id, key: 'animationId', value })
+    assert.throws(output, /动效索引必须/)
+  }
+})
+
+test('#31 preserves unknown settings while normalizing the old explicit mute flag', () => {
+  const unknown = msg(511, hex('ff80'))
+  const wire = cat(unknown, num(501, 10001017), num(502, 0))
+  const { project } = importGia(clientSlotFixture(86, wire))
+  const node = project.root.children[0]
+  assert.equal(node.animationId, '10001017')
+  assert.equal(node.playSoundEffect, false)
+  const studio = createStudio(createStudio(project).archiveData())
+  const effect = () => all(exportGia(studio.archiveData().assets.client).buffer.subarray(20, -4), 1).flatMap(details).flatMap(d => all(d, 86))[0]
+  assert.deepEqual(effect(), cat(num(501, 10001017), unknown))
+  studio.patch({ op: 'set', id: node.id, key: 'animationId', value: '10001001' })
+  assert.deepEqual(effect(), cat(num(501, 10001001), unknown))
+  studio.patch({ op: 'set', id: node.id, key: 'animationId', value: '' })
+  assert.deepEqual(effect(), unknown)
+})
+
+test('#31 native effect slots decode and re-encode after independent sound and layer edits', () => {
+  // Slot 86 from the two children of the PC 7.2.0 界面动效.gia container.
+  const above = 'AboveAllControls', below = 'BelowAllControls'
+  const mutedAbove = 'a81ff9b4e204', audibleBelow = 'a81ff9b4e204b01f01b81f01'
+  for (const [wire, sound, layer] of [[mutedAbove, false, above], [audibleBelow, true, below]]) {
+    const { project } = importGia(clientSlotFixture(86, hex(wire)))
+    const node = project.root.children[0]
+    assert.deepEqual([node.animationId, node.playSoundEffect, node.layer], ['10001017', sound, layer])
+    node.layer = null // Old saves kept this field only inside effectConfigBase64.
+    assert.equal(createStudio(project).archiveData().assets.client.root.children[0].layer, layer)
+    node.layer = layer
+    // Force reconstruction from editable properties rather than returning the imported bytes.
+    delete node.giaRaw.effectConfigBase64
+    const studio = createStudio(project)
+    const set = (key, value) => studio.patch({ op: 'set', id: node.id, key, value })
+    const effect = () => all(exportGia(studio.archiveData().assets.client).buffer.subarray(20, -4), 1).flatMap(details).flatMap(d => all(d, 86))[0]
+    assert.deepEqual(effect(), hex(wire))
+    set('playSoundEffect', !sound)
+    assert.deepEqual(effect(), hex(mutedAbove + (sound ? 'b81f01' : 'b01f01')))
+    set('layer', sound ? above : below)
+    assert.deepEqual(effect(), hex(sound ? mutedAbove : audibleBelow))
+  }
+})
+
+test('native key hint 501=1 and 502=24 is preserved, and explicit None changes only the keyboard slot', () => {
+  const input = keyHintFixture('a81f01b01f18')
   const project = importGia(input).project
   const key = project.root.children[0]
-  assert.equal(key.keyboardKeyCode, 24)
+  assert.equal(key.keyboardKeyCode, 1)
+  assert.equal(key.controllerKeyCode, 24)
   const studio = createStudio(project)
   assert.equal(studio.get().boxes.find(b => b.kind === 'keyhint').keyHint.tokens[0].label, '1')
   studio.patch({ op: 'set', id: key.id, key: 'keyboardKeyCode', value: 'None' })
   const payload = exportGia(studio.archiveData().assets.client).buffer.subarray(20, -4)
   const hint = all(payload, 1).flatMap(details).flatMap(d => all(d, 83))[0]
-  assert.equal(first(hint, 502), 1)
+  assert.equal(first(hint, 501), 0)
+  assert.equal(first(hint, 502), 24)
+})
+
+test('native skill key hints resolve to the correct device and export from named choices', () => {
+  // KeyHintConfig bytes from the PC editor 7.2.0 export 技能1、4.gia.
+  const wire = 'a81f1bb01f17'
+  const { project } = importGia(keyHintFixture(wire))
+  const studio = createStudio(project)
+  const hint = () => studio.get().boxes.find(box => box.kind === 'keyhint').keyHint
+  assert.equal(hint().name, 'CharacterSkill1Key')
+  assert.equal(hint().tokens[0].label, 'E')
+  studio.patch({ op: 'setKeyHintDevice', device: 'controller' })
+  assert.equal(hint().name, 'CharacterSkill4Key')
+  assert.equal(hint().tokens[0].direction, 'right')
+
+  const id = project.root.children[0].id
+  studio.patch({ op: 'set', id, key: 'keyboardKeyCode', value: 'CharacterSkill1Key' })
+  studio.patch({ op: 'set', id, key: 'controllerKeyCode', value: 'CharacterSkill4Key' })
+  const payload = exportGia(studio.archiveData().assets.client).buffer.subarray(20, -4)
+  const exportedHint = all(payload, 1).flatMap(details).flatMap(d => all(d, 83))[0]
+  assert.equal(exportedHint.toString('hex'), wire)
+})
+
+test('PC attack and jump hints use field 501 and leave the controller slot unchanged', () => {
+  const { project } = importGia(keyHintFixture('a81f1ab01f13'))
+  const studio = createStudio(project)
+  assert.equal(studio.get().boxes.find(box => box.kind === 'keyhint').keyHint.name, 'NormalAttackKey')
+  const id = project.root.children[0].id
+  studio.patch({ op: 'set', id, key: 'keyboardKeyCode', value: 'JumpKey' })
+  const result = exportGia(studio.archiveData().assets.client)
+  const hint = all(result.buffer.subarray(20, -4), 1).flatMap(details).flatMap(d => all(d, 83))[0]
+  assert.equal(hint.toString('hex'), 'a81f16b01f13')
+})
+
+test('old JSON imports recover swapped numeric key hints from raw GIA slots', () => {
+  const { project } = importGia(keyHintFixture('a81f1bb01f17'))
+  const node = project.root.children[0]
+  delete node.keyHintFieldOrder
+  node.keyboardKeyCode = 23
+  node.controllerKeyCode = 27
+  const studio = createStudio(project)
+  const restored = studio.archiveData().assets.client.root.children[0]
+  assert.equal(restored.keyboardKeyCode, 27)
+  assert.equal(restored.controllerKeyCode, 23)
+  assert.equal(createStudio(studio.archiveData()).archiveData().assets.client.root.children[0].keyboardKeyCode, 27)
+})
+
+test('legacy GIA and named JSON with controller 15 can be opened and repaired without changing keyboard 15', () => {
+  const { project } = importGia(keyHintFixture('a81f0fb01f0f'))
+  const node = project.root.children[0]
+  for (const invalid of [15, 'CraftspersonKey15']) {
+    node.controllerKeyCode = invalid
+    const studio = createStudio(project)
+    studio.patch({ op: 'select', id: node.id })
+    const field = studio.get().inspector.fields.find(f => f.key === 'controllerKeyCode')
+    assert.equal(field.value, 15)
+    assert.match(field.options.find(o => o.value === '15').label, /无效/)
+    assert.ok(!field.options.some(o => o.value === 'CraftspersonKey15'))
+    assert.throws(() => exportGia(studio.archiveData().assets.client), /手柄键码 15 无效/)
+    studio.patch({ op: 'set', id: node.id, key: 'controllerKeyCode', value: 'None' })
+    const fixed = createStudio(studio.archiveData()).archiveData().assets.client
+    assert.equal(fixed.root.children[0].giaRaw.keyHintField502, 24)
+    const payload = exportGia(fixed).buffer.subarray(20, -4)
+    assert.deepEqual(all(payload, 1).flatMap(details).flatMap(d => all(d, 83)), [hex('a81f0fb01f18')])
+  }
 })
 
 function unit(id, name, rotation, hidden, vertical) {
@@ -302,5 +516,56 @@ test('button imports distinct independent wire state tags rather than the codec 
   const node = project.root.children[0]
   for (const [i, key] of ['defaultChildId', 'hoverChildId', 'pressedChildId', 'unavailableChildId'].entries()) {
     assert.equal(node.children.find(child => child.id === node[key]).name, `state-${i}`)
+  }
+})
+
+test('client asset package writes an explicit Stretch selection for image 100169', () => {
+  const studio = createStudio()
+  studio.patch({ op: 'selectAsset', assetType: 'client-control-template' })
+  studio.patch({ op: 'set', id: 'n3', key: 'imageId', value: 100169 })
+
+  for (const [value, wire] of [['Stretch', [1]], ['Basic', []], [null, []]]) {
+    studio.patch({ op: 'set', id: 'n3', key: 'imageType', value })
+    const { files } = studio.exportData('save-gia')
+    const file = files.find(({ filename }) => filename.endsWith('客户端控件模板.gia'))
+    const buffer = Buffer.from(file.data, 'base64')
+    const imageSlot = all(buffer.subarray(20, -4), 2).flatMap(details)
+      .flatMap(d => all(d, 84)).find(d => first(d, 503) === 100169)
+    assert.ok(imageSlot)
+    assert.deepEqual(all(imageSlot, 504), wire)
+    const { project } = importGia(buffer)
+    const icon = project.root.children[0].children.find(node => node.imageId === 100169)
+    assert.equal(icon.imageType, value ?? 'Basic')
+  }
+})
+
+test('sparse group references retain nested controls and image modes separately from client templates', () => {
+  const id = n => num(4, 1073744900 + n)
+  const transform = slot(13, msg(12, msg(501, msg(502, Buffer.alloc(0)))))
+  const unit = (n, which, content, refs = []) => msg(which === 15 ? 2 : 1, cat(
+    msg(1, id(n)), ...refs.map(ref => msg(2, id(ref))), str(3, 'control' + n), num(5, which),
+    msg(19, msg(1, cat(num(501, 1073744900 + n), transform, content))),
+  ))
+  const image = slot(84, cat(num(502, 0xffffffff), num(503, 106030)))
+  const payload = cat(
+    unit(0, 21, slot(73, num(501, 1073744901)), [1]),
+    unit(1, 15, num(503, 1073744902)),
+    unit(3, 15, cat(num(504, 1073744902), image, slot(84, num(504, 1)))),
+    unit(4, 15, cat(num(504, 1073744902), image)),
+    unit(2, 15, Buffer.alloc(0)),
+  )
+  for (const combined of [false, true]) {
+    const { project, clientProject } = importGia(envelope(combined
+      ? cat(payload, unit(5, 70, num(503, 1073744906)), unit(6, 15, image))
+      : payload))
+    const inner = project.root.children[0].children[0]
+    assert.equal(inner?.name, 'control2')
+    assert.deepEqual(inner.children.map(n => [n.name, n.imageId, n.imageType]), [
+      ['control4', 106030, 'Basic'], ['control3', 106030, 'Stretch'],
+    ])
+    if (combined) {
+      assert.deepEqual(clientProject.root.children.map(n => n.name), ['control5'])
+      assert.equal(clientProject.root.children[0].children[0].name, 'control6')
+    }
   }
 })

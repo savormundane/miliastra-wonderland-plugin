@@ -2,10 +2,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer, normalizeServerLogic, ENTITY_TYPES, PLAYER_SLOTS } from '../index.js'
 
-test('Lua entity aliases remain Level / PlayerSelf / AvatarSelf; Player1-8 are extra slots', () => {
+test('Lua entity aliases remain relative with up to 16 simulator seats', () => {
   const server = createServer()
   assert.deepEqual(ENTITY_TYPES, ['Level', 'PlayerSelf', 'AvatarSelf'])
-  assert.deepEqual(PLAYER_SLOTS, ['Player1', 'Player2', 'Player3', 'Player4', 'Player5', 'Player6', 'Player7', 'Player8'])
+  assert.equal(PLAYER_SLOTS.length, 16)
+  assert.throws(() => createServer({ playerCount: 17 }), /playerCount/)
+  assert.throws(() => server.setViewPlayerIndex(16), /playerIndex/)
+  assert.throws(() => server.getVar('Player17', 'Hp'), /unknown CustomVariableEntityType/)
+  assert.throws(() => server.sendToClient('BadTarget', [], { target: 'Player01' }), /unsupported client signal target/)
   assert.throws(() => server.getVar('Enemy', 'Hp'), /unknown CustomVariableEntityType/)
   server.setVar('PlayerSelf', 'Gold', 3)
   assert.equal(server.getVar('Player1', 'Gold'), 3)
@@ -98,6 +102,7 @@ test('server logic listens to a signal, writes Level/PlayerSelf variables, and s
     logic: {
       rules: [{
         id: 'earn-gold',
+        entityType: 'PlayerSelf',
         signalName: 'EarnGold',
         actions: [
           { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Gold', value: { fromSignalParam: 0 } },
@@ -126,26 +131,72 @@ test('server logic listens to a signal, writes Level/PlayerSelf variables, and s
   assert.deepEqual(server.outbound()[0].params, [{ type: 'Int', value: 9 }, { type: 'String', value: 'ok' }])
   assert.equal(server.outbound()[0].target, 'PlayerSelf')
   assert.equal(server.snapshot().logic.rules[0].actions[2].target, 'PlayerSelf')
-  assert.throws(() => server.sendToClient('BadTarget', [], { target: 'AvatarSelf' }), /PlayerSelf, AllPlayers, or Player1-8/)
+  assert.throws(() => server.sendToClient('BadTarget', [], { target: 'AvatarSelf' }), /PlayerSelf, AllPlayers, or Player1-16/)
   assert.throws(() => createServer({
     logic: { rules: [{ signalName: 'Bad', actions: [{ kind: 'setCustomVariable', entityType: 'AvatarSelf', name: 'Hp', value: 1 }] }] },
-  }), /must be Level, PlayerSelf, or Player1-8/)
+  }), /must be Level, PlayerSelf, or Player1-16/)
 })
 
-test('multiplayer PlayerSelf is relative to the sender; named seats and AllPlayers route independently', () => {
+test('explicit action types validate literals at edit time and signal values before dispatching a change', () => {
+  const action = { kind: 'setCustomVariable', entityType: 'Level', name: 'Score', variableType: 'Int', value: '5' }
+  const logic = { rules: [{ signalName: 'Set', actions: [action] }] }
+  assert.throws(() => normalizeServerLogic(logic), /Score.*32-bit/)
+  action.value = { fromSignalParam: 0 }
+  const server = createServer({ logic })
+  const changes = []
+  server.attachRuntime({ notifyVarHandlers: (_, name) => changes.push(name) })
+  server.receiveFromClient('Set', [3])
+  server.receiveFromClient('Set', ['invalid'])
+  assert.deepEqual(changes, ['Score'])
+  assert.equal(server.getVar('Level', 'Score'), 3)
+  assert.ok(server.snapshot().logs.some(row => row.level === 'error' && row.text.includes('Level.Score')))
+})
+
+test('Level listeners require explicit player data, including when the owner or send target is omitted', () => {
+  const self = { entityType: 'PlayerSelf', name: 'Number' }
+  const send = { kind: 'sendClientScriptSignal', signalName: 'Ack', params: [] }
+  for (const entityType of ['Level', undefined]) {
+    for (const action of [
+      { kind: 'setCustomVariable', ...self, value: 2 },
+      { kind: 'modifyStruct', ...self, field: 'Index', value: 2 },
+      { kind: 'setCustomVariable', entityType: 'Level', name: 'Last', value: { fromVariable: self } },
+      { ...send, target: 'AllPlayers', params: [{ fromVariable: self }] },
+      { ...send, target: 'PlayerSelf' }, send,
+    ]) {
+      assert.throws(() => normalizeServerLogic({ rules: [{ entityType, signalName: 'Ask', actions: [action] }] }), /Level signal has no PlayerSelf/)
+    }
+  }
+  const server = createServer({ playerCount: 3, logic: {
+    signalSchemas: [{ name: 'Ask', params: [{ name: 'Amount', type: 'Int' }, { name: 'Player', type: 'Int' }] }],
+    rules: [{ entityType: 'Level', signalName: 'Ask', actions: [
+      { ...send, target: 'AllPlayers', params: [{ fromSignalParam: 'Player' }, { fromSignalParam: 'Amount' }] },
+    ] }],
+  } })
+  // View 1, client 2 and the explicit player value 3 must remain independent.
+  assert.throws(() => server.getVar('PlayerSelf', 'Number', { playerIndex: 0 }), /Level has no PlayerSelf/)
+  assert.throws(() => server.sendToClient('Ack', [], { playerIndex: 0 }), /Level has no PlayerSelf/)
+  server.receiveFromClient('Ask', [5], { playerIndex: 2 })
+  assert.equal(server.outbound().length, 0)
+  server.receiveFromClient('Ask', [5, 3], { playerIndex: 2 })
+  assert.equal(server.snapshot().inbound[0].playerIndex, 2)
+  assert.equal(server.snapshot().inbound[0].from, 'Player2')
+  assert.deepEqual(server.outbound().map(row => row.values), [[3, 5]])
+})
+
+test('multiplayer PlayerSelf belongs to the listener even when a different player sends the signal', () => {
   const received = { 1: [], 2: [] }
   const changed = { 1: [], 2: [] }
   const server = createServer({
     playerCount: 2,
     logic: {
-      rules: [{
-        id: 'earn',
-        signalName: 'Earn',
+      rules: [1, 2].map(i => ({
+        entityType: `Player${i}`,
+        signalName: `Earn${i}`,
         actions: [
           { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Gold', value: { fromSignalParam: 0 } },
           { kind: 'sendClientScriptSignal', target: 'PlayerSelf', signalName: 'Ack', params: [{ fromSignalParam: 0 }] },
         ],
-      }],
+      })),
     },
   })
   server.attachRuntime({
@@ -157,8 +208,8 @@ test('multiplayer PlayerSelf is relative to the sender; named seats and AllPlaye
     sendClientSignal(name, params) { received[2].push({ name, params }) },
   }, { playerIndex: 2 })
 
-  server.receiveFromClient('Earn', [{ type: 'Int', value: 5 }], { playerIndex: 1 })
-  server.receiveFromClient('Earn', [{ type: 'Int', value: 9 }], { playerIndex: 2 })
+  server.receiveFromClient('Earn1', [{ type: 'Int', value: 5 }], { playerIndex: 2 })
+  server.receiveFromClient('Earn2', [{ type: 'Int', value: 9 }], { playerIndex: 1 })
 
   assert.equal(server.getVar('Player1', 'Gold'), 5)
   assert.equal(server.getVar('Player2', 'Gold'), 9)
@@ -210,7 +261,7 @@ test('entity creation initializes Level once and participating seats in order, i
       { id: 'absent', event: 'entityCreated', entityType: 'Player3', actions: [
         { kind: 'setCustomVariable', entityType: 'Level', name: 'AbsentRan', value: true },
       ] },
-      { id: 'signal', signalName: 'Earn', actions: [
+      { id: 'signal', entityType: 'Player1', signalName: 'Earn', actions: [
         { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Gold', value: { fromSignalParam: 0 } },
       ] },
     ] },
@@ -252,11 +303,11 @@ test('creation rule validation rejects signal-only inputs and ambiguous Level Pl
   const normalize = fields => normalizeServerLogic({ rules: [{ ...rule, ...fields }] })
   assert.equal(normalize({}).rules[0].event, 'entityCreated')
   assert.throws(() => normalize({ event: 'unknown' }), /event must be signal or entityCreated/)
-  assert.throws(() => normalize({ entityType: 'AvatarSelf' }), /entityType must be Level, PlayerSelf, or Player1-8/)
+  assert.throws(() => normalize({ entityType: 'AvatarSelf' }), /entityType must be Level, PlayerSelf, or Player1-16/)
   assert.throws(() => normalize({ entityType: 'Level' }), /Level entityCreated has no PlayerSelf/)
-  assert.throws(() => normalize({ actions: [{ ...action, value: { fromSignalParam: 0 } }] }), /only supports setCustomVariable with literal values/)
-  assert.throws(() => normalize({ actions: [{ kind: 'sendClientScriptSignal', target: 'PlayerSelf', signalName: 'Ready', params: [] }] }), /only supports setCustomVariable with literal values/)
-  const oldRule = { id: 'old', signalName: 'Earn', actions: [action] }
+  assert.throws(() => normalize({ actions: [{ ...action, value: { fromSignalParam: 0 } }] }), /only available on signal rules/)
+  assert.throws(() => normalize({ actions: [{ kind: 'sendClientScriptSignal', target: 'PlayerSelf', signalName: 'Ready', params: [] }] }), /only supports setCustomVariable or modifyStruct/)
+  const oldRule = { id: 'old', signalName: 'Earn', actions: [{ ...action, entityType: 'Level' }] }
   assert.deepEqual(normalizeServerLogic({ rules: [oldRule] }).rules, [oldRule])
   assert.deepEqual(normalizeServerLogic({ rules: [{ ...oldRule, event: 'signal' }] }).rules, [oldRule])
   assert.throws(() => normalizeServerLogic({ enabled: 'false', rules: [] }), /serverLogic.enabled must be a boolean/)
@@ -273,11 +324,11 @@ test('logic and rule enable switches gate initialization and signals without del
     { id: 'disabled-init', enabled: false, event: 'entityCreated', entityType: 'Level', actions: [
       { kind: 'setCustomVariable', entityType: 'Level', name: 'DisabledInit', value: true },
     ] },
-    { id: 'earn', signalName: 'Earn', actions: [
+    { id: 'earn', entityType: 'PlayerSelf', signalName: 'Earn', actions: [
       { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Gold', value: { fromSignalParam: 0 } },
       { kind: 'sendClientScriptSignal', target: 'PlayerSelf', signalName: 'Ack', params: [] },
     ] },
-    { id: 'disabled-signal', enabled: false, signalName: 'Earn', actions: [
+    { id: 'disabled-signal', entityType: 'PlayerSelf', enabled: false, signalName: 'Earn', actions: [
       { kind: 'setCustomVariable', entityType: 'Level', name: 'DisabledSignal', value: true },
       { kind: 'sendClientScriptSignal', target: 'PlayerSelf', signalName: 'DisabledAck', params: [] },
     ] },
@@ -312,4 +363,55 @@ test('snapshot is lossless JSON without host references', () => {
   assert.doesNotThrow(() => JSON.parse(JSON.stringify(snap)))
   assert.equal(snap.vars.PlayerSelf.Gold.value, 5)
   assert.equal(snap.inbound[0].name, 'Ping')
+})
+test('schema references are checked at authoring; matching argument names survive wire reordering', () => {
+  const action = { kind: 'setCustomVariable', entityType: 'Level', name: 'Gold', variableType: 'Int', value: { fromSignalParam: 'amount' } }
+  const schema = { name: 'Pay', params: [{ name: 'id', type: 'String' }, { name: 'amount', type: 'Int' }] }
+  const logic = { signalSchemas: [schema], rules: [{ signalName: 'Pay', actions: [action] }] }
+  const server = createServer({ logic })
+  server.receiveFromClient('Pay', ['x', 3])
+  assert.equal(server.getVar('Level', 'Gold'), 3)
+  schema.params.reverse()
+  server.setLogic(logic)
+  server.receiveFromClient('Pay', [5, 'x'])
+  server.receiveFromClient('Pay', [6, { type: 'Bool', value: true }])
+  assert.equal(server.getVar('Level', 'Gold'), 5)
+  assert.match(server.snapshot().logs.at(-1).text, /Pay.id.*String.*Bool/)
+  assert.throws(() => server.sendToClient('Pay', [7]), /expected 2/)
+  assert.equal(server.outbound().length, 0)
+  const check = input => () => server.setLogic({ ...logic, ...input })
+  assert.throws(check({ signalSchemas: [] }), /unknown signal parameter/)
+  assert.throws(check({ signalSchemas: [schema, schema] }), /duplicate name/)
+  schema.params[0].type = 'Bool'
+  assert.throws(check({}), /type mismatch/)
+  schema.params[0].type = 'Dict'
+  assert.throws(check({}), /unsupported signal type/)
+})
+
+test('declared signal lists preserve empty Lua lists and integer precision', () => {
+  const params = [{ name: 'ids', type: 'IntList' }, { name: 'states', type: 'IntList' }]
+  const logic = { signalSchemas: [{ name: 'Get', params }, { name: 'Return', params }],
+    rules: [{ signalName: 'Get', actions: [{ kind: 'sendClientScriptSignal', signalName: 'Return', target: 'AllPlayers',
+      params: [{ fromSignalParam: 'ids' }, { fromSignalParam: 1 }] }] }] }
+  const server = createServer({ logic })
+  server.receiveFromClient('Get', [[9223372036854775807n], { type: 'IntList', value: {} }])
+  assert.deepEqual(server.outbound()[0].values, [[9223372036854775807n], []])
+  assert.deepEqual(server.sendToClient('Return', [[], [1, 2]]).values, [[], [1, 2]])
+  assert.throws(() => server.sendToClient('Return', [Array(1001).fill(0), []]), /1000/)
+})
+
+test('one client signal reaches the level, every active player and the matching seat listeners', () => {
+  const rules = ['Level', 'PlayerSelf', 'Player2', 'Player4'].map(entityType => ({ entityType, signalName: 'Ping', actions: [
+    { kind: 'sendClientScriptSignal', signalName: entityType, target: entityType === 'Level' ? 'AllPlayers' : 'PlayerSelf', params: [{ fromSignalParam: 'Seq' }] },
+  ] }))
+  const server = createServer({ logic: { playerCount: 3, signalSchemas: ['Ping', 'Other'].map(name => ({ name, params: [{ name: 'Seq', type: 'Int' }] })),
+    rules: [...rules, { ...rules[0], enabled: false }, { ...rules[1], signalName: 'Other' }] } })
+  const entry = server.receiveFromClient('Ping', [57], { playerIndex: 3 })
+  assert.equal(entry.playerIndex, 3)
+  assert.equal(server.snapshot().inbound.length, 1)
+  assert.deepEqual(server.outbound().map(row => [row.name, ...row.players, ...row.values]), [
+    ['Level', 1, 2, 3, 57], ['PlayerSelf', 1, 57], ['PlayerSelf', 2, 57], ['PlayerSelf', 3, 57], ['Player2', 2, 57],
+  ])
+  for (const playerCount of [0, 17, 1.5, '2']) assert.throws(() => server.setLogic({ playerCount }), /playerCount/)
+  assert.throws(() => server.setLogic({ rules: [{ ...rules[0], entityType: 'Player17' }] }), /Player17/)
 })

@@ -3,6 +3,9 @@ import { isRemoteImage, imageSourceName } from './assets/catalog.js'
 
 export const DEFAULT_GIA_GAME_VERSION = '7.1.0'
 
+// Keep transparent artwork legible against the same neutral ground in both themes and PNGs.
+export const EDITOR_CHECKER = Object.freeze({ base: '#707070', alternate: '#7c7c7c', size: 12 })
+
 export const PLATFORMS = Object.freeze([
   'KEYBOARD',
   'TOUCHSCREEN',

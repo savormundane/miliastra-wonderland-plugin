@@ -1,3 +1,5 @@
+import { luaValueFromJson, luaValueToJson, normalizePlayerCount, normalizePlayerIndex } from '../../server/index.js'
+
 export const CASE_FORMAT = 'qxqy-autotest'
 export const CASE_VERSION = 1
 export const DEFAULT_DT = 1 / 30
@@ -41,16 +43,16 @@ function normalizeEvent(raw, index) {
     payload.entityType = String(payload.entityType || raw.entityType || '')
     payload.name = String(payload.name || raw.name || '')
     if (payload.value === undefined) payload.value = raw.value
-    if (payload.value === undefined) payload.value = null
+    payload.value = luaValueToJson(luaValueFromJson(payload.value))
     if (!payload.entityType || !payload.name) throw new Error('serverSet requires entityType and name')
   } else if (kind === 'serverSend') {
     payload.name = String(payload.name || raw.name || '')
-    payload.params = Array.isArray(payload.params) ? payload.params : (Array.isArray(raw.params) ? raw.params : [])
+    const params = Array.isArray(payload.params) ? payload.params : (Array.isArray(raw.params) ? raw.params : [])
+    payload.params = luaValueToJson(luaValueFromJson(params))
     payload.target = String(payload.target || raw.target || 'PlayerSelf')
     if (!payload.name) throw new Error('serverSend requires signal name')
   } else if (kind === 'view') {
-    payload.playerIndex = Number(payload.playerIndex || payload.viewPlayerIndex || raw.playerIndex || raw.viewPlayerIndex || 0)
-    if (!Number.isInteger(payload.playerIndex) || payload.playerIndex < 1) throw new Error('view event requires playerIndex 1-8')
+    payload.playerIndex = normalizePlayerIndex(Number(payload.playerIndex ?? payload.viewPlayerIndex ?? raw.playerIndex ?? raw.viewPlayerIndex))
   }
   return {
     t: finiteNumber(raw.t ?? 0, 'event.t'),
@@ -84,12 +86,12 @@ function normalizeAssert(raw, index) {
     row.name = String(raw.name || '')
     if (!row.entityType || !row.name) throw new Error('var assert requires entityType and name')
     if (!Object.prototype.hasOwnProperty.call(raw, 'equals')) throw new Error('var assert requires equals')
-    row.equals = cloneJson(raw.equals)
+    row.equals = luaValueToJson(luaValueFromJson(raw.equals))
   } else if (kind === 'signal') {
     row.direction = raw.direction === 'outbound' ? 'outbound' : 'inbound'
     row.name = String(raw.name || '')
     if (!row.name) throw new Error('signal assert requires name')
-    if (raw.values !== undefined) row.values = cloneJson(raw.values)
+    if (raw.values !== undefined) row.values = luaValueToJson(luaValueFromJson(raw.values))
   } else if (kind === 'tree') {
     row.name = String(raw.name || '')
     row.exists = raw.exists !== false
@@ -125,6 +127,12 @@ function fromQueue(steps) {
   return { events, asserts, dt: DEFAULT_DT }
 }
 
+function caseSaves(raw) {
+  if (raw.initialPlayerSaves == null) return {}
+  if (typeof raw.initialPlayerSaves !== 'object' || Array.isArray(raw.initialPlayerSaves)) throw new Error('initialPlayerSaves must be an object')
+  return { initialPlayerSaves: cloneJson(raw.initialPlayerSaves) }
+}
+
 export function normalizeCase(raw) {
   if (Array.isArray(raw)) {
     const converted = fromQueue(raw)
@@ -149,6 +157,8 @@ export function normalizeCase(raw) {
       format: CASE_FORMAT,
       version: CASE_VERSION,
       name: String(raw.name || ''),
+      playerCount: normalizePlayerCount(raw.playerCount),
+      ...caseSaves(raw),
       dt: Number(raw.dt) > 0 ? Number(raw.dt) : converted.dt,
       ...timing,
       events: converted.events,
@@ -163,7 +173,8 @@ export function normalizeCase(raw) {
     version: CASE_VERSION,
     name: String(raw.name || ''),
     dt: Number(raw.dt) > 0 ? Number(raw.dt) : DEFAULT_DT,
-    playerCount: Number(raw.playerCount) > 0 ? Number(raw.playerCount) : 1,
+    playerCount: normalizePlayerCount(raw.playerCount),
+    ...caseSaves(raw),
     ...timing,
     events,
     asserts,
@@ -177,7 +188,8 @@ export function caseFromHistory(history, extras = {}) {
     version: CASE_VERSION,
     name: String(extras.name || ''),
     dt: Number(extras.dt) > 0 ? Number(extras.dt) : DEFAULT_DT,
-    playerCount: Number(extras.playerCount) > 0 ? Number(extras.playerCount) : 1,
+    playerCount: normalizePlayerCount(extras.playerCount),
+    ...caseSaves(extras),
     events,
     asserts: (extras.asserts || []).map((row, i) => normalizeAssert(row, i)),
   }

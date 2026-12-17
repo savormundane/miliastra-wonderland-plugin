@@ -12,18 +12,27 @@
 ## 沙箱与值类型
 
 - `_VERSION` 为 nil；裁剪 `io/load/loadfile/dofile/package/coroutine/collectgarbage`、`string.dump/pack/unpack`。保留 `utf8`、`os.time/date/clock/difftime`、`debug.traceback` 和字符串方法语法，但全局 `getmetatable` 对字符串隐藏。
-- math 按正式服探针保留 `modf/ult`，提供 `isnan/isinf`；文档异常拼写 `isnaf` 无已知语义，不提供。Fengari 整数为 32 位，这是底层限制，不是客户端整数结论。
+- math 按正式服探针保留 `modf/ult`，提供 `isnan/isinf`；文档异常拼写 `isnaf` 无已知语义，不提供。
 - `typeof` 区分 Script、控件类、EnumItem、CursorEventData、Tween、TweenSequence、ServerSignal；普通 Lua 表返回 table。Enum 是 userdata，以身份比较，提供 `Name/FullName/EnumType`。
 - Color 为 AARRGGBB 打包整数，提供 `Color()`、`FromRGB`、`ToRGBA`；后者返回整数通道。
 - 本地化策略：`GetText` 原样返回 id；`GetLanguageType` 未注入时默认 `LanguageChs`。DSH/Web/MCP 试玩从本机原神 `output_log.txt` 最近一次 `Request to set language` 读取语言，无法映射时回退默认；这不是千星真机契约。
+
+### Lua 整数位宽
+
+- 模拟器中，Lua 使用 `-9223372036854775808` 到 `9223372036854775807` 的有符号整数。溢出按 64 位回绕，位运算也按 64 位执行。要截取低 32 位，可以用 `& 0xFFFFFFFF`。
+- JavaScript 桥接用 `Number` 表示安全整数，超出安全范围的 Lua 整数使用 `BigInt`。跨脚本 `Invoke` 保留整数、浮点子类型和整数表键。信号和回放的 JSON 表示见[薄服务端](../../../server/README.md#lua-信号与-json-中的整数)。
+- 模拟器为旧回放保留两套随机序列。固定 `math.randomseed` 后，无参调用和旧版支持的 32 位区间沿用原有的线性同余序列，更大的区间用 xoshiro128** 生成 64 位采样值。同一玩家的脚本共用序列，各玩家与不同试玩会话独立。
+- `os.time`、`os.date` 使用宿主本地时间，`!` 前缀按 UTC 格式化，`os.clock` 读取单调时钟。时区名称和夏令时以宿主环境为准。`test/stdlib.test.mjs` 覆盖随机序列、整数边界、日期与时间转换。这些是模拟器策略。
+- `test/integer.test.mjs` 通过挂载脚本核对溢出、位运算、格式化、跨脚本传值及种子序列（`observed / simulator`）。2026-12-05 的 TYPES v2 真机回传确认有符号 64 位整数和双精度浮点（`observed / device`）。真机 `2.0 ^ -1075` 在受测表达式返回最小非零双精度值，模拟器对应结果为 `0`。证据见完整工作区 `knowledge/fact.md` 的「Lua 数值位宽与 UI 写入精度」。
 
 ## 控件字段与调用校验
 
 - userdata 按类型封闭，只开放官方 API 字段/方法；缺字段读 nil，写 `cannot set <field>, no such field`。Authoring 的按钮四态、`enableFill`、网格 cellSize 等不进入 Lua 表面；`script.tickEnabled`、`EnumItem.__kind` 也不开放。
 - [官方 API](https://act.mihoyo.com/ys/ugc/tutorial/detail/mhtakr07vej4)（2026-10-24 核对）采用小写 `id/prefabIndex`。模拟器兼容只读整数 `Id`，与 `id` 相同且销毁后不可读；别名不证明真机支持。Script 使用 `scriptMappingId`，grid 使用 `itemPrefabIndex`，reference 使用 `referencedPrefabIndex`，不新增 `script.id/prefabId`。回归见 `test/runtime.test.mjs`。
 - `FindChild` 支持 `A/B`，`GetChild` 仅直接子节点。`GetChildren` 返回可操作的 Control 引用；历史本地 API rev223 未约定数组顺序，模拟器采用最上层在前。`test/children-reference.test.mjs` 验证引用和排序，不以此证明真机数组顺序。
-- `imageType` 只有部分真机图片可写，基础图元模板赋值曾报缺字段。独立 Runtime 默认拒绝，Studio 注入白名单策略；具体接受范围、读回及渲染规则统一见[图片类型](../../../studio/docs/image-assets.md#图片类型基础拉伸)。
+- `imageType` 的访问、读回与切片是独立判定。独立 Runtime 默认拒绝，Studio 注入白名单策略；具体接受范围和与真机的已知差异见[图片类型](../../../studio/docs/image-assets.md#图片类型基础拉伸)。
 - `game` 全局函数用点号，桥接逐项核对 API 参数个数。2026-09-25 日记回传 `game:GetClientUIRoots()` 报 `(0 expected, got 1)`；对其他函数的统一检查是模拟器防错策略。日记初始化未解决范围见[Studio](../../../studio/README.md#gia-图元与初始状态)。
+- TYPES v2 的真机文本框直写 `anchoredPositionX = 16777217.0` 后，字段与 `GetAnchoredPosition()` 的 X 分量都读到 `16777216.0`。另外两组小数也与单精度舍入一致。当前模拟器字段写入保存 JS 双精度值，两个读回入口都得到原精度。证据见完整工作区 `probes/data-types-20261205/device-20261205.log` 和 `simulator-baseline.log`。
 
 ## 输入与显示层序
 
@@ -68,7 +77,7 @@
 - 捕获与顺序（`src/tween.js`）：Tween 在 Play/子项开始时捕获。子 Tween 由序列时间线驱动，同刻按“子项结束 → 回调 → 子项开始”处理，最后插值运行中的子项；`Play()` 不同步触发 0 秒条目；`Complete()`/`Kill(true)` 按时间顺序执行剩余时间线（未播放序列同样），再触发步骤完成与完成。Tween 与序列在同一集合中按 Play 顺序更新。
 - 循环边界：到达终点的帧显示终值并触发步骤完成，下一帧以该帧 dt 从头开始，丢弃溢出，单 Tween 与序列一致。
 - 取整：`fontSize` 补间和颜色通道截断为整数。
-- 已知差异：Fengari 的 `string.format`/`tostring` 不输出 `-0.0` 的负号（真机 X=0 可显示 `-0.000`），不保证浮点日志文本逐字相同。
+- 真机 X=0 可显示 `-0.000`。浮点日志按数值比较，避免依赖输出文本中的零符号。
 - 回归：`test/runtime.test.mjs` 的捕获、同刻顺序、循环边界、旋转读回与取整用例。Pause/Resume、相对循环及重复 Complete 见上节 TWALL；X/Y 渲染见 [控件支持](../../../studio/docs/control-support.md#xy-旋转投影)。
 
 <a id="tweensequence-循环与-scriptinvoke-传递2026-09-29"></a>
@@ -93,5 +102,5 @@
 - 来源：七圣真机聊天日志中，小数字号 `23.56` 报 `fontSize (integer expected, got number)`；原始文件与客户端版本缺失，`observed / device / failed` 仅证明拒绝该输入，不代表完整游戏已通过。
 - 文档依据：本地官方API对文本框与文本视窗的 `fontSize`、`minimumFontSize` 均声明为 `integer`（`documented / official_document`，未在线重采）。
 - 模拟器在 Lua 控件可写字段赋值处校验这两个字段，仅接受整数数值，拒绝小数、非有限值和非数字，拒绝后不改变旧值。原字段访问权限错误保留。此修复覆盖直接赋值；不外推为 Tween 内部插值、所有控件字段或字号范围已对齐。
-- `20.0` 等整数数值浮点输入仍允许，是模拟器策略；真机是否按 Lua 数字子类型区分这类输入未知。没有额外字号上下限，也不自动四舍五入脚本传入值。
+- 2026-12-05 TYPES v2 真机文本框直写 `fontSize = 20.0` 与 `20.5` 均报 `integer expected, got number`。当前模拟器经 JS 数值校验，`20.0` 通过校验。真机证据限于文本框 `fontSize` 直写。运行端记录见完整工作区 `probes/data-types-20261205/device-20261205.log`。
 - 自包含回归：`test/font-size.test.mjs`，涵盖两种文本控件、两个字号字段、原始小数输入、无效类型、拒绝后值不变，以及布局尺寸仍可为小数。模拟器测试不等同于游戏的真机修复验收。
