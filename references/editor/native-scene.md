@@ -55,6 +55,17 @@ python scripts/qianxing.py scene inspect scene-output/scene.gia
 
 制作链 schema 2 中用 `"scene": {"spec": "layout.json"}` 执行同一生成器，输出位于 `scene/`。在同一任务的修改补丁中使用 `place_static_scene` 和 `"source":"@scene"` 可以把布局写入 GIL 基底。在补丁的 `prototypes` 中，将平台模型 ID 映射到基底中使用同一模型的静态实例。使用 portable 时，目录、GIA/GIL 样本和尺寸记录须位于声明的输入根内。
 
+### 图片转像素方块
+
+```text
+python scripts/qianxing.py scene pixel-art picture.png --out pixel-output --width 32
+python scripts/qianxing.py scene pixel-art picture.png --out floor-output --width 48 --plane floor --scale 0.2
+```
+
+把图片缩到 `--width`（默认取图片宽度，最多 64）格，按颜色为每格选最接近的纯色方块模板，生成 `pixel-art.gia`。高度默认按原图比例，可用 `--height` 指定，单边最多 512 格。`--plane wall` 竖立在 XY 平面，`floor` 平铺在 XZ 平面；`--scale` 是每格边长缩放，默认 0.1；`--origin X Y Z` 设左下角世界坐标；透明度低于 `--alpha-threshold`（默认 128）的像素跳过。
+
+颜色匹配和缩放计算来自 [UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)，随包在 `vendor/ugc-file-generate-utils/`。这些方块模板不在场景模型目录里，因此不经过 `scene build` 的模型证据检查。`blocks.json` 列出每格的模板 ID 和坐标，`IMPORT.md` 说明导入步骤。方块数量就是物件数量，大图会占用较多物件额度，导入前先按 `blocks.json` 核对总数。导入和游戏内显示需在编辑器中复核。
+
 ## 修改已有 GIL
 
 先用 `scene inspect LEVEL.gil` 查看场景、触发器和关卡配置，或用 `project inspect LEVEL.gil --scope scene` 查询原生物件、自定义元件实例与已知挂载。为 `native plan` 编写 schema 2 补丁，填入原始 GIL 的 `base_sha256` 和表中所需的 `allowed_top_level_fields`。审阅计划后，用 `native apply --plan` 写出新的 GIL。步骤和保护范围见[原生修改](../gil/native-changes.md)。

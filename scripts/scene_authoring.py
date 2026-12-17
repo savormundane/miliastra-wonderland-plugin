@@ -337,6 +337,15 @@ def main(argv=None):
     preview_selection.add_argument('--template-id', type=int)
     preview_selection.add_argument('--before')
     preview_command.add_argument('--out', required=True)
+    pixel_command = commands.add_parser('pixel-art')
+    pixel_command.add_argument('image')
+    pixel_command.add_argument('--out', required=True)
+    pixel_command.add_argument('--width', type=int)
+    pixel_command.add_argument('--height', type=int)
+    pixel_command.add_argument('--scale', type=float, default=0.1)
+    pixel_command.add_argument('--plane', choices=['wall', 'floor'], default='wall')
+    pixel_command.add_argument('--alpha-threshold', type=int, default=128)
+    pixel_command.add_argument('--origin', type=float, nargs=3, default=[0.0, 0.0, 0.0])
     prefab_command = commands.add_parser('export-whitebox')
     prefab_command.add_argument('input')
     prefab_command.add_argument('--template-id', required=True,type=int)
@@ -344,6 +353,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.operation == 'build':
         result = build(args.spec, args.out)
+    elif args.operation == 'pixel-art':
+        from scene_pixel_art import build as pixel_art
+        result = pixel_art(args.image, args.out, width=args.width, height=args.height, scale=args.scale,
+                           plane=args.plane, alpha_threshold=args.alpha_threshold, origin=args.origin)
     elif args.operation == 'catalogue':
         result = capture_catalogue(args.sample, args.out, args.version, args.mode)
     elif args.operation == 'inspect':

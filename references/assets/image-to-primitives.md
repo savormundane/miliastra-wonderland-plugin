@@ -111,6 +111,8 @@ python scripts/qianxing.py assets ui-gia SHAPES.json --out NEW_DIRECTORY [--name
 
 坐标以控件组中心为原点，Y 轴向上，`rotation` 为角度。`type` 可选 `rectangle`、`ellipse`、`triangle`、`four_point_star`、`five_point_star`、`ring` 和 `textbox`，分别对应界面图片资源 100001 至 100006 和文本框。椭圆的 `size` 写 `rx`、`ry` 半径，其余写 `width`、`height`。`color` 为 `#RRGGBB` 或 `[R,G,B(,A)]`，`alpha` 可写 0–255 整数或 0–1 小数，缺省为不透明。`image_asset_ref` 可换成其他图片资源 ID，`image_type` 为 0（基础）或 1（拉伸）。`mask` 可选矩形或椭圆遮罩。
 
+另有三种组合图形，由 [qianxing-pintu-algorithm](https://github.com/333zzz33364/qianxing-pintu-algorithm) 的几何算法拆成上面的基础控件：`rounded_rect`（圆角矩形，`size` 加 `radius`，半径不超过短边一半）拆成两个矩形和四个圆；`capsule`（胶囊，`size` 写外框宽高）拆成一个矩形和两个圆；`polygon`（简单多边形，`points` 写 3–128 个 `[x, y]` 或 `{"x", "y"}`，凹凸均可，不支持孔洞和自交）按最少控件数剖分成等腰三角形。圆角矩形和胶囊的部件互相重叠，只接受不透明颜色；多边形的三角片互不重叠，可以半透明，但拼缝处在游戏内可能露出细线。拆出的控件计入 1,000 个上限。
+
 单个界面控件组最多 1,000 个控件，超出时拒绝输出，需拆成多份。`--mode` 缺省为超限模式，`classic` 输出经典模式。清单记录控件数和生成器来源。编辑器导入和游戏内效果尚未验证，Beyond 目前也无法读取这类 GIA，导入后需在编辑器核对位置、颜色和层级。
 
 ## 接入与兼容

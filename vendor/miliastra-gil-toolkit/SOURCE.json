@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "name": "miliastra-gil-toolkit",
+  "version": "455f041",
+  "source": "https://github.com/azkbzxf/miliastra-gil-toolkit/tree/455f041fa524e505880a25315119212b5ff600d7",
+  "license": "MIT",
+  "files": {
+    "LICENSE": {
+      "sha256": "96fc450ed3e5160da3b36d271773cc849c2b8797ebb4768a4ef6aaaf22491b27",
+      "git_blob_sha1": "483ea1796cecff0a917af32d4047519ef5da2f04",
+      "upstream_path": "LICENSE"
+    },
+    "gil.py": {
+      "sha256": "daddf59b774e2352e66956333bd8522f2cc52c5e03c264ec410664d726712d32",
+      "git_blob_sha1": "36fdf62dbd860c72480bb0a5cbab4dac4b2fc910",
+      "upstream_path": "scripts/gil.py"
+    }
+  }
+}

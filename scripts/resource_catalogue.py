@@ -1,7 +1,7 @@
 """Versioned resource metadata with explicit provenance and dependency closure."""
 from pathlib import Path
 from unicodedata import normalize
-import argparse,json,re
+import argparse,gzip,json,re
 from authoring_io import schema,sha,read_json,resolve
 from platform_profiles import selection,CATALOGUE
 
@@ -10,6 +10,11 @@ MODEL_SELECTIONS = ('native_verified', 'preview_only', 'whitebox_recipe')
 MODEL_CANDIDATES = Path(__file__).with_name('scene-model-candidates.json')
 MEDIA_OBSERVATIONS = Path(__file__).with_name('media-resource-observations.json')
 MEDIA_OBSERVATIONS_SHA256 = '430d3f111eaaee0fa7be9a3f9c5fb6862053308a468f983a1dc83bda8a327467'
+# miliastra-2d-lua-skill digests: interface images (UI_ASSETS) and sound effects, read unchanged.
+TWO_D_INDEX = Path(__file__).resolve().parents[1] / 'vendor' / 'miliastra-2d-lua-skill'
+TWO_D_FILES = {'image': 'asset-digest.tsv.gz', 'sound': 'audio-digest.tsv.gz'}
+# Icons are the V7.1 set; sounds come from a 2026-10-01 game configuration snapshot (7.1 release window).
+TWO_D_SOURCE_VERSION = '7.1'
 
 
 def media_observations(version, resource_type, inputs):
@@ -44,6 +49,46 @@ def media_observations(version, resource_type, inputs):
                 row['name_truncated'] = observed[1]
                 row['source'] = {**source, 'frame_sha256': observed[2]}
             rows.append(row)
+    return rows
+
+
+def two_d_index(version, resource_type, inputs):
+    """Rows from the vendored miliastra-2d-lua-skill digests, for discovery only."""
+    if resource_type not in TWO_D_FILES:
+        return []
+    _, lineage, _, _ = selection(version)
+    if TWO_D_SOURCE_VERSION not in lineage:
+        return []
+    manifest = read_json(TWO_D_INDEX / 'SOURCE.json')
+    name = TWO_D_FILES[resource_type]
+    raw = (TWO_D_INDEX / name).read_bytes()
+    digest = sha(raw)
+    if digest != manifest['files'][name]['sha256']:
+        raise ValueError('Bundled miliastra-2d-lua-skill index changed: ' + name)
+    inputs[str(TWO_D_INDEX / name)] = digest
+    source = {'repository': 'https://github.com/HarukaTea/miliastra-2d-lua-skill', 'source': manifest['source'],
+              'upstream_path': manifest['files'][name]['upstream_path'], 'source_version': TWO_D_SOURCE_VERSION,
+              'sha256': digest, 'path': 'vendor/miliastra-2d-lua-skill/' + name}
+    lines = gzip.decompress(raw).decode('utf-8').splitlines()
+    header = lines[0].split('\t')
+    rows = []
+    for line in lines[1:]:
+        cells = dict(zip(header, line.split('\t')))
+        row = {'type': resource_type, 'version': TWO_D_SOURCE_VERSION, 'requested_version': version,
+               'applicability': ('historical_observation' if TWO_D_SOURCE_VERSION != version else
+                                 'observation_for_requested_version'),
+               'mode': None, 'dimensions': None, 'dependencies': None, 'evidence': 'third_party_index',
+               'native_write_evidence': 'none', 'host': 'not_checked', 'source': source}
+        if resource_type == 'image':
+            row.update(id=int(cells['assetID']), name=cells['desc'], category=cells['category'],
+                       usage={key: cells[key] or None for key in
+                              ('ui_role', 'usage_mode', 'tint', 'crop', 'aspect', 'layer')})
+        else:
+            row.update(id=int(cells['id']), name=cells['name'], category=cells['category'],
+                       description=cells['short'], description_basis='ai_generated_listening_note')
+            if cells['dur']:
+                row['reported_duration_s'] = float(cells['dur'])
+        rows.append(row)
     return rows
 
 
@@ -269,11 +314,23 @@ def search(version, query='', resource_type=None, mode=None, catalogues=(), limi
     if not isinstance(query, str) or type(limit) not in (int, type(None)) or limit is not None and limit < 1:
         raise ValueError('Resource search requires a string and a positive limit')
     result = catalogue(version, catalogues, include_model_candidates=resource_type == 'model')
-    media = resource_type in ('sound', 'effect')
+    media = resource_type in ('sound', 'effect', 'image')
     if media:
-        existing = {(row['type'], row['id']) for row in result['resources']}
+        existing = {(row['type'], row['id']): row for row in result['resources']}
         observations = media_observations(version, resource_type, result['inputs'])
-        result['resources'].extend(row for row in observations if (row['type'], row['id']) not in existing)
+        for row in observations:
+            if (row['type'], row['id']) not in existing:
+                existing[row['type'], row['id']] = row
+                result['resources'].append(row)
+        for row in two_d_index(version, resource_type, result['inputs']):
+            known = existing.get((row['type'], row['id']))
+            if known is None:
+                existing[row['type'], row['id']] = row
+                result['resources'].append(row)
+            elif 'description' in row and 'description' not in known:
+                # Keep the earlier observation and attach the listening note as a search aid.
+                known.update(description=row['description'], description_basis=row['description_basis'],
+                             description_source=row['source'])
         result['scope'] = 'resource_metadata_and_editor_observations'
     normalized = normalize('NFKC', query).casefold().strip()
     terms = normalized.split() if media else [normalized]
@@ -284,7 +341,7 @@ def search(version, query='', resource_type=None, mode=None, catalogues=(), limi
         and (mode is None or row['mode'] in (None, mode, 'both'))
         and (str(row['id']) == normalized if exact_id else all(
             term in normalize('NFKC', ' '.join(
-                str(row.get(key) or '') for key in ('name', 'id', 'type', 'category')
+                str(row.get(key) or '') for key in ('name', 'id', 'type', 'category', 'description')
             )).casefold()
             for term in terms
         ))

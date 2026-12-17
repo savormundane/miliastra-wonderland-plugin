@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "name": "miliastra-2d-lua-skill",
+  "version": "e91ff63",
+  "source": "https://github.com/HarukaTea/miliastra-2d-lua-skill/tree/e91ff63d3bea163c175f858c6bb6395c2f39483d",
+  "license": "MIT",
+  "files": {
+    "LICENSE": {
+      "sha256": "e363d4f8e7b3e4dd9963795a9b99c4c70d6af59df0af1137368a0e329156a279",
+      "git_blob_sha1": "5a600b72f4230a9420158ec9152506a1dee24276",
+      "upstream_path": "LICENSE"
+    },
+    "asset-digest.tsv.gz": {
+      "sha256": "7f5e3ad5b4744ad6523f2fd750046688bc8478ca0391f5ca59dff9663dad4790",
+      "git_blob_sha1": "022b425f142c061e0aa8afa70a1ddb3f4eb082e6",
+      "upstream_path": "assets/asset-digest.tsv.gz"
+    },
+    "audio-digest.tsv.gz": {
+      "sha256": "2b3b575c04ce10eec24f4e60cb594f8862c5d6bd0218cb2cf5681a3e34d9eba4",
+      "git_blob_sha1": "9614261829b301a9c93c1a904276ab63b34ab5c5",
+      "upstream_path": "assets/audio-digest.tsv.gz"
+    }
+  }
+}

@@ -99,17 +99,24 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 - 感谢 Ayaya_Miliastra_Editor 为节点图工具链提供了基础。[Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
 - 感谢 miliastra-beyond-simulator 提供离线模拟和界面预览。[miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
 
+**客户端界面**
+
+- 感谢 genshin-ugc-webui 提供用 HTML 和 CSS 写界面的 Lua 库。[genshin-ugc-webui](https://github.com/zmy15/genshin-ugc-webui)
+
 **平台资料与素材**
 
 - 感谢 Miliastra-knowledge 整理平台资料。[Miliastra-knowledge](https://github.com/1475505/Miliastra-knowledge)
 - 感谢 genshin-miliastra-mcp 整理音效、特效资料和场景样例。[genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)
+- 感谢 miliastra-2d-lua-skill 整理界面图片和音效索引。[miliastra-2d-lua-skill](https://github.com/HarukaTea/miliastra-2d-lua-skill)
 - 感谢没空放肆分享 GEIMG 的图元处理资料和拟 L2D 案例，并授权随插件分发。[GEIMG Wiki](https://docs.lumkfs.cn/GEIMG-WIKI/)
 
 **文件格式与生成**
 
 - 感谢 genshin-miliastra-file-format 整理千星奇域导出文件的二进制格式。[genshin-miliastra-file-format](https://github.com/script-1024/genshin-miliastra-file-format)
+- 感谢 miliastra-gil-toolkit 提供读取 GIL 内嵌脚本和节点图的工具。[miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit)
 - 感谢 UGC-File-Generate-Utils 分享用代码生成 GIA、GIL 文件的工具。[UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)
 - 感谢 Miliastra-image-editor-webui 提供生成界面素材组 GIA 的脚本。[Miliastra-image-editor-webui](https://github.com/duduk233/Miliastra-image-editor-webui)
+- 感谢 qianxing-pintu-algorithm 提供把圆角矩形、胶囊和多边形拆成基础图形的几何算法。[qianxing-pintu-algorithm](https://github.com/333zzz33364/qianxing-pintu-algorithm)
 - 感谢 Miliastra-toolbox-primitive-shape 提供经典与超限模式的 GIA 转换脚本。[Miliastra-toolbox-primitive-shape](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)
 - 感谢 XingGou 分享静态 GIA 和坐标转换的研究。[XingGou](https://github.com/Crazyfourrrrrrrrrrr/XingGou)
 - 感谢 Miliastra-Tools 分享白盒枢轴的做法。[Miliastra-Tools](https://github.com/Ayn1631/Miliastra-Tools)

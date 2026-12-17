@@ -10,6 +10,11 @@
 - 节点查询可以按新名称找到改名的节点：取余运算（余运算）对应模运算，激活实体组件上的基础运动器对应激活基础运动器。7.3 新增的节点暂无原生编号，原生写入仍按 7.2 进行。
 - 新增 `assets ui-gia`：把基础图形或界面图形写成界面素材组 GIA，支持矩形、椭圆、三角形、四角星、五角星、圆环、文本框和遮罩，可选经典或超限模式。[用法](references/assets/image-to-primitives.md#界面素材组-gia)
 - 新增 `assets gia-mode`，在经典与超限两种模式之间转换 GIA；图片拟合的 GIA 输出也可用 `gia_mode` 选经典模式。以上 GIA 的编辑器导入和游戏内效果尚待验证。
+- `assets ui-gia` 新增圆角矩形、胶囊和多边形三种组合图形，自动拆成基础控件；修正基础图形中斜线旋转方向相反的问题。[用法](references/assets/image-to-primitives.md#界面素材组-gia)
+- 资源搜索新增界面图片（`--type image`，1,543 张）；音效补上中文描述，共 1,997 个可按描述搜索。描述由 AI 听写，只作搜索线索。[用法](references/platform/resource-catalogue.md#查询音效特效和界面图片)
+- 新增 `level scripts` 把关卡里嵌入的 Lua 脚本逐个导出成文件，`level graphs` 列出节点图和节点坐标。[用法](references/gil/gil-tooling.md)
+- 新增 `client webui`：输出一套用 HTML/CSS 写界面的 Lua 库和示例页面，复制到关卡脚本目录即可使用。[用法](references/editor/lua/client-assembly.md#htmlcss-风格界面库)
+- 新增 `scene pixel-art`：把图片转成彩色方块拼的墙面或地面，输出静态布景 GIA。编辑器导入和游戏内效果尚待验证。[用法](references/editor/native-scene.md#图片转像素方块)
 - Beyond 预览更新到上游最新版：Lua 改用官方 Lua 5.3.6 的 WebAssembly 构建并支持 64 位整数；服务端模拟补上自定义变量、局内存档、多人信号和镜像中心；修正遮罩羽化与反转、径向填充、文本视窗排字和 GIA 嵌套控件与图片类型的读写。随包不再需要 fengari 及其三个依赖。
 
 ## 1.5.0

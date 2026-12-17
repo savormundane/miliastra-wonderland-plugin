@@ -33,6 +33,16 @@ produce schema 2使用client:{assembly:路径}，兼容client:{source:路径}。
 
 把 `view` 移到 `state` 之前会导致装配失败。`locate` 对应原始片段时返回文件和从 1 开始的行号，生成的包装行返回 `null`。
 
+## HTML/CSS 风格界面库
+
+```text
+python scripts/qianxing.py client webui --out webui-output
+```
+
+生成 [genshin-ugc-webui](https://github.com/zmy15/genshin-ugc-webui) 的 Lua 库文件、示例页面 `main.lua` 和说明 `README-webui.md`。库按 HTML 和 CSS 描述布局，运行时实例化编辑器里已有的客户端控件模板（容器、文本框、预设按钮、图片），不直接画控件。使用前在「界面控件组库 → 客户端控件模板」建好这四种模板，把索引填进页面的 `prefabs`。
+
+把目录里的 `.lua` 文件和说明复制到关卡的 `external_lua_file` 目录，`manifest.json` 不用复制。目录中已有同名文件时先备份。`--name` 改示例页面的文件名，`--no-sample` 只输出库。库文件随包在 `vendor/genshin-ugc-webui/`，生成时逐个核对摘要。
+
 ## 项目生成的 Lua 数据目录
 
 在项目自己的生成器中合并外部 JSON。先用相同输入在独立目录复现当前生成物，比较文件摘要。无法复现时，先定位生成器、输入或执行条件的变化。

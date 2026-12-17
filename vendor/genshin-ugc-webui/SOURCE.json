@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "name": "genshin-ugc-webui",
+  "version": "4e003b4",
+  "source": "https://github.com/zmy15/genshin-ugc-webui/tree/4e003b4eb2ebccb930cc6797eab5e35af4388983",
+  "license": "MIT",
+  "files": {
+    "LICENSE": {
+      "sha256": "6fb6c58f4b4a613e06983fa9a8ebe7cf30a2cbca503e661c4675476cdf1a72cd",
+      "git_blob_sha1": "94da7c1dd782e965dc008e6d92672487b86bd174",
+      "upstream_path": "LICENSE"
+    },
+    "lib/QUICKSTART.md": {
+      "sha256": "ab4b28e7575bfad9c61ff620b51f3d3dde8844934e0fe2ffcb5556d435f07baa",
+      "git_blob_sha1": "5c2c152c8fd38148d174301282ebd0fadba967f2",
+      "upstream_path": "lib/webui/QUICKSTART.md"
+    },
+    "lib/README.md": {
+      "sha256": "87dd0893aad1c98b8aa2cb32ecf67323a68978783c5173a449c6b59cc221530d",
+      "git_blob_sha1": "c57916b2a868cf709a8bbfeb0fbff67644219ad3",
+      "upstream_path": "lib/webui/README.md"
+    },
+    "lib/webui.lua": {
+      "sha256": "bdae5cbd5cddaf5824d6854f202853903a6d37a0a20a41820e8ef44a274393fa",
+      "git_blob_sha1": "ac6ac70e4839d79a1f1d9bb7f7fa63a18bc6c044",
+      "upstream_path": "lib/webui/webui.lua"
+    },
+    "lib/webui_clip.lua": {
+      "sha256": "a3cd41e31de6333441e15319e2d13895bbf54b6c932acc87c1ec2c094bdcc506",
+      "git_blob_sha1": "885344b75cb9acca734790929dee814edb6b068a",
+      "upstream_path": "lib/webui/webui_clip.lua"
+    },
+    "lib/webui_color.lua": {
+      "sha256": "6673b3ef20b5244ecb6b307f0a379861fbdbf25bf11386f7e2377249282aad65",
+      "git_blob_sha1": "f98c5341d6bd81c16ada7df59d07421b2caf92db",
+      "upstream_path": "lib/webui/webui_color.lua"
+    },
+    "lib/webui_css.lua": {
+      "sha256": "8e2638e6a56008b20502b586c712259171c7ef293d877a38af2edfc56175be2a",
+      "git_blob_sha1": "118c0a45d567b21fad37e2d94ca06f4dbb05b886",
+      "upstream_path": "lib/webui/webui_css.lua"
+    },
+    "lib/webui_dom.lua": {
+      "sha256": "1b3efc771563fdc046dc1b4c94423d06af440274ce1782842db5dd8f73f03ddf",
+      "git_blob_sha1": "ad807ea80bb8b87fd96819f9066279465cb137b8",
+      "upstream_path": "lib/webui/webui_dom.lua"
+    },
+    "lib/webui_event.lua": {
+      "sha256": "00a95ab0dc279c1aefcf534c24bfb6fea2a537e2d172c0baf0873d6be0de44cf",
+      "git_blob_sha1": "ea73198b7891cd820579fb52a8380d772d38617d",
+      "upstream_path": "lib/webui/webui_event.lua"
+    },
+    "lib/webui_fit.lua": {
+      "sha256": "d6b2df71c034ef134a73cd3f3125875967e4c06dd5156cf6d2aeb934d9727148",
+      "git_blob_sha1": "71162a58cf0fc5e245fac16bab118f0d128d74c0",
+      "upstream_path": "lib/webui/webui_fit.lua"
+    },
+    "lib/webui_grid.lua": {
+      "sha256": "3d457e9d1edf307dbba489835c9c1b63559d822525d01c82492591860f75cc04",
+      "git_blob_sha1": "332adeb90d7ab40b7716cc1482b3858485143975",
+      "upstream_path": "lib/webui/webui_grid.lua"
+    },
+    "lib/webui_html.lua": {
+      "sha256": "fb665068287b84e0c83722770a5f5779c3439897eca29f08b75f444d7c927d4c",
+      "git_blob_sha1": "dffd798562c1acf8b458b6dcf024f07099d7161f",
+      "upstream_path": "lib/webui/webui_html.lua"
+    },
+    "lib/webui_layout.lua": {
+      "sha256": "e86082efc07de50ee69b8605c3220d4f8a8e1b702021866820a8f90065142cd8",
+      "git_blob_sha1": "4f4c5372303bfa89eeae30d3601bc86f7f856d88",
+      "upstream_path": "lib/webui/webui_layout.lua"
+    },
+    "lib/webui_render.lua": {
+      "sha256": "77b4c17562a573250d0332977361885c958f808b6241ad77b4d0511f6abff73a",
+      "git_blob_sha1": "cf7fc8f2b3485f51690854e5e152d82355e73de1",
+      "upstream_path": "lib/webui/webui_render.lua"
+    },
+    "lib/webui_signal.lua": {
+      "sha256": "8ac5332db5448632797298039f1a994a279fc36f6fa4ecf8c45cae1c9a930e70",
+      "git_blob_sha1": "327f9c80c468b2ad50ce4e164911cd9c648f650d",
+      "upstream_path": "lib/webui/webui_signal.lua"
+    },
+    "lib/webui_sprite.lua": {
+      "sha256": "8e19704bf98dee278416ac0b2fc9e6c91e857310aa7c306a5c57f31006dda0ab",
+      "git_blob_sha1": "8ead70948e9626c443db224077a86bd7e8f79d9b",
+      "upstream_path": "lib/webui/webui_sprite.lua"
+    },
+    "lib/webui_style.lua": {
+      "sha256": "285adf0fdfccab3647b7faf0f3b483f8212cc272041a5625e550dd1582c3fefd",
+      "git_blob_sha1": "7598bba2615ef38013ef870d47db7b03bc3adf37",
+      "upstream_path": "lib/webui/webui_style.lua"
+    },
+    "lib/webui_transition.lua": {
+      "sha256": "2d884ff3c3a80f05363b97ebac54bafab9c514bf8a09a9f35d7850c8608384d8",
+      "git_blob_sha1": "226f926971ae0a7741cbdad32db66678d6e8b711",
+      "upstream_path": "lib/webui/webui_transition.lua"
+    },
+    "lib/webui_util.lua": {
+      "sha256": "f8043a2b9584c6c324e2492d0dbe66932536c3b8eebe9cacea711f629878718e",
+      "git_blob_sha1": "053e9c8209131a3a978c411fac19c6ae633312f1",
+      "upstream_path": "lib/webui/webui_util.lua"
+    },
+    "my_page.lua": {
+      "sha256": "41286adf80e5b6c7e34370c3e41f89197852ada2e768c9b240e7a8f7ac0fc07f",
+      "git_blob_sha1": "e6443531c73440658a99626c91721ea35721a2ab",
+      "upstream_path": "deploy/my_page.lua"
+    }
+  }
+}

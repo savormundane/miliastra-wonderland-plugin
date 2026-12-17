@@ -16,6 +16,7 @@ from authoring_io import PLUGIN, finish, output_directory, read_json, sha
 
 IMAGE_EDITOR = PLUGIN / 'vendor' / 'miliastra-image-editor'
 PRIMITIVE_SHAPE = PLUGIN / 'vendor' / 'miliastra-primitive-shape'
+PINTU = PLUGIN / 'vendor' / 'qianxing-pintu-algorithm'
 TEMPLATE = IMAGE_EDITOR / 'image_template.gia'
 GIA_TAIL = b'\0\0\x06\x79'
 MODES = ('beyond', 'classic')
@@ -24,6 +25,11 @@ MAX_GROUP_CONTROLS = 1000
 SHAPES = ('rectangle', 'ellipse', 'triangle', 'four_point_star', 'five_point_star', 'ring', 'textbox')
 ELEMENT_KEYS = {'type', 'name', 'center', 'size', 'rotation', 'color', 'alpha', 'image_asset_ref', 'image_type', 'textbox'}
 TEXTBOX_KEYS = {'text', 'font_size', 'color'}
+# Composite shapes are split into basic controls by vendored qianxing-pintu-algorithm geometry.
+COMPOSITES = {'rounded_rect': {'type', 'name', 'center', 'size', 'radius', 'rotation', 'color', 'alpha'},
+              'capsule': {'type', 'name', 'center', 'size', 'rotation', 'color', 'alpha'},
+              'polygon': {'type', 'name', 'points', 'color', 'alpha'}}
+PINTU_SHAPES = {'rect': 'rectangle', 'ellipse': 'ellipse', 'triangle': 'triangle'}
 _MODULES = {}
 
 
@@ -153,7 +159,7 @@ def _element(raw, index):
         raise ValueError(label + ' 含未知字段或缺少 type')
     kind = raw['type']
     if kind not in SHAPES:
-        raise ValueError(label + ' 的 type 只能是 ' + '、'.join(SHAPES))
+        raise ValueError(label + ' 的 type 只能是 ' + '、'.join(SHAPES + tuple(COMPOSITES)))
     element = {'type': kind, 'center': _point(raw.get('center', {'x': 0, 'y': 0}), label + '.center')}
     size_keys = ('rx', 'ry') if kind == 'ellipse' else ('width', 'height')
     element['size'] = _point(raw.get('size'), label + '.size', True, size_keys)
@@ -197,6 +203,66 @@ def _element(raw, index):
     return element
 
 
+def _expand(raw, index):
+    """Split a composite shape into basic shapes; basic shapes pass through unchanged."""
+    if not isinstance(raw, dict) or raw.get('type') not in COMPOSITES:
+        return [raw]
+    kind, label = raw['type'], f'elements[{index}]'
+    if set(raw) - COMPOSITES[kind]:
+        raise ValueError(label + ' 含未知字段：' + '、'.join(sorted(set(raw) - COMPOSITES[kind])))
+    try:
+        packed = _packed(raw.get('color', '#FFFFFF'), raw.get('alpha'))
+    except ValueError as exc:
+        raise ValueError(label + '：' + str(exc)) from None
+    if kind != 'polygon' and packed >> 24 != 0xFF:
+        raise ValueError(label + f' 的 {kind} 由互相重叠的图形拼成，半透明会在重叠处变深，请用不透明颜色')
+    geometry = _vendored('pintu_geometry', PINTU / '几何工具.py')
+    drawing = geometry.Drawing('shape')
+    rgb = [(packed >> 16) & 0xFF, (packed >> 8) & 0xFF, packed & 0xFF]
+    # The upstream geometry uses screen axes (Y down, clockwise); interface controls use Y up, counter-clockwise.
+    try:
+        if kind == 'polygon':
+            points = raw.get('points')
+            if not isinstance(points, list) or not 3 <= len(points) <= 128:
+                raise ValueError(label + '.points 需要 3–128 个点')
+            screen = []
+            for i, point in enumerate(points):
+                if isinstance(point, list) and len(point) == 2:
+                    point = {'x': point[0], 'y': point[1]}
+                p = _point(point, f'{label}.points[{i}]')
+                screen.append((p['x'], -p['y']))
+            optimisation = _vendored('pintu_optimisation', PINTU / '图元优化.py')
+            for x, y, w, h, rotation in optimisation.contour_ops(screen):
+                drawing.add('shape', 'piece', 'triangle', x, y, w, h, rgb, rotation=rotation)
+        else:
+            centre = _point(raw.get('center', {'x': 0, 'y': 0}), label + '.center')
+            size = _point(raw.get('size'), label + '.size', True, ('width', 'height'))
+            rotation = -_number(raw.get('rotation', 0), label + '.rotation')
+            width, height = size['width'], size['height']
+            if kind == 'rounded_rect':
+                drawing.rounded_box('shape', 'piece', centre['x'], -centre['y'], width, height,
+                                    _number(raw.get('radius'), label + '.radius'), rgb, rotation=rotation)
+            else:
+                if width > height:
+                    width, height, rotation = height, width, rotation - 90
+                drawing.capsule('shape', 'piece', centre['x'], -centre['y'], width, height, rgb, rotation=rotation)
+    except ValueError as exc:
+        message = str(exc)
+        raise ValueError(message if message.startswith(label) else label + '：' + message) from None
+    alpha = packed >> 24
+    out = []
+    for n, piece in enumerate(drawing.elements, 1):
+        kind_out = PINTU_SHAPES[piece['shape']]
+        w, h = piece['width'], piece['height']
+        element = {'type': kind_out, 'center': {'x': piece['x'], 'y': -piece['y']},
+                   'size': {'rx': w / 2, 'ry': h / 2} if kind_out == 'ellipse' else {'width': w, 'height': h},
+                   'rotation': -piece['rotation'], 'color': rgb + [alpha]}
+        if 'name' in raw:
+            element['name'] = f"{raw['name']}_{n}"[:64]
+        out.append(element)
+    return out
+
+
 def from_basic_shapes(spec):
     """Map a schema-1 basic-shape source onto centre-origin, Y-up interface coordinates."""
     from miliastra.assets.pipeline import procedural
@@ -209,7 +275,8 @@ def from_basic_shapes(spec):
             x0, y0, x1, y1 = shape['points']
             dx, dy = x1 - x0, y1 - y0
             element = {'type': 'rectangle', 'size': {'width': math.hypot(dx, dy) + 1, 'height': shape['width']},
-                       'rotation': math.degrees(math.atan2(dy, dx)),
+                       # Pixel rows grow downwards; interface rotation is counter-clockwise with Y up.
+                       'rotation': -math.degrees(math.atan2(dy, dx)),
                        'center': {'x': (x0 + x1 + 1) / 2 - width / 2, 'y': height / 2 - (y0 + y1 + 1) / 2}}
         else:
             x0, y0, x1, y1 = shape['box']
@@ -231,6 +298,7 @@ def normalize(source):
     raw = source['elements']
     if not isinstance(raw, list) or not raw:
         raise ValueError('elements 不能为空')
+    raw = [piece for i, item in enumerate(raw) for piece in _expand(item, i)]
     if len(raw) > MAX_GROUP_CONTROLS:
         raise ValueError(f'{len(raw)} 个图形超过单个界面控件组 {MAX_GROUP_CONTROLS} 个控件的上限，请拆成多份')
     document = {'elements': [_element(item, i) for i, item in enumerate(raw)]}
