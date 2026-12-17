@@ -309,6 +309,7 @@ scripts/miliastra/native/signals.py
 scripts/miliastra/native/structures.py
 scripts/miliastra/native/timers.py
 scripts/miliastra/native/ui.py
+scripts/miliastra/native/ui_gia.py
 scripts/miliastra/native/variables.py
 scripts/miliastra/production.py
 scripts/miliastra/storage.py
@@ -386,6 +387,7 @@ scripts/test_public_scope.py
 scripts/test_release.py
 scripts/test_release_behaviors.py
 scripts/test_starter_kits.py
+scripts/test_ui_gia.py
 scripts/validation-contract.json
 scripts/validation_evidence.py
 site/build.py
@@ -2141,6 +2143,9 @@ vendor/beyond/studio/ui/transforms.js
 vendor/luaparse/LICENSE
 vendor/luaparse/SOURCE.json
 vendor/luaparse/luaparse.js
+vendor/miliastra-image-editor/SOURCE.json
+vendor/miliastra-image-editor/image_template.gia
+vendor/miliastra-image-editor/json_to_gia.py
 vendor/miliastra-lua-api/LICENSE
 vendor/miliastra-lua-api/SOURCE.json
 vendor/miliastra-lua-api/library/Color.d.lua
@@ -2170,3 +2175,7 @@ vendor/miliastra-lua-api/library/enums/EnumItem.d.lua
 vendor/miliastra-lua-api/library/event_data/CursorEventData.d.lua
 vendor/miliastra-lua-api/library/game.d.lua
 vendor/miliastra-lua-api/library/math.d.lua
+vendor/miliastra-primitive-shape/LICENSE
+vendor/miliastra-primitive-shape/SOURCE.json
+vendor/miliastra-primitive-shape/convert_to_classic.py
+vendor/miliastra-primitive-shape/convert_to_overlimit.py

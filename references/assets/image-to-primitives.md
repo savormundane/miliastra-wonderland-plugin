@@ -88,6 +88,31 @@ python scripts/qianxing.py assets batch generate REVIEW/report.json --out GENERA
 
 以整数指定坐标和颜色通道，`box` 含两个端点，形状按像素网格绘制。画布每边最多 4,096 像素、总计最多 1,048,576 像素，每份输入最多 10,000 个形状。字段或坐标超出范围时按诊断修改参数。
 
+## 界面素材组 GIA
+
+`assets ui-gia` 把图形写成界面素材组 GIA，每个图形对应一个界面图片控件，可导入编辑器的界面控件组使用。生成脚本和模板原样取自 Miliastra-image-editor-webui 的图片模式，本插件只校验输入并回读结果。
+
+```text
+python scripts/qianxing.py assets ui-gia SHAPES.json --out NEW_DIRECTORY [--name 名称] [--mode classic]
+```
+
+输入可以是上一节的 `schema=1` 基础图形，矩形和椭圆按包围盒换算，线条换成旋转后的矩形，并附带 `preview.png`。也可以直接写界面图形：
+
+```json
+{
+  "elements": [
+    {"type": "five_point_star", "size": {"width": 40, "height": 40}, "color": "#FFCC00"},
+    {"type": "ring", "center": {"x": 10, "y": -5}, "size": {"width": 30, "height": 30}, "rotation": 15, "color": "#3366FF", "alpha": 0.8},
+    {"type": "textbox", "size": {"width": 120, "height": 40}, "textbox": {"text": "千星奇域", "font_size": 24}}
+  ],
+  "mask": {"shape": "ellipse", "size": {"width": 200, "height": 100}}
+}
+```
+
+坐标以控件组中心为原点，Y 轴向上，`rotation` 为角度。`type` 可选 `rectangle`、`ellipse`、`triangle`、`four_point_star`、`five_point_star`、`ring` 和 `textbox`，分别对应界面图片资源 100001 至 100006 和文本框。椭圆的 `size` 写 `rx`、`ry` 半径，其余写 `width`、`height`。`color` 为 `#RRGGBB` 或 `[R,G,B(,A)]`，`alpha` 可写 0–255 整数或 0–1 小数，缺省为不透明。`image_asset_ref` 可换成其他图片资源 ID，`image_type` 为 0（基础）或 1（拉伸）。`mask` 可选矩形或椭圆遮罩。
+
+单个界面控件组最多 1,000 个控件，超出时拒绝输出，需拆成多份。`--mode` 缺省为超限模式，`classic` 输出经典模式。清单记录控件数和生成器来源。编辑器导入和游戏内效果尚未验证，Beyond 目前也无法读取这类 GIA，导入后需在编辑器核对位置、颜色和层级。
+
 ## 接入与兼容
 
 已有项目可以继续使用 `pixel_to_lua.py` 和 `assets text/info/layouts` 的参数与产物。需要将数据或脚本写入已有 GIL 时，先确认实际布局和挂载位置，再按已有样本另存并读回。播放多帧素材见动画接入指南。 [客户端界面挂载](../gil/native-authoring.md#追加客户端界面模块) · [点阵帧动画](animation.md#点阵帧)

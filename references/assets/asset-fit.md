@@ -52,7 +52,7 @@ Schema 2 的 `refinement` 报告标出拟合丢失的前景像素数、透明区
 
 `catalog.json` 和交付清单汇总各层的误差、矩形数、`stop_reason` 与 `target_reached`。顶层 `quality` 列出未达目标的层。制作链在 `evidence.asset_fit_quality` 引用同一结论和各素材报告。预算内的近似结果可按检查点继续迭代。制作任务的拟合条目可声明 `"require_target": true`。任一图层未达到误差目标时，制作返回该层的实际误差与停止原因，并取消交付。
 
-设为 `gia=true` 时，工具将同一份矩形数据按经过校准的 XY 平面结构封装。空图无法生成 GIA。产物保留来源、颜色、坐标和锚点，并通过导入器回读。编辑器和设备仍待验证。导入空工程后核对颜色、边缘、大小和锚点，再在目标设备检查控件预算、实际画面和帧率。
+设为 `gia=true` 时，工具将同一份矩形数据按经过校准的 XY 平面结构封装。空图无法生成 GIA。默认输出超限模式；schema 2 的配置可加 `"gia_mode": "classic"` 改为经典模式，需同时设 `gia=true`。产物保留来源、颜色、坐标和锚点，并通过导入器回读。编辑器和设备仍待验证。导入空工程后核对颜色、边缘、大小和锚点，再在目标设备检查控件预算、实际画面和帧率。
 
 schema 2 的制作配置可在 `assets` 中添加 `{"name":"icon","kind":"fit","source":"icon.png","spec":"fit.json"}`，结果保存到 `fitted-assets/icon`。便携交付会收集分层清单和图片，重建按 [执行确认](../workflows/portable-delivery.md) 操作。旧 GE 资料和可用能力见 [兼容边界](animation.md)。
 

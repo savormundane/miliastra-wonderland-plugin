@@ -155,6 +155,8 @@ TASK_ENTRYPOINTS = {
             'assets check INPUT',
             'assets diff BEFORE AFTER',
             'assets import-gia INPUT --spec SPEC.json --out DIR',
+            'assets ui-gia SHAPES.json --out DIR',
+            'assets gia-mode INPUT.gia --to classic --out DIR',
         ],
         'mcp': ['resources_lookup', 'asset_preview', 'asset_generate', 'asset_fit'],
     },

@@ -10,6 +10,8 @@
 | Beyond | [上游](https://github.com/1475505/miliastra-beyond-simulator)，[GPL-3.0-only](vendor/beyond/LICENSE) | 无界面预览源码。上游提交见[修订锁](scripts/beyond-revision.json)，随包文件及其校验值见[bundle](vendor/beyond/bundle.json) |
 | luaparse | Oskar Schöldström，[MIT](vendor/luaparse/LICENSE) | Lua 语法解析器 |
 | miliastra-lua-api | haminpants，[上游](https://github.com/haminpants/miliastra-lua-api)，[MIT](vendor/miliastra-lua-api/LICENSE) | 客户端 Lua API 类型注解，供可选的 LuaLS 类型检查使用；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-lua-api/SOURCE.json) |
+| Miliastra-toolbox-primitive-shape | LiuL，[上游](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)，[MIT](vendor/miliastra-primitive-shape/LICENSE) | 经典与超限两种 GIA 模式互转的脚本，原样随包；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-primitive-shape/SOURCE.json) |
+| Miliastra-image-editor-webui | LiuL，[上游](https://github.com/duduk233/Miliastra-image-editor-webui)，[GPL-3.0](LICENSE) | 界面素材组 GIA 的生成脚本（图片模式）及其模板，原样随包；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-image-editor/SOURCE.json) |
 | Genshin-Impact-UGC-File-Converter | にゃが，[MIT](vendor/ayaya/LICENSES/Genshin-Impact-UGC-File-Converter.MIT.txt) | Ayaya 保留的转换器版权声明 |
 | genshin-ts | josStorer，[MIT](vendor/ayaya/LICENSES/genshin-ts.MIT.txt) | Ayaya 定义与报告相关来源 |
 | NodeEditorPack | Wu-Yijun，[MIT](vendor/ayaya/LICENSES/NodeEditorPack.MIT.txt) | Ayaya 节点定义相关来源 |

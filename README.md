@@ -109,6 +109,8 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 - 感谢 genshin-miliastra-file-format 整理千星奇域导出文件的二进制格式。[genshin-miliastra-file-format](https://github.com/script-1024/genshin-miliastra-file-format)
 - 感谢 UGC-File-Generate-Utils 分享用代码生成 GIA、GIL 文件的工具。[UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)
+- 感谢 Miliastra-image-editor-webui 提供生成界面素材组 GIA 的脚本。[Miliastra-image-editor-webui](https://github.com/duduk233/Miliastra-image-editor-webui)
+- 感谢 Miliastra-toolbox-primitive-shape 提供经典与超限模式的 GIA 转换脚本。[Miliastra-toolbox-primitive-shape](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)
 - 感谢 XingGou 分享静态 GIA 和坐标转换的研究。[XingGou](https://github.com/Crazyfourrrrrrrrrrr/XingGou)
 - 感谢 Miliastra-Tools 分享白盒枢轴的做法。[Miliastra-Tools](https://github.com/Ayn1631/Miliastra-Tools)
 

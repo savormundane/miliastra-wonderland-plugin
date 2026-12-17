@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "name": "Miliastra-toolbox-primitive-shape",
+  "version": "b3566ea",
+  "source": "https://github.com/duduk233/Miliastra-toolbox-primitive-shape/tree/b3566ea9ba2e6cfc73580dd32e0db3c8d288417b",
+  "license": "MIT",
+  "files": {
+    "LICENSE": {
+      "sha256": "b5f34362abd2e8c31b7a7bc62c2977f158faa4cd78b17ef7c197fb464e56a6ef",
+      "git_blob_sha1": "e5aeef55373ae80203962fa57862db5342eb9f35",
+      "upstream_path": "LICENSE"
+    },
+    "convert_to_classic.py": {
+      "sha256": "a3893a924d05725b1f366c578f56c464258d808c31747c95f8653205b3107816",
+      "git_blob_sha1": "3f762b4d33b019be65eb1a58586602985276f510",
+      "upstream_path": "gia/convert_to_classic.py"
+    },
+    "convert_to_overlimit.py": {
+      "sha256": "e6642ca9d86e5103560bb788b7a410c5b23399571ed9d802eb7c949fc7d84b7f",
+      "git_blob_sha1": "4b33724f44b0a19f458455a54d4fc976d6938a06",
+      "upstream_path": "gia/convert_to_overlimit.py"
+    }
+  }
+}

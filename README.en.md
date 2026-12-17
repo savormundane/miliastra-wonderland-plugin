@@ -113,6 +113,8 @@ Documentation is in Chinese.
 
 - Thanks to genshin-miliastra-file-format for documenting the binary format of Miliastra Wonderland export files. [genshin-miliastra-file-format](https://github.com/script-1024/genshin-miliastra-file-format)
 - Thanks to UGC-File-Generate-Utils for sharing tools that generate GIA and GIL files from code. [UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)
+- Thanks to Miliastra-image-editor-webui for the script that generates interface image-group GIA files. [Miliastra-image-editor-webui](https://github.com/duduk233/Miliastra-image-editor-webui)
+- Thanks to Miliastra-toolbox-primitive-shape for the script that converts GIA files between classic and beyond mode. [Miliastra-toolbox-primitive-shape](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)
 - Thanks to XingGou for sharing research on static GIA and coordinate conversion. [XingGou](https://github.com/Crazyfourrrrrrrrrrr/XingGou)
 - Thanks to Miliastra-Tools for sharing the white-box pivot approach. [Miliastra-Tools](https://github.com/Ayn1631/Miliastra-Tools)
 
