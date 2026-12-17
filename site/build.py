@@ -416,7 +416,7 @@ ld_app = {"@context": "https://schema.org", "@type": "SoftwareApplication", "nam
 ld_site = {"@context": "https://schema.org", "@type": "WebSite", "name": "千星奇域插件",
            "alternateName": ["千星奇域开发插件", "Miliastra Wonderland"], "url": BASE, "inLanguage": "zh-CN"}
 urls.append(page('index.html', '千星奇域插件：用 AI 制作和开发原神千星奇域关卡',
-    '千星奇域插件（千星奇域开发插件）是开源的 AI 开发工具，可在 ChatGPT/Codex、Claude 和 DeepSeek Harness（DSH）等客户端中使用：用中文让 AI 制作关卡原型、写节点图、排查 Lua 报错、审阅关卡 GIL、制作界面素材。',
+    '千星奇域插件（千星奇域开发插件）是开源的千星奇域 AI 开发工具，可在 ChatGPT/Codex、Claude 和 DeepSeek Harness（DSH）等客户端中使用：用中文让 AI 制作关卡原型、写节点图、排查 Lua 报错、审阅关卡 GIL、制作界面素材。',
     body, hero=hero, ld=[ld_site, ld_app]))
 
 # ---------- 安装 ----------
@@ -500,6 +500,7 @@ urls.append(page('glossary.html', '名词解释：GIL、GIA、节点图、Lua �
 
 # ---------- FAQ ----------
 faqs = [
+ ('工具', '千星奇域插件是什么样的工具？', '它是一个装进 AI 客户端的千星奇域开发工具。装好后，AI 在同一个对话里就能查千星奇域的节点和 Lua 资料、写节点图并转成 GIA、排查 Lua 报错、审阅并另存关卡 GIL、制作界面素材。你用中文说想做什么就行。', [('install.html', '安装插件')]),
  ('ai', '不会写代码，能用 AI 做千星奇域关卡吗？', '能。你用中文说清想做什么、想改哪里，代码由 AI 来写和检查。你要做的是：说清楚想要什么，看一眼 AI 的修改计划，把做好的文件导入编辑器，进游戏试玩。', [('tutorials/', '看看完整流程')]),
  ('名词', 'GIL、GIA、节点图、Lua 这些词是什么意思？', 'GIL 是整个关卡的文件，GIA 是单独的一份资源（比如一张节点图），节点图是用连线写游戏逻辑的方式，Lua 是写界面脚本的编程语言。', [('glossary.html', '名词解释')]),
  ('客户端', '支持哪些 AI 客户端？', '主要支持 ChatGPT/Codex、Claude/Claude Code 和 DeepSeek Harness（DSH），每次发版都会实测。VS Code（GitHub Copilot）、Cursor、Kiro、Google Antigravity、智谱 ZCode 等支持 Agent Plugins 插件标准的客户端也能安装。网页聊天（比如 Claude 网页版）只能查资料，不能处理文件。', [('install.html#更多', '更多客户端的安装步骤')]),
@@ -524,7 +525,7 @@ body = '<p class="lead">关于千星奇域开发插件最常被问到的问题�
     f'<dt id="{i}">{qq}</dt><dd>{html.escape(a)}{links(l)}</dd>' for i, qq, a, l in faqs) + '</dl>'
 ld_faq = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
     {"@type": "Question", "name": qq, "acceptedAnswer": {"@type": "Answer", "text": a}} for _, qq, a, _ in faqs]}
-urls.append(page('faq.html', '常见问题：千星奇域 AI 开发插件', '千星奇域开发插件常见问题：不会写代码能不能用 AI 做千星奇域关卡、支持哪些 AI 客户端、安装前要准备什么、怎么确认装好了、会不会改坏关卡、关卡文件会不会被上传。', body, h1='常见问题', ld=[ld_faq], crumbs=[('', '首页')], toc=[(i, qq) for i, qq, _, _ in faqs]))
+urls.append(page('faq.html', '常见问题：千星奇域 AI 开发插件', '千星奇域开发插件常见问题：它是什么样的千星奇域工具、不会写代码能不能用 AI 做千星奇域关卡、支持哪些 AI 客户端、安装前要准备什么、怎么确认装好了、会不会改坏关卡、关卡文件会不会被上传。', body, h1='常见问题', ld=[ld_faq], crumbs=[('', '首页')], toc=[(i, qq) for i, qq, _, _ in faqs]))
 
 
 # ---------- DSH ----------
