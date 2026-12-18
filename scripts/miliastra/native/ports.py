@@ -16,6 +16,9 @@ SERVER_EXTRA_PORTS = {
     (652, 3, 1):14, (653, 4, 0):14, (656, 3, 1):14, (657, 4, 0):14,
     (668, 3, 5):14, (668, 3, 6):14, (683, 4, 5):14, (697, 3, 5):14,
     (725, 3, 1):27, (768, 4, 0):14, (1938, 3, 1):14, (3360, 3, 0):28, (3360, 3, 1):6,
+    # Initiate_Attack's ninth input, the ability unit's owner entity (7.3). genshin-ts 0.3.0's
+    # pin table and an official 7.3 GIL both store it after the initiator entity.
+    (303, 3, 8):1,
 }
 # Editor literals omitted by older public signatures. Their enum values are
 # cross-checked against NodeEditorPack's enum_id.ts. They cannot accept edges.

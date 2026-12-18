@@ -83,6 +83,16 @@ class ServerNodeSupplementTests(unittest.TestCase):
                 for token in row['Inputs'] + row['Outputs']:
                     self.assertIsNotNone(ports.catalogue_type(token, types, False), token)
 
+    def test_initiate_attack_takes_the_ability_unit_owner(self):
+        # Same shape as the official 7.3 template 据点防卫•奇术阵线: the attack's initiator and
+        # the ability unit's owner both come from one entity. A tenth input is still unknown.
+        def attack(*extra):
+            return node(2, 303, pin(3, 0, 1, link=edge(1, 4)), pin(3, 7, 1, link=edge(1, 4)), *extra)
+        report = core.audit_model(level({1: node(1, 73), 2: attack(pin(3, 8, 1, link=edge(1, 4)))}), 'test')
+        self.assertEqual((report['status'], report['issues'], report['unresolved']), ('passed', [], []))
+        report = core.audit_model(level({1: node(1, 73), 2: attack(pin(3, 9, 1, link=edge(1, 4)))}), 'test')
+        self.assertEqual([i['port'] for i in report['issues']], [[3, 9]])
+
     def test_supplement_flows_follow_the_node_class(self):
         self.assertEqual(ports.SERVER_EXTRA_FLOWS[615], {1: 1, 2: 1})
         self.assertEqual(ports.SERVER_EXTRA_FLOWS[838], {1: 1, 2: 1})

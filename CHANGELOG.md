@@ -16,6 +16,7 @@
 - 新增 `client webui`：输出一套用 HTML/CSS 写界面的 Lua 库和示例页面，复制到关卡脚本目录即可使用。[用法](references/editor/lua/client-assembly.md#htmlcss-风格界面库)
 - 新增 `scene pixel-art`：把图片转成彩色方块拼的墙面或地面，输出静态布景 GIA。编辑器导入和游戏内效果尚待验证。[用法](references/editor/native-scene.md#图片转像素方块)
 - Beyond 预览更新到上游最新版：Lua 改用官方 Lua 5.3.6 的 WebAssembly 构建并支持 64 位整数；服务端模拟补上自定义变量、局内存档、多人信号和镜像中心；修正遮罩羽化与反转、径向填充、文本视窗排字和 GIA 嵌套控件与图片类型的读写。随包不再需要 fengari 及其三个依赖。
+- 原生审计认得 7.3「发起攻击」新增的第 9 个入参「能力单元所属实体」，官方 7.3 关卡「据点防卫•奇术阵线」不再被误报问题。
 
 ## 1.5.0
 
