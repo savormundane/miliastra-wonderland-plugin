@@ -85,7 +85,7 @@ claude plugin install miliastra-wonderland@miliastra-wonderland
 
 ### 导入 ZIP 或目录
 
-在[本版发行页](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.5.0)下载 **Agent Plugins Windows x64 ZIP**。客户端能导入 ZIP 就直接上传；只能导入目录的话，解压到一个单独的文件夹，选择里面有 `plugin.json` 的那一层。 [Agent Plugins 规范](https://agent-plugins.org/specification)
+在[本版发行页](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.5.1)下载 **Agent Plugins Windows x64 ZIP**。客户端能导入 ZIP 就直接上传；只能导入目录的话，解压到一个单独的文件夹，选择里面有 `plugin.json` 的那一层。 [Agent Plugins 规范](https://agent-plugins.org/specification)
 
 ### 用 PowerShell 安装本地 ZIP
 
