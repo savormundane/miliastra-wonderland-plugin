@@ -57,6 +57,24 @@
           "point/target_rotation": null
         }
       }
+    },
+    "7.3": {
+      "base": "7.2",
+      "mode_limits": {
+        "beyond": {
+          "level_players": 16,
+          "level_factions": 30,
+          "level_spawn_points": 30,
+          "level_revive_points": 30
+        }
+      },
+      "rules": {
+        "photo_button": true,
+        "level_capacity": true,
+        "text_outline": true,
+        "player_notification": true,
+        "mirror_archive": true
+      }
     }
   },
   "update_documents": [
@@ -78,7 +96,18 @@
     "mh2teu0bmfbc",
     "mh0inr0jak34",
     "mhzhzb9rw0uy",
-    "mhsok60iqlxk"
+    "mhsok60iqlxk",
+    "mhsqkq95pkk2",
+    "mhb4giryqciu",
+    "mhbfkcr7jrp2",
+    "mhtz0294z98y",
+    "mhn9vpia00qc",
+    "mhnltrr3g966",
+    "mhen7r0djxkg",
+    "mho2hirgodxi",
+    "mhx1du08nhwo",
+    "mhou93r2pxv2",
+    "mhk23ora1wom"
   ],
   "documents": {
     "mhs2w008wf14": {
@@ -100,6 +129,16 @@
           "commit": "dd18f256cc7915c531ec80084f3b76df409fe2f2",
           "source_path": "references/platform/7.2/mhs2w008wf14_更新日志.md",
           "source_sha256": "ab71ceabc6cfe46e5080e233f1dc4aa78e16a91354fe1a8cafd6c0b96036dc47",
+          "notes": [
+            "用版本日志定位新增、调整或停用的编辑能力，再查各专题。"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhs2w008wf14_更新日志.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhs2w008wf14_更新日志.md",
+          "source_sha256": "e32206ff548810b8f436655757566b750501c5c733792a8900b2122a8dc4041b",
           "notes": [
             "用版本日志定位新增、调整或停用的编辑能力，再查各专题。"
           ]
@@ -241,6 +280,17 @@
             "先在管理工具里定义全局计时器。实体可通过组件在创建时启动，也可由节点图在运行中启动。多个实体引用同一个定义时，分别计时。",
             "界面显示计时值需要指定来源实体及其全局计时器。该计时器尚未生效时，控件显示 00:00。"
           ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhawd6rl5kpy_全局计时器.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhawd6rl5kpy_全局计时器.md",
+          "source_sha256": "676ba8079b4ce26b7645d889e20ea67101c8c110c3de922b2870628c4d964adb",
+          "notes": [
+            "先在管理工具里定义全局计时器。实体可通过组件在创建时启动，也可由节点图在运行中启动。多个实体引用同一个定义时，分别计时。",
+            "界面显示计时值需要指定来源实体及其全局计时器。该计时器尚未生效时，控件显示 00:00。"
+          ]
         }
       }
     },
@@ -277,6 +327,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/关卡结算__mhx1du08nhwo.md",
           "source_sha256": "12e27a96793d187e6d16b2be5892dcc6317607f30a248125ad0abbe96185bbde"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhx1du08nhwo_关卡结算.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhx1du08nhwo_关卡结算.md",
+          "source_sha256": "dd8887c39e0176225291d2c96d77f4d293fd653d7e9dee137d849551e4e42e04",
+          "notes": [
+            "节点图没有触发关卡结算时（未使用结算节点，或所在节点图没有运行），最后一名玩家离开奇域后关卡自动结算，已设置的排行榜、竞技段位等数据照常更新。"
+          ]
         }
       }
     },
@@ -437,6 +497,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/命中检测__mh2pir0hat1s.md",
           "source_sha256": "d101a0c23aad14845b818fdef967089817eaa5bfdef9ed1ce09235ac4658225a"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh2pir0hat1s_命中检测.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh2pir0hat1s_命中检测.md",
+          "source_sha256": "82069e64043113163592044908fd2e711a01d3087b06387552dd513cd905d9fc"
         }
       }
     },
@@ -449,6 +516,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/商店__mhi9s7isvp50.md",
           "source_sha256": "33afd5694e37dd1aa42aff7f9962f6ca2c42b6b8c526b5fde6ff9dc3d725be0c"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhi9s7isvp50_商店.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhi9s7isvp50_商店.md",
+          "source_sha256": "90fa1425f851a04aea3f2a71ed7eb22cf8ae6d269f39ecca4df13e3345baa209"
         }
       }
     },
@@ -497,6 +571,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/场景生成模板__mhjk3t996oiy.md",
           "source_sha256": "59857fd5ba0f1a5b6feca5437e8ebdc99aeb1690609dd7389e9ab2bc476d8c0b"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhjk3t996oiy_场景生成模板.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhjk3t996oiy_场景生成模板.md",
+          "source_sha256": "f699ca5e3a1d18378d43832fbd719c90fa07ac35008e02532b756dc8ef014f0d"
         }
       }
     },
@@ -533,6 +614,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/基础概念__mhk23ora1wom.md",
           "source_sha256": "7b3c5f9e5e0b868464cb8e6ce8cc51b88f9836de117a290035828fb9088e9680"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhk23ora1wom_基础概念.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhk23ora1wom_基础概念.md",
+          "source_sha256": "1f62d1245d69e184226290c34cb6c2c60fa7aee6a19b7e47c8f667f55fe8f753",
+          "notes": [
+            "浮点数转整数时，服务器节点图四舍五入，客户端节点图截尾取整。例如 2.5 在服务器得到 3，在客户端得到 2。"
+          ]
         }
       }
     },
@@ -589,6 +680,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/复杂造物技能__mhftoirpwd46.md",
           "source_sha256": "79ce49f31ba06ae1dba0d50b8e28f2b07a1ba89c77a24900e93455fb01bd239b"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhftoirpwd46_复杂造物技能.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhftoirpwd46_复杂造物技能.md",
+          "source_sha256": "c7a5d255b2a6eba332a1485a6639336978a9e32bb39fbe19c402401406406412"
         }
       }
     },
@@ -601,6 +699,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/复苏__mh796lr44x0e.md",
           "source_sha256": "16b03738e59ee383db133083ce5b849ae17a03eb8cbd779f5332666efedeed83"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh796lr44x0e_复苏.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh796lr44x0e_复苏.md",
+          "source_sha256": "de2507590740444887b96d5da251e357bd6c656b7bcc6d2f15dada2e2ccb8e57"
         }
       }
     },
@@ -710,6 +815,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/实体布设组__mhqmrlr6h58e.md",
           "source_sha256": "6e5aa09d17d9015d217e8f79730d29a84350a6085c686d9bde7277843ecf4ba4"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhqmrlr6h58e_实体布设组.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhqmrlr6h58e_实体布设组.md",
+          "source_sha256": "d4d77133d66f199ea25d8a191668d9624db3d86759da2445f0d7b237123a8d9c"
         }
       }
     },
@@ -727,6 +839,20 @@
             "运行中的界面依赖服务器侧客户端控件容器。隐藏或销毁这个外层容器时，里面的客户端控件会被销毁。隐藏普通子控件则要看调用的 Lua API。",
             "传送后界面如何恢复？玩家传送或断线重连会销毁客户端控件，重新创建时回到初始状态。要延续先前的界面，需要重新取得控件并按玩法状态重绘。",
             "服务器节点图可用「发送客户端脚本信号」通知 Lua。联机时此方向的信号延迟最低为 100 毫秒，设计确认反馈时要考虑等待。"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/client/mhbgxf0nynww_客户端控件和客户端脚本.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhbgxf0nynww_客户端控件和客户端脚本.md",
+          "source_sha256": "ff5c0100d178053c0fd97f00e5d8816dd95f6007edc6bc350d55a69ba5b870fb",
+          "notes": [
+            "Lua 脚本需要挂载到客户端控件；排查时查看客户端脚本日志。",
+            "运行中的界面依赖服务器侧客户端控件容器。隐藏或销毁这个外层容器时，里面的客户端控件会被销毁。隐藏普通子控件则要看调用的 Lua API。",
+            "传送后界面如何恢复？玩家传送或断线重连会销毁客户端控件，重新创建时回到初始状态。要延续先前的界面，需要重新取得控件并按玩法状态重绘。",
+            "服务器节点图可用「发送客户端脚本信号」通知 Lua。联机时此方向的信号延迟最低为 100 毫秒，设计确认反馈时要考虑等待。",
+            "客户端发给服务器的脚本信号超过 290k 时会被服务器拒收。关卡开始就生效的脚本在关卡设置的「基础-全局脚本」中配置。处理非 ASCII 文本时推荐使用 utf8 库。"
           ]
         }
       }
@@ -767,6 +893,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/寻路阻挡__mh6c3uri84h2.md",
           "source_sha256": "0b9ec9b942a09f943cd698141e907c8e843060aa57a932565399c6524af3b1c1"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh6c3uri84h2_寻路阻挡.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh6c3uri84h2_寻路阻挡.md",
+          "source_sha256": "0f5a0a119556d46c0c2ce22a09cd446c454a30cdcd8f071634d85eb419033892"
         }
       }
     },
@@ -779,6 +912,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/小地图标识__mh0pppib5eyc.md",
           "source_sha256": "43c1621ba9fe05f0a8e969c262cc2642c82b6a5e62666a75f4d1e84f5511eae3"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh0pppib5eyc_小地图标识.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh0pppib5eyc_小地图标识.md",
+          "source_sha256": "97cac0e39d80e0a125ed271e9c64ea89c0f4f7153ea4b6d75e68e7f7704442df"
         }
       }
     },
@@ -827,6 +967,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/弹窗界面控件__mhen7r0djxkg.md",
           "source_sha256": "8bdecdf3d638c77ad55d7dbc3fd5cf5378f7fc91ba34fb93d0f526c384e839fc"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhen7r0djxkg_弹窗界面控件.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhen7r0djxkg_弹窗界面控件.md",
+          "source_sha256": "adf32c6b05ca060f1a385a2304e008e248cc37bff6446c416edde23a87d58356",
+          "notes": [
+            "开启描边后，弹窗超过 2166 个字时无法正常显示。可用 text_outline 检查声明的字数。"
+          ]
         }
       }
     },
@@ -851,6 +1001,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/成就__mh65jrr2yj3i.md",
           "source_sha256": "d9f68573ff11ca470f677224aa7a44c334406ce84b0caae30285faeb51bc0849"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh65jrr2yj3i_成就.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh65jrr2yj3i_成就.md",
+          "source_sha256": "0bd094b37ac976f266b2cd0408d737f6a115601c74bd9e8659794a6c5fdd393f"
         }
       }
     },
@@ -887,6 +1044,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/扫描标签__mhfc0lr1tcke.md",
           "source_sha256": "7704243603a2ff58aa411988ffae387a5ff87c94b2ba4437be0bf0adbb90c6ef"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhfc0lr1tcke_扫描标签.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhfc0lr1tcke_扫描标签.md",
+          "source_sha256": "d26e1834ca81e4558875f49764bd312e5269c37bad2a34224d8c722a5b1dccd0"
         }
       }
     },
@@ -967,6 +1131,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/技能资源__mh6ate95agb6.md",
           "source_sha256": "0ddefeb78f97e1b009c1ecc4109e594e1dd8ec6c121128a5ea66f0ef01bce063"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh6ate95agb6_技能资源.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh6ate95agb6_技能资源.md",
+          "source_sha256": "b3bcfd2ac28acf9ed16c9fbde636cd3bfd93f9386a56a613c527e6d0205eedd9"
         }
       }
     },
@@ -1039,6 +1210,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/排行榜__mho2rt9ir6ay.md",
           "source_sha256": "6687641541c6ae035dd1684f89d6ced1fa02570dd1810fd20249fae15c10b5a4"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mho2rt9ir6ay_排行榜.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mho2rt9ir6ay_排行榜.md",
+          "source_sha256": "88ac4b0964f36b6ad6a4c3dc1ffc92cbf99984adfcb1c91e42f4f2a077ecdd12"
         }
       }
     },
@@ -1079,6 +1257,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/文本框界面控件__mhnltrr3g966.md",
           "source_sha256": "e4c5af36a94851ab831f333af89809aa259a6d846ebd02cb5e68c4ded8c39a9e"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhnltrr3g966_文本框界面控件.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhnltrr3g966_文本框界面控件.md",
+          "source_sha256": "63777402552f7fed52ae445f9f54d8f3c7f081d19156fd09e74cda5ff5c5233c",
+          "notes": [
+            "开启描边后，文本框超过 2166 个字时无法正常显示。可用 text_outline 检查声明的字数。"
+          ]
         }
       }
     },
@@ -1091,6 +1279,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/文本气泡__mhwtz297kp6a.md",
           "source_sha256": "b51c9ae39860eeeb71384eae7f98b0c00f31f063ff18dacb233050725add7fcb"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhwtz297kp6a_文本气泡.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhwtz297kp6a_文本气泡.md",
+          "source_sha256": "6751ef23c7e26a2b0f7ef0c4f73df4d4ec045a5518c208feca4c28bcf67cc401"
         }
       }
     },
@@ -1103,6 +1298,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/文本视窗控件__mhv38jig94kk.md",
           "source_sha256": "48ce945837767cb19e58ab438f67651a89562e4acd0dd39ddf17ba7bfda63e4a"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/client/mhv38jig94kk_文本视窗控件.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhv38jig94kk_文本视窗控件.md",
+          "source_sha256": "c5175280f14c466517aeddb85fc409e097dba71be542fb4061e06b3e59526f38",
+          "notes": [
+            "开启描边后，文本视窗超过 2166 个字时无法正常显示。可用 text_outline 检查声明的字数。"
+          ]
         }
       }
     },
@@ -1175,6 +1380,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/消息队列控件__mhs1f7ibtc6c.md",
           "source_sha256": "4cf77cb6671e348ed12d8c0095e25d906173fa608843d52dcb1f4aa0f2eb8c30"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhs1f7ibtc6c_消息队列控件.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhs1f7ibtc6c_消息队列控件.md",
+          "source_sha256": "a58150be6c68bedf5978c0b7f3a34ac769223098ace446679a0ff064e2ae856d",
+          "notes": [
+            "不推荐把消息队列的最大消息数量设为超出控件大小的值。"
+          ]
         }
       }
     },
@@ -1223,6 +1438,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/特效__mhe1030vx380.md",
           "source_sha256": "736e2fa4dd41fe646a1dd48a5d42c364035714cd3ae5274d04ddd4f5c0dc9466"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhe1030vx380_特效.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhe1030vx380_特效.md",
+          "source_sha256": "35dc9a2de1ad8a1128e7cc4e701999fc64f9e3f513cb8d8400cddd1ea6a5f832"
         }
       }
     },
@@ -1295,6 +1517,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/环境配置__mhdznsie9up8.md",
           "source_sha256": "dfb3d07988349cda33c4feb150a74b10745e0fa50cf570fb1e856d9c330397bc"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhdznsie9up8_环境配置.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhdznsie9up8_环境配置.md",
+          "source_sha256": "4549e0f3fea656ec85a394ed4cfe14f47d569220f79c730ad6a734ccaab22310"
         }
       }
     },
@@ -1361,6 +1590,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/界面控件组管理__mhewyi0fjfvs.md",
           "source_sha256": "f41c068bc7b13aa77520b33702a056d21f838b75cdfa5af9c293b6751b0cc0c8"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhewyi0fjfvs_界面控件组管理.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhewyi0fjfvs_界面控件组管理.md",
+          "source_sha256": "a241c8cf5390dc338ea61edde6abbc1943f1958633370669a957b51dc62566ee"
         }
       }
     },
@@ -1385,6 +1621,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/碰撞触发器__mh8w69rzuc3i.md",
           "source_sha256": "a1615a969d86cc27b2f761c311cfe1c7089bef9fb95440854b07b861037e819d"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh8w69rzuc3i_碰撞触发器.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh8w69rzuc3i_碰撞触发器.md",
+          "source_sha256": "c5c87404036af346841992191a264d75c599d44d06215f995d77effe13f3b310"
         }
       }
     },
@@ -1397,6 +1640,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/碰撞触发源__mhn95di01j84.md",
           "source_sha256": "603047dd48c90c82f9d07c90d2c8cce6eb1ce89244e342b65ae9146c8ea80871"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhn95di01j84_碰撞触发源.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhn95di01j84_碰撞触发源.md",
+          "source_sha256": "d07ae30b55b072a56e9936033bfcf3d9036d15966db8be5c75333673125ef489"
         }
       }
     },
@@ -1469,6 +1719,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/背包组件__mh5y5001vqd4.md",
           "source_sha256": "b5ea8fe39017814e5fb197ebcd072bea4dcdf3a0fbf4c243c177ec4ee5f9a38d"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh5y5001vqd4_背包组件.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh5y5001vqd4_背包组件.md",
+          "source_sha256": "1879c77dc361942850566a9c38afef16e35826fa3e837413260cfaee7fd62b8c"
         }
       }
     },
@@ -1493,6 +1750,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/能力单元__mh0ucw9e76f6.md",
           "source_sha256": "d09b29db8f1c2b410de092d811972c7c54b17db959f838914a2dec84b3f768f8"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh0ucw9e76f6_能力单元.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh0ucw9e76f6_能力单元.md",
+          "source_sha256": "ed63c4a5c579f2c40f494aabd690646ac893e434f638436ed757eb6aab367645"
         }
       }
     },
@@ -1505,6 +1769,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/自定义变量__mhso1b9wjica.md",
           "source_sha256": "ee1f0652aa1aa2472a9ea4d1734cfb2dad35729c835ab5eb661aea524301204f",
+          "notes": [
+            "区分关卡、实体等配置的自定义变量与图内变量；写入前核对类型和实际作用域。"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhso1b9wjica_自定义变量.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhso1b9wjica_自定义变量.md",
+          "source_sha256": "687446f82d3074047167bce169cb754bfc91bf2ab884a16fbe126b191d08894d",
           "notes": [
             "区分关卡、实体等配置的自定义变量与图内变量；写入前核对类型和实际作用域。"
           ]
@@ -1532,6 +1806,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/自定义开关控件__mhkrafr3w6um.md",
           "source_sha256": "b1e649cdcf24c1c5960b33167d14aed7007cc284ef1e8b5fcaf1078d7fb9dd7f"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhkrafr3w6um_自定义开关控件.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhkrafr3w6um_自定义开关控件.md",
+          "source_sha256": "972b61e84adbfbda7f3d93a6244048e00bc9eabec29f9fe1cc2826fe41030a5a"
         }
       }
     },
@@ -1544,6 +1825,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/自定义挂接点__mhmshmimtegs.md",
           "source_sha256": "770219176f37a8f64051a0e8ae1563b6855e2fc39749dbe883dab030719fbc49"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhmshmimtegs_自定义挂接点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhmshmimtegs_自定义挂接点.md",
+          "source_sha256": "c26f9bd81e26cace711114ae6a94e4a0c2dfa2ca4a8b1f5d7942f9aad5b8b780"
         }
       }
     },
@@ -1563,6 +1851,16 @@
           "commit": "dd18f256cc7915c531ec80084f3b76df409fe2f2",
           "source_path": "references/platform/7.2/mhtpwgitsigc_自定义按钮控件.md",
           "source_sha256": "74f5f0404138d2d3b68439f5846af1b978f4b4660b99d8fcd6cb8b521ba88b65",
+          "notes": [
+            "自定义拍照按钮在拍照界面关闭后触发并开始冷却。经典模式按同时配置的按钮数量检查。"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhtpwgitsigc_自定义按钮控件.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhtpwgitsigc_自定义按钮控件.md",
+          "source_sha256": "b46a3c8a02de751d0f8ea1266ff247687902c8d457ea1d64da638da950409896",
           "notes": [
             "自定义拍照按钮在拍照界面关闭后触发并开始冷却。经典模式按同时配置的按钮数量检查。"
           ]
@@ -1590,6 +1888,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/节点图编辑指引__mhb3ho0k5l2w.md",
           "source_sha256": "5287c75512e92c2a83d9477c61ff28c074a9535f06d9cbe24d9614834118ef3d"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhb3ho0k5l2w_节点图编辑指引.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhb3ho0k5l2w_节点图编辑指引.md",
+          "source_sha256": "8dac9f939cc560f234ad44b88f1556ea48e66b12255e2fea4579f7a54da7cf8e"
         }
       }
     },
@@ -1650,6 +1955,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/计分板界面控件__mhesro0hyn5k.md",
           "source_sha256": "ba3edeeec9647ea73e4c72cd3defa4ee8c40808fb22c7d34e158ee1c497b82c2"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhesro0hyn5k_计分板界面控件.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhesro0hyn5k_计分板界面控件.md",
+          "source_sha256": "63f7b3dac6651a59b620d8c47c00978bb200b32f6597403b3f4ed29548b38884"
         }
       }
     },
@@ -1744,6 +2056,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/跟随运动器__mhuts59m9gju.md",
           "source_sha256": "18a78e232b66717e41c615ad710a456ebd31c8b5240627c06584402e1249b658"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhuts59m9gju_跟随运动器.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhuts59m9gju_跟随运动器.md",
+          "source_sha256": "45f731d3cc68b6601e158dc3548e1e1c76d48e6921448a38e66998a95e89d68c"
         }
       }
     },
@@ -1840,6 +2159,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/铭牌__mh5n160t2b6w.md",
           "source_sha256": "9ce75c74e1673f918233c3fe193dccae18e9388c589a6016639388af3dc93914"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh5n160t2b6w_铭牌.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh5n160t2b6w_铭牌.md",
+          "source_sha256": "4d32b81134557f74fab6673b1749a141b707a6f2d318bbd8ef9ee50d54e4de7e"
         }
       }
     },
@@ -1864,6 +2190,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/音效播放器__mhwiv89yra02.md",
           "source_sha256": "c8c00ee78a8286ee4eb554214448b6d1153ebce3c7a89304168c5512eeb7606d"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhwiv89yra02_音效播放器.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhwiv89yra02_音效播放器.md",
+          "source_sha256": "8324d6e0084131f0a7626f3c03b06db0ab01a76fd5e3052d21145a3f2c9ca4c2"
         }
       }
     },
@@ -1888,6 +2221,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/预设点__mhfvn30ctm9c.md",
           "source_sha256": "e46b608f4005e2c19d4eb1d38c57381aaa1fe70ccdd50e83ddd909f4fbe21098"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhfvn30ctm9c_预设点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhfvn30ctm9c_预设点.md",
+          "source_sha256": "637ed6374d9167179b64a66479e0fcce981f3b4a6dc8b53f96c8c5e177a7c834"
         }
       }
     },
@@ -1900,6 +2240,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/概念介绍/预设状态__mhw3s1ig4g0k.md",
           "source_sha256": "a78f5231e2742272a1f90605cc566954b28c4670fd98ebe36b693a8c8d096347"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhw3s1ig4g0k_预设状态.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhw3s1ig4g0k_预设状态.md",
+          "source_sha256": "96988003710c1c4e66c2143c5685501311a43a3321f63e4633e7df3322107483"
         }
       }
     },
@@ -1960,6 +2307,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/界面介绍/关卡设置__mhn9vpia00qc.md",
           "source_sha256": "4a1ac4fbed128a26529eed4c68b8b3a1125693a6c9b58637b187839c1018c998"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhn9vpia00qc_关卡设置.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhn9vpia00qc_关卡设置.md",
+          "source_sha256": "9218d73d1f1b864333764e8d26c1dd7114a59a5329d1bf082353da53dfa52d73",
+          "notes": [
+            "7.3 起超限模式进关人数上限由 8 人提高到 16 人。阵营、出生点和复苏点各可添加 30 个，更新日志把这次扩充列在超限模式下；阵营另有新图标样式。可用 level_capacity 检查声明的数量。"
+          ]
         }
       }
     },
@@ -1996,6 +2353,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/界面介绍/多人试玩__mh9fj3rudd9q.md",
           "source_sha256": "9324af1f38332a7eed033d85036924f70811a9e88e31b252de78ffb24f41bde0"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh9fj3rudd9q_多人试玩.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh9fj3rudd9q_多人试玩.md",
+          "source_sha256": "bf677ea66c3b17c25a6eb33cfdce59a2d215a88e2eb347774625a91ad1ea162d"
         }
       }
     },
@@ -2020,6 +2384,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/界面介绍/实体摆放__mhnffmieeqbg.md",
           "source_sha256": "6bf52d7a2573dc840baf3eb77367279e525024b9452405d21c8682397ce7c60b"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhnffmieeqbg_实体摆放.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhnffmieeqbg_实体摆放.md",
+          "source_sha256": "2bf3e51ddc16019935deaf498db6fadad11e1be1ecd5768a3529ef67e187ddbb"
         }
       }
     },
@@ -2032,6 +2403,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/界面介绍/战斗预设__mhexhcr1qjh2.md",
           "source_sha256": "4dc6769b762ccf98bbedbcc3225ac0fd97d2c97f0a355325aae9fe9386122fb7"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhexhcr1qjh2_战斗预设.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhexhcr1qjh2_战斗预设.md",
+          "source_sha256": "f3b2bc929fa0785cddae41723d9ca868bcbe84c0ec230bcff999d30a4437a3be"
         }
       }
     },
@@ -2111,6 +2489,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/界面介绍/资产导入导出__mhxbd59urbfu.md",
           "source_sha256": "72e2b0ccd2dc10562426f1a22aea0041eb0129aca1c566e67a86a6b87d7651d4"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhxbd59urbfu_资产导入导出.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhxbd59urbfu_资产导入导出.md",
+          "source_sha256": "45f30157d43c4d111eb4b31c7af0b1160437c8c358080bafea25ea659ca84bbd"
         }
       }
     },
@@ -2123,6 +2508,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/节点介绍/事件节点__mhn7ko01v3yw.md",
           "source_sha256": "a247953ffe36a2580591cc5222c70138bb0a243b4933354e517fcd492886b154"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhn7ko01v3yw_事件节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhn7ko01v3yw_事件节点.md",
+          "source_sha256": "3905b5bbfba002342375ad08330ebd94bc331940808ed432d51376a57bee7064"
         }
       }
     },
@@ -2150,6 +2542,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/节点介绍/其它节点__mhbbdr09w60g.md",
           "source_sha256": "2783738c141d1040bb52aaebc8e0a4b851deec3d488e8ef86601eaa410ea1acc",
+          "section_labels": [
+            "按顺序唯一执行"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhbbdr09w60g_其它节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhbbdr09w60g_其它节点.md",
+          "source_sha256": "1f4316185751dbee8b72a84a2e430bdc02bd18b48f88d04c13a766de782d3082",
           "section_labels": [
             "按顺序唯一执行"
           ]
@@ -2211,6 +2613,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/节点介绍/其它节点__mht31vila3ms.md",
           "source_sha256": "a7293bc1f8385632dfb94561c02b4825c0978b1fc8ad44852fb55953f1922270",
+          "section_labels": [
+            "按顺序唯一执行"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mht31vila3ms_其它节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mht31vila3ms_其它节点.md",
+          "source_sha256": "2183b83834aab2436f105c7fdf9f5d2471112d4387f001cce1791f753df21fed",
           "section_labels": [
             "按顺序唯一执行"
           ]
@@ -2305,6 +2717,64 @@
             "五、预瞄准",
             "完成当前预瞄准"
           ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh6obvipqv1g_执行节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh6obvipqv1g_执行节点.md",
+          "source_sha256": "50c54f931e836572475037228db942a5bc83d0c58bca49e276e46ed201e49f82",
+          "section_labels": [
+            "一、角色技能",
+            "遍历实体列表",
+            "播放限时特效",
+            "定点发射投射物",
+            "定点位移",
+            "镜头朝向检测数据",
+            "设置自身攻击目标",
+            "添加单位状态",
+            "特定位置打攻击盒",
+            "通知服务器节点图",
+            "玩家转向",
+            "设置攻击权重",
+            "移除单位状态",
+            "移除指定角色扰动装置",
+            "指定挂接点打攻击盒",
+            "角色恢复生命值",
+            "玩家转向指定朝向",
+            "重置技能目标",
+            "强制退出瞄准状态",
+            "特定位置打球形攻击盒",
+            "特定位置打矩形攻击盒",
+            "特定位置打扇形攻击盒",
+            "指定挂接点打球形攻击盒",
+            "指定挂接点打矩形攻击盒",
+            "指定挂接点打扇形攻击盒",
+            "打断当前技能",
+            "设置技能变量",
+            "增加技能变量值",
+            "角色闪现",
+            "添加关键行为",
+            "清空关键行为记录板",
+            "施放指定技能实例",
+            "施放指定槽位的技能",
+            "二、通用",
+            "有限循环",
+            "跳出循环",
+            "设置局部变量",
+            "三、自定义仇恨",
+            "设置指定实体的仇恨值",
+            "增加指定实体的仇恨值",
+            "按比例设置指定实体的仇恨值",
+            "按比例转移指定实体的仇恨值",
+            "清空指定实体的仇恨列表",
+            "将目标实体移除出仇恨列表",
+            "嘲讽目标",
+            "四、信号",
+            "向服务器节点图发送信号",
+            "五、预瞄准",
+            "完成当前预瞄准"
+          ]
         }
       }
     },
@@ -2340,6 +2810,36 @@
             "战术：空中对峙",
             "战术：空中闲逛"
           ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhb09x012qu8_执行节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhb09x012qu8_执行节点.md",
+          "source_sha256": "b178dcdabd31224be73ccafc3496ce8f699dfcd0efcb1b534d31e1fd447f529f",
+          "section_labels": [
+            "一、通用",
+            "执行技能",
+            "继续执行前一帧行为",
+            "二、战术",
+            "战术：地面闲逛",
+            "战术：地面追击",
+            "战术：静止不动",
+            "战术：移动到目标点",
+            "战术：移动到目标实体",
+            "战术：旋转到指定朝向",
+            "战术：旋转指定角度",
+            "战术：地面逃跑",
+            "战术：脱战后返回出生点",
+            "战术：地面对峙",
+            "战术：执行巡逻",
+            "战术：旋转朝向目标实体",
+            "战术：空中降落",
+            "战术：空中追击",
+            "战术：空中逃跑",
+            "战术：空中对峙",
+            "战术：空中闲逛"
+          ]
         }
       }
     },
@@ -2352,6 +2852,69 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/节点介绍/执行节点__mhf9gq9ssw9e.md",
           "source_sha256": "706079332736993041ca554f30e45b2634be49c3730277634b1a9dfdac71dbe9",
+          "section_labels": [
+            "一、角色技能",
+            "遍历实体列表",
+            "播放限时特效",
+            "定点发射投射物",
+            "定点位移",
+            "镜头朝向检测数据",
+            "设置自身攻击目标",
+            "添加单位状态",
+            "特定位置打攻击盒",
+            "通知服务器节点图",
+            "玩家转向",
+            "设置攻击权重",
+            "移除单位状态",
+            "移除指定角色扰动装置",
+            "指定挂接点打攻击盒",
+            "角色恢复生命值",
+            "玩家转向指定朝向",
+            "重置技能目标",
+            "强制退出瞄准状态",
+            "特定位置打球形攻击盒",
+            "特定位置打矩形攻击盒",
+            "特定位置打扇形攻击盒",
+            "指定挂接点打球形攻击盒",
+            "指定挂接点打矩形攻击盒",
+            "指定挂接点打扇形攻击盒",
+            "打断当前技能",
+            "设置技能变量",
+            "增加技能变量值",
+            "角色闪现",
+            "添加关键行为",
+            "清空关键行为记录板",
+            "施放指定技能实例",
+            "施放指定槽位的技能",
+            "二、通用",
+            "有限循环",
+            "跳出循环",
+            "设置局部变量",
+            "三、自定义仇恨",
+            "设置指定实体的仇恨值",
+            "增加指定实体的仇恨值",
+            "按比例设置指定实体的仇恨值",
+            "按比例转移指定实体的仇恨值",
+            "清空指定实体的仇恨列表",
+            "将目标实体移除出仇恨列表",
+            "嘲讽目标",
+            "四、信号",
+            "向服务器节点图发送信号",
+            "五、预瞄准",
+            "完成当前预瞄准",
+            "六、操控运动器",
+            "添加临时运动参数值",
+            "添加速度",
+            "添加临时加速度",
+            "使操控运动器转换至非接地状态"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhf9gq9ssw9e_执行节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhf9gq9ssw9e_执行节点.md",
+          "source_sha256": "14f44d4d8899e282e54d562110f32ec34d453de60d1bd7a7bbb9b5df08336414",
           "section_labels": [
             "一、角色技能",
             "遍历实体列表",
@@ -2686,6 +3249,296 @@
             "设置玩家光标是否常驻",
             "设置玩家光标点击可选取目标",
             "设置玩家光标是否穿透UI控件"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhw66orrrfkm_执行节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhw66orrrfkm_执行节点.md",
+          "source_sha256": "cd4af5302ca9775405a3235446a0c2344d997ba4fa5d9f205650e0c6e479d592",
+          "notes": [
+            "服务端创建实体按目标 GUID 查找预先布置的对象，也接收单位标签索引列表。用 nodes_lookup 确认值端口。"
+          ],
+          "section_labels": [
+            "一、通用",
+            "打印字符串",
+            "有限循环",
+            "跳出循环",
+            "设置局部变量",
+            "转发事件",
+            "二、列表相关",
+            "拼接列表",
+            "清除列表",
+            "对列表插入值",
+            "对列表移除值",
+            "对列表设置值",
+            "列表排序",
+            "列表迭代循环",
+            "三、自定义变量",
+            "设置自定义变量",
+            "设置节点图变量",
+            "四、预设状态",
+            "设置预设状态",
+            "五、实体相关",
+            "销毁实体",
+            "创建实体",
+            "创建元件",
+            "激活/关闭模型显示",
+            "移除实体",
+            "创建元件组",
+            "修改模型颜色和材质",
+            "修改物件模型参数配置",
+            "六、关卡相关",
+            "结算关卡",
+            "设置当前环境时间",
+            "设置环境时间流逝速度",
+            "七、阵营相关",
+            "设置实体阵营",
+            "八、玩家与角色相关",
+            "激活复苏点",
+            "注销复苏点",
+            "允许/禁止玩家复苏",
+            "设置玩家剩余复苏次数",
+            "设置玩家复苏耗时",
+            "复苏角色",
+            "击倒玩家所有角色",
+            "复苏玩家所有角色",
+            "传送玩家(超限)",
+            "设置环境配置",
+            "请求玩家昵称",
+            "请求拥有存档数据的好友的玩家凭证",
+            "设置角色元素能量",
+            "增加角色元素能量",
+            "复苏当前场上角色",
+            "传送玩家(经典)",
+            "九、碰撞",
+            "激活/关闭原生碰撞",
+            "激活/关闭原生碰撞可攀爬性",
+            "激活/关闭额外碰撞",
+            "激活/关闭额外碰撞可攀爬性",
+            "激活/关闭原生推挤碰撞",
+            "激活/关闭额外推挤碰撞",
+            "十、碰撞触发器",
+            "激活/关闭碰撞触发器",
+            "十一、战斗",
+            "发起攻击",
+            "恢复生命",
+            "损失生命",
+            "直接恢复生命",
+            "切换战斗文字提示过滤模板",
+            "十二、运动器",
+            "添加匀速直线型基础运动器",
+            "添加匀速旋转型基础运动器",
+            "停止并删除基础运动器",
+            "暂停基础运动器",
+            "恢复基础运动器",
+            "激活实体组件上的基础运动器",
+            "添加朝向目标旋转型基础运动器",
+            "开启定点运动器",
+            "十三、跟随运动器",
+            "以GUID切换跟随运动器的目标",
+            "激活/关闭跟随运动器",
+            "以实体切换跟随运动器的目标",
+            "十四、投射物",
+            "创建投射物",
+            "十五、特效",
+            "播放限时特效",
+            "挂载循环特效",
+            "清除循环特效",
+            "根据特效资产清除特效",
+            "十六、定时器",
+            "启动定时器",
+            "暂停定时器",
+            "恢复定时器",
+            "终止定时器",
+            "十七、全局计时器",
+            "暂停全局计时器",
+            "启动全局计时器",
+            "恢复全局计时器",
+            "终止全局计时器",
+            "增加全局计时器的值",
+            "十八、镜头",
+            "切换主镜头模板",
+            "设置玩家镜头跟随实体",
+            "重置玩家镜头跟随实体",
+            "十九、角色扰动装置",
+            "设置角色扰动装置",
+            "二十、单位状态",
+            "添加单位状态",
+            "移除单位状态",
+            "二十一、选项卡",
+            "激活/关闭选项卡",
+            "二十二、碰撞触发源",
+            "激活/关闭碰撞触发源",
+            "二十三、职业",
+            "更改玩家职业",
+            "提升玩家当前职业经验",
+            "更改玩家当前职业等级",
+            "二十四、界面控件组",
+            "切换当前界面布局",
+            "激活控件组库内界面控件组",
+            "设置界面控件(组)状态",
+            "移除控件组库内界面控件组",
+            "播放界面动效控件",
+            "更新消息队列",
+            "二十五、技能",
+            "增加技能资源量",
+            "设置技能资源量",
+            "添加角色技能",
+            "以ID删除角色技能",
+            "初始化角色技能",
+            "以槽位删除角色技能",
+            "设置角色技能冷却",
+            "增加角色技能冷却",
+            "按最大冷却时间比例设置技能冷却",
+            "设置指定技能实例冷却",
+            "增加指定技能实例冷却",
+            "绑定自定义技能实例到指定槽位",
+            "解绑技能实例",
+            "解绑槽位上的所有技能实例",
+            "创建自定义技能实例",
+            "销毁自定义技能实例",
+            "施放指定槽位面板技能",
+            "施放指定技能实例",
+            "二十六、音效",
+            "关闭指定音效播放器",
+            "启动/暂停指定音效播放器",
+            "调整指定音效播放器",
+            "添加音效播放器",
+            "启动/暂停玩家背景音乐",
+            "调整玩家背景音乐音量",
+            "设置玩家背景音乐",
+            "玩家播放单次2D音效",
+            "二十七、单位标签",
+            "实体添加单位标签",
+            "实体移除单位标签",
+            "实体清空单位标签",
+            "二十八、自定义仇恨",
+            "设置指定实体的仇恨值",
+            "将目标实体移除出仇恨列表",
+            "清空指定目标的仇恨列表",
+            "嘲讽目标",
+            "二十九、信号",
+            "发送信号",
+            "三十、铭牌",
+            "设置实体生效铭牌",
+            "三十一、文本气泡",
+            "切换生效的文本气泡",
+            "三十二、卡牌选择器",
+            "唤起卡牌选择器",
+            "关闭卡牌选择器",
+            "随机卡牌选择器选择列表",
+            "三十三、关卡结算",
+            "设置玩家结算计分板展示数据",
+            "设置玩家结算排名数值",
+            "设置玩家结算成功状态",
+            "设置阵营结算排名数值",
+            "设置阵营结算成功状态",
+            "三十四、光源组件",
+            "开关实体光源",
+            "三十五、字典",
+            "以键对字典移除键值对",
+            "清空字典",
+            "对字典设置或新增键值对",
+            "对字典按键排序",
+            "对字典按值排序",
+            "三十六、结构体",
+            "修改结构体",
+            "三十七、商店",
+            "打开商店",
+            "关闭商店",
+            "设置自定义商店商品出售信息",
+            "设置背包商店商品出售信息",
+            "设置物品收购表中道具收购信息",
+            "向自定义商店出售表中新增商品",
+            "向背包商店出售表中新增商品",
+            "向物品收购表中新增物品",
+            "从自定义商店出售表中移除商品",
+            "从背包商店出售表中移除商品",
+            "从物品收购表中移除物品",
+            "三十八、装备",
+            "装备添加词条",
+            "移除装备词条",
+            "设置装备词条值",
+            "装备指定序号添加词条",
+            "替换装备到指定栏位",
+            "卸下指定槽位装备",
+            "三十九、道具与背包",
+            "增加背包最大容量",
+            "增加背包道具数量",
+            "设置背包掉落道具/货币数量",
+            "增加背包货币数量",
+            "设置背包道具掉落内容",
+            "触发战利品掉落",
+            "设置战利品掉落内容",
+            "增加掉落物组件道具数量",
+            "增加掉落物组件货币数量",
+            "四十、小地图标识组件",
+            "设置小地图缩放",
+            "设置小地图标识生效状态",
+            "设置可见小地图标识的玩家列表",
+            "设置追踪小地图标识的玩家列表",
+            "设置小地图标识的玩家标记",
+            "切换自定义地图",
+            "四十一、造物巡逻",
+            "切换造物巡逻模板",
+            "四十二、排行榜",
+            "以整数设置玩家排行榜分数",
+            "以浮点数设置玩家排行榜分数",
+            "四十三、成就",
+            "设置成就进度计数",
+            "增加成就进度计数",
+            "四十四、扫描标签",
+            "设置扫描标签的规则",
+            "设置扫描组件的生效扫描标签序号",
+            "四十五、段位",
+            "设置玩家逃跑合法性",
+            "设置玩家段位变化分数",
+            "切换玩家竞技段位生效的计分组",
+            "四十六、实体布设组",
+            "激活/关闭实体布设组",
+            "四十七、聊天频道",
+            "设置聊天频道开关",
+            "设置玩家频道权限",
+            "设置玩家当前频道",
+            "设置玩家聊天语音范围",
+            "设置玩家聊天文字权限",
+            "设置玩家聊天语音权限",
+            "四十八、奇域礼盒相关",
+            "消耗礼盒",
+            "打开礼盒界面",
+            "四十九、寻路阻挡",
+            "激活/关闭寻路阻挡功能",
+            "激活/关闭寻路阻挡",
+            "五十、光标碰撞盒组件",
+            "激活/关闭光标碰撞盒",
+            "五十一、造物预设状态",
+            "设置复杂造物的预设状态值",
+            "五十二、悬浮交互页",
+            "关闭悬浮交互页",
+            "更新悬浮交互页列表数据",
+            "唤起悬浮交互页",
+            "五十三、关卡任务",
+            "设置任务计数",
+            "增加任务计数",
+            "五十四、操控运动器",
+            "设置玩家离开操控运动器",
+            "设置玩家跟随操控运动器",
+            "设置玩家激活操控运动器",
+            "五十五、光标",
+            "设置玩家光标是否常驻",
+            "设置玩家光标点击可选取目标",
+            "设置玩家光标是否穿透UI控件",
+            "五十六、造物扰动装置",
+            "设置造物扰动装置",
+            "五十七、通知",
+            "请求向玩家发送通知",
+            "请求玩家通知",
+            "五十八、镜像存档",
+            "请求随机镜像存档",
+            "请求对应主键范围的随机镜像存档",
+            "请求指定玩家镜像存档"
           ]
         }
       }
@@ -3479,6 +4332,211 @@
             "三十八、光标",
             "查询玩家光标是否激活"
           ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhwbqlrw655q_查询节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhwbqlrw655q_查询节点.md",
+          "source_sha256": "d4a5d5a543288a5f815575f46474049c8d09a2c3d0294f8ce658d20e9b39eed3",
+          "notes": [
+            "查实体、变量等服务端节点时，先用 nodes_lookup 按节点名确认作用域和端口。"
+          ],
+          "section_labels": [
+            "一、通用",
+            "获取局部变量",
+            "查询对局游玩方式及人数",
+            "二、数学",
+            "获取随机浮点数",
+            "权重随机",
+            "圆周率",
+            "三维向量：零向量",
+            "三维向量：上方",
+            "三维向量：下方",
+            "三维向量：左侧",
+            "三维向量：右侧",
+            "三维向量：前方",
+            "三维向量：后方",
+            "获取随机整数",
+            "查询时间戳（UTC+0时区）",
+            "查询服务器时区",
+            "三、列表相关",
+            "列表是否包含该值",
+            "查找列表并返回值的序号",
+            "获取列表对应值",
+            "获取列表长度",
+            "获取列表最大值",
+            "获取列表最小值",
+            "四、自定义变量",
+            "获取自定义变量",
+            "获取节点图变量",
+            "查询自定义变量快照",
+            "五、预设状态",
+            "获取预设状态",
+            "六、实体相关",
+            "获取自身实体",
+            "以GUID查询实体",
+            "以实体查询GUID",
+            "获取实体位置与旋转",
+            "获取实体类型",
+            "获取场上所有实体",
+            "获取场上指定类型实体",
+            "获取场上指定元件ID的实体",
+            "获取指定类型的实体列表",
+            "获取指定元件ID的实体列表",
+            "获取指定阵营的实体列表",
+            "获取指定范围的实体列表",
+            "查询实体是否在场",
+            "获取物件属性",
+            "获取实体向前向量",
+            "获取实体向右向量",
+            "获取实体向上向量",
+            "查询角色当前移动速度",
+            "获取角色属性",
+            "获取拥有者实体",
+            "获取实体拥有的实体列表",
+            "获取实体进阶属性",
+            "获取实体元素属性",
+            "查询实体的元素附着状态",
+            "获取模型颜色和材质",
+            "获取物件模型参数",
+            "七、关卡相关",
+            "查询游戏已进行时间",
+            "查询当前环境时间",
+            "八、阵营相关",
+            "查询实体阵营",
+            "查询阵营是否敌对",
+            "九、玩家与角色相关",
+            "获取在场玩家实体列表",
+            "获取指定玩家所有角色实体",
+            "获取角色归属的玩家实体",
+            "获取玩家剩余复苏次数",
+            "获取玩家复苏耗时",
+            "查询玩家角色是否全部倒下",
+            "根据玩家序号获取玩家GUID",
+            "根据玩家GUID获取玩家序号",
+            "获取玩家昵称",
+            "获得玩家客户端输入设备类型",
+            "获取目标玩家凭证",
+            "查询经典模式角色编号",
+            "获取指定玩家的前台角色",
+            "十、跟随运动器",
+            "获取跟随运动器的目标",
+            "十一、全局计时器",
+            "获取全局计时器当前时间",
+            "十二、界面控件组",
+            "获取玩家当前界面布局",
+            "十三、造物",
+            "获取造物当前目标",
+            "获取造物属性",
+            "获取默认模式的造物仇恨列表",
+            "十四、职业",
+            "查询玩家职业",
+            "查询玩家职业的等级",
+            "十五、技能",
+            "查询角色技能",
+            "以技能实例ID查询技能配置ID",
+            "以技能配置ID查询所有技能实例ID",
+            "以技能槽位查询所有技能实例ID",
+            "以技能槽位和技能配置ID查询技能实例ID",
+            "查询技能属性组值",
+            "十六、单位状态",
+            "查询实体是否具有单位状态",
+            "根据槽位序号查询单位状态层数",
+            "根据槽位序号查询单位状态施加者",
+            "查询单位状态的槽位序号列表",
+            "十七、标签",
+            "获取实体单位标签列表",
+            "获取单位标签的实体列表",
+            "十八、自定义仇恨",
+            "查询指定实体的仇恨值",
+            "查询指定实体的仇恨倍率",
+            "查询全局仇恨转移倍率",
+            "获取指定实体的仇恨目标",
+            "获取目标所在仇恨列表的拥有者列表",
+            "获取以目标为仇恨目标的拥有者列表",
+            "获取指定实体的仇恨列表",
+            "查询指定实体是否已入战",
+            "十九、路径",
+            "获取指定路径点信息",
+            "获得全局路径的路点个数",
+            "二十、预设点",
+            "查询预设点位置旋转",
+            "以单位标签获取预设点位列表",
+            "二十一、关卡结算",
+            "获取玩家结算排名数值",
+            "获取玩家结算成功状态",
+            "获取阵营结算排名数值",
+            "获取阵营结算成功状态",
+            "二十二、字典",
+            "以键查询字典值",
+            "查询字典是否包含特定键",
+            "查询字典是否包含特定值",
+            "获取字典中键组成的列表",
+            "获取字典中值组成的列表",
+            "查询字典长度",
+            "二十三、商店",
+            "查询自定义商店商品出售列表",
+            "查询背包商店物品出售列表",
+            "查询商店收购物品列表",
+            "查询自定义商店商品出售信息",
+            "查询背包商店商品出售信息",
+            "查询商店物品收购信息",
+            "二十四、装备",
+            "获取装备词条列表",
+            "获取装备词条配置ID",
+            "获取装备词条数值",
+            "查询装备标签列表",
+            "根据装备索引查询装备配置ID",
+            "获取指定装备栏位的装备索引",
+            "二十五、道具",
+            "获取背包容量",
+            "获取背包道具数量",
+            "获取背包货币数量",
+            "获取背包所有基础道具",
+            "获取背包所有货币",
+            "获取背包所有装备",
+            "获取掉落物组件道具数量",
+            "获取掉落物组件货币数量",
+            "获取掉落物组件所有道具",
+            "获取掉落物组件所有货币",
+            "获取掉落物组件所有装备",
+            "二十六、碰撞触发器",
+            "获取碰撞触发器内所有实体",
+            "二十七、小地图标识组件",
+            "查询指定小地图标识信息",
+            "获取实体的小地图标识状态",
+            "二十八、造物巡逻",
+            "获取当前造物的巡逻模板",
+            "二十九、成就",
+            "查询成就是否完成",
+            "三十、扫描标签",
+            "获取当前生效的扫描标签配置ID",
+            "三十一、段位",
+            "获取玩家段位变化分数",
+            "获取玩家段位信息",
+            "获取玩家逃跑合法性",
+            "三十二、实体布设组",
+            "查询当前激活的实体布设组列表",
+            "三十三、奇域礼盒相关",
+            "查询对应礼盒数量",
+            "查询对应华丽演绎礼盒消耗数量",
+            "三十四、造物预设状态",
+            "获取复杂造物的预设状态值",
+            "三十五、关卡任务",
+            "查询指定任务计数",
+            "查询指定任务是否完成",
+            "三十六、操控运动器",
+            "查询玩家当前激活操控运动器列表",
+            "查询玩家当前跟随操控运动器",
+            "查询操控运动器当前运动参数",
+            "三十七、作者订阅",
+            "查询玩家是否订阅",
+            "三十八、光标",
+            "查询玩家光标是否激活",
+            "三十九、镜像存档",
+            "查询玩家奇域游玩存档使用权限"
+          ]
         }
       }
     },
@@ -3701,6 +4759,67 @@
             "拼装字典",
             "建立字典"
           ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh7ys59fhtvu_运算节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh7ys59fhtvu_运算节点.md",
+          "source_sha256": "d095f7edb11ef47599fdd394b017e8c3895e5af12602b06b210be9a4e380e8a7",
+          "section_labels": [
+            "一、通用",
+            "是否相等",
+            "数据类型转换",
+            "枚举匹配",
+            "二、数学",
+            "加法运算",
+            "减法运算",
+            "乘法运算",
+            "除法运算",
+            "绝对值运算",
+            "获取随机数",
+            "三维向量夹角",
+            "三维向量模运算",
+            "三维向量缩放",
+            "三维向量旋转",
+            "三维向量加法",
+            "三维向量减法",
+            "三维向量内积",
+            "三维向量外积",
+            "方向向量转旋转",
+            "朝向转旋转",
+            "拆分三维向量",
+            "正弦函数",
+            "余弦函数",
+            "正切函数",
+            "反正弦函数",
+            "反余弦函数",
+            "反正切函数",
+            "三维向量归一化",
+            "弧度转角度",
+            "角度转弧度",
+            "逻辑与运算",
+            "逻辑或运算",
+            "逻辑非运算",
+            "逻辑异或运算",
+            "是否大于",
+            "是否小于",
+            "是否小于等于",
+            "是否大于等于",
+            "创建三维向量",
+            "屏幕坐标转视口坐标",
+            "视口坐标转屏幕坐标",
+            "屏幕坐标转世界坐标",
+            "世界坐标转屏幕坐标",
+            "三、列表",
+            "拼装列表",
+            "四、结构体",
+            "拼装结构体",
+            "拆分结构体",
+            "五、字典",
+            "拼装字典",
+            "建立字典"
+          ]
         }
       }
     },
@@ -3713,6 +4832,62 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/节点介绍/运算节点__mhb5tu05hgfc.md",
           "source_sha256": "3e5100dd843031bfeb2393b0e78c9f92989378953059cd662907ebb9fa1e22eb",
+          "section_labels": [
+            "一、通用",
+            "枚举匹配",
+            "是否相等",
+            "数据类型转换",
+            "二、数学",
+            "逻辑与运算",
+            "逻辑或运算",
+            "逻辑非运算",
+            "逻辑异或运算",
+            "是否大于",
+            "是否小于",
+            "是否小于等于",
+            "是否大于等于",
+            "加法运算",
+            "减法运算",
+            "乘法运算",
+            "除法运算",
+            "绝对值运算",
+            "获取随机数",
+            "拼装列表",
+            "三维向量内积",
+            "三维向量外积",
+            "拆分三维向量",
+            "三维向量缩放",
+            "三维向量夹角",
+            "三维向量旋转",
+            "三维向量模运算",
+            "创建三维向量",
+            "三维向量加法",
+            "三维向量减法",
+            "方向向量转旋转",
+            "朝向转旋转",
+            "正弦函数",
+            "余弦函数",
+            "正切函数",
+            "反正弦函数",
+            "反余弦函数",
+            "反正切函数",
+            "三维向量归一化",
+            "弧度转角度",
+            "角度转弧度",
+            "三、字典",
+            "拼装字典",
+            "建立字典",
+            "四、结构体",
+            "拼装结构体",
+            "拆分结构体"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhb5tu05hgfc_运算节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhb5tu05hgfc_运算节点.md",
+          "source_sha256": "fd2246523331bf42718ce166937f1e788729a9d03495ba599e078b6a78efa730",
           "section_labels": [
             "一、通用",
             "枚举匹配",
@@ -3828,6 +5003,67 @@
             "拼装字典",
             "建立字典"
           ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhfmxw9fn6n6_运算节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhfmxw9fn6n6_运算节点.md",
+          "source_sha256": "6b7c3f6409ab0254ca30d4726e57f700c8ce6ba6a8aa963984c0ef07454b2087",
+          "section_labels": [
+            "一、通用",
+            "是否相等",
+            "数据类型转换",
+            "枚举匹配",
+            "二、数学",
+            "加法运算",
+            "减法运算",
+            "乘法运算",
+            "除法运算",
+            "绝对值运算",
+            "获取随机数",
+            "三维向量夹角",
+            "三维向量模运算",
+            "三维向量缩放",
+            "三维向量旋转",
+            "三维向量加法",
+            "三维向量减法",
+            "三维向量内积",
+            "三维向量外积",
+            "方向向量转旋转",
+            "朝向转旋转",
+            "拆分三维向量",
+            "正弦函数",
+            "余弦函数",
+            "正切函数",
+            "反正弦函数",
+            "反余弦函数",
+            "反正切函数",
+            "三维向量归一化",
+            "弧度转角度",
+            "角度转弧度",
+            "逻辑与运算",
+            "逻辑或运算",
+            "逻辑非运算",
+            "逻辑异或运算",
+            "是否大于",
+            "是否小于",
+            "是否小于等于",
+            "是否大于等于",
+            "创建三维向量",
+            "屏幕坐标转视口坐标",
+            "视口坐标转屏幕坐标",
+            "屏幕坐标转世界坐标",
+            "世界坐标转屏幕坐标",
+            "三、列表",
+            "拼装列表",
+            "四、结构体",
+            "拼装结构体",
+            "拆分结构体",
+            "五、字典",
+            "拼装字典",
+            "建立字典"
+          ]
         }
       }
     },
@@ -3840,6 +5076,62 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/节点介绍/运算节点__mhjyvxrqz2fy.md",
           "source_sha256": "1cca8568a6a5e81edc3ce825f2cbd79e6f513fc231eaa074e58f99c0d446e295",
+          "section_labels": [
+            "一、通用",
+            "枚举匹配",
+            "是否相等",
+            "数据类型转换",
+            "二、数学",
+            "逻辑与运算",
+            "逻辑或运算",
+            "逻辑非运算",
+            "逻辑异或运算",
+            "是否大于",
+            "是否小于",
+            "是否小于等于",
+            "是否大于等于",
+            "加法运算",
+            "减法运算",
+            "乘法运算",
+            "除法运算",
+            "绝对值运算",
+            "获取随机数",
+            "拼装列表",
+            "三维向量内积",
+            "三维向量外积",
+            "拆分三维向量",
+            "三维向量缩放",
+            "三维向量夹角",
+            "三维向量旋转",
+            "三维向量模运算",
+            "创建三维向量",
+            "三维向量加法",
+            "三维向量减法",
+            "方向向量转旋转",
+            "朝向转旋转",
+            "正弦函数",
+            "余弦函数",
+            "正切函数",
+            "反正弦函数",
+            "反余弦函数",
+            "反正切函数",
+            "三维向量归一化",
+            "弧度转角度",
+            "角度转弧度",
+            "三、字典",
+            "拼装字典",
+            "建立字典",
+            "四、结构体",
+            "拼装结构体",
+            "拆分结构体"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhjyvxrqz2fy_运算节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhjyvxrqz2fy_运算节点.md",
+          "source_sha256": "3fe5cd9b3fa14c87070d916826d98db8135d27e55d3994a5de15e228334d7782",
           "section_labels": [
             "一、通用",
             "枚举匹配",
@@ -3969,6 +5261,81 @@
             "拼装结构体",
             "拆分结构体"
           ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhnd4l069tk0_运算节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhnd4l069tk0_运算节点.md",
+          "source_sha256": "887860d4bf2799344a9641a279c4869c71b11016086a0f5b0f55ab76d0fd7d2d",
+          "section_labels": [
+            "一、通用",
+            "是否相等",
+            "拼装列表",
+            "数据类型转换",
+            "枚举是否相等",
+            "二、数学",
+            "拆分三维向量",
+            "三维向量加法",
+            "三维向量减法",
+            "三维向量缩放",
+            "三维向量夹角",
+            "三维向量归一化",
+            "加法运算",
+            "减法运算",
+            "乘法运算",
+            "除法运算",
+            "取余运算",
+            "幂运算",
+            "取较大值",
+            "取较小值",
+            "对数运算",
+            "绝对值运算",
+            "取符号运算",
+            "三维向量模运算",
+            "算术平方根运算",
+            "范围限制运算",
+            "取整数运算",
+            "创建三维向量",
+            "逻辑与运算",
+            "逻辑或运算",
+            "逻辑异或运算",
+            "逻辑非运算",
+            "数值小于",
+            "数值小于等于",
+            "数值大于",
+            "数值大于等于",
+            "两坐标点距离",
+            "正弦函数",
+            "余弦函数",
+            "正切函数",
+            "反正弦函数",
+            "反余弦函数",
+            "反正切函数",
+            "三维向量旋转",
+            "方向向量转旋转",
+            "三维向量内积",
+            "三维向量外积",
+            "弧度转角度",
+            "角度转弧度",
+            "根据时间戳计算格式化时间",
+            "根据格式化时间计算时间戳",
+            "根据时间戳计算星期几",
+            "左移运算",
+            "右移运算",
+            "按位与",
+            "按位或",
+            "按位异或",
+            "按位取补",
+            "按位写入",
+            "按位读出",
+            "三、字典",
+            "拼装字典",
+            "建立字典",
+            "四、结构体",
+            "拼装结构体",
+            "拆分结构体"
+          ]
         }
       }
     },
@@ -4035,6 +5402,67 @@
             "拼装字典",
             "建立字典"
           ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mho82r0ip7v4_运算节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mho82r0ip7v4_运算节点.md",
+          "source_sha256": "20df3f2edcb327933b1387d0d89eac407f5cb8b1faf5088db25ab15ca66b22a9",
+          "section_labels": [
+            "一、通用",
+            "是否相等",
+            "数据类型转换",
+            "枚举匹配",
+            "二、数学",
+            "加法运算",
+            "减法运算",
+            "乘法运算",
+            "除法运算",
+            "绝对值运算",
+            "获取随机数",
+            "三维向量夹角",
+            "三维向量模运算",
+            "三维向量缩放",
+            "三维向量旋转",
+            "三维向量加法",
+            "三维向量减法",
+            "三维向量内积",
+            "三维向量外积",
+            "方向向量转旋转",
+            "朝向转旋转",
+            "拆分三维向量",
+            "正弦函数",
+            "余弦函数",
+            "正切函数",
+            "反正弦函数",
+            "反余弦函数",
+            "反正切函数",
+            "三维向量归一化",
+            "弧度转角度",
+            "角度转弧度",
+            "逻辑与运算",
+            "逻辑或运算",
+            "逻辑非运算",
+            "逻辑异或运算",
+            "是否大于",
+            "是否小于",
+            "是否小于等于",
+            "是否大于等于",
+            "创建三维向量",
+            "屏幕坐标转视口坐标",
+            "视口坐标转屏幕坐标",
+            "屏幕坐标转世界坐标",
+            "世界坐标转屏幕坐标",
+            "三、列表",
+            "拼装列表",
+            "四、结构体",
+            "拼装结构体",
+            "拆分结构体",
+            "五、字典",
+            "拼装字典",
+            "建立字典"
+          ]
         }
       }
     },
@@ -4047,6 +5475,67 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/节点介绍/运算节点__mhte5piu3it0.md",
           "source_sha256": "22058e4d28dc745cf972c23563e47878ec4514af2f5cad0a199beeb86444ef58",
+          "section_labels": [
+            "一、通用",
+            "是否相等",
+            "数据类型转换",
+            "枚举匹配",
+            "二、数学",
+            "加法运算",
+            "减法运算",
+            "乘法运算",
+            "除法运算",
+            "绝对值运算",
+            "获取随机数",
+            "三维向量内积",
+            "三维向量外积",
+            "拆分三维向量",
+            "三维向量缩放",
+            "三维向量夹角",
+            "三维向量旋转",
+            "三维向量模运算",
+            "创建三维向量",
+            "三维向量加法",
+            "三维向量减法",
+            "方向向量转旋转",
+            "朝向转旋转",
+            "正弦函数",
+            "余弦函数",
+            "正切函数",
+            "反正弦函数",
+            "反余弦函数",
+            "反正切函数",
+            "三维向量归一化",
+            "弧度转角度",
+            "角度转弧度",
+            "逻辑与运算",
+            "逻辑或运算",
+            "逻辑非运算",
+            "逻辑异或运算",
+            "是否大于",
+            "是否小于",
+            "是否小于等于",
+            "是否大于等于",
+            "屏幕坐标转视口坐标",
+            "视口坐标转屏幕坐标",
+            "屏幕坐标转世界坐标",
+            "世界坐标转屏幕坐标",
+            "三、列表",
+            "拼装列表",
+            "四、结构体",
+            "拼装结构体",
+            "拆分结构体",
+            "五、字典",
+            "拼装字典",
+            "建立字典"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhte5piu3it0_运算节点.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhte5piu3it0_运算节点.md",
+          "source_sha256": "4dc8b9b9e543bea34780d768af939a32648d5e262f0487488553dd49e31f394b",
           "section_labels": [
             "一、通用",
             "是否相等",
@@ -4173,6 +5662,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/辅助功能/负载计算功能__mho2hirgodxi.md",
           "source_sha256": "a5949a9e118ba651600bb5776316076a56dc6caccc87862a00fb75dc75a914bd"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mho2hirgodxi_负载计算功能.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mho2hirgodxi_负载计算功能.md",
+          "source_sha256": "503a4b595c8bc48b018414aaec3bbf17547a1a774038a127c34bd86ed27b52b3",
+          "notes": [
+            "7.3 的动态负载测试分为【整体测试】和【服务器（处理器）专项测试】。整体测试只截取超出推荐值的时刻，专项测试每 5 秒截图一次；两者都会增加额外负载。多人试玩时，非房主的负载日志与房主在同一路径，按玩家 UID 文件夹区分。"
+          ]
         }
       }
     },
@@ -4224,6 +5723,16 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/附录/单位状态效果池__mhou93r2pxv2.md",
           "source_sha256": "a7a2c0cfc0a91bb97d18d58fc65bbd193c01305e116968e0683afd651959aee9"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhou93r2pxv2_单位状态效果池.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhou93r2pxv2_单位状态效果池.md",
+          "source_sha256": "7d451acf635520ab2ee0d4d7e30786f13b86b4ffaaa4dd6831482f49744bfc33",
+          "notes": [
+            "7.3 将「角色禁止移动」改名为「禁止移动输入」，新增「特殊状态：坐下」「造物位移锁定」「移动到指定点」。"
+          ]
         }
       }
     },
@@ -4278,6 +5787,16 @@
           "notes": [
             "控件可见性由 SetVisible 调整。查按钮点击时可用 api_lookup 核对 CursorClick 及对应的监听方法。"
           ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/client/mhtakr07vej4_客户端控件API文档.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhtakr07vej4_客户端控件API文档.md",
+          "source_sha256": "6edb0268599cebbd56eead77cb23c404f99757ad19e0eec528d35554397e5613",
+          "notes": [
+            "控件可见性由 SetVisible 调整。查按钮点击时可用 api_lookup 核对 CursorClick 及对应的监听方法。"
+          ]
         }
       },
       "verified_api_usage": {
@@ -4323,6 +5842,52 @@
           },
           "Script.RegisterServerSignalHandler": {
             "source_line": 163,
+            "section": "5.Script",
+            "usage": "用 script:RegisterServerSignalHandler 注册服务端发给客户端的信号。回调的第一个参数是信号名，第二个是参数数组。"
+          }
+        },
+        "6edb0268599cebbd56eead77cb23c404f99757ad19e0eec528d35554397e5613": {
+          "ClientUIBaseControl.active": {
+            "source_line": 678,
+            "section": "13.ClientUIBaseControl",
+            "usage": "active 是只读布尔属性。需要停用控件及挂载脚本时调用 SetActive(false)。",
+            "setter": "SetActive",
+            "writable": false
+          },
+          "ClientUIBaseControl.visible": {
+            "source_line": 680,
+            "section": "13.ClientUIBaseControl",
+            "usage": "visible 是只读布尔属性。只想隐藏控件并让脚本继续运行时，调用 SetVisible(false)。",
+            "setter": "SetVisible",
+            "writable": false
+          },
+          "ClientUIBaseControl.SetActive": {
+            "source_line": 702,
+            "section": "13.ClientUIBaseControl",
+            "usage": "停用这个客户端控件会同时隐藏控件并停止其挂载脚本。"
+          },
+          "ClientUIBaseControl.SetVisible": {
+            "source_line": 703,
+            "section": "13.ClientUIBaseControl",
+            "usage": "只改变这个客户端控件的显示状态。隐藏后挂载脚本仍可运行。"
+          },
+          "ClientUIBaseControl.SetAnchoredPosition": {
+            "source_line": 717,
+            "section": "13.ClientUIBaseControl",
+            "usage": "无父控件时从画布左下定位；有父控件时，相对父控件中心设置偏移。"
+          },
+          "OnUpdate": {
+            "source_line": 94,
+            "section": "1.脚本生命周期",
+            "usage": "每帧收到数值参数 dt，关卡时停期间仍会调用，可用来更新暂停界面。"
+          },
+          "OnLevelUpdate": {
+            "source_line": 95,
+            "section": "1.脚本生命周期",
+            "usage": "每帧收到数值参数 dt，需要让动画或倒计时随关卡时停一起暂停时使用。"
+          },
+          "Script.RegisterServerSignalHandler": {
+            "source_line": 183,
             "section": "5.Script",
             "usage": "用 script:RegisterServerSignalHandler 注册服务端发给客户端的信号。回调的第一个参数是信号名，第二个是参数数组。"
           }
@@ -4372,6 +5937,16 @@
           "commit": "dd18f256cc7915c531ec80084f3b76df409fe2f2",
           "source_path": "references/platform/7.2/mh4imrrhzdzi_经典模式角色编号一览.md",
           "source_sha256": "4cc62697397125c4c2f9a49395a9e6ff3c72d8e127a0db5fafecdf134881781c",
+          "notes": [
+            "经典模式角色编号可用 resources_lookup 离线查询。"
+          ]
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mh4imrrhzdzi_经典模式角色编号一览.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mh4imrrhzdzi_经典模式角色编号一览.md",
+          "source_sha256": "fd08b8db6b2f1beb891f32963a09f9087cd6dbe14a6b5a708e003935cda8958b",
           "notes": [
             "经典模式角色编号可用 resources_lookup 离线查询。"
           ]
@@ -4481,6 +6056,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/附录/造物技能说明__mhzys1ic5eok.md",
           "source_sha256": "e68c6884f7c0068014ca45e6b22f75f1b35ef98d9f7785f235abbc82902ae154"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhzys1ic5eok_造物技能说明.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhzys1ic5eok_造物技能说明.md",
+          "source_sha256": "04f8abdeee0abb5b482c3e05b33ddf94d6240ef99764233387a991ae186042ef"
         }
       }
     },
@@ -4493,6 +6075,13 @@
           "source_kind": "official_document_record",
           "source_path": "references/platform/official/附录/造物行为模式图鉴__mhyg4i0inazs.md",
           "source_sha256": "450571d6ad37b87bab400ea2b83f934672ba31086f95f241b1a191c61b5ffe59"
+        },
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhyg4i0inazs_造物行为模式图鉴.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhyg4i0inazs_造物行为模式图鉴.md",
+          "source_sha256": "214234321ed48b407605bf56cf784f2c46711ce8bade6ad2af4f78635a1f6b4b"
         }
       }
     },
@@ -4567,6 +6156,78 @@
           "source_sha256": "2af66d20c0c80ad92767aea2e46f06fd7ba2a03f381ef4ffb973121ad2257675",
           "notes": [
             "战斗文字提示过滤器适用于玩家。检查各模板的过滤项及模板总数。"
+          ]
+        }
+      }
+    },
+    "mhb4giryqciu": {
+      "id": "mhb4giryqciu",
+      "title": "玩家通知",
+      "official_url": "https://act.mihoyo.com/ys/ugc/tutorial/detail/mhb4giryqciu",
+      "versions": {
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhb4giryqciu_玩家通知.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhb4giryqciu_玩家通知.md",
+          "source_sha256": "d905787f9390022c03f3778c1fb8659e685b657ecd8a5f1ccefd0ad2dc5f032f",
+          "notes": [
+            "玩家通知由服务器节点图发送给指定玩家凭证。每个模板包含一个基础结构体，并可限制该类通知在玩家队列中的最大数量。",
+            "结构体只能使用 GUID、整数、布尔值、浮点数、字符串、阵营、三维向量、元件 ID、配置 ID 及它们的列表；实体、玩家凭证、结构体及其列表和任何字典都不支持。单条通知数据量上限为 1000，超出时【通知发送结果】返回发送失败。",
+            "通知被领取后从队列移除；接收时队列已满，多出的通知被丢弃。可用 player_notification 检查声明的成员类型。"
+          ]
+        }
+      }
+    },
+    "mhbfkcr7jrp2": {
+      "id": "mhbfkcr7jrp2",
+      "title": "人物模型",
+      "official_url": "https://act.mihoyo.com/ys/ugc/tutorial/detail/mhbfkcr7jrp2",
+      "versions": {
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhbfkcr7jrp2_人物模型.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhbfkcr7jrp2_人物模型.md",
+          "source_sha256": "111a998e224c00a451798384075f6e42f1deb326a4ea3d9fc3a25d72bdfc1a8b",
+          "notes": [
+            "人物模型是外观为完整人物的动态单位，底层为物件逻辑，共 9 种体型，可切换外观、发色和肤色。不支持缩放、普通物件换色或作为装饰物。动作通过预设状态值循环播放，不附带位移或旋转，行走等效果需同时挂载运动器。"
+          ]
+        }
+      }
+    },
+    "mhsqkq95pkk2": {
+      "id": "mhsqkq95pkk2",
+      "title": "镜像存档",
+      "official_url": "https://act.mihoyo.com/ys/ugc/tutorial/detail/mhsqkq95pkk2",
+      "versions": {
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhsqkq95pkk2_镜像存档.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhsqkq95pkk2_镜像存档.md",
+          "source_sha256": "ee89afc4fc3fe7e9d148388db00b18577a3f3fbeec5b987f64e5f3c94dcd285d",
+          "notes": [
+            "一个关卡可配置多个镜像存档模板，但同时只能启用一个。模板含一个固定序号为 1 的整数主键，不同玩家的主键可以重复；其余为局内存档结构体列表，存档时超长列表会被截断。",
+            "启用后，玩家自定义变量的局内存档变量上会多出名为 2_mirror_1 的镜像存档变量。玩家进入关卡时它不会自动声明，需要先用【设置自定义变量】写入初始值。",
+            "玩家允许异步互动时（用【查询玩家奇域游玩存档使用权限】查询），离开关卡时系统自动上传镜像存档变量。已发布关卡只建议做纯增量升级。可用 mirror_archive 检查声明的模板和初始化方式。"
+          ]
+        }
+      }
+    },
+    "mhtz0294z98y": {
+      "id": "mhtz0294z98y",
+      "title": "人物模型动作单次循环时长表",
+      "official_url": "https://act.mihoyo.com/ys/ugc/tutorial/detail/mhtz0294z98y",
+      "versions": {
+        "7.3": {
+          "source_kind": "official_mirror_record",
+          "mirror_url": "https://github.com/1475505/Miliastra-knowledge/blob/56d264d3f60229379f0c9e29558a68f59d9b8822/official/guide/mhtz0294z98y_人物模型动作单次循环时长表.md",
+          "commit": "56d264d3f60229379f0c9e29558a68f59d9b8822",
+          "source_path": "references/platform/7.3/mhtz0294z98y_人物模型动作单次循环时长表.md",
+          "source_sha256": "91538b883de2dd070845cb50d0019111f418a94c605152ad3973125f03d19d8e",
+          "notes": [
+            "按体型列出人物模型各预设状态值对应的动作及单次循环时长，用于在单次动作结束时切换状态。"
           ]
         }
       }
@@ -5830,6 +7491,651 @@
           10000150,
           "奥黛塔",
           140
+        ]
+      ]
+    },
+    "7.3": {
+      "source_sha256": "fd08b8db6b2f1beb891f32963a09f9087cd6dbe14a6b5a708e003935cda8958b",
+      "rows": [
+        [
+          10000002,
+          "神里绫华",
+          15
+        ],
+        [
+          10000003,
+          "琴",
+          16
+        ],
+        [
+          10000005,
+          "旅行者(男)",
+          17
+        ],
+        [
+          10000006,
+          "丽莎",
+          18
+        ],
+        [
+          10000007,
+          "旅行者(女)",
+          19
+        ],
+        [
+          10000014,
+          "芭芭拉",
+          20
+        ],
+        [
+          10000015,
+          "凯亚",
+          21
+        ],
+        [
+          10000016,
+          "迪卢克",
+          22
+        ],
+        [
+          10000020,
+          "雷泽",
+          23
+        ],
+        [
+          10000021,
+          "安柏",
+          24
+        ],
+        [
+          10000022,
+          "温迪",
+          25
+        ],
+        [
+          10000023,
+          "香菱",
+          26
+        ],
+        [
+          10000024,
+          "北斗",
+          27
+        ],
+        [
+          10000025,
+          "行秋",
+          28
+        ],
+        [
+          10000026,
+          "魈",
+          29
+        ],
+        [
+          10000027,
+          "凝光",
+          30
+        ],
+        [
+          10000029,
+          "可莉",
+          31
+        ],
+        [
+          10000030,
+          "钟离",
+          32
+        ],
+        [
+          10000031,
+          "菲谢尔",
+          33
+        ],
+        [
+          10000032,
+          "班尼特",
+          34
+        ],
+        [
+          10000033,
+          "达达利亚",
+          35
+        ],
+        [
+          10000034,
+          "诺艾尔",
+          36
+        ],
+        [
+          10000035,
+          "七七",
+          37
+        ],
+        [
+          10000036,
+          "重云",
+          38
+        ],
+        [
+          10000037,
+          "甘雨",
+          39
+        ],
+        [
+          10000038,
+          "阿贝多",
+          40
+        ],
+        [
+          10000039,
+          "迪奥娜",
+          41
+        ],
+        [
+          10000041,
+          "莫娜",
+          42
+        ],
+        [
+          10000042,
+          "刻晴",
+          43
+        ],
+        [
+          10000043,
+          "砂糖",
+          44
+        ],
+        [
+          10000044,
+          "辛焱",
+          45
+        ],
+        [
+          10000045,
+          "罗莎莉亚",
+          46
+        ],
+        [
+          10000046,
+          "胡桃",
+          47
+        ],
+        [
+          10000047,
+          "枫原万叶",
+          48
+        ],
+        [
+          10000048,
+          "烟绯",
+          49
+        ],
+        [
+          10000049,
+          "宵宫",
+          50
+        ],
+        [
+          10000050,
+          "托马",
+          51
+        ],
+        [
+          10000051,
+          "优菈",
+          52
+        ],
+        [
+          10000052,
+          "雷电将军",
+          53
+        ],
+        [
+          10000053,
+          "早柚",
+          54
+        ],
+        [
+          10000054,
+          "珊瑚宫心海",
+          55
+        ],
+        [
+          10000055,
+          "五郎",
+          56
+        ],
+        [
+          10000056,
+          "九条裟罗",
+          57
+        ],
+        [
+          10000057,
+          "荒泷一斗",
+          58
+        ],
+        [
+          10000058,
+          "八重神子",
+          59
+        ],
+        [
+          10000059,
+          "鹿野院平藏",
+          60
+        ],
+        [
+          10000060,
+          "夜兰",
+          61
+        ],
+        [
+          10000061,
+          "绮良良",
+          62
+        ],
+        [
+          10000062,
+          "埃洛伊",
+          63
+        ],
+        [
+          10000063,
+          "申鹤",
+          64
+        ],
+        [
+          10000064,
+          "云堇",
+          65
+        ],
+        [
+          10000065,
+          "久岐忍",
+          66
+        ],
+        [
+          10000066,
+          "神里绫人",
+          67
+        ],
+        [
+          10000067,
+          "柯莱",
+          68
+        ],
+        [
+          10000068,
+          "多莉",
+          69
+        ],
+        [
+          10000069,
+          "提纳里",
+          70
+        ],
+        [
+          10000070,
+          "妮露",
+          71
+        ],
+        [
+          10000071,
+          "赛诺",
+          72
+        ],
+        [
+          10000072,
+          "坎蒂丝",
+          73
+        ],
+        [
+          10000073,
+          "纳西妲",
+          74
+        ],
+        [
+          10000074,
+          "莱依拉",
+          75
+        ],
+        [
+          10000075,
+          "流浪者",
+          76
+        ],
+        [
+          10000076,
+          "珐露珊",
+          77
+        ],
+        [
+          10000077,
+          "瑶瑶",
+          78
+        ],
+        [
+          10000078,
+          "艾尔海森",
+          79
+        ],
+        [
+          10000079,
+          "迪希雅",
+          80
+        ],
+        [
+          10000080,
+          "米卡",
+          81
+        ],
+        [
+          10000081,
+          "卡维",
+          82
+        ],
+        [
+          10000082,
+          "白术",
+          83
+        ],
+        [
+          10000083,
+          "琳妮特",
+          84
+        ],
+        [
+          10000084,
+          "林尼",
+          85
+        ],
+        [
+          10000085,
+          "菲米尼",
+          86
+        ],
+        [
+          10000086,
+          "莱欧斯利",
+          87
+        ],
+        [
+          10000087,
+          "那维莱特",
+          88
+        ],
+        [
+          10000088,
+          "夏洛蒂",
+          89
+        ],
+        [
+          10000089,
+          "芙宁娜",
+          90
+        ],
+        [
+          10000090,
+          "夏沃蕾",
+          91
+        ],
+        [
+          10000091,
+          "娜维娅",
+          92
+        ],
+        [
+          10000092,
+          "嘉明",
+          93
+        ],
+        [
+          10000093,
+          "闲云",
+          94
+        ],
+        [
+          10000094,
+          "千织",
+          95
+        ],
+        [
+          10000095,
+          "希格雯",
+          96
+        ],
+        [
+          10000096,
+          "阿蕾奇诺",
+          97
+        ],
+        [
+          10000097,
+          "赛索斯",
+          98
+        ],
+        [
+          10000098,
+          "克洛琳德",
+          99
+        ],
+        [
+          10000099,
+          "艾梅莉埃",
+          100
+        ],
+        [
+          10000100,
+          "卡齐娜",
+          101
+        ],
+        [
+          10000101,
+          "基尼奇",
+          102
+        ],
+        [
+          10000102,
+          "玛拉妮",
+          103
+        ],
+        [
+          10000103,
+          "希诺宁",
+          104
+        ],
+        [
+          10000104,
+          "恰斯卡",
+          105
+        ],
+        [
+          10000105,
+          "欧洛伦",
+          106
+        ],
+        [
+          10000106,
+          "玛薇卡",
+          107
+        ],
+        [
+          10000107,
+          "茜特菈莉",
+          108
+        ],
+        [
+          10000108,
+          "蓝砚",
+          109
+        ],
+        [
+          10000109,
+          "梦见月瑞希",
+          110
+        ],
+        [
+          10000110,
+          "伊安珊",
+          111
+        ],
+        [
+          10000111,
+          "瓦雷莎",
+          112
+        ],
+        [
+          10000112,
+          "爱可菲",
+          113
+        ],
+        [
+          10000113,
+          "伊法",
+          114
+        ],
+        [
+          10000114,
+          "丝柯克",
+          115
+        ],
+        [
+          10000115,
+          "塔利雅",
+          116
+        ],
+        [
+          10000116,
+          "伊涅芙",
+          117
+        ],
+        [
+          10000117,
+          "奇偶·男性",
+          118
+        ],
+        [
+          10000118,
+          "奇偶·女性",
+          119
+        ],
+        [
+          10000119,
+          "菈乌玛",
+          120
+        ],
+        [
+          10000120,
+          "菲林斯",
+          121
+        ],
+        [
+          10000121,
+          "爱诺",
+          122
+        ],
+        [
+          10000122,
+          "奈芙尔",
+          123
+        ],
+        [
+          10000123,
+          "杜林",
+          124
+        ],
+        [
+          10000124,
+          "雅珂达",
+          125
+        ],
+        [
+          10000125,
+          "哥伦比娅",
+          126
+        ],
+        [
+          10000126,
+          "兹白",
+          127
+        ],
+        [
+          10000127,
+          "叶洛亚",
+          128
+        ],
+        [
+          10000128,
+          "法尔伽",
+          129
+        ],
+        [
+          10000129,
+          "洛恩",
+          130
+        ],
+        [
+          10000130,
+          "莉奈娅",
+          131
+        ],
+        [
+          10000131,
+          "尼可",
+          132
+        ],
+        [
+          10000132,
+          "布伦妮",
+          133
+        ],
+        [
+          10000133,
+          "桑多涅",
+          134
+        ],
+        [
+          10000136,
+          "米提亚",
+          135
+        ],
+        [
+          10000137,
+          "瓦列里",
+          136
+        ],
+        [
+          10000140,
+          "沃雅妮莎",
+          137
+        ],
+        [
+          10000143,
+          "薇斯纳",
+          138
+        ],
+        [
+          10000147,
+          "达妮卡",
+          139
+        ],
+        [
+          10000148,
+          "阿罗夏",
+          140
+        ],
+        [
+          10000149,
+          "安娜丝塔夏",
+          141
+        ],
+        [
+          10000150,
+          "奥黛塔",
+          142
         ]
       ]
     }

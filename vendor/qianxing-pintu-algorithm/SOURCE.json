@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "name": "qianxing-pintu-algorithm",
+  "version": "943d036",
+  "source": "https://github.com/333zzz33364/qianxing-pintu-algorithm/tree/943d0366a8558d17a651cc8b703297fe80ab2330",
+  "license": "MIT",
+  "files": {
+    "LICENSE": {
+      "sha256": "f578bd42c9f988bf71706968c938ad2fa17fd108f5b9e4353c2286b6b1dc1085",
+      "git_blob_sha1": "b0e71d0f54cc88a70d0e86e292286d6e9f2dee0f",
+      "upstream_path": "LICENSE"
+    },
+    "几何工具.py": {
+      "sha256": "d8180c2b9e6cfeedfa9ad0314878ba19cb21a095b28f2ce3245ab84ab1278f4f",
+      "git_blob_sha1": "3ce4ef440e331730bc6eafa95c33464043f2b224",
+      "upstream_path": "算法/10.15-六版算法/几何工具.py"
+    },
+    "图元优化.py": {
+      "sha256": "d5520309650bc49dee5fc82354cc30be2917770b0dd24bf7624e192fe660f768",
+      "git_blob_sha1": "22749f170906eebb5ee62522116df36796ecb075",
+      "upstream_path": "算法/10.15-六版算法/图元优化.py"
+    }
+  }
+}

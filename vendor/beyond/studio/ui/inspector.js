@@ -1,20 +1,9 @@
 import { CORE_KINDS, imagePrimitive, KIND_LABELS } from '../constants.js'
-import {
-  applyMatrix,
-  canvasBox,
-  classifyAnchor,
-  composeRectMatrix,
-  computeRect,
-  identityMatrix,
-  invertMatrix,
-  inspectorFromRect,
-  platformOfPreset,
-  transformedRectMetrics,
-} from './layout.js'
+import { classifyAnchor, inspectorFromRect, platformOfPreset } from './layout.js'
+import { projectTree } from './projection.js'
+export { hitTest } from './projection.js'
 import { readCurrentTransform } from './sync.js'
-import { getPlatformTransform } from './transforms.js'
 import { textLayout } from '../play/text-layout.js'
-import { centerMaskMatrix, imageMaskSpec } from '../play/image-mask.js'
 import { keyHintOptions, resolveKeyHint } from '../key-hints.js'
 
 export function painterBoxes(root, boxes) {
@@ -29,41 +18,7 @@ export function painterBoxes(root, boxes) {
 }
 
 export function layoutTree(root, canvasId, platform = platformOfPreset(canvasId), keyHintDevice = 'auto') {
-  const canvas = canvasBox(canvasId)
-  const boxes = {}
-  function rec(node, parentBox, parentMatrix, parentVisible = true, masks = []) {
-    const transform = getPlatformTransform(node.transformByPlatform, platform)
-    const box = computeRect(parentBox, transform)
-    // A server container is an authoring-only bridge to the client root: its
-    // rect is deliberately skipped for child layout, so skip its visual
-    // transform as well.
-    const matrix = node.kind === 'server-container'
-      ? parentMatrix
-      : composeRectMatrix(parentMatrix, box, transform)
-    const render = transformedRectMetrics(box, matrix)
-    const visibleInHierarchy = parentVisible && node.visible !== false
-    const mask = node.kind === 'image' && node.enableMask === true
-      ? imageMaskSpec({ ...node, width: box.width, height: box.height }, centerMaskMatrix(matrix, box.centerX, box.centerY)) : null
-    const nextMasks = mask ? [...masks, mask] : masks
-    boxes[node.id] = {
-      ...box,
-      ...inspectorFromRect(box),
-      id: node.id,
-      kind: node.kind,
-      name: node.name,
-      visible: node.visible !== false,
-      visibleInHierarchy,
-      active: node.active !== false,
-      rotationX: transform.rotation.x,
-      rotationY: transform.rotation.y,
-      rotationZ: transform.rotation.z,
-      renderLeft: render.left,
-      renderBottom: render.bottom,
-      renderWidth: render.width,
-      renderHeight: render.height,
-      renderRotationZ: render.rotationZ,
-      renderMatrix: matrix,
-      ...(nextMasks.length ? { masks: nextMasks } : {}),
+  return projectTree(root, canvasId, platform, (node, box) => ({
       primitive: node.kind === 'image' ? imagePrimitive(node.imageId, node.imageSource) : null,
       ...(node.kind === 'keyhint' ? { keyHint: resolveKeyHint(node, platform, keyHintDevice) } : {}),
       ...(['animation', 'fullscreen'].includes(node.kind) ? { animationId: node.animationId ?? null,
@@ -111,12 +66,7 @@ export function layoutTree(root, canvasId, platform = platformOfPreset(canvasId)
         pressedChildId: node.pressedChildId ?? null,
         unavailableChildId: node.unavailableChildId ?? null,
       } : {}),
-    }
-    const childParent = node.kind === 'server-container' ? parentBox : box
-    for (const child of node.children || []) rec(child, childParent, matrix, visibleInHierarchy, nextMasks)
-  }
-  rec(root, canvas, identityMatrix())
-  return { canvas, boxes }
+  }))
 }
 
 export function treeRows(root, guidById) {
@@ -293,7 +243,7 @@ export function inspectorDto(node, canvasId, box, guidById) {
   if (node.kind === 'button') {
     const childOptions = [
       { value: '', label: '未设置' },
-      ...(node.children || []).map((child) => ({ value: child.id, label: `${child.name} · ${child.id}` })),
+      ...(node.children || []).map((child) => ({ value: child.id, label: `${child.name} / ${child.id}` })),
     ]
     fields.push(
       field('raycastTarget', '可被光标射线检测', 'bool', node.raycastTarget !== false),
@@ -359,17 +309,4 @@ export function inspectorDto(node, canvasId, box, guidById) {
     incomplete: !CORE_KINDS.includes(node.kind),
     fields,
   }
-}
-
-export function hitTest(boxes, x, y) {
-  const list = (Array.isArray(boxes) ? boxes : Object.values(boxes))
-    .filter((b) => b.kind !== 'server-container')
-  for (let index = list.length - 1; index >= 0; index -= 1) {
-    const b = list[index]
-    if (!b.visible || b.visibleInHierarchy === false || !b.active) continue
-    const inverse = b.renderMatrix && invertMatrix(b.renderMatrix)
-    const local = inverse && applyMatrix(inverse, x, y)
-    if (local && local.x >= b.left && local.x <= b.right && local.y >= b.bottom && local.y <= b.top) return b.id
-  }
-  return null
 }

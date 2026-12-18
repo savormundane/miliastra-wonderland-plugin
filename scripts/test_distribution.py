@@ -348,13 +348,14 @@ class ReleaseTests(unittest.TestCase):
             for path in (
                 'studio/index.js', 'studio/host-png.js', 'client/lua-runtime/src/index.js',
                 'server/index.js', 'node_modules/@napi-rs/canvas/LICENSE',
-                'node_modules/fengari/LICENSE', 'node_modules/protobufjs/LICENSE',
+                'node_modules/protobufjs/LICENSE', 'client/lua-runtime/wasm/lua53.wasm',
+                'client/lua-runtime/wasm/NOTICE.txt',
             ):
                 self.assertTrue((beyond / path).is_file(), path)
             for path in (
                 'web', 'dsh-plugin', 'mcp', 'editor-ui', 'studio/play/pixi-renderer.js',
                 'node_modules/pixi.js', 'node_modules/qxqy-studio',
-                'node_modules/qxqy-lua-runtime', 'node_modules/qxqy-server',
+                'node_modules/qxqy-lua-runtime', 'node_modules/qxqy-server', 'node_modules/fengari',
             ):
                 self.assertFalse((beyond / path).exists(), path)
 

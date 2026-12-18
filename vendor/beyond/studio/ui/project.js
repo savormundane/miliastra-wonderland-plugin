@@ -23,12 +23,12 @@ import {
 } from './layout.js'
 import { readCurrentTransform, syncPlatformTransforms } from './sync.js'
 import { hitTest, inspectorDto, layoutTree, painterBoxes, treeRows } from './inspector.js'
-import { rawFieldDefinition, sanitizeRawFieldValue } from '../gia/raw-fields.js'
-import { assignGuids } from '../gia/codec.js'
+import { IMAGE_FILL_ORIGINS, rawFieldDefinition, sanitizeRawFieldValue } from '../gia/raw-fields.js'
+import { assignGuids, restoreStoredAnimationLayer, restoreStoredTemplateReference } from '../gia/codec.js'
 import { collectUsedGuids, nextFreeGuid } from '../gia/guid.js'
 import { migrateLayout } from './migrate-layout.js'
 import { ensureClientAssetIndices } from '../gia/asset-indices.js'
-import { KEY_HINT_DEVICES, normalizeKeyHintCode } from '../key-hints.js'
+import { KEY_HINT_DEVICES, keyHintWireCode, normalizeKeyHintCode } from '../key-hints.js'
 
 function parentBoxOf(project, nodeId, boxes, canvasId = project.canvasId) {
   const parent = findParent(project.root, nodeId)
@@ -73,6 +73,10 @@ export function createProject(seed, { warnings = [] } = {}) {
     selectedId: seed.selectedId || base.selectedId,
     root: sanitizeNode(seed.root || base.root),
   }
+  walk(project.root, node => {
+    restoreStoredAnimationLayer(node)
+    restoreStoredTemplateReference(node)
+  })
   validateProjectReferences(project)
   ensureClientAssetIndices(project, { warnings })
   return project
@@ -216,6 +220,43 @@ const DIRECT_FIELDS = new Set([
 const COMPUTED = new Set(['posX', 'posY', 'width', 'height'])
 const ANCHOR_KEYS = new Set(['anchorMinX', 'anchorMinY', 'anchorMaxX', 'anchorMaxY', 'pivotX', 'pivotY'])
 
+// Resolve parent rectangles before their children. A drag or a multi-control
+// restore is one revision, even for a tree with stretched or nested controls.
+function setRects(project, rows) {
+  if (!Array.isArray(rows) || !rows.length) throw new Error('setRects requires controls')
+  const pending = new Map(rows.map(({ id, values }) => [id, values]))
+  if (pending.size !== rows.length) throw new Error('setRects: duplicate control')
+  const source = platformOfPreset(project.canvasId)
+  const mapPlatforms = fn => Object.fromEntries(PLATFORMS.map(platform => [platform, fn(platform)]))
+  function visit(node, parents) {
+    if (node.kind !== 'server-container') {
+      if (pending.has(node.id)) {
+        const current = readCurrentTransform(node.transformByPlatform, project.canvasId)
+        const rect = inspectorFromRectSafe(computeRect(parents[source], current))
+        let changed = false
+        for (const [key, value] of Object.entries(pending.get(node.id))) {
+          if (!COMPUTED.has(key)) throw new Error(`setRects: unknown field ${key}`)
+          const next = finiteNumber(value, key)
+          if (Math.abs(next - rect[key]) < 1e-6) continue
+          if ((key === 'width' || key === 'height') && next < 0) throw new Error(`${key} must not be negative`)
+          rect[key] = next
+          changed = true
+        }
+        if (changed) node.transformByPlatform = syncPlatformTransforms({
+          transformByPlatform: node.transformByPlatform, canvasId: project.canvasId, syncAllDevices: node.syncAllDevices !== false,
+          source: applyInspectorToTransform(parents[source], current, rect), sourceParentBox: parents[source], targetParentBoxByPlatform: parents,
+        })
+        pending.delete(node.id)
+      }
+      if (!pending.size || !node.children.length) return
+      parents = mapPlatforms(platform => computeRect(parents[platform], node.transformByPlatform[platform]))
+    }
+    for (const child of node.children) visit(child, parents)
+  }
+  visit(project.root, mapPlatforms(platform => canvasBox(platform === source ? project.canvasId : CANONICAL_CANVAS_BY_PLATFORM[platform])))
+  if (pending.size) throw new Error('setRects: invalid control')
+}
+
 function parseColor(v) {
   if (typeof v === 'number' && Number.isFinite(v)) return v >>> 0
   if (typeof v === 'string') {
@@ -282,6 +323,10 @@ const ENUM_VALUES = {
 function applyPatchMutating(project, op) {
   if (!op || typeof op !== 'object') throw new Error('patch requires op')
   const type = op.op
+  if (type === 'setRects') {
+    setRects(project, op.rows)
+    return project
+  }
   if (type === 'select') {
     if (op.id && findNode(project.root, op.id)) project.selectedId = op.id
     return project
@@ -401,8 +446,11 @@ function applyPatchMutating(project, op) {
       if (!rawKey || rawKey.includes('.')) throw new Error('invalid raw GIA field path')
       const definition = rawFieldDefinition(node.kind, rawKey)
       if (!definition) throw new Error(`unknown raw GIA field for ${node.kind}: ${rawKey}`)
+      const rawValue = sanitizeRawFieldValue(definition, value)
+      if (node.kind === 'keyhint' && rawKey === 'keyHintField502') normalizeKeyHintCode(rawValue, 'controller')
       node.giaRaw ||= {}
-      node.giaRaw[rawKey] = sanitizeRawFieldValue(definition, value)
+      node.giaRaw[rawKey] = rawValue
+      if (node.kind === 'reference' && rawKey === 'templateRefSlot') node.referencedPrefabId = rawValue
       if (rawKey === 'footerField505' && [0, 1].includes(node.giaRaw[rawKey])) node.canControllerFocus = node.giaRaw[rawKey] === 1
       if (node.kind === 'cursor' && rawKey === 'cursorField501' && [0, 1].includes(node.giaRaw[rawKey])) node.raycastTarget = node.giaRaw[rawKey] === 1
       if ((node.kind === 'textbox' || node.kind === 'textwindow') && rawKey === 'textAlign') {
@@ -413,8 +461,13 @@ function applyPatchMutating(project, op) {
         const fillType = { 1: 'Horizontal', 2: 'Vertical', 3: 'Radial90', 4: 'Radial180', 5: 'Radial360' }[node.giaRaw[rawKey]]
         if (fillType) node.fillType = fillType
       }
-      if (node.kind === 'keyhint' && rawKey === 'keyHintField502') node.keyboardKeyCode = node.giaRaw[rawKey]
-      if (node.kind === 'keyhint' && rawKey === 'keyHintField501') node.controllerKeyCode = node.giaRaw[rawKey]
+      if (node.kind === 'image') {
+        const origin = IMAGE_FILL_ORIGINS.find(origin => origin.raw === rawKey)
+        if (origin?.names[rawValue]) node[origin.key] = origin.names[rawValue]
+      }
+      if (node.kind === 'keyhint' && rawKey === 'keyHintField501') node.keyboardKeyCode = node.giaRaw[rawKey]
+      if (node.kind === 'keyhint' && rawKey === 'keyHintField502') node.controllerKeyCode = node.giaRaw[rawKey]
+      if (node.kind === 'animation' && rawKey === 'effectSlot') node.animationId = node.giaRaw[rawKey]
       return project
     }
     if (key === 'syncAllDevices') {
@@ -478,13 +531,16 @@ function applyPatchMutating(project, op) {
         const rawFillType = { Horizontal: 1, Vertical: 2, Radial90: 3, Radial180: 4, Radial360: 5 }[value]
         if (rawFillType) node.giaRaw.imageFillType = rawFillType
       }
+      if (node.kind === 'image') {
+        const origin = IMAGE_FILL_ORIGINS.find(origin => origin.key === key)
+        if (origin) node.giaRaw[origin.raw] = origin.names.indexOf(value)
+      }
       if (node.kind === 'reference' && key === 'referencedPrefabId') {
         node.giaRaw.templateRefSlot = value
       }
       if (node.kind === 'grid' && key === 'previewCount') node.giaRaw.gridField511 = Math.trunc(value)
-      if (node.kind === 'keyhint' && (key === 'keyboardKeyCode' || key === 'controllerKeyCode') && typeof value === 'number') {
-        node.giaRaw[key === 'keyboardKeyCode' ? 'keyHintField502' : 'keyHintField501'] = value
-      }
+      if (node.kind === 'keyhint' && key === 'controllerKeyCode') node.giaRaw.keyHintField502 = keyHintWireCode(value, 'controller', node.name)
+      if (node.kind === 'keyhint' && key === 'keyboardKeyCode' && typeof value === 'number') node.giaRaw.keyHintField501 = value
       if ((node.kind === 'animation' || node.kind === 'fullscreen') && key === 'animationId') {
         node.giaRaw[node.kind === 'animation' ? 'effectSlot' : 'fullscreenEffectSlot'] = value
       }

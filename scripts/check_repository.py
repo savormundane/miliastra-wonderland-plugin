@@ -410,7 +410,7 @@ def check(root: Path = ROOT) -> list[str]:
         relative = path.relative_to(root).as_posix()
         if (
             relative in raw_paths
-            or relative.startswith(("references/platform/official/", "references/platform/7.2/"))
+            or relative.startswith(("references/platform/official/", "references/platform/7.2/", "references/platform/7.3/"))
             or "vendor" in path.relative_to(root).parts
             or not path.is_file()
         ):
@@ -433,7 +433,7 @@ def check(root: Path = ROOT) -> list[str]:
             first_party = resolved.relative_to(root).as_posix()
             if (fragment and resolved.suffix.lower() == '.md' and resolved.is_file()
                 and first_party not in raw_paths and not first_party.startswith(
-                    ('vendor/', 'references/platform/official/', 'references/platform/7.2/'))):
+                    ('vendor/', 'references/platform/official/', 'references/platform/7.2/', 'references/platform/7.3/'))):
                 if resolved not in anchors:
                     anchors[resolved] = markdown_anchors(resolved.read_text(encoding='utf-8-sig'))
                 if unquote(fragment) not in anchors[resolved]:

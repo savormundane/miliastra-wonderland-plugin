@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "name": "UGC-File-Generate-Utils",
+  "version": "fba7c26",
+  "source": "https://github.com/luern0313/UGC-File-Generate-Utils/tree/fba7c267a3752d3f0108b30020c46868d56acdd5",
+  "license": "Apache-2.0",
+  "files": {
+    "LICENSE": {
+      "sha256": "b76ee93b008d59d7505d6a9114b88a6dffcb3d42893658cc1e512a76c3f40ea2",
+      "git_blob_sha1": "72eda2a2832a3551f9bbbbbc5cb3332a647fd632",
+      "upstream_path": "LICENSE"
+    },
+    "block_config.py": {
+      "sha256": "5f716595e808c165d6e66a3f95f0446c2c7441a4b4e5a0d5b6880d2e03724b3a",
+      "git_blob_sha1": "c5f5df4e57c2909d1715993c172f87c49d18fd91",
+      "upstream_path": "config/block_config.py"
+    },
+    "block_helper.py": {
+      "sha256": "001239d50dc77bbbffe3ad457ae98b8c526e685ed48b848d3c3438ee8dfab956",
+      "git_blob_sha1": "528c11c128d530c44b77458dfb93e63773dfdbd7",
+      "upstream_path": "helper/block_helper.py"
+    }
+  }
+}

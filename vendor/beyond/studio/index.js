@@ -1,10 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { normalizeScriptSync } from './script-sync-config.js'
+import { mergeLogicChanges } from './logic-patch.js'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { applyPatch, createProject, snapshotProject } from './ui/project.js'
 import { assertSaveVersion } from './ui/migrate-layout.js'
-import { createDefaultClientTemplateProject, createDefaultProject, findNode, walk } from './ui/authoring.js'
+import { createDefaultClientTemplateProject, createDefaultProject, createStarterProjects, findNode, sanitizeNode, walk } from './ui/authoring.js'
 import {
   startPlay,
   stepPlay,
@@ -30,7 +32,8 @@ import { exportGia, exportCombinedGia, importGia, inspectGia, validateGiaCompati
 import { GUID_MAX, GUID_MIN, collectUsedGuids, isStoredGuid, isValidGuid, nextFreeGuid } from './gia/guid.js'
 import { collectClientNodes } from './gia/client-order.js'
 import { scriptGuidSignature } from './control-guid-lua.js'
-import { clientExportChoices, prepareClientExport } from './gia/partial-export.js'
+import { clientExportChoices, prepareClientExport, templateDependencyWarnings } from './gia/partial-export.js'
+import { changedChoices, exportBaseline, prepareChanges } from './gia/changed-export.js'
 
 // 脚本与测试从 qxqy-studio 包入口直接消费这些 GIA 工具导出。
 export { exportGia, exportCombinedGia, importGia, inspectGia, validateGiaCompatibility, validateServerGiaCompatibility, exportScriptGia, importScriptGia, isScriptGia }
@@ -179,6 +182,27 @@ function defaultProject(assetType) {
     : createDefaultProject())
 }
 
+const starter = createStarterProjects()
+const factoryRoots = {
+  client: [starter.client.root, createDefaultClientTemplateProject().root].map(sanitizeNode),
+  server: [starter.server.root, createDefaultProject().root].map(sanitizeNode),
+}
+
+function isFactoryDefaultProject(project) {
+  // Normalize both trees as on import so a save/reload preserves the comparison.
+  const root = sanitizeNode(project.root)
+  return factoryRoots[assetKey(project.meta.assetType)].some(other => isDeepStrictEqual(root, other))
+}
+
+function usesClientTemplate(server, client) {
+  const guids = new Set(client.root.children.map(node => node.guid))
+  let found = false
+  walk(server.root, node => {
+    if (guids.has(Number(node.referencedPrefabId)) || guids.has(Number(node.itemPrefabId))) found = true
+  })
+  return found
+}
+
 const UNBOUND_WORKSPACE_NAME = '未绑定'
 const DEFAULT_SAVE_NAME = '未命名存档'
 const DEFAULT_PROJECT_NAME = '未命名界面'
@@ -211,6 +235,15 @@ function resolveWorkspaceFile(relOrAbs, cwd = process.cwd()) {
   throw new Error('script file not found: ' + relOrAbs)
 }
 
+function projectLogic(raw, previous) {
+  const logic = normalizeServerLogic(raw)
+  const vars = logic.variables
+  if (vars && !vars.projectId && (vars.activeTemplateIndex || previous?.variables?.projectId)) {
+    vars.projectId = previous?.variables?.projectId || randomUUID()
+  }
+  return logic
+}
+
 export function createStudio(seed, options = {}) {
   if (seed?.format === SAVE_FORMAT) assertSaveVersion(seed.version)
   let migrationWarnings = []
@@ -222,14 +255,15 @@ export function createStudio(seed, options = {}) {
   const isSave = seed?.format === SAVE_FORMAT && seed.assets
   let controlGuidChanges = readControlGuidChanges(seed?.controlGuidChanges)
   let scriptSync = normalizeScriptSync(seed?.scriptSync)
-  const seededProject = isSave ? null : createProject(seed, { warnings: migrationWarnings })
+  const seededProject = seed && !isSave ? createProject(seed, { warnings: migrationWarnings }) : null
   // In-process Web hibernation restores our own archive verbatim. Import
   // normalization can change empty fields (null -> ''), invalidating a saved
   // fingerprint even though no edit occurred. Never use this for file imports.
   const restoring = Boolean(isSave && options.restoreSession)
-  const projects = restoring ? structuredClone({ server: seed.assets.server, client: seed.assets.client }) : {
-    server: isSave && seed.assets.server ? createProject(seed.assets.server, { warnings: migrationWarnings }) : defaultProject(SERVER_ASSET),
-    client: isSave && seed.assets.client ? createProject(seed.assets.client, { warnings: migrationWarnings }) : defaultProject(CLIENT_ASSET),
+  const assets = seed == null ? starter : isSave ? seed.assets : {}
+  const projects = restoring ? structuredClone({ server: assets.server, client: assets.client }) : {
+    server: assets.server ? createProject(assets.server, { warnings: migrationWarnings }) : defaultProject(SERVER_ASSET),
+    client: assets.client ? createProject(assets.client, { warnings: migrationWarnings }) : defaultProject(CLIENT_ASSET),
   }
   if (seededProject) projects[assetKey(seededProject.meta.assetType)] = seededProject
   let activeAssetType = isSave && seed.activeAssetType === CLIENT_ASSET
@@ -265,11 +299,13 @@ export function createStudio(seed, options = {}) {
     return { ...entry, guid, id: String(guid) }
   }
   absorbScripts(seedScriptList(seed))
-  let serverLogic = normalizeServerLogic(seed?.serverLogic)
+  let serverLogic = projectLogic(seed?.serverLogic)
   let play = null
+  const localSaves = new Map()
   // 试玩侧设备画布：显式指定后粘性生效（隐式重启沿用），playStop 后回到跟随编辑器画布。
   let playCanvasId = ''
-  let playPlayerCount = 1
+  // 试玩人数同理：试玩页临时改人数或回放显式指定后粘性生效，否则跟随工程设定。
+  let playPlayerCount = null
   let playViewPlayerIndex = 1
 
   function normalizePlayCanvasId(raw) {
@@ -366,43 +402,6 @@ export function createStudio(seed, options = {}) {
     return out
   }
 
-  function factoryFingerprint(project) {
-    const rows = []
-    walk(project.root, (node) => {
-      if (node.kind === 'server-container') return
-      rows.push(JSON.stringify({
-        kind: node.kind,
-        guid: node.guid,
-        name: node.name,
-        text: node.text ?? null,
-        imageId: node.imageId ?? null,
-        imageSource: node.imageSource ?? null,
-        imageType: node.imageType ?? null,
-        fontSize: node.fontSize ?? null,
-        adaptiveFontSize: node.adaptiveFontSize ?? null,
-        minimumFontSize: node.minimumFontSize ?? null,
-        fontColor: node.fontColor ?? null,
-        bgColor: node.bgColor ?? null,
-        imageColor: node.imageColor ?? null,
-        fillType: node.fillType ?? null,
-        fillAmount: node.fillAmount ?? null,
-        syncAllDevices: node.syncAllDevices !== false,
-        transformByPlatform: node.transformByPlatform || null,
-      }))
-    })
-    return rows.join('/')
-  }
-
-  const FACTORY_CLIENT_FINGERPRINT = factoryFingerprint(createDefaultClientTemplateProject())
-  const FACTORY_SERVER_FINGERPRINT = factoryFingerprint(createDefaultProject())
-
-  function isFactoryDefaultProject(project) {
-    const fingerprint = factoryFingerprint(project)
-    return project.meta?.assetType === CLIENT_ASSET
-      ? fingerprint === FACTORY_CLIENT_FINGERPRINT
-      : fingerprint === FACTORY_SERVER_FINGERPRINT
-  }
-
   function safeFilePart(name, fallback) {
     const cleaned = String(name || '').replace(/[\\/:*?"<>|]/g, '-').trim()
     return cleaned || fallback
@@ -411,7 +410,7 @@ export function createStudio(seed, options = {}) {
   function assetExportStem(project) {
     const save = safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)
     const kind = project.meta?.assetType === CLIENT_ASSET ? '客户端控件模板' : '服务器控件模板'
-    return `${save} · ${kind}`
+    return `${save} - ${kind}`
   }
 
   function buildCombinedControlProject() {
@@ -420,7 +419,7 @@ export function createStudio(seed, options = {}) {
     if (!hostRoot) throw new Error('整合包需要服务端客户端控件容器下至少有一个根控件')
     return exportCombinedGia(projects.server, projects.client, {
       scripts,
-      fileName: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} · 整合包.gia`,
+      fileName: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} - 整合包.gia`,
     })
   }
 
@@ -443,7 +442,11 @@ export function createStudio(seed, options = {}) {
   }
 
   function archiveData() {
-    return toJson({
+    return toJson(archiveRecord())
+  }
+
+  function archiveRecord() {
+    return {
       format: SAVE_FORMAT,
       version: 4,
       meta: { name: currentSaveName() },
@@ -454,7 +457,7 @@ export function createStudio(seed, options = {}) {
       assets: {
         server: projects.server,
         client: projects.client,
-        scripts: scripts.map((script) => toJson({
+        scripts: scripts.map((script) => ({
           id: script.id,
           guid: script.guid || 0,
           path: script.path || '',
@@ -463,7 +466,22 @@ export function createStudio(seed, options = {}) {
           controlAsset: script.controlAsset || '',
         })),
       },
-    })
+    }
+  }
+
+  // Archives also carry the last editor view. Browsing a different asset,
+  // selecting a node, or advancing a revision is not an edit to the game.
+  let authoringHash
+  function contentHash() {
+    if (authoringHash === undefined) {
+      const { activeAssetType, ...record } = archiveRecord()
+      for (const key of ['server', 'client']) {
+        const { version, selectedId, canvasId, keyHintDevice, ...asset } = record.assets[key]
+        record.assets[key] = asset
+      }
+      authoringHash = createHash('sha256').update(JSON.stringify(record)).digest('hex')
+    }
+    return authoringHash
   }
 
   function get() {
@@ -473,7 +491,7 @@ export function createStudio(seed, options = {}) {
     snap.save = saveDescriptor()
     snap.scripts = describeScripts()
     snap.mountTargets = mountTargetRows()
-    snap.serverLogic = serverLogic
+    snap.serverLogic = toJson(serverLogic)
     snap.migrationWarnings = [...migrationWarnings]
     snap.controlGuidChanges = toJson(controlGuidChanges)
     if (activeAssetType === CLIENT_ASSET) {
@@ -534,7 +552,12 @@ export function createStudio(seed, options = {}) {
   function setControlGuid(op) {
     const project = checkRevision(op)
     const node = findNode(project.root, op.id ?? project.selectedId)
-    if (!node || node.kind === 'server-container') throw new Error('仅客户端控件或客户端控件模板允许修改索引')
+    if (!node) throw new Error('控件不存在，请重新选择后修改索引')
+    // The server asset has a real GIA container; the client asset's holder is
+    // only an authoring root and has no exported control identity.
+    if (node.kind === 'server-container' && activeAssetType !== SERVER_ASSET) {
+      throw new Error('客户端模板列表根节点不是真实控件，不能修改索引')
+    }
     const guid = controlGuid(op.guid)
     legacyControlGuid(node.guid)
     if (op.autoFillClientGuids !== undefined && typeof op.autoFillClientGuids !== 'boolean') {
@@ -622,6 +645,7 @@ export function createStudio(seed, options = {}) {
 
   function patch(op) {
     if (!op || typeof op !== 'object') throw new Error('patch requires op')
+    if (!['select', 'pick', 'selectAsset', 'setCanvas', 'setKeyHintDevice'].includes(op.op)) authoringHash = undefined
     if (op.op === 'setScriptSync') {
       const project = checkRevision(op)
       scriptSync = normalizeScriptSync(op.config)
@@ -630,9 +654,11 @@ export function createStudio(seed, options = {}) {
     }
     if (op.op === 'setControlGuid') return setControlGuid(op)
     if (op.op === 'acknowledgeControlGuidChanges') return acknowledgeControlGuidChanges(op)
-    if (op.op === 'setServerLogic') {
+    if (op.op === 'setServerLogic' || op.op === 'patchServerLogic') {
+      const partial = op.op === 'patchServerLogic'
+      if (partial && !Number.isInteger(op.expectedRevision)) throw new Error('expectedRevision is required')
       const project = checkRevision(op)
-      serverLogic = normalizeServerLogic(op.logic)
+      serverLogic = projectLogic(partial ? mergeLogicChanges(serverLogic, op.changes) : op.logic, serverLogic)
       project.version += 1
       return get()
     }
@@ -671,7 +697,8 @@ export function createStudio(seed, options = {}) {
     })
   }
 
-  function exportChoices() {
+  function exportChoices(options = {}) {
+    if (options.format === 'gia-changes') return changedChoices(archiveRecord(), options.baseline)
     return toJson({ assetType: CLIENT_ASSET, revision: projects.client.version,
       rows: clientExportChoices(projects.client, scriptsInProject(CLIENT_ASSET)) })
   }
@@ -690,6 +717,7 @@ export function createStudio(seed, options = {}) {
   }
 
   function exportPreview(options = {}) {
+    if (options.format === 'gia-changes') return prepareChanges(archiveData(), options.baseline, options, true)
     const result = partialExport(options)
     return toJson({ snapshot: snapshotProject(result.project), selection: result.selection, warnings: result.warnings })
   }
@@ -705,18 +733,23 @@ export function createStudio(seed, options = {}) {
 
   function exportDataRaw(format = 'json', requestedAssetType = '', options = {}) {
     const normalized = String(format).toLowerCase()
+    if (normalized === 'gia-changes') {
+      const result = prepareChanges(archiveData(), options.baseline, options)
+      return { filename: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} - 已改动项.gia`,
+        mimeType: 'application/octet-stream', encoding: 'base64', data: result.buffer.toString('base64'), warnings: result.warnings }
+    }
     if (normalized === 'gia-partial') {
       const partial = partialExport(options)
       const result = exportGia(partial.project, { scripts: partial.scripts, includeScriptMappings: true })
       const label = partial.selection.templateCount === 1 ? partial.project.root.children[0].name : '部分组合'
-      return toJson({ filename: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} · ${safeFilePart(label, '部分组合')}.gia`,
+      return toJson({ filename: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} - ${safeFilePart(label, '部分组合')}.gia`,
         mimeType: 'application/octet-stream', encoding: 'base64', data: result.buffer.toString('base64'),
         selection: partial.selection, warnings: [...new Set([...partial.warnings, ...result.warnings])] })
     }
     if (normalized === 'save' || normalized === 'archive') {
       const data = Buffer.from(JSON.stringify(archiveData(), null, 2), 'utf8')
       return toJson({
-        filename: `${currentSaveName().replace(/[\\/:*?"<>|]/g, '-')} · 资产包.json`,
+        filename: `${currentSaveName().replace(/[\\/:*?"<>|]/g, '-')} - 资产包.json`,
         mimeType: 'application/json',
         encoding: 'base64',
         data: data.toString('base64'),
@@ -724,8 +757,7 @@ export function createStudio(seed, options = {}) {
       })
     }
     if (normalized === 'save-gia' || normalized === 'archive-gia') {
-      // 官方编辑器中三类资产本就是独立 GIA 文件（UIControlGroup / UIControlTemplate 列表 / script.gia），
-      // 没有单文件混合格式的证据，因此资产包 GIA 以多文件交付，不捏造合并格式。
+      // Legacy multi-file API. The editor uses gia-changes for a single selected package.
       // 另一类 UI 若仍是出厂默认且当前没在看、也没有脚本挂上去，就不要夹带进压缩包，
       // 否则用户会以为「页面上的 Flappy Fish」导出成了「Lua实例化面板」。
       const files = []
@@ -745,7 +777,8 @@ export function createStudio(seed, options = {}) {
         const project = projects[assetKey(assetType)]
         const visible = assetType === activeAssetType
         const mounted = scripts.some((script) => script.controlAsset === assetType && script.controlId)
-        if (!visible && isFactoryDefaultProject(project) && !mounted) {
+        const referenced = assetType === CLIENT_ASSET && usesClientTemplate(projects.server, project)
+        if (!visible && !mounted && !referenced && isFactoryDefaultProject(project)) {
           warnings.push(skipMessage)
           return
         }
@@ -755,7 +788,7 @@ export function createStudio(seed, options = {}) {
       includeUi(CLIENT_ASSET, '客户端控件模板仍是默认「Lua实例化面板」，未改动且当前未显示，已从资产包 GIA 中省略。')
       if (scripts.some((script) => script.path || script.source)) collect('scripts-gia')
       if (!files.length) {
-        throw new Error('资产包 GIA 没有可导出的已改动项；请先编辑当前界面，或改用「当前界面 GIA」。')
+        throw new Error('没有可导出的已改动项。可在「导出」中选择对应控件模板的 GIA。')
       }
       return toJson({
         format: 'qxqy-gia-package',
@@ -765,12 +798,13 @@ export function createStudio(seed, options = {}) {
     }
     if (normalized === 'gia-combined' || normalized === 'combined-gia' || normalized === 'combined') {
       const result = buildCombinedControlProject()
+      const dependencies = templateDependencyWarnings(projects.server, projects.client)
       return toJson({
-        filename: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} · 整合包.gia`,
+        filename: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} - 整合包.gia`,
         mimeType: 'application/octet-stream',
         encoding: 'base64',
         data: result.buffer.toString('base64'),
-        warnings: [...new Set(result.warnings || [])],
+        warnings: [...new Set([...result.warnings, ...dependencies])],
       })
     }
     if (normalized === 'scripts') {
@@ -788,7 +822,7 @@ export function createStudio(seed, options = {}) {
       })
       const data = Buffer.from(JSON.stringify(bundle, null, 2), 'utf8')
       return toJson({
-        filename: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} · 脚本.json`,
+        filename: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} - 脚本.json`,
         mimeType: 'application/json',
         encoding: 'base64',
         data: data.toString('base64'),
@@ -798,7 +832,7 @@ export function createStudio(seed, options = {}) {
     if (normalized === 'scripts-gia' || normalized === 'scriptsgia') {
       const result = exportScriptGia(scripts)
       return toJson({
-        filename: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} · 脚本.gia`,
+        filename: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} - 脚本.gia`,
         mimeType: 'application/octet-stream',
         encoding: 'base64',
         data: result.buffer.toString('base64'),
@@ -874,6 +908,7 @@ export function createStudio(seed, options = {}) {
   }
 
   function importData(format, base64, filename = '') {
+    authoringHash = undefined
     const normalized = String(format || '').toLowerCase()
     if (typeof base64 !== 'string' || !base64) throw new Error('import data is required')
     const bytes = Buffer.from(base64, 'base64')
@@ -881,7 +916,7 @@ export function createStudio(seed, options = {}) {
     let warnings = []
     let metadata = {}
     let importedGiaScripts = []
-    if (normalized === 'json') {
+    if (normalized === 'json' || normalized === 'archive') {
       try {
         next = JSON.parse(bytes.toString('utf8'))
       } catch {
@@ -907,6 +942,8 @@ export function createStudio(seed, options = {}) {
         usedScriptGuids.clear()
         return toJson({ snapshot: get(), warnings, metadata: { format: SAVE_FORMAT } })
       }
+      // Only a complete save may become the destination for later workspace writes.
+      if (normalized === 'archive') throw new Error('请选择完整的模拟器存档 JSON。单项资产请用顶栏「导入」。')
     } else if (normalized === 'lua') {
       scripts.push(adoptScript({
         path: basename(filename || 'imported.lua'),
@@ -1007,17 +1044,34 @@ export function createStudio(seed, options = {}) {
     return source
   }
 
+  function playExportSaves() {
+    return play?.saveKey ? play.server.exportSaves() : null
+  }
+
+  function finishPlay() {
+    if (!play) return
+    const saves = playExportSaves()
+    if (saves) localSaves.set(play.saveKey, { ...localSaves.get(play.saveKey), ...saves })
+    stopPlay(play)
+    play = null
+  }
+
   function playStart(options = {}) {
     const requested = normalizePlayCanvasId(options.canvasId)
     if (requested) playCanvasId = requested
     if (options.playerCount !== undefined && options.playerCount !== null && options.playerCount !== '') {
       playPlayerCount = normalizePlayerCount(options.playerCount)
-      if (playViewPlayerIndex > playPlayerCount) playViewPlayerIndex = 1
     }
+    // 无显式人数（试玩页临时改人数/回放）时用工程设定；未配置仍按 1 人兼容。
+    const playerCount = playPlayerCount ?? normalizePlayerCount(serverLogic.playerCount)
+    if (playViewPlayerIndex > playerCount) playViewPlayerIndex = 1
     if (options.viewPlayerIndex !== undefined && options.viewPlayerIndex !== null && options.viewPlayerIndex !== '') {
-      playViewPlayerIndex = normalizePlayerIndex(options.viewPlayerIndex, playPlayerCount)
+      playViewPlayerIndex = normalizePlayerIndex(options.viewPlayerIndex, playerCount)
     }
-    if (play) stopPlay(play)
+    finishPlay()
+    const vars = serverLogic.variables
+    const saveKey = !options.replay && vars?.activeTemplateIndex ? `${vars.projectId}:${vars.saveSlot}` : ''
+    const playerSaves = options.playerSaves ?? localSaves.get(saveKey)
     const resolvedScripts = scripts.map((script) => {
       try {
         return {
@@ -1042,13 +1096,14 @@ export function createStudio(seed, options = {}) {
       scripts: resolvedScripts,
       sceneScripts: byAsset('server'),
       templateScripts: byAsset('client'),
-      serverConfig: { logic: serverLogic },
+      serverConfig: { logic: serverLogic, playerSaves },
       canvasId: playCanvasId,
-      playerCount: playPlayerCount,
+      playerCount,
       viewPlayerIndex: playViewPlayerIndex,
       language: options.language || '',
       keyHintDevice: options.keyHintDevice ?? projects.server.keyHintDevice ?? 'auto',
     })
+    play.saveKey = saveKey
     return playGet(options)
   }
 
@@ -1067,6 +1122,12 @@ export function createStudio(seed, options = {}) {
     snap.serverLogs = filterLogs(snap.server?.logs || [])
     snap.serverVars = listServerVars(snap.server, snap.playerCount || 1)
     return snap
+  }
+
+  function playRefreshAssets({ images, prefabs, audio }) {
+    if (!play) return
+    if (images || prefabs) for (const view of play.views) view.viewCache = null
+    if (audio) for (const runtime of play.runtimes) runtime.refreshAudioDurations()
   }
 
   function playStep(dt, options = {}) {
@@ -1094,10 +1155,9 @@ export function createStudio(seed, options = {}) {
   }
 
   function playStop() {
-    if (play) stopPlay(play)
-    play = null
+    finishPlay()
     playCanvasId = ''
-    playPlayerCount = 1
+    playPlayerCount = null
     playViewPlayerIndex = 1
     return toJson({ running: false, tree: [], logs: [], serverLogs: [], serverVars: [] })
   }
@@ -1172,7 +1232,7 @@ export function createStudio(seed, options = {}) {
     const snap = playGet()
     return toJson({
       events: snap.history || [],
-      case: caseFromHistory(snap.history || [], { playerCount: snap.playerCount || 1 }),
+      case: caseFromHistory(snap.history || [], { playerCount: snap.playerCount || 1, initialPlayerSaves: play?.initialPlayerSaves }),
     })
   }
 
@@ -1182,6 +1242,7 @@ export function createStudio(seed, options = {}) {
       name: raw.name || '',
       dt: raw.dt,
       playerCount: raw.playerCount || snap.playerCount || 1,
+      initialPlayerSaves: raw.initialPlayerSaves ?? play?.initialPlayerSaves,
       events: raw.events || snap.history || [],
       asserts: raw.asserts || [],
     })
@@ -1190,7 +1251,7 @@ export function createStudio(seed, options = {}) {
 
   function playRunCase(rawCase, options = {}) {
     const spec = normalizeCase(rawCase)
-    playStart({ ...options, playerCount: options.playerCount || spec.playerCount || 1 })
+    playStart({ ...options, playerCount: options.playerCount || spec.playerCount || 1, replay: true, playerSaves: spec.initialPlayerSaves })
     const session = requirePlay()
     session.recording = false
     try {
@@ -1221,6 +1282,7 @@ export function createStudio(seed, options = {}) {
     setWorkspace,
     exportData,
     exportChoices,
+    exportBaseline: () => exportBaseline(archiveRecord()),
     exportPreview,
     importData,
     pick,
@@ -1228,10 +1290,12 @@ export function createStudio(seed, options = {}) {
     playSetCanvas,
     playSetView,
     playGet,
+    playRefreshAssets,
     playStatus,
     playStep,
     playRun,
     playStop,
+    playExportSaves,
     playKey,
     playClick,
     playPointer,
@@ -1244,6 +1308,7 @@ export function createStudio(seed, options = {}) {
     playSaveCase,
     playRunCase,
     archiveData,
+    contentHash,
   }
   Object.defineProperty(api, '_project', { enumerable: false, get: currentProject })
   return api

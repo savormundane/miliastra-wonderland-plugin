@@ -10,18 +10,21 @@ python scripts/qianxing.py resources check uses.json --out resource-report.json
 
 `search` 按名称、ID、类型或类别匹配。纯数字查询按完整 ID 匹配，全角数字也可输入。支持 `--type` 和 `--mode` 过滤，可多次传 `--catalogue custom.json` 追加项目目录。`check` 的输出文件必须是新路径，来源文件均只读。
 
-## 查询音效和特效
+## 查询音效、特效和界面图片
 
-用 `resources_lookup` 查音效时设 `resource_type="sound"`，查特效时设 `resource_type="effect"`。查询词可用空格分隔，例如「界面音效 按钮点击」或「循环特效 光环」。
+用 `resources_lookup` 查音效时设 `resource_type="sound"`，查特效时设 `resource_type="effect"`，查界面图片资源时设 `resource_type="image"`。查询词可用空格分隔，例如「界面音效 按钮点击」「循环特效 光环」或「金币」。
 
 ```text
 python scripts/qianxing.py resources search "界面音效 按钮点击" --type sound --version 7.1
 python scripts/qianxing.py resources search 10019173 --type effect --version 7.2
+python scripts/qianxing.py resources search 金币 --type image --version 7.3
 ```
 
 包内图鉴收录 147 条音效和 431 条特效的编辑器观察。2026-10-11 的观察日期位于官方 7.1 更新后和 7.2 更新前，具体客户端构建未记录。2026-11-07 的 26 条限时特效来自上游登记的 7.2.0 客户端。查询 7.2 时，7.1 条目可作为历史候选，`applicability` 为 `historical_observation`。名称截断以原记录为准，`reported_duration_s` 为面板标示时长。
 
 图鉴返回每批原始来源、固定提交、版本依据和本地目录摘要。模式未知写为 `null`，实机状态为 `not_checked`。这些观察仅供检索。项目要在制作中引用资源，仍需提供与目标版本、模式匹配的项目资源声明和来源。 [音效源](https://github.com/8itlab/genshin-miliastra-mcp/blob/70470757d6fcb319c5afec13b178c87f2d8d54b3/src/scene/media/sounds.json) · [特效源](https://github.com/8itlab/genshin-miliastra-mcp/blob/70470757d6fcb319c5afec13b178c87f2d8d54b3/src/scene/media/effects.json) · [7.2.0 采集证据](https://github.com/8itlab/genshin-miliastra-mcp/blob/70470757d6fcb319c5afec13b178c87f2d8d54b3/docs/evidence/7.2/secret-fx-capture.json)
+
+音效另合并 [miliastra-2d-lua-skill](https://github.com/HarukaTea/miliastra-2d-lua-skill) 的音效索引，共 1997 条，取自 2026-10-01 的游戏配置快照，按 7.1 计。与上面重复的条目保留编辑器观察，只附上它的 `description`。`description` 是 AI 听音频写的短描述，`description_basis` 为 `ai_generated_listening_note`，只作检索线索。界面图片取自同一项目的图片资产索引，共 1543 条（100001–112042），图标为 V7.1 版。`name` 是外观摘要，`usage` 给出界面角色、使用方式、能否染色（`tint`）、能否裁切（`crop`）、拉伸策略（`aspect`）和层级。两份索引原样随包，`evidence` 为 `third_party_index`，校验值见 [SOURCE.json](../../vendor/miliastra-2d-lua-skill/SOURCE.json)。
 
 ## 使用合同
 

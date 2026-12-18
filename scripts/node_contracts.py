@@ -10,6 +10,12 @@ from ayaya_bridge import compiler_nodes
 
 
 REGISTRY = PLUGIN / 'scripts/node-contracts.json'
+# Official names that changed after the bundled node specifications were written.
+# 7.2 renamed 模运算 to 余运算 and 7.3 to 取余运算; 7.3 also renamed 激活基础运动器.
+OFFICIAL_NAMES = {
+    ('server', '模运算'): ('余运算', '取余运算'),
+    ('server', '激活基础运动器'): ('激活实体组件上的基础运动器',),
+}
 
 
 @lru_cache(maxsize=1)
@@ -69,6 +75,10 @@ def _node_index(scope):
     fields = ('name', 'category', 'semantic_id', 'inputs', 'outputs', 'description', 'aliases', 'dynamic_port_type')
     for folder, call, signature, metadata, path, line, digest in compiler_nodes(scope, include_digest=True):
         meta = calibrated_ports(folder, call, metadata)
+        renamed = OFFICIAL_NAMES.get((folder, call), ())
+        if renamed:
+            existing = meta.get('aliases') or []
+            meta = {**meta, 'aliases': [*([existing] if isinstance(existing, str) else existing), *renamed]}
         text = normalize('NFKC', json.dumps(meta, ensure_ascii=False) + ' ' + call).casefold()
         names = tuple(normalize('NFKC', name).casefold() for name in (str(meta.get('name', '')), call))
         aliases = meta.get('aliases') or []

@@ -2,7 +2,7 @@
   "name": "qxqy-server",
   "private": true,
   "version": "0.1.0",
-  "description": "Thin single-process server sim: custom variables + signals (no node graph)",
+  "description": "Single-process server simulator for custom variables, level saves, signals and event rules",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -10,6 +10,11 @@
   },
   "files": [
     "index.js",
+    "mirror-center.js",
+    "signals.js",
+    "variables.js",
+    "player-saves.js",
+    "lua-value.js",
     "README.md"
   ],
   "scripts": {

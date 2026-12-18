@@ -32,7 +32,7 @@ def parameters(spec: object) -> dict[str, Any]:
     }
     version = spec.get('schema') if isinstance(spec, dict) else None
     if version == 2:
-        allowed.update(('max_total_controls', 'mount', 'motion'))
+        allowed.update(('max_total_controls', 'mount', 'motion', 'gia_mode'))
     if (
         not isinstance(spec, dict)
         or set(spec) - allowed
@@ -64,6 +64,8 @@ def parameters(spec: object) -> dict[str, Any]:
         raise ValueError('Select unique rect, ellipse, circle, line shapes')
     if type(cfg['gia']) != bool:
         raise ValueError('gia must be boolean')
+    if 'gia_mode' in cfg and (cfg['gia_mode'] not in ('beyond', 'classic') or not cfg['gia']):
+        raise ValueError('gia_mode 只能是 beyond 或 classic，且需同时设 gia=true')
     for key, low, high in [
         ('budget', 1, 10000),
         ('work', 1, 1000000),
@@ -619,7 +621,10 @@ def build(
             if cfg['gia']:
                 from miliastra.native.assets import export_rectangles
 
-                (dest / 'asset.gia').write_bytes(export_rectangles(data, cfg['anchor'], name))
+                from miliastra.native.ui_gia import convert_mode
+
+                gia = export_rectangles(data, cfg['anchor'], name)
+                (dest / 'asset.gia').write_bytes(convert_mode(gia, cfg.get('gia_mode', 'beyond')))
             (dest / 'data.lua').write_text(
                 'return '
                 + lua({'w': image.width, 'h': image.height, 'maxRects': len(data['rects']), **data})

@@ -3,10 +3,11 @@ import { PLATFORMS, LAYOUT_SCHEMA_VERSION, DEFAULT_GIA_GAME_VERSION } from '../c
 import { assertPlatformNode } from '../ui/transforms.js'
 import { toJson } from '../json.js'
 import { createNode, walk } from '../ui/authoring.js'
-import { GUID_BASE, assertExportGuid, collectUsedGuids, isStoredGuid, isValidGuid, nextFreeGuid } from './guid.js'
+import { GUID_BASE, assertExportGuid, collectUsedGuids, isStoredGuid, isValidGuid, nextControlGuid, nextFreeGuid } from './guid.js'
 import { ensureClientAssetIndices, isValidAssetIndex } from './asset-indices.js'
 import { collectClientNodes } from './client-order.js'
 import { keyHintWireCode } from '../key-hints.js'
+import { IMAGE_FILL_ORIGINS } from './raw-fields.js'
 
 export { GUID_BASE, collectUsedGuids, isValidGuid, nextFreeGuid }
 
@@ -38,7 +39,7 @@ message UiControlGroup {
         string empty72 = 72; string empty73 = 73; string empty74 = 74; string empty75 = 75;
         bytes empty76 = 76; string empty77 = 77; string empty78 = 78; string empty79 = 79;
         string empty80 = 80; string empty81 = 81; string empty82 = 82; string empty83 = 83;
-        string empty84 = 84; string empty85 = 85; string empty86 = 86;
+        string empty84 = 84; bytes empty85 = 85; string empty86 = 86;
       }
       int32 field501 = 501; int32 field502 = 502; Details details = 503;
     }
@@ -48,7 +49,7 @@ message UiControlGroup {
         GenericSlot genericSlot = 74; TextConfig textConfig = 75; CursorConfig cursorConfig = 76;
         bytes templateRefSlot = 77; FooterSlot footerSlot = 78; ContainerNodeConfig containerNodeSlot = 79;
         GridViewConfig gridView = 80; ButtonPresetConfig buttonPreset = 81; KeyHintConfig keyHint = 83;
-        ImageSlotConfig imageSlot = 84; ImageConfig image = 85; string effectSlot = 86;
+        ImageSlotConfig imageSlot = 84; ImageConfig image = 85; bytes effectSlot = 86;
         string fullscreenEffectSlot = 87;
       }
       int32 field501 = 501; int32 field502 = 502; int32 field503 = 503; NodeRef nodeRef = 504;
@@ -90,6 +91,7 @@ message TextConfig {
   message ViewFlags { int32 field502 = 502; int32 field503 = 503; }
 }
 message CursorConfig { int32 field501 = 501; }
+message UIEffectConfig { optional uint32 animationId = 501; optional bool playSoundEffect = 502; optional uint32 layer = 503; }
 message GridViewConfig {
   int32 field501 = 501; GridVector cellSize = 502; GridVector gap = 503; GridVector padding1 = 504;
   GridVector padding2 = 505; int32 field507 = 507; int32 field508 = 508; int32 field509 = 509;
@@ -101,11 +103,11 @@ message ButtonPresetConfig {
   int32 disabledChild = 504; int32 interactable = 505; int32 clickAudioId = 506;
   int32 raycastTarget = 507;
 }
-message KeyHintConfig { int32 field501 = 501; int32 field502 = 502; }
+ message KeyHintConfig { optional int32 field501 = 501; optional int32 field502 = 502; }
 message ImageSlotConfig { uint32 field502 = 502; uint32 assetId = 503; int32 imageType = 504; }
 message ImageConfig {
-  int32 enableMask = 501; int32 field502 = 502; int32 field504 = 504; int32 field505 = 505;
-  int32 field507 = 507; int32 field508 = 508; int32 enableSoftEdge = 509; int32 softEdgePixel = 510;
+  int32 enableMask = 501; int32 field502 = 502; int32 field503 = 503; int32 field504 = 504; int32 field505 = 505;
+  int32 field506 = 506; int32 field507 = 507; int32 field508 = 508; int32 enableSoftEdge = 509; int32 softEdgePixel = 510;
   SliceVector border = 511; float field512 = 512; float field513 = 513; int32 enableFill = 514;
   int32 fillType = 515; int32 reverseMask = 516;
   message SliceVector { float field501 = 501; float field502 = 502; }
@@ -115,6 +117,8 @@ message FooterSlot { int32 field505 = 505; }
 
 const { root: protobufRoot } = protobuf.parse(GIA_PROTO, { keepCase: false })
 const RootType = protobufRoot.lookupType('Root')
+const WrapperGuid = protobufRoot.lookupType('WrapperGuid')
+const UIEffectConfig = protobufRoot.lookupType('UIEffectConfig')
 const HEADER_BYTES = 20
 const TAIL_BYTES = 4
 const HEAD_TAG = 0x0326
@@ -222,7 +226,7 @@ export function assignGuids(project, used = new Set(), { preserveLegacy = false 
     }
   }
   for (const node of pending) {
-    const guid = nextFreeGuid(used)
+    const guid = nextControlGuid(node.kind, used)
     used.add(guid)
     node.guid = guid
     map.set(node.id, guid)
@@ -283,6 +287,8 @@ function commonData(node, guid, isGroup) {
     transformData(node, guid),
   ]
 }
+
+const isDecimalTemplateIndex = value => /^\d+$/u.test(String(value).trim())
 
 function typeData(node, guid, guidById, warnings) {
   const ref = (field501, field502, outerKey, detailsKey, value) => ({
@@ -352,12 +358,12 @@ function typeData(node, guid, guidById, warnings) {
     const semanticFillType = { Horizontal: 1, Vertical: 2, Radial90: 3, Radial180: 4, Radial360: 5 }[node.fillType]
     const fillType = Number.isFinite(raw.imageFillType) ? Math.trunc(raw.imageFillType) : (semanticFillType || 1)
     if (node.enableFill && !fillType) warnings.push(`${node.name}: 填充形状原始枚举为 0，已关闭导出文件中的进度填充。`)
-    if (node.fillType === 'Horizontal' && node.fillHorizontalType !== 'Left') warnings.push(`${node.name}: 当前横向填充方向暂不支持写入 GIA。`)
-    if (node.fillType === 'Radial180' && node.fillRadialType !== 'Bottom') warnings.push(`${node.name}: 当前 180 度填充起点暂不支持写入 GIA。`)
     const image = {
       field502: raw.imageField502 ?? 1,
+      field503: raw.imageField503 ?? 0,
       field504: raw.imageField504 ?? 1,
       field505: raw.imageField505 ?? 1,
+      field506: raw.imageField506 ?? 0,
       field507: raw.imageField507 ?? 2,
       field508: Math.round(Math.max(0, Math.min(1, Number(node.fillAmount) || 0)) * 100),
       border: {
@@ -372,6 +378,14 @@ function typeData(node, guid, guidById, warnings) {
       ...(node.softEdgeMode === 'Pixel' ? { softEdgePixel: 1 } : {}),
       ...(node.enableFill && fillType ? { enableFill: 1 } : {}),
       ...(node.reverseMaskArea ? { reverseMask: 1 } : {}),
+    }
+    // The origin belongs to its fill family; changing it must update the wire
+    // field rather than restoring the value retained by an earlier import.
+    for (const origin of IMAGE_FILL_ORIGINS) {
+      if (!origin.types.includes(node.fillType)) continue
+      // Preserve an unknown imported enum until an explicit origin edit replaces it.
+      if (Number.isFinite(raw[origin.raw]) && !origin.names[raw[origin.raw]]) continue
+      image[origin.wire] = Math.max(0, origin.names.indexOf(node[origin.key]))
     }
     return [
       generic,
@@ -421,9 +435,19 @@ function typeData(node, guid, guidById, warnings) {
   }
   if (node.kind === 'reference') {
     const opaque = raw.templateRefSlotBase64
-    if (opaque || raw.templateRefOuterBase64) warnings.push(`${node.name}: 模板引用的非空二进制配置尚未解析，已原样保留；不会自动展开被引用模板。`)
-    const slot = ref(66, 89, 'empty76', 'templateRefSlot', opaque
-      ? Buffer.from(opaque, 'base64') : Buffer.from(raw.templateRefSlot ?? '', 'utf8'))
+    const value = raw.templateRefSlot || node.referencedPrefabId || ''
+    let bytes
+    if (opaque || raw.templateRefOuterBase64) {
+      warnings.push(`${node.name}: 模板引用的非空二进制配置尚未解析，已原样保留；不会自动展开被引用模板。`)
+      bytes = opaque ? Buffer.from(opaque, 'base64') : Buffer.from(String(value), 'utf8')
+    } else if (isDecimalTemplateIndex(value)) {
+      if (isValidGuid(value)) bytes = WrapperGuid.encode({ value: Number(value) }).finish()
+      else {
+        warnings.push(`${node.name} 的模板索引 ${value} 超出有效范围。GIA 已留空，请校准模板索引。`)
+        bytes = Buffer.alloc(0)
+      }
+    } else bytes = Buffer.from(String(value), 'utf8')
+    const slot = ref(66, 89, 'empty76', 'templateRefSlot', bytes)
     slot.empty76 = Buffer.from(raw.templateRefOuterBase64 || '', 'base64')
     return [generic, slot, footer]
   }
@@ -446,12 +470,14 @@ function typeData(node, guid, guidById, warnings) {
   }
   if (node.kind === 'keyhint') {
     return [generic, ref(72, 95, 'empty82', 'keyHint', {
-      field501: keyHintWireCode(node.controllerKeyCode ?? raw.keyHintField501, 'controller', node.name),
-      field502: keyHintWireCode(node.keyboardKeyCode ?? raw.keyHintField502, 'keyboard', node.name),
+      field501: keyHintWireCode(node.keyboardKeyCode ?? raw.keyHintField501, 'keyboard', node.name),
+      field502: keyHintWireCode(node.controllerKeyCode ?? raw.keyHintField502, 'controller', node.name),
     }), footer]
   }
   if (node.kind === 'animation') {
-    return [generic, ref(75, 98, 'empty85', 'effectSlot', raw.effectSlot ?? ''), footer]
+    const slot = ref(75, 98, 'empty85', 'effectSlot', encodeAnimationConfig(node))
+    slot.empty85 = Buffer.from(raw.effectOuterBase64 || '', 'base64')
+    return [generic, slot, footer]
   }
   if (node.kind === 'fullscreen') {
     return [generic, ref(76, 99, 'empty86', 'fullscreenEffectSlot', raw.fullscreenEffectSlot ?? ''), footer]
@@ -461,7 +487,7 @@ function typeData(node, guid, guidById, warnings) {
 }
 
 function infoIndex(node, isGroup) {
-  if (isGroup) return 1
+  if (isGroup) return isValidAssetIndex(node.giaInfoIndex) ? node.giaInfoIndex : 1
   if (!isValidAssetIndex(node.giaInfoIndex)) throw new Error(`${node.name}: 缺少合法的客户端资产编号`)
   return node.giaInfoIndex
 }
@@ -641,7 +667,7 @@ export function exportGia(project, options = {}) {
     if (extra) rootObject.accessories.push(...extra.units)
   } else {
     const extra = scriptGraphUnits(options.scripts || [], new Set(guidById.values()))
-    warnings.push(...extra.warnings)
+    warnings.push(...extra.warnings.filter(warning => warning !== SCRIPT_MOUNT_WARNING))
     rootObject = buildServerGroupRootObject(project, guidById, extra, warnings)
   }
   const out = encodeAndValidate(rootObject, isClientTemplates ? validateGiaCompatibility : validateServerGiaCompatibility)
@@ -665,7 +691,7 @@ export function exportCombinedGia(serverProject, clientProject, options = {}) {
   // 独立 script.gia 确实不携带控件挂载；整合包会同时把映射 GUID
   // 写回两棵控件树的 GenericSlot，因此不应沿用该警告。
   warnings.push(...extra.warnings.filter((warning) => warning !== SCRIPT_MOUNT_WARNING))
-  const fileName = String(options.fileName || `${serverCopy.meta?.name || '整合包'} · 整合包.gia`)
+  const fileName = String(options.fileName || `${serverCopy.meta?.name || '整合包'} - 整合包.gia`)
   const filePath = canonicalFilePath({
     ...serverCopy,
     meta: { ...serverCopy.meta, giaFileName: fileName },
@@ -871,14 +897,98 @@ function dataDetails(unit, key) {
   return unit.ui?.content?.data?.find((entry) => entry.details?.[key])?.details?.[key] || null
 }
 
-function templateReferenceFields(unit) {
-  const entry = unit.ui?.content?.data?.find(row => (row.field501 === 66 && row.field502 === 89)
-    || Object.hasOwn(row.details || {}, 'templateRefSlot'))
-  const bytes = Buffer.from(entry?.details?.templateRefSlot || [])
+function decodeEffectConfig(bytes) {
+  const reader = protobuf.Reader.create(bytes)
+  reader.discardUnknown = false // Retain unmodelled settings, including when editing the ID.
+  return UIEffectConfig.decode(reader)
+}
+
+function animationLayer(value) {
+  if (!value) return 'AboveAllControls'
+  return value === 1 ? 'BelowAllControls' : null
+}
+
+export function restoreStoredAnimationLayer(node) {
+  if (node.kind === 'animation' && node.layer == null && node.giaRaw?.effectConfigBase64) {
+    const config = decodeEffectConfig(Buffer.from(node.giaRaw.effectConfigBase64, 'base64'))
+    node.layer = animationLayer(config.layer)
+  }
+}
+
+function readAnimationFields(unit) {
+  const slot = unit.ui.content.data.find(row => Object.hasOwn(row.details || {}, 'effectSlot'))
+  const bytes = Buffer.from(slot.details.effectSlot)
+  const raw = {}
+  if (slot.empty85?.length) raw.effectOuterBase64 = Buffer.from(slot.empty85).toString('base64')
+  if (!bytes.length) return { animationId: '', raw }
   const text = bytes.toString('utf8')
-  // Only empty/legacy plain-text slots have an established simulator meaning.
-  // A non-empty native reference may be a nested message: preserve its bytes,
-  // not a guessed GUID or a lossy replacement-character string.
+  // Earlier simulator builds stored the decimal ID as plain text in this slot.
+  if (/^\d+$/.test(text)) return { animationId: text, raw }
+  let config
+  try { config = decodeEffectConfig(bytes) }
+  catch (error) {
+    // An old free-text ID can still be opened and corrected in the inspector.
+    if (Buffer.from(text).equals(bytes) && !/[\u0000-\u001f\u007f-\u009f]/u.test(text)) return { animationId: text, raw }
+    throw new Error(`${unit.name}: 无法解析界面动效配置`, { cause: error })
+  }
+  raw.effectConfigBase64 = bytes.toString('base64')
+  return { animationId: String(config.animationId ?? ''), playSoundEffect: config.playSoundEffect ?? false, layer: animationLayer(config.layer), raw }
+}
+
+function encodeAnimationConfig(node) {
+  const raw = node.giaRaw || {}
+  const text = String(node.animationId ?? raw.effectSlot ?? '').trim()
+  const id = text === '' ? null : Number(text)
+  if (id !== null && (!/^\d+$/.test(text) || !Number.isSafeInteger(id) || id > 0xffffffff)) {
+    throw new Error(`${node.name}: 界面动效索引必须是 0–4294967295 的整数，收到 ${text}`)
+  }
+  const original = Buffer.from(raw.effectConfigBase64 || '', 'base64')
+  const config = decodeEffectConfig(original)
+  // Native 7.2.0 omits muted and above-all. Older JSON may only have the layer in the saved wire bytes.
+  const sound = (node.playSoundEffect ?? (id !== null)) ? true : null
+  const layer = node.layer === 'BelowAllControls' ? 1 : node.layer === 'AboveAllControls' ? null : config.layer || null
+  if (id === (config.animationId ?? null) && sound === (config.playSoundEffect ?? null) && layer === (config.layer ?? null)) return original
+  if (id === null) delete config.animationId
+  else config.animationId = id
+  if (sound === null) delete config.playSoundEffect
+  else config.playSoundEffect = sound
+  if (layer === null) delete config.layer
+  else config.layer = layer
+  return UIEffectConfig.encode(config).finish()
+}
+
+// 7.2.0: Details.77 contains just field 501 with the template GUID. Only
+// promote exact matches so editing cannot drop extensions or unknown bytes.
+function nativeTemplateGuid(bytes) {
+  if (bytes.length !== 7) return ''
+  try {
+    const { value } = WrapperGuid.decode(bytes)
+    if (isValidGuid(value) && bytes.equals(WrapperGuid.encode({ value }).finish())) return String(value)
+  } catch { /* Malformed or unknown payloads stay opaque. */ }
+  return ''
+}
+
+export function restoreStoredTemplateReference(node) {
+  const raw = node.giaRaw
+  if (node.kind !== 'reference' || !raw?.templateRefSlotBase64 || raw.templateRefOuterBase64) return
+  const target = nativeTemplateGuid(Buffer.from(raw.templateRefSlotBase64, 'base64'))
+  if (!target) return
+  node.referencedPrefabId = raw.templateRefSlot = target
+  delete raw.templateRefSlotBase64
+}
+
+function templateReferenceEntry(unit) {
+  return unit.ui?.content?.data?.find(row => (row.field501 === 66 && row.field502 === 89)
+    || Object.hasOwn(row.details || {}, 'templateRefSlot'))
+}
+
+function templateReferenceFields(unit) {
+  const entry = templateReferenceEntry(unit)
+  const bytes = Buffer.from(entry?.details?.templateRefSlot || [])
+  const target = !entry?.empty76?.length && nativeTemplateGuid(bytes)
+  if (target) return { referencedPrefabId: target, raw: { templateRefSlot: target } }
+  const text = bytes.toString('utf8')
+  // Keep legacy text readable, including saves produced by the old ASCII encoder.
   const isText = Buffer.from(text, 'utf8').equals(bytes) && !/[\u0000-\u001f\u007f-\u009f]/u.test(text)
   return {
     referencedPrefabId: isText ? text : '',
@@ -942,7 +1052,9 @@ function materializeControlForest(units, { reverseSiblings = false, idOffset = 0
   for (const unit of units) {
     const kind = detectKind(unit)
     const text = dataDetails(unit, 'textConfig')
-    const imageSlot = dataDetails(unit, 'imageSlot')
+    // A later data entry can supply the type separately from the asset and color.
+    const imageSlots = unit.ui.content.data.map(entry => entry.details?.imageSlot).filter(Boolean)
+    const imageSlot = imageSlots.length ? Object.assign({}, ...imageSlots) : null
     const image = dataDetails(unit, 'image')
     const button = dataDetails(unit, 'buttonPreset')
     const grid = dataDetails(unit, 'gridView')
@@ -952,7 +1064,7 @@ function materializeControlForest(units, { reverseSiblings = false, idOffset = 0
     const keyHint = dataDetails(unit, 'keyHint')
     const containerNodeSlot = dataDetails(unit, 'containerNodeSlot')
     const reference = kind === 'reference' ? templateReferenceFields(unit) : null
-    const effectSlot = dataDetails(unit, 'effectSlot')
+    const effect = kind === 'animation' ? readAnimationFields(unit) : null
     const fullscreenEffectSlot = dataDetails(unit, 'fullscreenEffectSlot')
     const node = createNode(kind, {
       id: idByGuid.get(unit.id?.id),
@@ -999,12 +1111,14 @@ function materializeControlForest(units, { reverseSiblings = false, idOffset = 0
         ...(kind === 'image' ? {
           imageSlotType: imageSlot?.imageType ?? 0,
           imageField502: image?.field502 ?? 1,
+          imageField503: image?.field503 ?? 0,
           imageField504: image?.field504 ?? 1,
           imageField505: image?.field505 ?? 1,
+          imageField506: image?.field506 ?? 0,
           imageField507: image?.field507 ?? 2,
           imageFillType: image?.fillType ?? 1,
         } : {}),
-        ...(kind === 'animation' ? { effectSlot: effectSlot ?? '' } : {}),
+        ...(effect ? { ...effect.raw, effectSlot: effect.animationId } : {}),
         ...(kind === 'fullscreen' ? { fullscreenEffectSlot: fullscreenEffectSlot ?? '' } : {}),
       },
       ...(kind === 'container' ? {
@@ -1027,13 +1141,22 @@ function materializeControlForest(units, { reverseSiblings = false, idOffset = 0
         imageSource: 'StaticReference',
         imageId: imageSlot?.assetId ?? 0,
         imageType: imageSlot?.imageType === 1 ? 'Stretch' : 'Basic',
-        imageColor: Number.isFinite(imageSlot?.field502) ? (imageSlot.field502 >>> 0) : 0xffffffff,
+        // Proto3 omits scalar zero: an existing color slot without field502
+        // is transparent black. Use editor defaults only for a missing slot.
+        imageColor: imageSlot ? ((imageSlot.field502 ?? 0) >>> 0) : 0xffffffff,
         enableMask: image?.enableMask === 1,
         enableSoftEdge: image?.enableSoftEdge === 1, enableFill: image?.enableFill === 1,
         softEdgeMode: image?.softEdgePixel === 1 ? 'Pixel' : 'Percentage',
-        softEdgeWidthX: image?.border?.field501 ?? 8, softEdgeWidthY: image?.border?.field502 ?? 8,
+        // A present but empty vector is (0, 0), including explicit zeros that
+        // the protobuf decoder normalizes away. A missing vector keeps 8/8.
+        softEdgeWidthX: image?.border ? (image.border.field501 ?? 0) : 8,
+        softEdgeWidthY: image?.border ? (image.border.field502 ?? 0) : 8,
         horizontalSoftRange: image?.field512 ?? 85, verticalSoftRange: image?.field513 ?? 85,
         fillType: { 1: 'Horizontal', 2: 'Vertical', 3: 'Radial90', 4: 'Radial180', 5: 'Radial360' }[image?.fillType] || 'Horizontal',
+        fillHorizontalType: image?.field503 === 1 ? 'Right' : 'Left',
+        fillVerticalType: image?.field504 === 1 ? 'Top' : 'Bottom',
+        fillRadial90Type: ['BottomLeft', 'TopLeft', 'TopRight', 'BottomRight'][image?.field506 ?? 0] || 'BottomLeft',
+        fillRadialType: ['Bottom', 'Left', 'Top', 'Right'][image?.field507 ?? 0] || 'Bottom',
         // field508 is a proto3 scalar, so a valid encoded zero is omitted.
         // When filling is enabled, its absence therefore means exactly 0.
         fillAmount: Number.isFinite(image?.field508)
@@ -1054,12 +1177,12 @@ function materializeControlForest(units, { reverseSiblings = false, idOffset = 0
       } : {}),
       ...(reference ? { referencedPrefabId: reference.referencedPrefabId } : {}),
       ...(kind === 'keyhint' ? {
-        keyboardKeyCode: keyHint?.field502 ?? null,
-        controllerKeyCode: keyHint?.field501 ?? null,
+        keyboardKeyCode: keyHint?.field501 ?? null,
+        controllerKeyCode: keyHint?.field502 ?? null,
       } : {}),
-      ...(kind === 'animation' ? { animationId: effectSlot ?? '' } : {}),
+      ...(effect ? { animationId: effect.animationId, playSoundEffect: effect.playSoundEffect, layer: effect.layer } : {}),
       ...(kind === 'fullscreen' ? { animationId: fullscreenEffectSlot ?? '' } : {}),
-    })
+    }, { preserveInvalidKeyHint: true })
     nodes.set(unit.id?.id, node)
     if (reference?.raw.templateRefSlotBase64 || reference?.raw.templateRefOuterBase64) {
       warnings.push(`${node.name}: 模板引用配置含尚未解析的二进制字段，已原样保存；引用目标未推断，预览不会自动展开。`)
@@ -1095,7 +1218,7 @@ function materializeControlForest(units, { reverseSiblings = false, idOffset = 0
         if (reverseSiblings) parent.children.unshift(node)
         else parent.children.push(node)
       }
-    } else {
+    } else if (!attached.has(node.id)) {
       rootCandidates.push(node)
     }
   }
@@ -1123,6 +1246,27 @@ export function importGia(input) {
   // Combined archives keep the group plus UIControlTemplate(70) graphs.
   const accessories = (decoded.accessories || []).filter(uiUnit)
   const groupRelated = new Set((graphGroup?.relatedIds || []).map((entry) => entry.id || 0))
+  const rootGuid = graphGroup && dataDetails(graphGroup, 'rootChildRef')?.guid
+  if (rootGuid) groupRelated.add(rootGuid)
+  if (groupRelated.size) {
+    // If a group lists only the root, include its subtree. Follow both forms of hierarchy links
+    // before assigning the remaining accessories to the client templates.
+    const descendants = new Map()
+    for (const unit of accessories) {
+      const { children, parent } = unit.ui.content
+      const guid = unit.id?.id
+      if (!descendants.has(guid)) descendants.set(guid, [])
+      descendants.get(guid).push(...children)
+      if (parent) {
+        if (!descendants.has(parent)) descendants.set(parent, [])
+        descendants.get(parent).push(guid)
+      }
+    }
+    // Set iteration also visits newly added GUIDs, once each.
+    for (const guid of groupRelated) {
+      for (const child of descendants.get(guid) || []) groupRelated.add(child)
+    }
+  }
   const serverUnits = graphGroup
     ? (groupRelated.size ? accessories.filter((unit) => groupRelated.has(unit.id?.id || 0)) : accessories)
     : []
@@ -1140,10 +1284,12 @@ export function importGia(input) {
   if (serverUnits.length) {
     const forest = materializeControlForest(serverUnits, { reverseSiblings: true, idOffset: 0 })
     warnings.push(...forest.warnings)
-    const clientRoot = forest.rootCandidates.find((node) => node.kind === 'container') || forest.rootCandidates[0]
+    const clientRoot = forest.rootCandidates.find(node => node.guid === rootGuid)
+      || forest.rootCandidates.find((node) => node.kind === 'container') || forest.rootCandidates[0]
     if (!clientRoot) throw new Error('GIA 未找到客户端根控件')
     const server = createNode('server-container', {
       id: 'sc1', guid: graphGroup?.id?.id || 0, name: graphGroup?.name || '客户端控件容器',
+      giaInfoIndex: graphGroup?.ui?.content?.info?.find(entry => entry.field501 === 2 && entry.field502 === 6)?.index?.value,
       giaRelatedGuids: (graphGroup?.ui?.content?.info || [])
         .find((entry) => entry.field501 === 4 && entry.field502 === 4)?.related?.value || [],
     })
@@ -1232,6 +1378,14 @@ export function inspectGia(input) {
   }
 }
 
+function validateTemplateReference(unit, prefix, errors) {
+  const entry = templateReferenceEntry(unit)
+  const text = Buffer.from(entry?.details?.templateRefSlot || []).toString('utf8')
+  if (!entry?.empty76?.length && isDecimalTemplateIndex(text)) {
+    errors.push(`${prefix} 的 Details.77 含十进制文本索引 ${text}，请用新版模拟器重新导出。`)
+  }
+}
+
 export function validateGiaCompatibility(input) {
   const payload = decodeEnvelope(input)
   const decoded = RootType.toObject(RootType.decode(payload), {
@@ -1295,6 +1449,7 @@ export function validateGiaCompatibility(input) {
     if (!isTemplate && relatedInfo) errors.push(`${prefix}: 附件控件不应写 Info.related`)
 
     const expectedSchema = CLIENT_DATA_SCHEMA[kind]
+    if (kind === 'reference') validateTemplateReference(unit, prefix, errors)
     const data = content.data || []
     const signatures = data.map((entry) => `${entry.field501}/${entry.field502}`)
     const expectedSignatures = expectedSchema?.map(([signature]) => signature) || []
@@ -1423,8 +1578,8 @@ export function validateServerGiaCompatibility(input) {
   if (groupInfos.find((entry) => entry.field501 === 1 && entry.field502 === 5)?.guid?.value !== groupGuid) {
     errors.push(`${groupPrefix}: Info.self GUID 缺失或不一致`)
   }
-  if (groupInfos.find((entry) => entry.field501 === 2 && entry.field502 === 6)?.index?.value !== 1) {
-    errors.push(`${groupPrefix}: Info.index 必须为 1`)
+  if (!isValidAssetIndex(groupInfos.find((entry) => entry.field501 === 2 && entry.field502 === 6)?.index?.value)) {
+    errors.push(`${groupPrefix}: Info.index 必须是正整数`)
   }
   const groupRelatedInfo = groupInfos.find((entry) => entry.field501 === 4 && entry.field502 === 4)
   if (!groupRelatedInfo) errors.push(`${groupPrefix}: 缺少显式 Info.related 记录`)
@@ -1434,6 +1589,7 @@ export function validateServerGiaCompatibility(input) {
   const validateData = (unit, kind, schema, isGroup = false) => {
     const guid = unit.id?.id || 0
     const prefix = `${unit.name || '<unnamed>'}(${guid})`
+    if (kind === 'reference') validateTemplateReference(unit, prefix, errors)
     const data = unit.ui.content.data || []
     const signatures = data.map((entry) => `${entry.field501}/${entry.field502}`)
     const expectedSignatures = schema.map(([signature]) => signature)

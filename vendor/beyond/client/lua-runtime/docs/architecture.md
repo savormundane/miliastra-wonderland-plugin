@@ -1,14 +1,14 @@
 # Lua 运行时架构
 
 包路径：`simulator/client/lua-runtime`（npm name：`qxqy-lua-runtime`）  
-语言：Fengari（Lua 5.3，32-bit integer）+ 自写宿主。  
+语言层使用 [Lua.org 发布的 Lua 5.3.6](https://www.lua.org/ftp/) 编译为 WebAssembly，保留有符号 64 位整数和双精度浮点。JavaScript 宿主实现千星客户端 API。
 不负责 UI JSON / GIA / 编辑器 / DSH 插件壳。
 
 ## 分层
 
 ```text
 LuaRuntime          时钟、日志、模板、脚本映射、信号/变量
-  Lua VM (Fengari)  沙箱 + require + userdata 桥
+  Lua VM             沙箱 + require + userdata 桥
   Control tree      控件字段/方法（无像素级布局引擎）
   Tween / Sequence  绝对默认；Linear 已对照真机
 ```
@@ -25,11 +25,21 @@ Runtime 管理逻辑状态；宿主提供画布、输入与素材能力。像素
 
 | 宿主能力 | 契约入口 |
 |---|---|
-| `canSelectImageType(id, source)`、素材边界与切片 | [图片类型](../../../studio/docs/image-assets.md#图片类型基础拉伸) |
+| `imageTypeAccess(id, source, fromTemplate)`、素材边界与切片 | [图片类型](../../../studio/docs/image-assets.md#图片类型基础拉伸) |
 | 网格刷新、滚动、图片遮罩与旋转投影 | [控件支持](../../../studio/docs/control-support.md) |
 | `audioDuration(id)`、逻辑音效实例与浏览器播放 | [音效与缓存](../../../studio/docs/audio-assets.md) |
 | 布局平台与视口 | [Studio 布局](../../../studio/README.md#json-画布布局与-gia-平台槽) |
 | Worker 手动/实时时钟与帧率 | [试玩时钟](../../../mcp/README.md#试玩时钟) |
+
+## Lua WASM
+
+`wasm/index.js` 在首次创建 Runtime 时从同目录读取 `lua53.wasm`，每个 Node 线程只编译一次。每个玩家的 Runtime 各自实例化一份内存，各脚本在其中申请独立的 `lua_State`。宿主的挂载、步进和输入仍为同步调用。前端只接收场景和音效等数据。
+
+- Lua 的 `i64` 经 WebAssembly 边界传递为 `BigInt`，仅在安全范围内转为 `Number`。字符串按字节长度复制。脚本持有的控件引用和临时函数通过 `userdata` 绑定，Lua 回收时释放对应的 JS 引用。
+- 脚本在事件回调或 `Invoke` 中销毁自身时，先撤销对外注册。`withLuaStack` 等最外层调用取完返回值、清理栈后再执行 `lua_close`。失效脚本的旧引用不能调用后来在同一地址分配的脚本。
+- `pcall` 捕获的脚本错误沿用 Lua 的异常处理。WASM 异常跳转只恢复匹配的保护帧。若运行时出现 WebAssembly trap，重启试玩可获得新的实例。WASI 不开放目录，模块由宿主加载，脚本入口只接受文本。
+
+分发入口见[分发设计](../../../DISTRIBUTION.md)。`test/wasm.test.mjs` 验证在回调中销毁脚本、跨脚本返回、异常恢复、内存增长及引用回收。
 
 ## 模块值与环境实现
 
@@ -45,7 +55,9 @@ Runtime 管理逻辑状态；宿主提供画布、输入与素材能力。像素
 | 文件 | 职责 |
 |---|---|
 | `src/runtime.js` | 会话、game/script、require、生命周期 |
-| `src/lua-bridge.js` | Fengari 值转换、沙箱 |
+| `src/lua-bridge.js` | Lua 与 JavaScript 值转换、沙箱 |
+| `wasm/index.js` | 同步加载、Lua C API、状态及宿主引用管理 |
+| `src/stdlib.js` | 本地时间和回放用随机序列 |
 | `src/scene.js` | 控件树 |
 | `src/tween.js` | Tween / Sequence |
 | `src/color.js` | 打包色 |

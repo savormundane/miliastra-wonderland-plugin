@@ -741,7 +741,7 @@ test('all eleven client control types are authorable without exposing protocol f
   const studio = createStudio()
   const snap = studio.get()
   const kinds = snap.tree.filter((row) => row.kind !== 'server-container').map((row) => row.kind)
-  assert.deepEqual(kinds, ['container', 'textbox', 'cursor', 'reference', 'grid', 'button', 'textwindow', 'keyhint', 'image', 'animation', 'fullscreen'])
+  assert.deepEqual([...new Set(kinds)], ['container', 'textbox', 'cursor', 'reference', 'grid', 'button', 'textwindow', 'keyhint', 'image', 'animation', 'fullscreen'])
   studio.patch({ op: 'select', id: 'n5' })
   const grid = studio.get().inspector.fields
   assert.equal(grid.some((field) => field.key.startsWith('giaRaw.')), false)
@@ -750,7 +750,8 @@ test('all eleven client control types are authorable without exposing protocol f
 
 test('business fields edit GIA slots while unknown values remain hidden and lossless', () => {
   const source = createStudio()
-  source.patch({ op: 'set', id: 'n10', key: 'animationId', value: 'effect-index-1007' })
+  source.patch({ op: 'newAsset', assetType: 'server-control-template' })
+  source.patch({ op: 'set', id: 'n10', key: 'animationId', value: '10001017' })
   source.patch({ op: 'set', id: 'n4', key: 'referencedPrefabId', value: 'template-index-2008' })
   source.patch({ op: 'set', id: 'n5', key: 'previewCount', value: 12 })
   source.patch({ op: 'set', id: 'n10', key: 'giaRaw.genericField501', value: 37 })
@@ -763,7 +764,7 @@ test('business fields edit GIA slots while unknown values remain hidden and loss
   source.patch({ op: 'select', id: 'n10' })
   const effectInspector = source.get().inspector.fields
   const effectField = effectInspector.find((field) => field.key === 'animationId')
-  assert.equal(effectField.value, 'effect-index-1007')
+  assert.equal(effectField.value, '10001017')
   assert.equal(effectField.type, 'string')
   assert.equal(effectInspector.some((field) => field.key.startsWith('giaRaw.') || field.raw || field.wire), false)
 
@@ -772,8 +773,8 @@ test('business fields edit GIA slots while unknown values remain hidden and loss
   target.importData('gia', exported.data, exported.filename)
   const nodes = new Map()
   walk(target._project.root, (node) => nodes.set(node.kind, node))
-  assert.equal(nodes.get('animation').animationId, 'effect-index-1007')
-  assert.equal(nodes.get('animation').giaRaw.effectSlot, 'effect-index-1007')
+  assert.equal(nodes.get('animation').animationId, '10001017')
+  assert.equal(nodes.get('animation').giaRaw.effectSlot, '10001017')
   assert.equal(nodes.get('reference').referencedPrefabId, 'template-index-2008')
   assert.equal(nodes.get('grid').previewCount, 12)
   assert.equal(nodes.get('animation').giaRaw.genericField501, 37)
@@ -788,7 +789,7 @@ test('business fields edit GIA slots while unknown values remain hidden and loss
   verify.importData('gia', exportedAgain.data, exportedAgain.filename)
   const verifiedNodes = new Map()
   walk(verify._project.root, (node) => verifiedNodes.set(node.kind, node))
-  assert.equal(verifiedNodes.get('animation').animationId, 'effect-index-1007')
+  assert.equal(verifiedNodes.get('animation').animationId, '10001017')
   assert.equal(verifiedNodes.get('reference').referencedPrefabId, 'template-index-2008')
   assert.equal(verifiedNodes.get('grid').previewCount, 12)
   assert.equal(verifiedNodes.get('grid').giaRaw.gridField507, 17)
@@ -801,7 +802,7 @@ test('JSON and GIA export-import round-trip supported control kinds in-process',
   const gia = studio.exportData('gia')
   const bytes = Buffer.from(gia.data, 'base64')
   assert.deepEqual(inspectGia(bytes), {
-    gameVersion: '7.1.0', graphName: '客户端控件容器', accessories: 11,
+    gameVersion: '7.1.0', graphName: '客户端控件容器', accessories: 16,
     assetType: 'server-control-template', templateCount: 0,
   })
   const imported = studio.importData('gia', gia.data, 'round-trip.gia')
@@ -876,8 +877,8 @@ test('server GIA writes image fill color and reverses sibling order to match off
   const compatibility = validateServerGiaCompatibility(Buffer.from(exported.data, 'base64'))
   assert.equal(compatibility.valid, true, compatibility.errors.join('\n'))
   assert.deepEqual(compatibility.controls[0].children.map((guid) => {
-    return compatibility.controls.find((control) => control.id === guid)?.kind
-  }), ['fullscreen', 'animation', 'image', 'keyhint', 'textwindow', 'button', 'grid', 'reference', 'cursor', 'textbox'])
+    return compatibility.controls.find((control) => control.id === guid)?.name
+  }), [...before].reverse())
 
   const target = createStudio()
   target.importData('gia', exported.data, 'color-order.gia')
@@ -946,38 +947,57 @@ test('new asset exports all eleven client controls as independently validated te
   assert.deepEqual(imported.snapshot.tree.map((row) => row.kind), kinds)
 })
 
-test('new client template project exports one instantiable template with child controls', () => {
+test('new client template project exports default fill templates and child controls', () => {
   const studio = createStudio()
   const snap = studio.patch({ op: 'newAsset', assetType: 'client-control-template' })
   assert.equal(snap.asset.type, 'client-control-template')
-  assert.equal(snap.asset.templateCount, 1)
+  assert.equal(snap.asset.templateCount, 3)
   assert.equal(snap.tree[0].name, 'Lua实例化面板')
   assert.equal(snap.tree[0].depth, 0)
   assert.equal(snap.boxes.some((box) => box.name === '确认按钮'), true)
+  const fillOn = snap.root.children.find((node) => node.name === 'imageWithFill')
+  const fillOff = snap.root.children.find((node) => node.name === 'imageWithoutFill')
+  assert.deepEqual(
+    [fillOn.guid, fillOn.enableFill, fillOn.fillType, fillOn.fillRadialType, fillOn.fillAmount],
+    [1073742105, true, 'Radial360', 'Top', 1],
+  )
+  assert.deepEqual(
+    [fillOff.guid, fillOff.enableFill, fillOff.fillType, fillOff.fillRadialType, fillOff.fillAmount],
+    [1073742106, false, 'Radial360', 'Top', 1],
+  )
+  const compiled = compileProject(studio._project)
+  const compiledOn = compiled.templates.find((template) => template.name === 'imageWithFill')
+  const compiledOff = compiled.templates.find((template) => template.name === 'imageWithoutFill')
+  assert.deepEqual([compiledOn.enableFill, compiledOn.fillType, compiledOn.fillAmount], [true, 'Radial360', 1])
+  assert.deepEqual([compiledOff.enableFill, compiledOff.fillType, compiledOff.fillAmount], [false, 'Unused', 1])
   const added = studio.patch({ op: 'addTemplate', kind: 'image', name: '图标模板' })
-  assert.equal(added.asset.templateCount, 2)
+  assert.equal(added.asset.templateCount, 4)
   assert.equal(added.tree.find((row) => row.name === '图标模板').depth, 0)
   assert.equal(added.boxes.length, 1)
-  assert.equal(added.inspector.guid, 1073742105)
+  assert.equal(added.inspector.guid, 1073742107)
   const exported = studio.exportData('gia')
   const compatibility = validateGiaCompatibility(Buffer.from(exported.data, 'base64'))
   assert.equal(compatibility.valid, true, compatibility.errors.join('\n'))
   assert.match(compatibility.filePath, /^114514-\d+-1073741829-\\客户端控件模板列表\.gia$/u)
   assert.deepEqual(compatibility.templates.map((item) => [item.kind, item.actualIndex]), [
-    ['container', 2], ['image', 7],
+    ['container', 2], ['image', 7], ['image', 8], ['image', 9],
   ])
-  assert.deepEqual(compatibility.templates.map((item) => item.relatedPresent), [true, true])
-  assert.deepEqual(compatibility.templates.map((item) => item.relatedGuids), [[], []])
-  assert.deepEqual(compatibility.explicitEmpty, { field17: 12, rectField508: 24 })
+  assert.deepEqual(compatibility.templates.map((item) => item.relatedPresent), [true, true, true, true])
+  assert.deepEqual(compatibility.templates.map((item) => item.relatedGuids), [[], [], [], []])
+  assert.deepEqual(compatibility.explicitEmpty, { field17: 16, rectField508: 32 })
   assert.deepEqual(inspectGia(Buffer.from(exported.data, 'base64')), {
     gameVersion: '7.1.0', graphName: 'Lua实例化面板', accessories: 4,
-    assetType: 'client-control-template', templateCount: 2,
+    assetType: 'client-control-template', templateCount: 4,
   })
   const target = createStudio()
   const imported = target.importData('gia', exported.data, exported.filename)
   assert.equal(imported.snapshot.asset.type, 'client-control-template')
-  assert.equal(imported.snapshot.root.children.length, 2)
+  assert.equal(imported.snapshot.root.children.length, 4)
   assert.equal(imported.snapshot.tree.some((row) => row.name === '模板标题'), true)
+  const restoredOn = target._project.root.children.find((node) => node.name === 'imageWithFill')
+  const restoredOff = target._project.root.children.find((node) => node.name === 'imageWithoutFill')
+  assert.equal(restoredOn.enableFill, true)
+  assert.equal(restoredOff.enableFill, false)
   assert.equal(compileProject(target._project).root.name, 'Lua实例化面板')
 })
 
@@ -987,7 +1007,7 @@ test('client template hierarchy can reparent controls, preserve nesting, and exp
   studio.patch({ op: 'reparent', id: 'n2', parentId: 'n4' })
   studio.patch({ op: 'reparent', id: 'n3', parentId: 'sc1' })
   const moved = studio.patch({ op: 'moveSibling', id: 'n2', direction: 'up' })
-  assert.equal(moved.asset.templateCount, 2)
+  assert.equal(moved.asset.templateCount, 4)
   assert.equal(moved.tree.find((row) => row.id === 'n3').depth, 0)
   assert.equal(moved.tree.find((row) => row.id === 'n2').parentId, 'n4')
   assert.equal(moved.tree.find((row) => row.id === 'n2').depth, 2)
@@ -997,16 +1017,18 @@ test('client template hierarchy can reparent controls, preserve nesting, and exp
   const bytes = Buffer.from(exported.data, 'base64')
   const compatibility = validateGiaCompatibility(bytes)
   assert.equal(compatibility.valid, true, compatibility.errors.join('\n'))
-  assert.equal(compatibility.templateCount, 2)
+  assert.equal(compatibility.templateCount, 4)
   assert.deepEqual(compatibility.templates.map((item) => [item.kind, item.actualIndex, item.relatedPresent, item.relatedGuids]), [
     ['container', 2, true, []],
+    ['image', 7, true, []],
+    ['image', 8, true, []],
     ['image', 4, true, []],
   ])
   assert.equal(compatibility.accessoryCount, 3)
 
   const target = createStudio()
   const imported = target.importData('gia', exported.data, exported.filename)
-  assert.equal(imported.snapshot.asset.templateCount, 2)
+  assert.equal(imported.snapshot.asset.templateCount, 4)
   assert.equal(imported.snapshot.tree.find((row) => row.name === '模板标题').depth, 2)
   assert.equal(imported.snapshot.tree.find((row) => row.name === '模板图标').depth, 0)
 })
@@ -1052,7 +1074,13 @@ test('setWorkspace retargets display only and never auto names', () => {
   assert.equal(studio.get().workspace.name, basename(outsideRepo))
 })
 
-test('missing GUIDs start from 1073741850 without rewriting stored ids', () => {
+test('new and unassigned server containers prefer 1073741847 while client controls start at 1073741850', () => {
+  const studio = createStudio()
+  assert.equal(studio.get().root.guid, 1073741847)
+  assert.equal(studio.get().root.children[0].guid, 1073741850)
+  studio.patch({ op: 'newAsset', assetType: 'server-control-template' })
+  assert.equal(studio.get().root.guid, 1073741847)
+  assert.equal(studio.archiveData().assets.client.root.guid, 0, 'the synthetic client holder has no assigned GUID')
   const server = createNode('server-container', { id: 'sc1', guid: 0, name: '客户端控件容器' })
   const root = createNode('container', { id: 'n1', guid: 0, name: '容器节点', isRootContainer: true })
   server.children.push(root)
@@ -1065,8 +1093,9 @@ test('missing GUIDs start from 1073741850 without rewriting stored ids', () => {
     root: server,
   })
   const map = assignGuids(project)
-  assert.equal(map.get('sc1'), 1073741850)
-  assert.equal(map.get('n1'), 1073741851)
+  assert.equal(map.get('sc1'), 1073741847)
+  assert.equal(map.get('n1'), 1073741850)
+  assert.equal(createStudio().importData('gia', studio.exportData('gia').data).snapshot.root.guid, 1073741847)
 })
 
 test('assignGuids keeps later stored ids instead of filling from 1073742000', () => {
@@ -1087,10 +1116,35 @@ test('assignGuids keeps later stored ids instead of filling from 1073742000', ()
   const map = assignGuids(project)
   assert.equal(map.get('n2'), 1073741889)
   assert.equal(project.root.children[0].children[0].guid, 1073741889)
-  assert.equal(map.get('sc1') !== 1073741889, true)
-  assert.equal(map.get('n1') !== 1073741889, true)
-  assert.equal(map.get('n3') !== 1073741889, true)
+  assert.equal(map.get('sc1'), 1073741847)
+  assert.equal(map.get('n1'), 1073741890)
+  assert.equal(map.get('n3'), 1073741891)
   assert.deepEqual([...new Set(map.values())].length, map.size)
+})
+
+test('server allocation avoids an occupied preferred index and preserves existing server GUIDs', () => {
+  for (const occupied of ['child', 'external']) {
+    const project = createProject()
+    project.root.guid = 0
+    const used = new Set()
+    if (occupied === 'child') project.root.children[0].guid = 1073741847
+    else used.add(1073741847)
+    const before = project.root.children.map(node => node.guid)
+    const map = assignGuids(project, used)
+    assert.equal(map.get('sc1'), 1073741861, `${occupied} retains 1073741847; the server falls back above the used range`)
+    assert.deepEqual(project.root.children.map(node => node.guid), before)
+  }
+  for (const guid of [1073741850, 1073742200, 1500000000]) {
+    const archive = createStudio().archiveData()
+    archive.assets.server.root.guid = guid
+    archive.assets.server.root.children[0].guid = 1073742300
+    const studio = createStudio(archive)
+    assert.equal(studio.get().root.guid, guid)
+    assert.equal(studio.get().root.guid, guid, 'repeated snapshots cannot reset a stored server index')
+    assert.deepEqual(studio.get().controlGuidChanges, [])
+    const saved = createStudio(JSON.parse(Buffer.from(studio.exportData('save').data, 'base64')))
+    assert.equal(saved.get().root.guid, guid)
+  }
 })
 
 test('imported save archives keep their explicit name over workspace auto naming', () => {
@@ -1100,4 +1154,48 @@ test('imported save archives keep their explicit name over workspace auto naming
   const imported = target.importData('json', exported.data, exported.filename)
   const payload = JSON.parse(Buffer.from(exported.data, 'base64').toString('utf8'))
   assert.equal(imported.snapshot.save.name, payload.meta.name)
+})
+
+test('new containers enable showCursor and dispatch button clicks by default', () => {
+  const findByName = (root, name) => {
+    if (root.name === name) return root
+    for (const child of root.children || []) {
+      const hit = findByName(child, name)
+      if (hit) return hit
+    }
+    return null
+  }
+  const studio = createStudio()
+  const serverRoot = findByName(studio.get().root, '容器节点')
+  assert.equal(serverRoot.showCursor, true)
+  const added = studio.patch({ op: 'add', kind: 'container', parentId: serverRoot.id, name: 'Nested', expectedRevision: studio.get().version })
+  assert.equal(findByName(added.root, 'Nested').showCursor, true)
+  studio.patch({ op: 'selectAsset', assetType: 'client-control-template', expectedRevision: studio.get().version })
+  assert.equal(findByName(studio.get().root, 'Lua实例化面板').showCursor, true)
+  const template = studio.patch({ op: 'addTemplate', kind: 'container', name: 'NewTemplate', expectedRevision: studio.get().version })
+  assert.equal(findByName(template.root, 'NewTemplate').showCursor, true)
+  assert.equal(createNode('container', { showCursor: false }).showCursor, false)
+  assert.equal(createNode('container').showCursor, true)
+
+  const playStudio = createStudio()
+  const root = findByName(playStudio.get().root, '容器节点')
+  playStudio.patch({
+    op: 'addScript',
+    path: 'cursor-default.lua',
+    source: `function OnStart()
+  script.object:GetChild("预设按钮"):AddCursorEventListener(Enum.CursorEventType.CursorClick, function()
+    print("clicked")
+  end)
+end`,
+    controlId: root.id,
+    controlAsset: 'server-control-template',
+    expectedRevision: playStudio.get().version,
+  })
+  playStudio.playStart({ canvasId: 'pc-16-9' })
+  try {
+    playStudio.playClick('预设按钮')
+    assert.match(playStudio.playGet().logs.map((entry) => entry.text).join('\n'), /clicked/)
+  } finally {
+    playStudio.playStop()
+  }
 })

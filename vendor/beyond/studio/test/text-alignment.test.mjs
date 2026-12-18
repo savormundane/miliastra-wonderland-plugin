@@ -6,7 +6,7 @@ import { paintList, playSnapshot } from '../play/session.js'
 import { renderScenePng } from '../host-png.js'
 import './fixtures/render-font.mjs'
 
-function fixture(t) {
+function fixture(t, kind = 'textbox', text = 'W') {
   const runtime = createRuntime({ canvasWidth: 240, canvasHeight: 160 })
   t.after(() => runtime.destroy())
   const root = runtime.addRoot({
@@ -15,10 +15,10 @@ function fixture(t) {
     anchorMinX: 0.5, anchorMaxX: 0.5, anchorMinY: 0.5, anchorMaxY: 0.5,
     pivotX: 0.5, pivotY: 0.5,
     children: [{
-      name: 'Label', kind: 'textbox', active: true, visible: true,
+      name: 'Label', kind, active: true, visible: true,
       sizeDeltaX: 160, sizeDeltaY: 80,
       anchorMinX: 0.5, anchorMaxX: 0.5, anchorMinY: 0.5, anchorMaxY: 0.5,
-      pivotX: 0.5, pivotY: 0.5, text: 'W', fontSize: 20,
+      pivotX: 0.5, pivotY: 0.5, text, fontSize: 20, showScrollBar: false,
       fontColor: 0xffffffff, bgColor: 0, enableOutline: false,
       horizontalAlignment: 'Left', verticalAlignment: 'Top', children: [],
     }],
@@ -88,4 +88,16 @@ test('Lua alignment changes preserve enum identity and reach scene, paint and PN
   const corner = await whiteBounds(playSnapshot(session, { view: true }).scene)
   assert.ok(corner.left > 170 && corner.right < 202, JSON.stringify(corner))
   assert.ok(corner.top > 95 && corner.bottom <= 122, JSON.stringify(corner))
+})
+
+test('short text windows render top-center when Lua selects Middle on both axes', async t => {
+  for (const value of ['W', '<b>W</b>']) {
+    const { label, session } = fixture(t, 'textwindow', value)
+    const scene = playSnapshot(session, { view: true }).scene
+    const node = scene.nodes.find(item => item.name === 'Label')
+    assert.equal(label.verticalAlignment.Name, 'Middle')
+    assert.equal(node.scroll.max, 0)
+    const ink = await whiteBounds(scene)
+    assert.ok(Math.abs(ink.cx - 120) < 6 && ink.bottom < 70, JSON.stringify(ink))
+  }
 })

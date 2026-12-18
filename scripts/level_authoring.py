@@ -90,6 +90,34 @@ def script_records(data):
  return out
 
 
+SAFE_SCRIPT_NAME=re.compile(r'^[^\\/:*?"<>|\x00-\x1f]{1,120}$')
+def export_scripts(path,out):
+ """Write every embedded Lua body (field 50) to a new directory, named by its mapping."""
+ from authoring_io import output_directory,sha_file
+ src=Path(path).resolve();data=src.read_bytes();_,root=container(data);rows=[];used={'scripts.json'}
+ with output_directory(out) as stage:
+  for sec in vals(root,50):
+   for e in vals(fields(sec),1):
+    ef=fields(e);name=unique(ef,3,default=b'').decode('utf-8',errors='replace');body=unique(ef,5,default=b'');sid=unique(ef,1,0)
+    file=name if SAFE_SCRIPT_NAME.match(name) and name.strip('. ')==name and name not in('.','..') else 'script-%d.lua'%sid
+    if file.lower() in used:file='script-%d-%s'%(sid,file)
+    used.add(file.lower());(stage/file).write_bytes(body)
+    rows.append({'id':sid,'name':name,'display_name':unique(ef,2,default=b'').decode('utf-8',errors='replace'),'file':file,'bytes':len(body),'sha256':hashlib.sha256(body).hexdigest()})
+  (stage/'scripts.json').write_text(json.dumps({'schema':'qianxing-level-scripts/v1','input':str(src),'input_sha256':sha_file(src),'scripts':rows},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+ if sha_file(src)!=hashlib.sha256(data).hexdigest():raise ValueError('输入在导出期间被改动：'+str(src))
+ return {'output':str(Path(out).resolve()),'count':len(rows),'scripts':rows}
+
+def graph_layout(path):
+ """Node graph ids, names and node canvas coordinates, read with the vendored miliastra-gil-toolkit parser."""
+ import importlib.util
+ spec=importlib.util.spec_from_file_location('miliastra_vendored_gil_toolkit',Path(__file__).resolve().parents[1]/'vendor'/'miliastra-gil-toolkit'/'gil.py')
+ gil=importlib.util.module_from_spec(spec);spec.loader.exec_module(gil)
+ data=Path(path).read_bytes();container(data);_,top=gil.top_fields(data)
+ graphs=[]
+ for g in gil.scan_graphs(top):
+  s=gil.graph_summary(g);graphs.append({'id':s['id'],'name':s['name'],'offset':s['offset'],'node_count':len(s['nodes']),'nodes':s['nodes']})
+ return {'schema':'qianxing-graph-layout/v1','input':str(Path(path).resolve()),'graph_count':len(graphs),'graphs':graphs}
+
 def replace_lua(data: bytes, mapping: str, code: bytes) -> bytes:
     """Replace one script body while preserving all other container fields."""
     if not isinstance(code, bytes) or not code:
@@ -349,9 +377,13 @@ def main(argv=None):
  p=argparse.ArgumentParser(description=__doc__);s=p.add_subparsers(dest='op',required=True)
  c=s.add_parser('create');c.add_argument('spec');c.add_argument('--out',required=True)
  i=s.add_parser('inspect');i.add_argument('input')
+ x=s.add_parser('scripts');x.add_argument('input');x.add_argument('--out',required=True)
+ g=s.add_parser('graphs');g.add_argument('input')
  b=s.add_parser('bind');b.add_argument('input');b.add_argument('--control',type=int,required=True);b.add_argument('--script',required=True);b.add_argument('--mapping',required=True);b.add_argument('--out',required=True)
  a=p.parse_args(argv)
  if a.op=='create':return create(a.spec,a.out)
+ if a.op=='scripts':return export_scripts(a.input,a.out)
+ if a.op=='graphs':return graph_layout(a.input)
  data=Path(a.input).read_bytes()
  if a.op=='inspect':return inspect_bindings(data)
  target=Path(a.out).resolve()

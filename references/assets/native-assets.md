@@ -1,5 +1,11 @@
 # 原生GIA素材导入
 
+`assets gia-mode` 可在经典与超限两种模式之间转换已有 GIA，转换脚本原样取自 Miliastra-toolbox-primitive-shape。两种模式只差顶层的模式标记，工具转换后回读，确认其余内容不变；已是目标模式时原样写出。
+
+```text
+python scripts/qianxing.py assets gia-mode SOURCE.gia --to classic --out NEW_DIRECTORY
+```
+
 原生素材导入由 `scripts/miliastra/native/assets.py` 实现，支持经过校准的矩形装饰结构。导入依赖 Python 和 Pillow，无需启动 GE 或其他外部进程。
 
 ```text

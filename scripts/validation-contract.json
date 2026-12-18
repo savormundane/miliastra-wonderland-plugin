@@ -103,7 +103,8 @@
         "test_chinese_lookup.py::ChineseLookupTests.test_documented_graph_nodes_distinguish_creation_removal_and_event_mounts",
         "test_release_behaviors.py::ReleaseBehaviorTests.test_graph_timer_boundaries_and_readback",
         "test_release_behaviors.py::ReleaseBehaviorTests.test_declared_timer_costs_identify_the_official_table_and_timing_guide",
-        "test_mcp_native_workflow.py::NativeWorkflowTests.test_diagnose_platform_configuration_over_stdio_and_cli"
+        "test_mcp_native_workflow.py::NativeWorkflowTests.test_diagnose_platform_configuration_over_stdio_and_cli",
+        "test_chinese_lookup.py::ChineseLookupTests.test_platform_73_records_and_declared_rules"
       ],
       "gap": "用例覆盖已收录版本与已校准节点。新增版本的资料和行为仍需核对。"
     },

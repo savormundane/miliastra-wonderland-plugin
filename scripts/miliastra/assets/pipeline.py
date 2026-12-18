@@ -535,6 +535,9 @@ def main(argv=None):
     if args and args[0]=='import-gia':
         from miliastra.native.assets import main as native_main
         return native_main(args[1:])
+    if args and args[0] in ('ui-gia','gia-mode'):
+        from miliastra.native.ui_gia import main as ui_gia_main
+        return ui_gia_main(args)
     if args and args[0] in ('info','text','layouts'):
         from assets_text import main as legacy
         return legacy(args)
@@ -569,6 +572,8 @@ def main(argv=None):
                               ('batch','Allocate a shared control budget across assets'),
                               ('check','Inspect asset statistics'),('diff','Compare asset statistics'),
                               ('import-gia','Read calibrated native rectangle assets'),
+                              ('ui-gia','Write an interface image-group GIA from shapes'),
+                              ('gia-mode','Convert a GIA between classic and beyond mode'),
                               ('info','Inspect GIL UI import targets'),('text','Generate legacy text data'),
                               ('layouts','List supported rich-text layouts')):
         s.add_parser(name, help=description)

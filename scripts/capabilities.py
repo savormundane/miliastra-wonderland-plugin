@@ -170,6 +170,10 @@ SUPPORT = {
             'velocity_force_distinction',
             'declared_translation_coverage',
             'zero_arrival_radius',
+            'level_capacity_limits',
+            'outlined_text_length',
+            'player_notification_members',
+            'mirror_archive_setup',
         ],
         'modes': ['classic', 'beyond'],
         'scope': 'declared_configuration',
@@ -355,7 +359,7 @@ SUPPORT = {
     'simulation': {
         'optional_external_backend': {
             'entry': 'beyond',
-            'commit': '02a5ea2cd38bb5bcf7a7ce6dd745be3bb1ae655c',
+            'commit': 'd2f0f4612f983043e466f99753d04bb03c493c38',
             'dependency': 'bundled Windows x64 runtime; Node 22+',
             'gil_controls': ['container', 'text', 'area', 'button'],
             'rendering': 'software PNG',
@@ -528,6 +532,7 @@ CAPABILITY_GROUPS = {
         'scripts/platform-sources.json',
         'scripts/platform_profiles.py',
         'scripts/platform_rules72.py',
+        'scripts/platform_rules73.py',
         'scripts/platform_schema.py',
         'scripts/platform_native.py',
         'scripts/project_index.py',

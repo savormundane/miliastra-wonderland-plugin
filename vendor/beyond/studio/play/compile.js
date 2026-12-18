@@ -9,6 +9,7 @@ import { CANVAS_PRESETS } from '../constants.js'
 import { selectedTemplateRoot } from '../ui/authoring.js'
 import { readCurrentTransform } from '../ui/sync.js'
 import { keyHintCode } from '../key-hints.js'
+import { isStoredGuid } from '../gia/guid.js'
 
 const KIND_TO_RUNTIME = {
   container: 'container',
@@ -117,7 +118,11 @@ export function compileControl(node, canvasId, scriptsByNode = null) {
     spec.unavailableChildId = node.unavailableChildId ?? null
   }
   if (node.kind === 'cursor') spec.raycastTarget = node.raycastTarget !== false
-  if (node.kind === 'reference') spec.referencedPrefabIndex = node.referencedPrefabId
+  if (node.kind === 'reference') {
+    // Inspector and GIA targets are decimal strings. Lua exposes a bound index as an integer.
+    const target = node.referencedPrefabId
+    spec.referencedPrefabIndex = /^\d+$/.test(target) && isStoredGuid(target) ? Number(target) : target
+  }
   if (node.kind === 'grid') {
     spec.itemPrefabIndex = node.itemPrefabId
     spec.raycastTarget = node.raycastTarget !== false

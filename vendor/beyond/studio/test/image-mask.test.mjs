@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { createRuntime } from '../../client/lua-runtime/src/index.js'
 import { createStudio } from '../index.js'
 import { paintList, playSnapshot } from '../play/session.js'
 import { renderEditorPng, renderPaintPng, renderScenePng, flattenScenePaint } from '../host-png.js'
-import { editorMaskProject, maskScenes, maskSamples, maskAlphas, contourScene, contourSamples, contourAlphas } from './fixtures/image-mask.mjs'
+import { editorMaskProject, maskScenes, maskSamples, maskAlphas, contourScene, contourSamples, contourAlphas, disjointReverseMaskScene } from './fixtures/image-mask.mjs'
 import { imageMaskSpec, createMaskSampler, paintMaskCanvas } from '../play/image-mask.js'
 import { featherMaskAlpha } from '../play/image-mask-raster.js'
 import { imageAssetKey } from '../assets/catalog.js'
@@ -76,8 +77,8 @@ end` })
   assert.equal(patch.reset, false)
   assert.equal(patch.changed.find(n => n.name === 'Mask').softEdgeWidthX, 20)
   const png = renderScenePng(f.scene(), 240, 160, { background: 'transparent' })
-  // Hand-calculated distances 9.5/19.5/50.5 from the left edge, divided by 20.
-  for (const [x, alpha] of [[79, 121], [89, 249], [120, 255]]) assert.equal(await alphaPixel(png, x, 68), alpha)
+  // Distances 9.5/19.5/50.5 into the calibrated smooth ramp.
+  for (const [x, alpha] of [[79, 155], [89, 255], [120, 255]]) assert.equal(await alphaPixel(png, x, 68), alpha)
   assert.equal(await alphaPixel(png, 120, 58), 255, 'zero vertical feather does not fade the top edge')
   f.runtime.invokeOn(script.env, 'SetMask', [0, 0])
   const hard = renderScenePng(f.scene(), 240, 160, { background: 'transparent' })
@@ -85,9 +86,92 @@ end` })
   assert.equal(await alphaPixel(hard, 68, 68), 0)
   f.runtime.invokeOn(script.env, 'SetMask', [0, 20])
   const vertical = renderScenePng(f.scene(), 240, 160, { background: 'transparent' })
-  assert.equal(await alphaPixel(vertical, 120, 58), 108, '8.5 units inside a 20-unit top feather')
+  assert.equal(await alphaPixel(vertical, 120, 58), 132, '8.5 units inside the top feather')
   assert.equal(await alphaPixel(vertical, 71, 80), 255, 'X=0 keeps the left edge hard')
   assert.equal(f.runtime.logs.some(n => n.level === 'lua-error'), false)
+})
+
+test('TORDER-01 rectangular corners multiply and parent scale preserves Pixel transition width', async () => {
+  const scene = contourScene('rect', { sourceWidth: 120, sourceHeight: 68,
+    enableSoftEdge: true, softEdgeWidthX: 10, softEdgeWidthY: 10 })
+  const draw = () => renderScenePng(scene, 240, 160, { background: 'transparent' })
+  let png = draw()
+  // The corner multiplies the independent horizontal and vertical fades.
+  for (const [x, y, alpha] of [[65, 80, 188], [120, 51, 188], [65, 51, 138]]) {
+    assert.equal(await alphaPixel(png, x, y), alpha)
+  }
+  Object.assign(scene.nodes[0].matrix, { a: 1.6, d: .65 })
+  png = draw()
+  assert.deepEqual(png.data, renderPaintPng(flattenScenePaint(scene), 240, 160, { background: 'transparent' }).data)
+  // Screen rectangle x=24..216, y=57.9..102.1. Parent scale keeps the ramp fixed.
+  for (const [x, y, alpha] of [[29, 80, 188], [120, 63, 192], [29, 63, 141]]) {
+    assert.equal(await alphaPixel(png, x, y), alpha)
+  }
+  assert.equal(scene.nodes[1].softEdgeWidthX, 10, 'only preview widths are compensated')
+})
+
+test('FEATHER-01 PNG edge samples match at absolute positions in both axes', () => {
+  const observed = JSON.parse(readFileSync(new URL('./fixtures/feather-observed.json', import.meta.url), 'utf8'))
+  let squared = 0, count = 0
+  for (const profile of observed.profiles) {
+    const horizontal = profile.axis === 0
+    const mask = imageMaskSpec({ kind: 'image', imageId: 100001, width: 160, height: 120,
+      enableMask: true, enableSoftEdge: true, softEdgeMode: 'Pixel',
+      softEdgeWidthX: horizontal ? profile.width : 0, softEdgeWidthY: horizontal ? 0 : profile.width },
+    { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 })
+    const sample = createMaskSampler(mask, createCanvas)
+    for (const [distance, alpha] of profile.samples) {
+      const actual = sample(horizontal ? -80 + distance : 0, horizontal ? 0 : -60 + distance)
+      assert.ok(Math.abs(actual - alpha) < .07, `${profile.id}: ${actual} vs ${alpha}`)
+      squared += (actual - alpha) ** 2
+      count++
+    }
+  }
+  assert.ok(Math.sqrt(squared / count) < .015)
+})
+
+test('FEATHER-02 nonrectangular Pixel masks match original PNG observations', () => {
+  const observed = JSON.parse(readFileSync(new URL('./fixtures/contour-feather-observed.json', import.meta.url), 'utf8'))
+  let squared = 0, count = 0
+  for (const fixture of observed.samples) {
+    const item = { kind: 'image', imageId: fixture.imageId, width: 112, height: 112,
+      enableMask: true, enableSoftEdge: true, softEdgeMode: 'Pixel',
+      softEdgeWidthX: fixture.feather[0], softEdgeWidthY: fixture.feather[1] }
+    const mask = imageMaskSpec(item, { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 })
+    const sample = createMaskSampler(mask, createCanvas)
+    const reverse = createMaskSampler({ ...mask, reverseMaskArea: true }, createCanvas)
+    for (const [x, y, , expected] of fixture.points) {
+      const actual = sample(x, -y)
+      assert.ok(Math.abs(actual - expected) < .06, `${fixture.id} ${x},${y}: ${actual} vs ${expected}`)
+      assert.ok(Math.abs(actual + reverse(x, -y) - 1) < 1e-12, 'complement stays after feathering')
+      squared += (actual - expected) ** 2; count++
+    }
+    assert.equal(reverse(57, 0), 0)
+  }
+  assert.ok(count > 400)
+  assert.ok(Math.sqrt(squared / count) < .015)
+})
+
+test('texture alpha multiplies the rectangle fade without feathering holes', () => {
+  const alpha = new Uint8ClampedArray(20 * 20).fill(255)
+  for (let y = 7; y < 13; y++) alpha.fill(0, y * 20 + 7, y * 20 + 13)
+  alpha[10 * 20 + 1] = 128
+  const pixel = featherMaskAlpha(alpha, 20, 20, 4, 4, 'Pixel')
+  assert.equal(pixel[10 * 20 + 10], 0)
+  assert.equal(pixel[10 * 20 + 6], 255)
+  assert.equal(pixel[6 * 20 + 10], 255)
+  assert.equal(pixel[10 * 20 + 1], 55)
+  assert.equal(featherMaskAlpha(alpha, 20, 20, 4, 4, 'Percentage')[10 * 20 + 6], 255)
+  assert.equal(alpha[10 * 20 + 6], 255)
+
+  const item = { kind: 'image', imageId: 100002, width: 112, height: 112,
+    enableMask: true, enableSoftEdge: true, softEdgeMode: 'Pixel', softEdgeWidthX: 16, softEdgeWidthY: 16 }
+  const reference = createMaskSampler(imageMaskSpec(item, { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }), createCanvas)
+  const scaled = createMaskSampler(imageMaskSpec(item, { a: 1.6, b: 0, c: 0, d: .65, tx: 0, ty: 0 }), createCanvas)
+  for (const distance of [4, 8, 12]) {
+    assert.ok(Math.abs(scaled(56 - distance / 1.6, 0) - reference(56 - distance, 0)) < .01)
+    assert.ok(Math.abs(scaled(0, 56 - distance / .65) - reference(0, 56 - distance)) < .01)
+  }
 })
 
 test('soft masks composite groups once, multiply nested groups, and retain empty coverage', async () => {
@@ -108,12 +192,11 @@ test('cropped mask layers keep backing-pixel offsets at high DPI and when partly
   const scene = maskScenes().nested
   scene.nodes.find(n => n.id === 'root').matrix.tx = 20
   const png = renderScenePng(scene, 240, 160, { background: 'transparent', scale: 2 })
-  // World x=59.75 is 10.25 inside the right edge; two masks apply .5125 twice.
-  assert.equal(await alphaPixel(png, 119, 160), 67)
+  // World x=59.75 is 10.25 inside the right edge; nested coverage applies twice.
+  assert.equal(await alphaPixel(png, 119, 160), 116)
   assert.equal(await alphaPixel(png, 150, 160), 0)
   assert.equal(await alphaPixel(png, 40, 160), 255)
 })
-
 
 test('a rotated mask uses its own rectangle rather than the axis-aligned bounds', async (t) => {
   const f = fixture(t)
@@ -122,6 +205,17 @@ test('a rotated mask uses its own rectangle rather than the axis-aligned bounds'
   assert.equal(await alphaPixel(png, 120, 80), 255, 'center survives rotation')
   assert.equal(await alphaPixel(png, 145, 80), 0, 'wide axis-aligned point is outside the rotated thin rectangle')
   assert.equal(await alphaPixel(png, 120, 60), 255, 'the rotated long axis remains inside')
+})
+
+test('a disjoint reversed mask does not reveal the ring at 0°, 45° or 90°', async () => {
+  const options = { background: 'transparent' }
+  const empty = renderPaintPng([], 240, 160, options).data
+  for (const angle of [0, 45, 90]) {
+    const scene = disjointReverseMaskScene(angle)
+    assert.ok(renderScenePng(scene, 240, 160, options).data.equals(empty), `the ring is fully clipped at ${angle}°`)
+    scene.nodes[1].enableMask = false
+    assert.equal(await alphaPixel(renderScenePng(scene, 240, 160, options), 164, 80), 255, 'the ring is visible with masking off')
+  }
 })
 
 test('editor boxes preserve mask ancestry; editor PNG composites groups and keeps selection outside masks', async () => {
@@ -140,7 +234,7 @@ test('editor boxes preserve mask ancestry; editor PNG composites groups and keep
   assert.equal(snapshot.boxes.find(box => box.id === 'sibling').masks, undefined)
   let pixel = await draw(snapshot)
   assert.deepEqual(pixel(740, 450), bg[0], 'outside child pixels are clipped')
-  const expected = [255, 0, 0].map((value, i) => Math.round(value * 134 / 255 + bg[1][i] * 121 / 255))
+  const expected = [255, 0, 0].map((value, i) => Math.round(value * 177 / 255 + bg[1][i] * 78 / 255))
   pixel(760, 450).slice(0, 3).forEach((value, i) => assert.ok(Math.abs(value - expected[i]) <= 1,
     'overlapping children receive their common feather only once'))
   assert.deepEqual(pixel(800, 450), [255, 0, 0, 255])
@@ -164,17 +258,17 @@ test('editor boxes preserve mask ancestry; editor PNG composites groups and keep
   const nestedSnapshot = createStudio(editorMaskProject({ nested: true })).get()
   assert.deepEqual(nestedSnapshot.boxes.find(box => box.id === 'red').masks.map(mask => mask.id), ['mask', 'inner'])
   pixel = await draw(nestedSnapshot)
-  const fadedTwice = [255, 0, 0].map((value, i) => Math.round(value * 70 / 255 + bg[1][i] * 185 / 255))
+  const fadedTwice = [255, 0, 0].map((value, i) => Math.round(value * 123 / 255 + bg[1][i] * 132 / 255))
   pixel(760, 450).slice(0, 3).forEach((value, i) => assert.ok(Math.abs(value - fadedTwice[i]) <= 1))
 })
 
-test('six contour masks and their complements preserve outside children, holes and rotated geometry', async () => {
+test('six contour masks and their complements clip outside the rectangle and retain local shapes', async () => {
   for (const [primitive, expected] of Object.entries(contourAlphas)) for (const reverseMaskArea of [false, true]) {
     const scene = contourScene(primitive, { reverseMaskArea })
     const png = renderScenePng(scene, 240, 160, { background: 'transparent' })
     assert.deepEqual(png.data, renderPaintPng(flattenScenePaint(scene), 240, 160, { background: 'transparent' }).data)
     for (const [i, [x, y]] of contourSamples.entries()) {
-      const want = reverseMaskArea ? 255 - expected[i] : expected[i]
+      const want = reverseMaskArea && i !== 0 ? 255 - expected[i] : expected[i]
       assert.equal(await alphaPixel(png, x, y), want, `${primitive} reverse=${reverseMaskArea} at ${x},${y}`)
     }
   }
@@ -183,47 +277,56 @@ test('six contour masks and their complements preserve outside children, holes a
   const png = renderScenePng(scene, 240, 160, { background: 'transparent' })
   assert.equal(await alphaPixel(png, 160, 120), 255, 'rotated base')
   assert.equal(await alphaPixel(png, 80, 120), 0, 'rotated tip excludes corner')
-  const empty = renderScenePng(contourScene('rect', { sourceWidth: 0, reverseMaskArea: true }), 240, 160, { background: 'transparent' })
-  assert.equal(await alphaPixel(empty, 60, 80), 255, 'complement of empty coverage keeps descendants')
+  for (const size of [{ sourceWidth: 0 }, { sourceHeight: 0 }]) {
+    const empty = renderScenePng(contourScene('ring', { ...size, reverseMaskArea: true }), 240, 160, { background: 'transparent' })
+    assert.equal(await alphaPixel(empty, 120, 80), 0, 'empty rectangle stays empty with inversion on')
+    assert.equal(await alphaPixel(empty, 60, 80), 0)
+  }
 })
 
 test('percentage ranges, contour feather and inversion follow independently calculated alpha', () => {
   const alpha = new Uint8ClampedArray([0, 0, 0, 0, 0, 0, 255, 255, 255, 0, 0, 255, 0, 255, 0, 0, 255, 128, 255, 0, 0, 0, 0, 0, 0])
   assert.deepEqual(featherMaskAlpha(alpha, 5, 5, 0, 0), alpha)
-  const x = featherMaskAlpha(alpha, 5, 5, 2, 0), y = featherMaskAlpha(alpha, 5, 5, 0, 2)
-  assert.equal(x[11], 64); assert.equal(x[7], 191); assert.equal(x[17], 128)
-  assert.equal(y[11], 191); assert.equal(y[7], 64); assert.equal(y[12], 0)
+  const x = featherMaskAlpha(alpha, 5, 5, 2, 0, 'Percentage'), y = featherMaskAlpha(alpha, 5, 5, 0, 2, 'Percentage')
+  assert.equal(x[11], 215); assert.equal(x[7], 255); assert.equal(x[17], 128)
+  assert.equal(y[11], 255); assert.equal(y[7], 215); assert.equal(y[12], 0)
   const matrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }
   const item = { kind: 'image', imageId: 100001, enableMask: true, width: 200, height: 100,
-    enableSoftEdge: true, softEdgeMode: 'Percentage', horizontalSoftRange: 80, verticalSoftRange: 60,
+     enableSoftEdge: true, softEdgeMode: 'Percentage', horizontalSoftRange: 50, verticalSoftRange: 25,
     softEdgeWidthX: 999, softEdgeWidthY: 888 }
   const mask = imageMaskSpec(item, matrix), sample = createMaskSampler(mask, createCanvas)
-  assert.ok(Math.abs(mask.featherX - 20) < 1e-10); assert.equal(mask.featherY, 20)
-  assert.ok(Math.abs(sample(90, 0) - .5) < 1e-10)
-  assert.equal(sample(0, 40), .5)
+  assert.equal(mask.featherX, 100); assert.equal(mask.featherY, 25)
+  assert.equal(sample(50, 0), .5)
+  assert.equal(sample(0, 37.5), .5)
+  const fullWidth = imageMaskSpec({ ...item, horizontalSoftRange: 100, verticalSoftRange: 0 }, matrix)
+  assert.equal(createMaskSampler(fullWidth, createCanvas)(0, 0), .5, '100% only reaches half coverage at the center')
   const inverted = createMaskSampler({ ...mask, reverseMaskArea: true }, createCanvas)
-  assert.equal(inverted(110, 0), 1)
-  assert.ok(Math.abs(inverted(95, 0) - .75) < 1e-10)
+  assert.equal(inverted(100, 0), 0, 'the boundary is not inverted')
+  assert.equal(inverted(110, 0), 0)
+  assert.equal(inverted(75, 0), .84375)
   const ring = createMaskSampler({ ...mask, primitive: 'ring', width: 100, height: 100, featherX: 10, featherY: 0 }, createCanvas)
   assert.equal(ring(0, 0), 0)
-  assert.ok(ring(45, 0) > .4 && ring(45, 0) < .6, 'both outer edge and hole feather inward')
+  assert.ok(ring(45, 0) > .4 && ring(45, 0) < .6, 'only the rectangle edge feathers inward')
   assert.equal(item.softEdgeWidthX, 999)
 })
 
 test('mask textures preserve contour coverage at native and resampled resolutions', () => {
   for (const [primitive, expected] of Object.entries(contourAlphas)) for (const [width, height] of [[200, 200], [125, 75]]) {
     const canvas = createCanvas(width, height)
-    paintMaskCanvas(canvas, { primitive, width: 100, height: 100, featherX: 0, featherY: 0, reverseMaskArea: true }, null, createCanvas)
     const ctx = canvas.getContext('2d')
-    contourSamples.slice(1).forEach(([x, y], i) => {
-      const pixel = ctx.getImageData(Math.floor((x - 70) * width / 100), Math.floor((y - 30) * height / 100), 1, 1).data
-      assert.equal(pixel[3], expected[i + 1], `${primitive} ${width}×${height} at ${x},${y}; textures store positive coverage`)
-    })
+    for (const reverseMaskArea of [false, true]) {
+      paintMaskCanvas(canvas, { primitive, width: 100, height: 100, featherX: 0, featherY: 0, reverseMaskArea }, null, createCanvas)
+      contourSamples.slice(1).forEach(([x, y], i) => {
+        const pixel = ctx.getImageData(Math.floor((x - 70) * width / 100), Math.floor((y - 30) * height / 100), 1, 1).data
+        const want = reverseMaskArea ? 255 - expected[i + 1] : expected[i + 1]
+        assert.equal(pixel[3], want, `${primitive} ${width}×${height} at ${x},${y}; reverse=${reverseMaskArea}`)
+      })
+    }
   }
   const canvas = createCanvas(200, 200)
   paintMaskCanvas(canvas, { primitive: 'ring', width: 100, height: 100, featherX: 10, featherY: 0 }, null, createCanvas)
   const alpha = canvas.getContext('2d').getImageData(190, 100, 1, 1).data[3]
-  assert.ok(Math.abs(alpha - 121) <= 2, 'pixel center 45.25 is 4.75 units inside a ten-unit outer feather')
+  assert.ok(Math.abs(alpha - 155) <= 2, 'Pixel uses the calibrated rectangle fade, 4.75 units from its edge')
 })
 
 test('texture alpha and slice borders determine masks independently of image tint', async () => {
@@ -245,28 +348,76 @@ test('texture alpha and slice borders determine masks independently of image tin
   mask.reverseMaskArea = true
   png = renderScenePng(scene, 240, 160, options)
   assert.equal(await alphaPixel(png, 120, 80), 255)
-  assert.equal(await alphaPixel(png, 60, 80), 255, 'inverse includes outside rectangle')
+  assert.equal(await alphaPixel(png, 60, 80), 0, 'inverted slice stays inside the rectangle')
   assert.equal(await alphaPixel(png, 169, 80), 0)
 })
 
-test('Lua image, reverse and percentage changes reach both scene and flat rendering', async t => {
+test('isolated Lua mask assignments and percentage Tweens update scene deltas and pixels', async t => {
   const f = fixture(t)
   const script = f.runtime.mountScript({ path: 'mask-controls', control: f.root, source: `
-function UpdateMask()
-  local mask = script.object:GetChild('Mask')
-  mask:SetImage(Enum.ImageSource.StaticReference, 100002)
-  mask.reverseMaskArea = true
-  mask.enableSoftEdge = true
-  mask.softEdgeMode = Enum.ImageMaskSoftEdgeMode.Percentage
-  mask.horizontalSoftRange = 80
-  mask.verticalSoftRange = 60
-end` })
-  const before = f.scene()
-  f.runtime.invokeOn(script.env, 'UpdateMask', [])
-  const delta = playSnapshot(f.session, { view: true, sceneRev: before.revision }).scene
-  const mask = delta.changed.find(n => n.name === 'Mask')
-  assert.equal(mask.primitive, 'circle'); assert.equal(mask.reverseMaskArea, true)
-  assert.equal(mask.horizontalSoftRange, 80); assert.equal(mask.verticalSoftRange, 60)
-  assert.deepEqual(renderScenePng(f.scene(), 240, 160).data, renderPaintPng(paintList(f.session), 240, 160).data)
+local mask = script.object:GetChild('Mask')
+mask.enableSoftEdge = true
+mask.softEdgeMode = Enum.ImageMaskSoftEdgeMode.Percentage
+mask.horizontalSoftRange = 0
+mask.verticalSoftRange = 0
+function Horizontal(range) mask.horizontalSoftRange = range end
+function Vertical(range) mask.verticalSoftRange = range end
+function Invert(reverse) mask.reverseMaskArea = reverse end
+function TweenRange(field)
+  game.Tween(mask, { [field] = 20 }, 1):SetEase(Enum.EaseType.Linear):Play()
+end
+function UseCircle() mask:SetImage(Enum.ImageSource.StaticReference, 100002) end` })
+  assert.deepEqual(f.runtime.mountErrors, [])
+  const invoke = (name, ...args) => f.runtime.invokeOn(script.env, name, args)
+  const options = { background: 'transparent' }
+  // Mask bounds in PNG are x=70..170, y=50..110. At the two edge samples
+  // the pixel centers are 9.5 units from the left and 8.5 from the top.
+  const points = [[79, 68], [120, 58], [40, 68], [120, 68], [210, 80]]
+  const checkPixels = async (scene, alphas) => {
+    const png = renderScenePng(scene, 240, 160, options)
+    const ctx = createCanvas(240, 160).getContext('2d')
+    ctx.drawImage(await loadImage(png.data), 0, 0)
+    assert.deepEqual(points.map(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3]), alphas)
+    assert.deepEqual(png.data, renderPaintPng(paintList(f.session), 240, 160, options).data)
+  }
+  let scene = f.scene()
+  const checkDelta = (key, value) => {
+    const delta = playSnapshot(f.session, { view: true, sceneRev: scene.revision }).scene
+    assert.equal(delta.reset, false)
+    assert.deepEqual(delta.changed.map(node => [node.id, node[key]]), [[f.mask.Id, value]], key)
+    scene = f.scene()
+  }
+  for (const [action, argument, field, value, alphas] of [
+    ['Horizontal', 60, 'horizontalSoftRange', 60, [17, 234, 0, 234, 255]],
+    ['Vertical', 40, 'verticalSoftRange', 40, [15, 67, 0, 203, 255]],
+    ['Invert', true, 'reverseMaskArea', true, [240, 188, 0, 52, 255]],
+    ['Invert', false, 'reverseMaskArea', false, [15, 67, 0, 203, 255]],
+  ]) {
+    invoke(action, argument)
+    checkDelta(field, value)
+    await checkPixels(scene, alphas)
+  }
+
+  invoke('Horizontal', 100)
+  invoke('Vertical', 100)
+  scene = f.scene()
+  invoke('TweenRange', 'horizontalSoftRange')
+  f.runtime.step(0.5)
+  checkDelta('horizontalSoftRange', 60)
+  await checkPixels(scene, [4, 13, 0, 53, 255])
+  f.runtime.step(0.5)
+  checkDelta('horizontalSoftRange', 20)
+  await checkPixels(scene, [27, 14, 0, 58, 255])
+  invoke('TweenRange', 'verticalSoftRange')
+  f.runtime.step(0.5)
+  checkDelta('verticalSoftRange', 60)
+  await checkPixels(scene, [61, 36, 0, 133, 255])
+  f.runtime.step(0.5)
+  checkDelta('verticalSoftRange', 20)
+  // At 20%, each axis reaches full coverage 20 or 12 units inside.
+  await checkPixels(scene, [118, 203, 0, 255, 255])
+
+  invoke('UseCircle')
+  checkDelta('primitive', 'circle')
   assert.equal(f.runtime.logs.some(n => n.level === 'lua-error'), false)
 })

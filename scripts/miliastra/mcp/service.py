@@ -234,7 +234,7 @@ def server(bridge):
         limit: Annotated[int, Field(description='最多返回的资源数，范围 1 到 100。')] = 20,
         catalogue: Annotated[str | None, Field(description='补充查询的本地资源目录 JSON 路径。')] = None,
         catalogue_sha256: Annotated[str | None, Field(description='catalogue 文件的 SHA-256 校验值。')] = None,
-        resource_type: Annotated[str | None, Field(description='资源类型，例如 model、sound 或 effect。')] = None,
+        resource_type: Annotated[str | None, Field(description='资源类型，例如 model、sound、effect 或 image。')] = None,
     ) -> dict[str, Any]:
         """按目标版本和模式查询模型、模板、音效或特效。可读取额外的本地资源目录。"""
         return await call('resources_lookup',ctx,version=version,query=query,mode=mode,limit=limit,

@@ -272,15 +272,6 @@
       "license_files": []
     },
     {
-      "name": "fengari",
-      "version": "0.1.5",
-      "license": "MIT",
-      "path": "vendor/beyond/node_modules/fengari",
-      "license_files": [
-        "vendor/beyond/node_modules/fengari/LICENSE"
-      ]
-    },
-    {
       "name": "long",
       "version": "5.3.2",
       "license": "Apache-2.0",
@@ -296,33 +287,6 @@
       "path": "vendor/beyond/node_modules/protobufjs",
       "license_files": [
         "vendor/beyond/node_modules/protobufjs/LICENSE"
-      ]
-    },
-    {
-      "name": "readline-sync",
-      "version": "1.4.10",
-      "license": "MIT",
-      "path": "vendor/beyond/node_modules/readline-sync",
-      "license_files": [
-        "vendor/beyond/node_modules/readline-sync/LICENSE"
-      ]
-    },
-    {
-      "name": "sprintf-js",
-      "version": "1.1.3",
-      "license": "BSD-3-Clause",
-      "path": "vendor/beyond/node_modules/sprintf-js",
-      "license_files": [
-        "vendor/beyond/node_modules/sprintf-js/LICENSE"
-      ]
-    },
-    {
-      "name": "tmp",
-      "version": "0.2.7",
-      "license": "MIT",
-      "path": "vendor/beyond/node_modules/tmp",
-      "license_files": [
-        "vendor/beyond/node_modules/tmp/LICENSE"
       ]
     }
   ],
@@ -3357,6 +3321,159 @@
         "vendor/beyond/node_modules/sprintf-js/dist/sprintf.min.js": "bcb857eed98349cb9713aea1cdf05561eca5ec7ffed0aa04985ade0af1765980",
         "vendor/beyond/node_modules/sprintf-js/src/angular-sprintf.js": "3757c85856985cfaf6692a66e78fc838f8f70d59108be186cfd64173460b0c9c"
       }
+    },
+    {
+      "path": "vendor/beyond/.gitattributes",
+      "source_sha256": "0853520233dd9a17c4577ef15bb35d0d8b133aacb724e308283a4155506804c0",
+      "sha256": "ba4a08b8e2fe7eb6aa33172f9bc0b3b07cdd8fc61226d33c510b653881567c82",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/autotest/assert.js",
+      "source_sha256": "537054dd81f175452fc041ba0b25bac572c461220f3382aaf710d338ec0dec99",
+      "sha256": "f0d76935ae0df9670d908062814e1ac45ea6d94240f32f9a2438eb574a1f26f5",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/autotest/format.js",
+      "source_sha256": "77a22bf6978887c0b4da18d93504f1838d26bcec2b14f17fe3db479a282bbe1e",
+      "sha256": "97f4cd50903a3ea571ee4c1ddc362eaecca04faa22f7212f1f6cac4eac4f20c2",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/autotest/runner.js",
+      "source_sha256": "607fd5e5702ef27ed88aa87c267c9a7185dbf807659717e18baf24287578c29a",
+      "sha256": "749c11f0f6f35a902548fa40d67ac2809e027f38219d009e521f82d90fa09de4",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/index.js",
+      "source_sha256": "6156d39d1a75bd7f59c1f63844bd3e1a7157c9bd31701d06d960ab481ad6f28b",
+      "sha256": "859cd834609bb6e55e42ad6d47718d0b58ca02a2bbd62923691717d12c9fa396",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/package.json",
+      "source_sha256": "66913ab5b5c7b3c6fafebfbb822783b433f00fba9b02c5bf1d0248644c13fc4f",
+      "sha256": "479224897119b899bcd7d7d5cad5044d233dca32578e23bc3a5b80b36c7b0f96",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/play/rich-text-paint.js",
+      "source_sha256": "5cb7f8c47da53e34bf71abfe80981a389d81e6ca8759309286acb0aa6e82d57f",
+      "sha256": "1f0ad06126ff92c396185c408b07eda88e5d95c06cc10a4b2bbf559ce424c569",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/play/session.js",
+      "source_sha256": "71f060137bfb3fbad0035d110a47aa7fd574edb15d48d160d70b337481153b67",
+      "sha256": "6e442b126b95a5c2923dbf21432ae3e845af8c9c9b00385e28167226d0584e74",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/play/text-layout.js",
+      "source_sha256": "9183f7f45c92d497c3bb61ade85cfd44a34c1ae2c6a72266d84b8b4796361579",
+      "sha256": "726445c5f2251fbeb9ca34336b71c459ade2fe96978f85f7dee828ead391b818",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/test/autotest.test.mjs",
+      "source_sha256": "1aeed7e226718d50f9873a67eec072e71fc85aeb3fbc7e9f2ece0f335306d51b",
+      "sha256": "840b27400e17ca5431a4ce2756884e37530ec9be8782015adcf61e2c165c99bb",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/test/image-fill.test.mjs",
+      "source_sha256": "54a141b11fd9a5255fe21421d8202bc681867787a168cbbe724936558938a114",
+      "sha256": "de47901bd9d493413a9bd7dc927b575ffe98e1c4d161028fffd5df598f1a8239",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/test/image-mask.test.mjs",
+      "source_sha256": "0e4f062b9d2ad4b32f7abfb5cb51c4f4b199fabd6ec23d1543456f920062cf2b",
+      "sha256": "775efde559c369564f285eb05b1b217d2c4a85b7c129bebe159713b4433fc9a2",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/test/rich-text.test.mjs",
+      "source_sha256": "a251b92b96f69bcfc5d8e53c02d6e661b307e9d1f0dfb7ec5110a60e919936c7",
+      "sha256": "f1a4a9b578b5070dc9499fd5bc7f07d6591cd5ce4e538ef286a006032e180c94",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/studio/test/text-alignment.test.mjs",
+      "source_sha256": "879370c33bdb0b8d60bb248551b386b21f2393858b50ed38fdc6f9c0350c11d3",
+      "sha256": "4d5d8249b39d2753a0fd3a19efebcc7508b4e3f10859d13ed1e8264327649c7b",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer."
+    },
+    {
+      "path": "vendor/beyond/bundle.json",
+      "source_sha256": "d835b681067c7345b39aba7b6738ce9d7d63e5eb3b30ae1d14b6b86d1dc95738",
+      "sha256": "7ad67bbe2bdd1c0c95634738e2339dffaf18c06ed5935361e1bc85ddfde5621d",
+      "reason": "Rebase the headless subset on upstream d2f0f46 (official Lua 5.3.6 WASM runtime, split server simulator modules). Keep the existing local changes: relative module paths, optional replay duration and step-count timing, cached font metrics, the trimmed Studio package, and Canvas and Lua regression cases without the Pixi renderer. The Lua runtime no longer needs fengari and its tmp, sprintf-js and readline-sync dependencies, so they and a test upstream removed are omitted.",
+      "excluded_files_sha256": {
+        "vendor/beyond/node_modules/fengari/LICENSE": "41c9a5169359fe6766137ba7d5bb6c8f3fe14a8ca304be9455593ff0be8aa671",
+        "vendor/beyond/node_modules/fengari/NEWS": "f5a2d202ed025e9be6f62f7e74681d488e6129211116ab7311d87d7a7fb723d9",
+        "vendor/beyond/node_modules/fengari/README.md": "a4ed022242922e4cd3a3faf4039c43ba8312638ee41b08262f02e1651a501236",
+        "vendor/beyond/node_modules/fengari/package.json": "0ecbdd5fe30300019d6772eb7cc7a049dc71225beb859389156a745f76216efd",
+        "vendor/beyond/node_modules/fengari/src/defs.js": "fb33b082a4fad624a69f41eab16a7de9441b6801acd087d0af145127c19ab706",
+        "vendor/beyond/node_modules/fengari/src/fengari.js": "1c3c2fc82fdb843dfb085b28811a3818de63cb616b649f296ab72edb3097b568",
+        "vendor/beyond/node_modules/fengari/src/fengaricore.js": "a9aaeaf5f51fffb0f020cdb3168a5c7324742269d84f6ed1a0c9a35fc0ea4603",
+        "vendor/beyond/node_modules/fengari/src/fengarilib.js": "38e0932d4a6b47067ba05671cade42416cc37cd8ded128f159f8a980e218ad10",
+        "vendor/beyond/node_modules/fengari/src/lapi.js": "49c1d89b701beeca32b1359807220ecf907c91df3336df929209e0b484150d15",
+        "vendor/beyond/node_modules/fengari/src/lauxlib.js": "e15a84ad70d038174c8cea97db2d218e0febc025d99ac42bc10cc2c95992108d",
+        "vendor/beyond/node_modules/fengari/src/lbaselib.js": "59f1ab5a1e4b11d5e9e0a6c6297f334d73bd02271c60595cff2b74be1d02ae5c",
+        "vendor/beyond/node_modules/fengari/src/lcode.js": "892f534d4ae48287179cbaf0440b2b7f4c39b9d53a01cd139f94e5c980c9243c",
+        "vendor/beyond/node_modules/fengari/src/lcorolib.js": "8d78fc21541d4f79d8870709ab6a2089a28ec45f050e14e4aa044617a91177b6",
+        "vendor/beyond/node_modules/fengari/src/ldblib.js": "cd4176c11d9cf43c59eb43f8ad91d61b5cda0c2aea0c88d326a5fc712c407524",
+        "vendor/beyond/node_modules/fengari/src/ldebug.js": "624f81be3133cae7d91ec88dbb3bec9f265c5394babe3e1fa864d612a1b6ac85",
+        "vendor/beyond/node_modules/fengari/src/ldo.js": "675bda3021b0d9b6c47e36e81b83c7956ff6542ad56ee2a811790255a826adf2",
+        "vendor/beyond/node_modules/fengari/src/ldump.js": "53642ae7cca7974b3f2dbc553932d6ecc8f2c4600d267c59e5e89b9c6af97ed9",
+        "vendor/beyond/node_modules/fengari/src/lfunc.js": "d13616d58669f6cfc917fa721141afaa8c390a7c73694acfffc1fddc388aba3e",
+        "vendor/beyond/node_modules/fengari/src/linit.js": "0f2d0ade376ea535de145049a632de2c228f13c0983571f143c572c841abb030",
+        "vendor/beyond/node_modules/fengari/src/liolib.js": "2da5efcce13f6530f865586aef385c3ff63d5cfca0ef9c319504160dd71d4918",
+        "vendor/beyond/node_modules/fengari/src/ljstype.js": "a414645dcd2bd5e014a35bcb186bb080a73874da017bf2172c8a06992847bfca",
+        "vendor/beyond/node_modules/fengari/src/llex.js": "4d760c53d1f97416d4b19760dfb196ff29ef56b9d5becf264734f90a44482382",
+        "vendor/beyond/node_modules/fengari/src/llimits.js": "bd4263a9286c55949129b66d21f7fdc2335d9a7dbf0ecd62cabbfd68d8274de8",
+        "vendor/beyond/node_modules/fengari/src/lmathlib.js": "47993c9cabfe4b6bff18a7cf2eb66585ea566282a37550ea929a981dc4a5c595",
+        "vendor/beyond/node_modules/fengari/src/loadlib.js": "6bc1febfdc86442e245bf0eaed1a6fd9df7de2856ccea1e017f874150c06da6b",
+        "vendor/beyond/node_modules/fengari/src/lobject.js": "3984c89e245469ff79a72f19eaac96566800fdf06ad7bf5361fe2017d30362b2",
+        "vendor/beyond/node_modules/fengari/src/lopcodes.js": "05ff44648c2d2069e64a76e5125a7434ac98c50ee63c0341d7683d2524dc977e",
+        "vendor/beyond/node_modules/fengari/src/loslib.js": "d5163ad3dec9d1b4854e84d0191a52791889745d326e038d10154b45aed123a6",
+        "vendor/beyond/node_modules/fengari/src/lparser.js": "23c6f045e91254d9aea1dde39dc886515252190a8d5255c71651c6801da95178",
+        "vendor/beyond/node_modules/fengari/src/lstate.js": "328179088667b512d9500333c445e07db84edd36b5698d2d7cbe3b8b09acc1ee",
+        "vendor/beyond/node_modules/fengari/src/lstring.js": "0552ef9782c35b8d6a8cf772771df43471cd3299304c4f35b6c58c8dce257235",
+        "vendor/beyond/node_modules/fengari/src/lstrlib.js": "ede28093d6a71e5258d38472413d23caf47dc125013a53292d50cba6ec9c4367",
+        "vendor/beyond/node_modules/fengari/src/ltable.js": "388122d035f1f2e594586ddea68b30daa548953c438e1c817408c71a3e134146",
+        "vendor/beyond/node_modules/fengari/src/ltablib.js": "d1348e28ee1dd8ad162e26f74f3e2cb49e2ab0b6d44f6f7f54b6ecd459a78712",
+        "vendor/beyond/node_modules/fengari/src/ltm.js": "ced7bb56f13543b5f5119c45ead7da47e7bf6ce20174585f562f29dcbf754eda",
+        "vendor/beyond/node_modules/fengari/src/lua.js": "f9c79d9315acaa265f5c6e4785f74083c5e5e62b7ad862ea6d09fa0f2f664698",
+        "vendor/beyond/node_modules/fengari/src/luaconf.js": "b541739ac7c6a29b021c804ca1cb53eb8da32c3b12ff4cf9fa4d6cff83551e8c",
+        "vendor/beyond/node_modules/fengari/src/lualib.js": "363f078832dd0509e005072174b09f894eecdb7c411f4264b23eac811ac7fd30",
+        "vendor/beyond/node_modules/fengari/src/lundump.js": "e979182d533d8238126625a8320856b254fe9b778100f5d3c586df8a31878274",
+        "vendor/beyond/node_modules/fengari/src/lutf8lib.js": "ebd06c825e3971ee0db32933797539103f8e49353828ac44ab2a3db3657e8bf1",
+        "vendor/beyond/node_modules/fengari/src/lvm.js": "b693090a36fddc1cdc152e731dbd008fa96cf67dbe930b96110abd7ec2676f0d",
+        "vendor/beyond/node_modules/fengari/src/lzio.js": "a2cebc55a0ff60aed1536546325afec78dafed543b3bb4cd8dfb7bb2ff9ed37b",
+        "vendor/beyond/node_modules/readline-sync/LICENSE": "d44fc009d1455c86ecb46afce2fbd0826c05e7b783d1de77c2ce1185bb21915c",
+        "vendor/beyond/node_modules/readline-sync/README-Deprecated.md": "fd6e51bc353a7d837973a841e0e1d586cd5f49c1eae107def0129a05cd5af5f5",
+        "vendor/beyond/node_modules/readline-sync/README.md": "ee36959efd71a5d599877e137f87f74713d6da22356f6b2b670cd7003826dd40",
+        "vendor/beyond/node_modules/readline-sync/lib/encrypt.js": "1afc1a6d5898fb14ecea4bf82aa0390037591a1d856e8e56f8a529b8e35ffcc1",
+        "vendor/beyond/node_modules/readline-sync/lib/read.cs.js": "f4cdc39bc791b2a87106c10b2593e23986591ae63bb7386693cb50d08eafd457",
+        "vendor/beyond/node_modules/readline-sync/lib/read.ps1": "c33b600c5990c030907cba9a68b25a97db5c749b1cd9fef81a792cc530e23619",
+        "vendor/beyond/node_modules/readline-sync/lib/read.sh": "ecda05192fe7ef0502e5acd87ecd3e845309e39fe575482db4100454196d6c9c",
+        "vendor/beyond/node_modules/readline-sync/lib/readline-sync.js": "c48f5074719a6a2d3fa8d49c87e36c52a010e6ceaec77cb58e6a75242db59bf1",
+        "vendor/beyond/node_modules/readline-sync/package.json": "e7ae040740213d68016c61fd504cb34413d63d7a5fd21b3d95fbcf1b9bfdfdb1",
+        "vendor/beyond/node_modules/sprintf-js/CONTRIBUTORS.md": "63258da288e3a6e6a3698da014604a9559cdaf1526e8033aa14287881abe4ff0",
+        "vendor/beyond/node_modules/sprintf-js/LICENSE": "f8287e4dd9480be58c56aca4a55c23b782c43a86e69aabad78fff4df0d29edef",
+        "vendor/beyond/node_modules/sprintf-js/README.md": "7ad0f2cd7d75197c892c08dfa0321d7340197e5b6d090aafef791db3dc2f275b",
+        "vendor/beyond/node_modules/sprintf-js/package.json": "c97349295cae4e40a6f16a26096330997257c00be67bd8fd0ac3391719e4ee5f",
+        "vendor/beyond/node_modules/sprintf-js/src/sprintf.js": "95add43f116385be221745307fae02d06751b01d4f939df1debb17dbe2ebf4eb",
+        "vendor/beyond/node_modules/tmp/LICENSE": "162413c61e0982abe89a06bf7a02ec760dc49a7364d838bd9f01daebb5b95954",
+        "vendor/beyond/node_modules/tmp/README.md": "efbc7bd03fbc4a64691689b06f707cded3d20d54bd14f9cb83e69d4e50dd0041",
+        "vendor/beyond/node_modules/tmp/lib/tmp.js": "4feb19536bb9994e08382a6a7547d947eecd99defbb4d949791fd705ab848713",
+        "vendor/beyond/node_modules/tmp/package.json": "58dddc0fa17fbd6f4329189ffcd66d7c4a6c0487896accaf4e9853ba7462df2c",
+        "vendor/beyond/studio/test/show-cursor-default.test.mjs": "7b3b49c042c75bf5ebb236fb829483999e6ee0b6c6112aaa092c5ed594bb88aa"
+      }
     }
   ],
   "excluded_unverified_files": [
@@ -4797,6 +4914,426 @@
     {
       "path": "references/platform/7.2/mhzhzb9rw0uy_元件组.md",
       "sha256": "c7985df0fbdf60a8ce1aabebedc06d96ca865c409e998e00e889a3370725fde3",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh0pppib5eyc_小地图标识.md",
+      "sha256": "97cac0e39d80e0a125ed271e9c64ea89c0f4f7153ea4b6d75e68e7f7704442df",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh0ucw9e76f6_能力单元.md",
+      "sha256": "ed63c4a5c579f2c40f494aabd690646ac893e434f638436ed757eb6aab367645",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh2pir0hat1s_命中检测.md",
+      "sha256": "82069e64043113163592044908fd2e711a01d3087b06387552dd513cd905d9fc",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh4imrrhzdzi_经典模式角色编号一览.md",
+      "sha256": "fd08b8db6b2f1beb891f32963a09f9087cd6dbe14a6b5a708e003935cda8958b",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh5n160t2b6w_铭牌.md",
+      "sha256": "4d32b81134557f74fab6673b1749a141b707a6f2d318bbd8ef9ee50d54e4de7e",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh5y5001vqd4_背包组件.md",
+      "sha256": "1879c77dc361942850566a9c38afef16e35826fa3e837413260cfaee7fd62b8c",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh65jrr2yj3i_成就.md",
+      "sha256": "0bd094b37ac976f266b2cd0408d737f6a115601c74bd9e8659794a6c5fdd393f",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh6ate95agb6_技能资源.md",
+      "sha256": "b3bcfd2ac28acf9ed16c9fbde636cd3bfd93f9386a56a613c527e6d0205eedd9",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh6c3uri84h2_寻路阻挡.md",
+      "sha256": "0f5a0a119556d46c0c2ce22a09cd446c454a30cdcd8f071634d85eb419033892",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh6obvipqv1g_执行节点.md",
+      "sha256": "50c54f931e836572475037228db942a5bc83d0c58bca49e276e46ed201e49f82",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh796lr44x0e_复苏.md",
+      "sha256": "de2507590740444887b96d5da251e357bd6c656b7bcc6d2f15dada2e2ccb8e57",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh7ys59fhtvu_运算节点.md",
+      "sha256": "d095f7edb11ef47599fdd394b017e8c3895e5af12602b06b210be9a4e380e8a7",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh8w69rzuc3i_碰撞触发器.md",
+      "sha256": "c5c87404036af346841992191a264d75c599d44d06215f995d77effe13f3b310",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mh9fj3rudd9q_多人试玩.md",
+      "sha256": "bf677ea66c3b17c25a6eb33cfdce59a2d215a88e2eb347774625a91ad1ea162d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhawd6rl5kpy_全局计时器.md",
+      "sha256": "676ba8079b4ce26b7645d889e20ea67101c8c110c3de922b2870628c4d964adb",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhb09x012qu8_执行节点.md",
+      "sha256": "b178dcdabd31224be73ccafc3496ce8f699dfcd0efcb1b534d31e1fd447f529f",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhb3ho0k5l2w_节点图编辑指引.md",
+      "sha256": "8dac9f939cc560f234ad44b88f1556ea48e66b12255e2fea4579f7a54da7cf8e",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhb4giryqciu_玩家通知.md",
+      "sha256": "d905787f9390022c03f3778c1fb8659e685b657ecd8a5f1ccefd0ad2dc5f032f",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhb5tu05hgfc_运算节点.md",
+      "sha256": "fd2246523331bf42718ce166937f1e788729a9d03495ba599e078b6a78efa730",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhbbdr09w60g_其它节点.md",
+      "sha256": "1f4316185751dbee8b72a84a2e430bdc02bd18b48f88d04c13a766de782d3082",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhbfkcr7jrp2_人物模型.md",
+      "sha256": "111a998e224c00a451798384075f6e42f1deb326a4ea3d9fc3a25d72bdfc1a8b",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhbgxf0nynww_客户端控件和客户端脚本.md",
+      "sha256": "ff5c0100d178053c0fd97f00e5d8816dd95f6007edc6bc350d55a69ba5b870fb",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhdznsie9up8_环境配置.md",
+      "sha256": "4549e0f3fea656ec85a394ed4cfe14f47d569220f79c730ad6a734ccaab22310",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhe1030vx380_特效.md",
+      "sha256": "35dc9a2de1ad8a1128e7cc4e701999fc64f9e3f513cb8d8400cddd1ea6a5f832",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhen7r0djxkg_弹窗界面控件.md",
+      "sha256": "adf32c6b05ca060f1a385a2304e008e248cc37bff6446c416edde23a87d58356",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhesro0hyn5k_计分板界面控件.md",
+      "sha256": "63f7b3dac6651a59b620d8c47c00978bb200b32f6597403b3f4ed29548b38884",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhewyi0fjfvs_界面控件组管理.md",
+      "sha256": "a241c8cf5390dc338ea61edde6abbc1943f1958633370669a957b51dc62566ee",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhexhcr1qjh2_战斗预设.md",
+      "sha256": "f3b2bc929fa0785cddae41723d9ca868bcbe84c0ec230bcff999d30a4437a3be",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhf9gq9ssw9e_执行节点.md",
+      "sha256": "14f44d4d8899e282e54d562110f32ec34d453de60d1bd7a7bbb9b5df08336414",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhfc0lr1tcke_扫描标签.md",
+      "sha256": "d26e1834ca81e4558875f49764bd312e5269c37bad2a34224d8c722a5b1dccd0",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhfmxw9fn6n6_运算节点.md",
+      "sha256": "6b7c3f6409ab0254ca30d4726e57f700c8ce6ba6a8aa963984c0ef07454b2087",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhftoirpwd46_复杂造物技能.md",
+      "sha256": "c7a5d255b2a6eba332a1485a6639336978a9e32bb39fbe19c402401406406412",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhfvn30ctm9c_预设点.md",
+      "sha256": "637ed6374d9167179b64a66479e0fcce981f3b4a6dc8b53f96c8c5e177a7c834",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhi9s7isvp50_商店.md",
+      "sha256": "90fa1425f851a04aea3f2a71ed7eb22cf8ae6d269f39ecca4df13e3345baa209",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhjk3t996oiy_场景生成模板.md",
+      "sha256": "f699ca5e3a1d18378d43832fbd719c90fa07ac35008e02532b756dc8ef014f0d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhjyvxrqz2fy_运算节点.md",
+      "sha256": "3fe5cd9b3fa14c87070d916826d98db8135d27e55d3994a5de15e228334d7782",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhk23ora1wom_基础概念.md",
+      "sha256": "1f62d1245d69e184226290c34cb6c2c60fa7aee6a19b7e47c8f667f55fe8f753",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhkrafr3w6um_自定义开关控件.md",
+      "sha256": "972b61e84adbfbda7f3d93a6244048e00bc9eabec29f9fe1cc2826fe41030a5a",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhmshmimtegs_自定义挂接点.md",
+      "sha256": "c26f9bd81e26cace711114ae6a94e4a0c2dfa2ca4a8b1f5d7942f9aad5b8b780",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhn7ko01v3yw_事件节点.md",
+      "sha256": "3905b5bbfba002342375ad08330ebd94bc331940808ed432d51376a57bee7064",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhn95di01j84_碰撞触发源.md",
+      "sha256": "d07ae30b55b072a56e9936033bfcf3d9036d15966db8be5c75333673125ef489",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhn9vpia00qc_关卡设置.md",
+      "sha256": "9218d73d1f1b864333764e8d26c1dd7114a59a5329d1bf082353da53dfa52d73",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhnd4l069tk0_运算节点.md",
+      "sha256": "887860d4bf2799344a9641a279c4869c71b11016086a0f5b0f55ab76d0fd7d2d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhnffmieeqbg_实体摆放.md",
+      "sha256": "2bf3e51ddc16019935deaf498db6fadad11e1be1ecd5768a3529ef67e187ddbb",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhnltrr3g966_文本框界面控件.md",
+      "sha256": "63777402552f7fed52ae445f9f54d8f3c7f081d19156fd09e74cda5ff5c5233c",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mho2hirgodxi_负载计算功能.md",
+      "sha256": "503a4b595c8bc48b018414aaec3bbf17547a1a774038a127c34bd86ed27b52b3",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mho2rt9ir6ay_排行榜.md",
+      "sha256": "88ac4b0964f36b6ad6a4c3dc1ffc92cbf99984adfcb1c91e42f4f2a077ecdd12",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mho82r0ip7v4_运算节点.md",
+      "sha256": "20df3f2edcb327933b1387d0d89eac407f5cb8b1faf5088db25ab15ca66b22a9",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhou93r2pxv2_单位状态效果池.md",
+      "sha256": "7d451acf635520ab2ee0d4d7e30786f13b86b4ffaaa4dd6831482f49744bfc33",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhqmrlr6h58e_实体布设组.md",
+      "sha256": "d4d77133d66f199ea25d8a191668d9624db3d86759da2445f0d7b237123a8d9c",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhs1f7ibtc6c_消息队列控件.md",
+      "sha256": "a58150be6c68bedf5978c0b7f3a34ac769223098ace446679a0ff064e2ae856d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhs2w008wf14_更新日志.md",
+      "sha256": "e32206ff548810b8f436655757566b750501c5c733792a8900b2122a8dc4041b",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhso1b9wjica_自定义变量.md",
+      "sha256": "687446f82d3074047167bce169cb754bfc91bf2ab884a16fbe126b191d08894d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhsqkq95pkk2_镜像存档.md",
+      "sha256": "ee89afc4fc3fe7e9d148388db00b18577a3f3fbeec5b987f64e5f3c94dcd285d",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mht31vila3ms_其它节点.md",
+      "sha256": "2183b83834aab2436f105c7fdf9f5d2471112d4387f001cce1791f753df21fed",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhtakr07vej4_客户端控件API文档.md",
+      "sha256": "6edb0268599cebbd56eead77cb23c404f99757ad19e0eec528d35554397e5613",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhte5piu3it0_运算节点.md",
+      "sha256": "4dc8b9b9e543bea34780d768af939a32648d5e262f0487488553dd49e31f394b",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhtpwgitsigc_自定义按钮控件.md",
+      "sha256": "b46a3c8a02de751d0f8ea1266ff247687902c8d457ea1d64da638da950409896",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhtz0294z98y_人物模型动作单次循环时长表.md",
+      "sha256": "91538b883de2dd070845cb50d0019111f418a94c605152ad3973125f03d19d8e",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhuts59m9gju_跟随运动器.md",
+      "sha256": "45f731d3cc68b6601e158dc3548e1e1c76d48e6921448a38e66998a95e89d68c",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhv38jig94kk_文本视窗控件.md",
+      "sha256": "c5175280f14c466517aeddb85fc409e097dba71be542fb4061e06b3e59526f38",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhw3s1ig4g0k_预设状态.md",
+      "sha256": "96988003710c1c4e66c2143c5685501311a43a3321f63e4633e7df3322107483",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhw66orrrfkm_执行节点.md",
+      "sha256": "cd4af5302ca9775405a3235446a0c2344d997ba4fa5d9f205650e0c6e479d592",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhwbqlrw655q_查询节点.md",
+      "sha256": "d4a5d5a543288a5f815575f46474049c8d09a2c3d0294f8ce658d20e9b39eed3",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhwiv89yra02_音效播放器.md",
+      "sha256": "8324d6e0084131f0a7626f3c03b06db0ab01a76fd5e3052d21145a3f2c9ca4c2",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhwtz297kp6a_文本气泡.md",
+      "sha256": "6751ef23c7e26a2b0f7ef0c4f73df4d4ec045a5518c208feca4c28bcf67cc401",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhx1du08nhwo_关卡结算.md",
+      "sha256": "dd8887c39e0176225291d2c96d77f4d293fd653d7e9dee137d849551e4e42e04",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhxbd59urbfu_资产导入导出.md",
+      "sha256": "45f30157d43c4d111eb4b31c7af0b1160437c8c358080bafea25ea659ca84bbd",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhyg4i0inazs_造物行为模式图鉴.md",
+      "sha256": "214234321ed48b407605bf56cf784f2c46711ce8bade6ad2af4f78635a1f6b4b",
+      "group": "official_documents",
+      "status": "redistribution_permission_unverified"
+    },
+    {
+      "path": "references/platform/7.3/mhzys1ic5eok_造物技能说明.md",
+      "sha256": "04f8abdeee0abb5b482c3e05b33ddf94d6240ef99764233387a991ae186042ef",
       "group": "official_documents",
       "status": "redistribution_permission_unverified"
     },

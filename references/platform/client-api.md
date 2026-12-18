@@ -779,6 +779,8 @@
 | `Enum.ParamType` | `PrefabId` | — |
 | `Enum.ParamType` | `ConfigIdList` | — |
 | `Enum.ParamType` | `PrefabIdList` | — |
+| `Enum.ParamType` | `PlayerCredential` | 7.3 起可用，表示玩家凭证。 |
+| `Enum.ParamType` | `PlayerCredentialList` | 7.3 起可用，表示玩家凭证列表。 |
 | `Enum.ScrollAlignType` | `Bottom` | — |
 | `Enum.ScrollAlignType` | `Center` | — |
 | `Enum.ScrollAlignType` | `Top` | — |
