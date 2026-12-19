@@ -51,3 +51,30 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # 部署成功后，把站点地图里的网址通过 IndexNow 推给 Bing 等搜索引擎。推送失败不影响部署结果。
+  indexnow:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Notify IndexNow
+        run: |
+          python3 -B site/build.py /tmp/site > /dev/null
+          python3 -I - <<'EOF'
+          import json, re, urllib.request
+          from pathlib import Path
+          src = Path('site/build.py').read_text(encoding='utf-8')
+          key = re.search(r"^INDEXNOW_KEY = '([0-9a-f]+)'", src, re.M)[1]
+          base = re.search(r"^BASE = '([^']+)'", src, re.M)[1]
+          urls = re.findall(r'<loc>([^<]+)</loc>', Path('/tmp/site/sitemap.xml').read_text(encoding='utf-8'))
+          body = {'host': base.split('/')[2], 'key': key, 'keyLocation': f'{base}{key}.txt', 'urlList': urls}
+          req = urllib.request.Request('https://api.indexnow.org/indexnow', data=json.dumps(body).encode(),
+                                       headers={'Content-Type': 'application/json; charset=utf-8'})
+          with urllib.request.urlopen(req, timeout=30) as r:
+              print(f'IndexNow: HTTP {r.status}, {len(urls)} URLs')
+          EOF

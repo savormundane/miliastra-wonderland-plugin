@@ -17,6 +17,8 @@ NPM = 'https://www.npmjs.com/package/dsh-miliastra-wonderland'
 GOOGLE_SITE_VERIFICATION = 'hsC_CDnnFEdUbAC4tRTvli8yMLtsVorJyDsXQHVncFA'
 # Bing Webmaster Tools 验证码（msvalidate.01 的 content 值）；留空则不输出。
 BING_SITE_VERIFICATION = '845B43DC7F872A64A17A115576893AFC'
+# IndexNow 密钥：网站根目录放一份 <密钥>.txt，Pages 部署后用它把网址列表推给 Bing 等搜索引擎。密钥本来就是公开的。
+INDEXNOW_KEY = 'b42d8afc65f7c80473edcf41629c885d'
 CSS = r'''
 :root{color-scheme:dark;--navy:#181D46;--night:linear-gradient(135deg,#102C5A 0%,#181D46 46%,#381F56 100%);--teal:#2CE0C2;--gold:#FFC341;--bg:light-dark(#ffffff,#0f1530);--ink:light-dark(#181D46,#eceef8);--mut:light-dark(#4f5478,#aab0cf);--line:light-dark(#e1e4f0,#2b3360);--soft:light-dark(#f4f5fb,#19203f);--acc:light-dark(#00806F,var(--teal))}
 *{box-sizing:border-box;min-width:0}
@@ -1259,6 +1261,7 @@ RAW = 'https://raw.githubusercontent.com/savormundane/miliastra-wonderland-plugi
 (OUT / 'style.css').write_text(CSS.strip() + '\n', encoding='utf-8')
 (OUT / 'site.js').write_text(JS.strip() + '\n', encoding='utf-8')
 (OUT / '.nojekyll').write_text('', encoding='utf-8')
+(OUT / f'{INDEXNOW_KEY}.txt').write_text(INDEXNOW_KEY, encoding='utf-8')
 # 网站图标换了文件名（favicon.svg），浏览器的图标缓存按地址记，沿用 icon.svg 会长期显示旧图标。
 # 以后再换图标，也要换一个新文件名。PNG 版本由 site/icons/render.html 生成。
 # 网站图标用 favicon.svg 这个新文件名：浏览器的图标缓存按地址记，沿用 icon.svg 会长期显示旧图标。
