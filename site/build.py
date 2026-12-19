@@ -3,6 +3,8 @@
 Pages are written here in one place; images are copied from the plugin's own assets and samples.
 """
 import json, html, re, shutil, sys
+from html.parser import HTMLParser
+from urllib.parse import urljoin
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1])
@@ -225,14 +227,16 @@ UI = {
             og_alt='千星奇域开发插件：用中文和 AI 一起做原神「千星奇域」关卡',
             footer='千星奇域开发插件（Miliastra Wonderland）是社区维护的开源非官方插件，采用 GPL-3.0 许可，插件本身免费。',
             f_start=('上手', '安装', '教程'), f_help=('帮助', '常见问题', '名词解释'),
-            f_proj=('项目', '资产中心', '分享作品', '下载与版本', '反馈问题')),
+            f_proj=('项目', '资产中心', '分享作品', '下载与版本', '反馈问题'),
+            f_ai=('给 AI 看', '本页 Markdown 版', 'llms.txt', '站点地图'), md_src='原页面'),
  'en': dict(nav=[('install.html', 'Install'), ('tutorials/', 'Tutorials'), ('glossary.html', 'Glossary'), ('faq.html', 'FAQ')],
             brand='Miliastra Wonderland<span class="bx"> Plugin</span>', hub='Asset Hub', nav_label='Main', crumbs_label='Breadcrumb', toc='On this page',
             switch='中文', switch_name='简体中文', switch_lang='zh-CN', menu='Menu', hub_url=HUB + 'en/', html_lang='en', locale='en_US',
             og_alt='Miliastra Wonderland plugin: build Genshin Impact Miliastra Wonderland levels with AI',
             footer='The Miliastra Wonderland plugin is an unofficial, open-source plugin maintained by the community and licensed under GPL-3.0. The plugin itself is free.',
             f_start=('Get started', 'Install', 'Tutorials'), f_help=('Help', 'FAQ', 'Glossary'),
-            f_proj=('Project', 'Asset Hub', 'Share your work', 'Downloads and releases', 'Report an issue')),
+            f_proj=('Project', 'Asset Hub', 'Share your work', 'Downloads and releases', 'Report an issue'),
+            f_ai=('For AI agents', 'This page in Markdown', 'llms.txt', 'Sitemap'), md_src='HTML page'),
 }
 # 页面绘制前标记脚本可用，手机菜单按钮据此显示。
 JS_BOOT = "<script>document.documentElement.classList.add('js');</script>"
@@ -248,6 +252,151 @@ def toc_items(body):
         items.append((hid, text))
         return f'<h2 id="{hid}">{inner}</h2>'
     return re.sub(r'<h2([^>]*)>(.*?)</h2>', fix, body), items
+
+
+# ---------- Markdown 版页面（AgentReady AR-READ-09） ----------
+# 每个页面另存一份同名 .md，给 AI 代理直接读纯文字版；页面 <head> 和页脚都链到它。
+class _MD(HTMLParser):
+    SKIP = {'script', 'style', 'svg', 'button', 'aside', 'template', 'noscript'}
+    BLOCK = {'p', 'div', 'section', 'article', 'main', 'header', 'figure', 'figcaption', 'details', 'summary', 'dl', 'table', 'nav'}
+    def __init__(self, base):
+        super().__init__(convert_charrefs=True)
+        self.base, self.out, self.skip, self.lists, self.links, self.pre, self.cell, self.row = base, [''], 0, [], [], False, None, None
+        self.sep, self.last, self.fence = ('：', None, False) if '/en/' not in base else (': ', None, False)
+    def nl(self, n=2):
+        cur = self.out[-1].rstrip(' ')
+        self.out[-1] = cur
+        if cur:
+            self.out.append('')
+        self.need = n
+    def emit(self, t):
+        if self.cell is not None:
+            self.cell.append(t); return
+        if not self.out[-1] and len(self.out) > 1 and getattr(self, 'need', 1) > 1 and self.out[-2] != '':
+            self.out.insert(len(self.out) - 1, '')
+        self.out[-1] += t
+    def handle_starttag(self, tag, a):
+        a = dict(a)
+        if tag == 'del' and self.pre and not self.skip:
+            self.skip = 1; return
+        if self.skip or tag in self.SKIP:
+            self.skip += tag in self.SKIP or bool(self.skip) and tag not in ('br', 'img', 'wbr', 'input', 'meta', 'link', 'source', 'path')
+            return
+        if tag in ('span', 'small', 'b', 'strong') and self.last in ('span', 'btitle'):
+            self.joint()
+        self.last = None
+        if tag in ('b', 'strong'):
+            self.btitle = not self.out[-1].strip() or bool(re.search(r'(^|\n)\s*(- |\d+\. )$|\[$', self.out[-1]))
+        if tag in ('h1', 'h2', 'h3', 'h4'):
+            self.nl(); self.emit('#' * int(tag[1]) + ' ')
+        elif tag in self.BLOCK or tag == 'blockquote':
+            self.nl()
+            if tag == 'blockquote': self.emit('> ')
+        elif tag in ('ul', 'ol'):
+            self.nl(); self.lists.append([tag, 0])
+        elif tag == 'li':
+            self.nl(1); kind = self.lists[-1] if self.lists else ['ul', 0]; kind[1] += 1
+            self.emit('  ' * (len(self.lists) - 1) + (f'{kind[1]}. ' if kind[0] == 'ol' else '- '))
+        elif tag == 'dt':
+            self.nl(); self.emit('**')
+        elif tag == 'dd':
+            self.nl(1)
+        elif tag == 'br':
+            self.emit('  \n')
+        elif tag in ('b', 'strong'):
+            self.emit('**')
+        elif tag == 'code' and not self.pre and a.get('class', '').startswith('language-'):
+            self.nl(); self.emit('```' + a['class'][9:] + '\n'); self.fence = True
+        elif tag == 'code' and not self.pre:
+            self.emit('`')
+        elif tag == 'pre':
+            self.nl(); self.pre = True
+            lang = ''
+            self.emit('```LANG\n'); self._fence = len(self.out) - 1
+        elif tag == 'code' and self.pre:
+            m = re.search(r'language-(\w+)', a.get('class', ''))
+            if m: self.out[self._fence] = self.out[self._fence].replace('```LANG', '```' + m.group(1))
+        elif tag == 'a':
+            href = urljoin(self.base, a.get('href', '')) if a.get('href') else ''
+            if 'card' in a.get('class', '').split():
+                self.nl(); self.links.append(('card', href)); return
+            if self.out[-1].endswith((')', ']')): self.emit(' ')
+            self.links.append(('a', href))
+            self.emit('[')
+        elif tag == 'tr':
+            self.row = []
+        elif tag in ('td', 'th'):
+            self.cell = []
+        elif tag == 'img' and a.get('alt'):
+            self.emit(a['alt'])
+    def joint(self):
+        cur = self.out[-1] if self.cell is None else ''.join(self.cell)
+        if cur.strip() and not cur.endswith(('\n', ' ', '→', self.sep.strip())):
+            self.emit(self.sep)
+    def handle_endtag(self, tag):
+        if self.skip:
+            self.skip -= 1; return
+        if tag in ('span', 'small', 'b', 'strong'):
+            self.last = 'btitle' if tag in ('b', 'strong') and getattr(self, 'btitle', False) else 'span' if tag == 'small' else tag
+        if tag == 'code' and self.fence:
+            self.emit('\n```'); self.fence = False; self.nl(); return
+        if tag in ('h1', 'h2', 'h3', 'h4') or tag in self.BLOCK or tag == 'blockquote':
+            self.nl()
+        elif tag in ('ul', 'ol'):
+            if self.lists: self.lists.pop()
+            self.nl()
+        elif tag == 'dt':
+            self.emit('**')
+        elif tag in ('b', 'strong'):
+            self.emit('**')
+            if any(k == 'card' for k, _ in self.links) and not any(k == 'a' for k, _ in self.links): self.nl(1)
+        elif tag == 'code' and not self.pre:
+            self.emit('`')
+        elif tag == 'pre':
+            self.out[self._fence] = self.out[self._fence].replace('```LANG', '```')
+            self.emit('\n```'); self.pre = False; self.nl()
+        elif tag == 'a' and self.links:
+            kind, href = self.links.pop()
+            if kind == 'card':
+                self.nl(1); self.emit(f'→ {href}'); self.nl()
+            else:
+                self.emit(f']({href})' if href else ']')
+        elif tag in ('td', 'th') and self.cell is not None:
+            self.row.append(re.sub(r'\s+', ' ', ''.join(self.cell)).strip().replace('|', '\\|')); self.cell = None
+        elif tag == 'tr' and self.row is not None:
+            first = not any(l.startswith('|') for l in self.out[-1:])
+            self.emit('| ' + ' | '.join(self.row) + ' |\n')
+            if self._hdr_needed():
+                self.emit('|' + ' --- |' * len(self.row) + '\n')
+            self.row = None
+        elif tag == 'table':
+            self.nl()
+    def _hdr_needed(self):
+        return self.out[-1].count('\n') == 1
+    def handle_data(self, d):
+        if self.skip: return
+        if self.pre or self.fence:
+            self.emit(d); return
+        if d.strip():
+            if self.last in ('span', 'btitle') and d.strip()[0] not in '，。、：:;,.)）」·→←—-': self.joint()
+            self.last = None
+        d = re.sub(r'\s+', ' ', d)
+        if not self.out[-1] or self.out[-1].endswith((' ', '\n', '[', '> ')):
+            d = d.lstrip()
+        if d: self.emit(d)
+    def text(self):
+        md = '\n'.join(self.out)
+        md = re.sub(r'\[\s*\]\([^)]*\)', '', md)
+        md = re.sub(r'\n{3,}', '\n\n', md)
+        return '\n'.join(l.rstrip() if not l.endswith('  ') else l for l in md.split('\n')).strip() + '\n'
+
+def md_path(full): return full[:-5] + '.md'
+def to_markdown(main_html, canon, title, desc, src_label):
+    p = _MD(canon); p.feed(main_html); p.close()
+    body = p.text()
+    if not re.search(r'^# ', body, re.M):
+        body = f'# {title}\n\n' + body
+    return f'{body.rstrip()}\n\n---\n\n{src_label}：{canon}\n'.replace('\n# ', '\n# ', 1)
 
 def bare(path): return path[:-10] if path.endswith('index.html') else path
 
@@ -279,7 +428,9 @@ def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None,
     if BING_SITE_VERIFICATION and full == 'index.html':
         verify += f'\n<meta name="msvalidate.01" content="{html.escape(BING_SITE_VERIFICATION)}">'
     alternates = '' if path == '404.html' else (f'\n<link rel="alternate" hreflang="zh-CN" href="{alt_zh}"><link rel="alternate" hreflang="en" href="{alt_en}">'
-                                                f'<link rel="alternate" hreflang="x-default" href="{alt_zh}">')
+                                                f'<link rel="alternate" hreflang="x-default" href="{alt_zh}">'
+                                                f'\n<link rel="alternate" type="text/markdown" href="{BASE + md_path(full)}" title="Markdown">'
+                                                f'<link rel="alternate" type="text/plain" href="{BASE}llms.txt" title="llms.txt"><link rel="sitemap" type="application/xml" href="{BASE}sitemap.xml">')
     if hero:
         main = hero + f'<main>{body}</main>'
     else:
@@ -289,7 +440,8 @@ def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None,
         if len(items) >= 2:
             aside = f'<nav aria-label="{u["toc"]}"><b>{u["toc"]}</b><ol>' + ''.join(f'<li><a href="#{i}">{html.escape(t)}</a></li>' for i, t in items) + '</ol></nav>'
         main = f'<main class="page"><div class="w doc"><article>{crumb}<h1>{h1 or title}</h1>{body}</article><aside class="toc">{aside}</aside></div></main>'
-    fs, fh, fp = u['f_start'], u['f_help'], u['f_proj']
+    fs, fh, fp, fa = u['f_start'], u['f_help'], u['f_proj'], u['f_ai']
+    ai_row = '' if path == '404.html' else f'<nav aria-label="{fa[0]}"><a href="{up}{md_path(full)}" type="text/markdown">{fa[1]}</a> · <a href="{up}llms.txt">{fa[2]}</a> · <a href="{up}sitemap.xml">{fa[3]}</a></nav>'
     doc = f'''<!DOCTYPE html>
 <html lang="{u['html_lang']}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {JS_BOOT}
@@ -306,13 +458,15 @@ def page(path, title, desc, body, *, h1=None, crumbs=None, ld=None, search=None,
 </head><body>
 <header class="nav"><div class="w"><a class="brand" href="{home}"><img src="{up}img/icon.svg" alt="" width="30" height="30"><span>{u['brand']}</span></a><nav class="links" id="nav-links" aria-label="{u['nav_label']}">{nav}<a href="{u['hub_url']}">{u['hub']}</a><a href="{GH}">GitHub</a></nav><div class="tools"><a class="lang" href="{switch}" hreflang="{u['switch_lang']}" lang="{u['switch_lang']}" title="{u['switch_name']}" aria-label="{u['switch_name']}">{u['switch']}</a><button class="menu" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="{u['menu']}" title="{u['menu']}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></div></header>
 {main}
-<footer><div class="w"><span>{u['footer']}</span><div class="cols"><nav aria-label="{fs[0]}"><a href="{root}install.html">{fs[1]}</a> · <a href="{root}tutorials/">{fs[2]}</a></nav><nav aria-label="{fh[0]}"><a href="{root}faq.html">{fh[1]}</a> · <a href="{root}glossary.html">{fh[2]}</a> · <a href="{root}dsh.html">DSH</a></nav><nav aria-label="{fp[0]}"><a href="{u['hub_url']}">{fp[1]}</a> · <a href="{u['hub_url']}share.html">{fp[2]}</a> · <a href="{GH}">GitHub</a> · <a href="{GH}/releases/latest">{fp[3]}</a> · <a href="{GH}/issues/new/choose">{fp[4]}</a></nav></div></div></footer>
+<footer><div class="w"><span>{u['footer']}</span><div class="cols"><nav aria-label="{fs[0]}"><a href="{root}install.html">{fs[1]}</a> · <a href="{root}tutorials/">{fs[2]}</a></nav><nav aria-label="{fh[0]}"><a href="{root}faq.html">{fh[1]}</a> · <a href="{root}glossary.html">{fh[2]}</a> · <a href="{root}dsh.html">DSH</a></nav><nav aria-label="{fp[0]}"><a href="{u['hub_url']}">{fp[1]}</a> · <a href="{u['hub_url']}share.html">{fp[2]}</a> · <a href="{GH}">GitHub</a> · <a href="{GH}/releases/latest">{fp[3]}</a> · <a href="{GH}/issues/new/choose">{fp[4]}</a></nav>{ai_row}</div></div></footer>
 <script src="{up}site.js" defer></script>
 </body></html>
 '''
     out = OUT / full
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(doc, encoding='utf-8')
+    if path != '404.html':
+        (OUT / md_path(full)).write_text(to_markdown((crumb if hero else '') + main, canon, h1 or title, desc, u['md_src']), encoding='utf-8')
     return canon
 
 def q(t): return f'<blockquote class="prompt">{t}</blockquote>'
@@ -323,7 +477,7 @@ urls = []
 # 兼容客户端的菜单名称各家会改，这里只写到「去哪类设置里、填什么」，细节链接到它们的官方说明。
 REPO = 'savormundane/miliastra-wonderland-plugin'
 ZIP = GH + '/releases/latest'
-def cmd(t): return '<div class="cmd"><code>' + re.sub(r'(?<=[/@])(?=\w)', '<wbr>', t) + '</code></div>'
+def cmd(t): return '<div class="cmd"><code class="language-shell">' + re.sub(r'(?<=[/@])(?=\w)', '<wbr>', t) + '</code></div>'
 # 主推三家：每次发版都会实际安装、调用一遍。其余兼容 Agent Plugins 标准的客户端统一放进「更多」。
 MAIN = [
  ('chatgpt', 'ChatGPT / Codex', '桌面版和 Codex CLI', f'''<h4>桌面版</h4><ol><li>打开「插件」，找到 <b>Miliastra Wonderland</b> 市场，安装同名插件。</li>
@@ -378,7 +532,7 @@ body += band('效果', '做出来的样子', '下面都是插件实际做出来�
 <div class="body"><b>图片变成界面图标</b><span>一只翠鸟胸针，用 115 个文本框拼出来。翅膀上的金线和鸟嘴都还清楚，比用 240 个方块拼得更好。</span></div></a>
 <a class="card demo" href="tutorials/png-assets.html#动画"><div class="media"><img src="img/kingfisher-motion.webp" width="492" height="221" alt="左侧为 96 × 96 的翠鸟，右侧四倍放大主翼。暖白高光沿金边滑向翼根，稍停后回到翼尖。" loading="lazy"></div>
 <div class="body"><b>给图标加动画</b><span>让一道高光沿着翅膀的金边来回滑动。</span></div></a>
-<a class="card demo" href="tutorials/lua-errors.html"><div class="media"><pre><code><span class="c">-- 第 3 行：少了一个 end</span>
+<a class="card demo" href="tutorials/lua-errors.html"><div class="media"><pre><code class="language-lua"><span class="c">-- 第 3 行：少了一个 end</span>
 local function on_click()
     print("clicked")
 <ins>end</ins>
@@ -656,11 +810,11 @@ tut('lua-errors.html', '千星奇域 Lua 报错怎么修', '用千星奇域开�
 <p class="lead">把报错的脚本交给 AI，它会告诉你是第几行、为什么错，给出改好的代码，再检查一遍。如果你只允许 AI 读文件、不允许写，它会把改好的代码直接发给你，不动你的文件。</p>
 <h2>例 1：少写了一个 end</h2>
 <p>在工程文件夹里新建一个 <code>button.lua</code>，内容是下面两行：</p>
-<pre><code>local function on_click()
+<pre><code class="language-lua">local function on_click()
     print("clicked")</code></pre>
 {q('请查出 button.lua 为什么报错，给我原始行号和修复代码，另外保存并复检。保留我的源文件。')}
 <p>AI 会告诉你：读到第 3 行文件就结束了，第 1 行开始的函数缺少表示结束的 <code>end</code>。它把改好的版本存成 <code>button-fixed.lua</code>，再检查一遍，确认没问题。</p>
-<pre><code>local function on_click()
+<pre><code class="language-lua">local function on_click()
     print("clicked")
 end</code></pre>
 <h2>例 2：没有报错，但参数填错了</h2>
@@ -757,7 +911,7 @@ body += band('results', 'What it makes', 'Everything below was actually made by 
 <div class="body"><b>Images become UI icons</b><span>A kingfisher brooch built from 115 text boxes. The gold lines on the wing and the beak stay sharp, better than with 240 rectangles.</span></div></a>
 <a class="card demo" href="tutorials/png-assets.html#animation"><div class="media"><img src="../img/kingfisher-motion.webp" width="492" height="221" alt="A 96 × 96 kingfisher on the left and its main wing enlarged four times on the right. A warm white highlight slides along the gold edge toward the wing root, pauses, then returns to the tip." loading="lazy"></div>
 <div class="body"><b>Animate an icon</b><span>A highlight slides back and forth along the gold edge of the wing.</span></div></a>
-<a class="card demo" href="tutorials/lua-errors.html"><div class="media"><pre><code><span class="c">-- Line 3: missing an end</span>
+<a class="card demo" href="tutorials/lua-errors.html"><div class="media"><pre><code class="language-lua"><span class="c">-- Line 3: missing an end</span>
 local function on_click()
     print("clicked")
 <ins>end</ins>
@@ -999,11 +1153,11 @@ tut('lua-errors.html', 'Fix Lua errors', 'Use the Miliastra Wonderland plugin to
 <p class="lead">Give the failing script to the AI. It tells you which line and why, gives you the fixed code and checks it again. If you only let the AI read files, not write them, it sends you the fixed code and leaves your files alone.</p>
 <h2>Example 1: a missing end</h2>
 <p>Create <code>button.lua</code> in your project folder with these two lines:</p>
-<pre><code>local function on_click()
+<pre><code class="language-lua">local function on_click()
     print("clicked")</code></pre>
 {q('Find out why button.lua fails. Give me the original line number and the fix, then save it and check again. Keep my source file.')}
 <p>The AI tells you: the file ends at line 3, and the function that starts on line 1 is missing the <code>end</code> that closes it. It saves the fixed version as <code>button-fixed.lua</code> and checks it again to confirm.</p>
-<pre><code>local function on_click()
+<pre><code class="language-lua">local function on_click()
     print("clicked")
 end</code></pre>
 <h2>Example 2: no error, but a wrong argument</h2>
@@ -1064,6 +1218,7 @@ RAW = 'https://raw.githubusercontent.com/savormundane/miliastra-wonderland-plugi
 > 也叫千星奇域插件。面向原神「千星奇域」（Miliastra Wonderland）创作者的开源、非官方 AI 开发插件，可在 ChatGPT/Codex、Claude、DeepSeek Harness（DSH）以及其他兼容 Agent Plugins 的客户端中使用。用中文和 AI 对话，就能查节点和 Lua API、写节点图（Graph Code 编译为 GIA）、排查 Lua 报错、审阅并另存关卡 GIL、按控件预算制作界面素材。完整本地工具需要 Windows x64。许可证 GPL-3.0-only，插件本身不收费。
 
 - 仓库：{GH}
+- 每个页面都有 Markdown 版：把网址末尾的 .html 换成 .md，目录页用 index.md（例如 {BASE}index.md、{BASE}tutorials/index.md）。英文页在 en/ 下。
 - 支持的客户端：主要支持 ChatGPT/Codex、Claude/Claude Code、DeepSeek Harness（DSH），每次发版实测；更多客户端（VS Code/GitHub Copilot、Cursor、Kiro、Google Antigravity、智谱 ZCode 等兼容 Agent Plugins 标准的）也能安装。
 - 电脑要求：64 位 Windows，Node.js 22+（DSH 需 24.9+），uv（自动准备 Python）。
 - DSH 安装：在 DeepSeek Harness「插件 → 添加插件」输入 npm 包名 dsh-miliastra-wonderland 并启用；DSH 0.3 需要插件 1.4.5 或更新版本。
