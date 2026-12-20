@@ -141,7 +141,7 @@ python scripts/qianxing.py assets ui-kit kit.json --out NEW_DIRECTORY [--backdro
 }
 ```
 
-`theme` 统一配色、圆角和描边，可写 `surface`、`surface_hi`、`line`、`accent`、`accent_dark`、`accent_light`、`text`、`text_dim`、`text_on_accent`、`health`、`energy`、`success`（`#RRGGBB`）以及 `radius`、`stroke`（0–60），没写的取默认的深蓝底金色描边。组件 `type` 可选：
+`theme` 统一配色、圆角和描边，可写 `surface`、`surface_hi`、`line`、`accent`、`accent_dark`、`accent_light`、`text`、`text_dim`、`text_on_accent`、`health`、`energy`、`success`（`#RRGGBB`）以及 `radius`、`stroke`（0–60），没写的取默认的深蓝底金色描边。默认主题只是兜底：创作者没说风格时，先问游戏的风格，或用不同 `theme` 各出一版预览让创作者挑，再生成整套。组件 `type` 可选：
 
 | type | 用途 | 主要参数 |
 | --- | --- | --- |
@@ -158,5 +158,7 @@ python scripts/qianxing.py assets ui-kit kit.json --out NEW_DIRECTORY [--backdro
 | `text` | 文字 | `text`、`size`、`color`、`w`、`h`、`plate`（加实底名牌） |
 
 整屏界面的 `items` 用 `at` 写组件中心在画布上的位置，原点在左上角、Y 向下，与常见排版工具一致；生成时换算成控件组的中心原点、Y 向上坐标。`--backdrop` 把整屏界面的预览垫在一张图上（例如场景截图），看文字在亮背景上是否清楚，只影响预览图。圆角矩形和胶囊由互相重叠的图形拼成，只用不透明颜色；需要半透明的衬底用 `veil` 或矩形。字体、描边粗细和最终显示以编辑器为准。
+
+## 接入与兼容
 
 已有项目可以继续使用 `pixel_to_lua.py` 和 `assets text/info/layouts` 的参数与产物。需要将数据或脚本写入已有 GIL 时，先确认实际布局和挂载位置，再按已有样本另存并读回。播放多帧素材见动画接入指南。 [客户端界面挂载](../gil/native-authoring.md#追加客户端界面模块) · [点阵帧动画](animation.md#点阵帧)
