@@ -312,7 +312,7 @@ def compile_spec(spec,base):
  name=spec.get('root_script')
  if name is not None and name not in script_ids:raise ValueError('root_script未在scripts中注册：'+str(name))
  templates=spec.get('templates',[])
- if not isinstance(templates,list) or not templates:raise ValueError('至少声明一个控件模板')
+ if not isinstance(templates,list):raise ValueError('templates须为控件模板列表，可为空')
  names=set();records=[];registry=[];indices={};next_id=0x40001000
  def alloc():
   nonlocal next_id

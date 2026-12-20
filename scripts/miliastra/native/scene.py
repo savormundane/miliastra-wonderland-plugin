@@ -284,6 +284,22 @@ def ordinary_object(core):
     }
 
 
+def object_paint(core):
+    """Custom colour and collision switch written on a generated static object, when present."""
+    result = {}
+    paint = typed_record(core, 6, 22)
+    if paint is not None:
+        from miliastra.native.model_gia import read_colour
+        colour = read_colour(fields(unique(fields(paint), 32, default=b'')))
+        if colour is not None:
+            result['colour'] = colour
+    hit = typed_record(core, 6, 5)
+    if hit is not None:
+        switches = fields(unique(fields(hit), 15, default=b''))
+        result['solid'] = unique(switches, 1, 0, 0) == 1 and unique(switches, 2, 0, 0) == 1
+    return result
+
+
 def read_gia(data, *, static_only=False):
     header, root = container(data)
     if header[1:4] != STATIC_GIA_HEADER:
@@ -303,7 +319,10 @@ def read_gia_records(root, *, static_only=False):
                 raise ValueError('Expected a standalone ordinary object')
             continue
         entry = fields(wrapper)
-        record = ordinary_object(unique(entry, 1, default=b''))
+        core = unique(entry, 1, default=b'')
+        record = ordinary_object(core)
+        if record is not None:
+            record.update(object_paint(core))
         loc = fields(unique(asset, 1, default=b''))
         if (
             record is None or unique(loc, 2, 0) != 1 or unique(loc, 3, 0) != 2
@@ -353,6 +372,13 @@ def static_gia(objects):
             integer(1, ident) + msg(2, template_ref) + msg(5, label)
             + msg(6, integer(1, 1) + msg(11, transform)) + integer(8, template)
         )
+        # Optional custom colour (component 22) and native collision (component 5), as the editor writes them.
+        if item.get('colour') is not None:
+            from miliastra.native.model_gia import appearance
+            core += msg(6, appearance(item['colour']))
+        if 'solid' in item:
+            from miliastra.native.model_gia import collision
+            core += msg(6, collision(item['solid']))
         assets.append(msg(1, msg(1, locator) + text(3, name) + integer(5, 3)
                           + msg(12, msg(1, core) + integer(4, template))))
     return pack(b''.join(assets) + text(3, 'generated\\scene.gia'), STATIC_GIA_HEADER)

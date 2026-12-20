@@ -165,15 +165,80 @@ def duplicate_entities(data, op):
     return output, {'copies': result}
 
 
+def placed_record(ident, obj):
+    """A placed static scenery object with the component set the editor saves for one.
+
+    Mirrors the static scenery records of official tutorial saves (for example
+    建成我的第一个奇域): the same properties, components and trailer, with this
+    object's identity, model, name, transform and optional colour and collision.
+    """
+    from miliastra.native.model_gia import appearance, collision
+
+    vec = lambda v, skip: b''.join(flt(axis, value) for axis, value in enumerate(v, 1) if not (skip and value == 0))
+    transform = (msg(1, vec(obj['position_m'], True)) + msg(2, vec(obj['rotation_deg'], True))
+                 + msg(3, vec(obj['scale'], False)) + integer(501, 0xffffffff))
+    props = (
+        integer(1, 1) + msg(11, text(1, obj['name']) + integer(2, 1)),
+        integer(1, 13) + msg(22), integer(1, 14) + msg(23, msg(1, text(3, '能力单元'))),
+        integer(1, 38) + msg(48, flt(1, 1.0)), integer(1, 40) + msg(50),
+        integer(1, 61) + msg(65), integer(1, 62) + msg(66), integer(1, 19) + msg(28), integer(1, 52) + msg(62),
+    )
+    comps = [
+        integer(1, 1) + msg(11, transform), integer(1, 2) + msg(12), integer(1, 3) + msg(13),
+        integer(1, 4) + msg(14, integer(1, 1)), collision(obj.get('solid', True)), integer(1, 6) + msg(16),
+        integer(1, 7) + msg(17, flt(1, 10.0) + flt(2, 1.0) + flt(3, 500.0) + integer(5, 1)
+                           + msg(6, integer(2, 10200002)) + b''.join(flt(n, 0.1) for n in range(8, 16))),
+        integer(1, 8) + msg(18, integer(1, 1) + integer(501, 1)),
+        integer(1, 11) + msg(21, msg(1, text(1, 'GI_RootNode') + msg(2) + msg(3) + text(502, '中心原点')
+                                     + integer(504, 1) + text(505, 'RootNode'))),
+        integer(1, 12) + msg(22, integer(501, 1)), integer(1, 17) + msg(27), integer(1, 19) + msg(29, integer(1, 1)),
+    ]
+    if obj.get('colour') is not None:
+        comps.append(appearance(obj['colour']))
+    return (integer(1, ident) + msg(2, integer(1, obj['template_id']) + integer(2, 1))
+            + b''.join(msg(5, p) for p in props) + b''.join(msg(6, c) for c in comps)
+            + msg(7, integer(1, 1) + integer(2, 1) + msg(11)) + integer(8, obj['template_id']))
+
+
+def place_generated_objects(data, objects):
+    """Add static scenery to a GIL without copying an existing instance; returns (data, placed)."""
+    _, root = container(data)
+    section = singular(root, 5)
+    library = singular(root, 6)
+    if section is None or library is None:
+        raise ValueError('Calibrated placed-object section and library required')
+    available = next_object_ids(data, root)
+    records, placed = [], []
+    for obj in objects:
+        ident = next(available, None)
+        if ident is None:
+            raise ValueError('Ordinary object ID range exhausted')
+        record = placed_record(ident, obj)
+        detail = ordinary_object(record)
+        if detail is None or detail['template_id'] != obj['template_id'] or detail['name'] != obj['name']:
+            raise ValueError('Generated placed object does not read back: ' + obj['name'])
+        records.append(msg(1, record))
+        placed.append({'key': obj.get('key', str(obj.get('record_id', ident))), 'entity_id': ident,
+                       'template_id': obj['template_id'], 'name': obj['name']})
+    library = append_library_entries(library, 3, 200, [item['entity_id'] for item in placed])
+    return set_section(set_section(data, 5, section + b''.join(records)), 6, library), placed
+
+
 def place_static_scene(data, op, base):
     schema(op, ('op', 'source', 'version', 'mode', 'prototypes', 'offset_m'),
-           ('op', 'source', 'version', 'mode', 'prototypes'))
+           ('op', 'source', 'version', 'mode'))
     from scene_authoring import MODE, VERSION
     if (op['version'], op['mode']) != (VERSION, MODE):
         raise ValueError('Static GIA placement supports platform 7.2 in beyond mode')
     assets = read_gia(resolve(base, op['source']).read_bytes(), static_only=True)
     if not assets:
         raise ValueError('Static scene GIA has no objects')
+    offset = vector(op.get('offset_m', [0, 0, 0]), 'Scene offset')
+    if 'prototypes' not in op:
+        # No instance to copy from: write each object with the editor's component set.
+        moved = [dict(item, position_m=[v + d for v, d in zip(item['position_m'], offset)]) for item in assets]
+        output, placed = place_generated_objects(data, moved)
+        return output, {'copies': placed, 'generated': True}
     mapping = op['prototypes']
     required = {str(obj['template_id']) for obj in assets}
     if not isinstance(mapping, dict) or mapping.keys() != required or not all(is_object_id(i) for i in mapping.values()):

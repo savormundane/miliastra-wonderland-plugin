@@ -148,11 +148,16 @@ def produce(
     storage_server = False
     if 'scene' in job:
         scene_job = job['scene']
-        schema(scene_job, ('spec', 'whitebox'))
+        schema(scene_job, ('spec', 'whitebox', 'into_level'))
+        if type(scene_job.get('into_level', True)) is not bool:
+            raise ValueError('scene.into_level must be true or false')
         if not scene_job:
             raise ValueError('Scene stage requires a layout or whitebox export')
         if 'spec' in scene_job:
             scene_path = track(resolve(base, scene_job['spec']))
+            scene_models = read_json(scene_path).get('models')
+            if isinstance(scene_models, str):
+                track(resolve(scene_path.parent, scene_models))
         if 'whitebox' in scene_job:
             whitebox = scene_job['whitebox']
             schema(whitebox, ('source', 'template_id'), ('source', 'template_id'))
@@ -235,7 +240,7 @@ def produce(
     if 'level' in job:
         lp = track(resolve(base, job['level']['spec']))
         level = read_json(lp)
-        for item in level['scripts']:
+        for item in level.get('scripts', []):
             if 'source' in item:
                 track(resolve(lp.parent, item['source']))
     if 'native' in job:
@@ -563,6 +568,35 @@ def produce(
             write_json(stage / 'client-bindings.json', binding)
             state('level_generation')
             active_stage = 'level_generation'
+            if scene_path is not None and job['scene'].get('into_level', True):
+                # One complete level: the scenery of this run goes straight into the new GIL.
+                from miliastra.native.scene import read_gia
+                from miliastra.native.scene_edits import place_generated_objects
+
+                placed, elements_placed = [], {}
+                if (stage / 'scene/scene.gia').exists():
+                    objects = read_gia((stage / 'scene/scene.gia').read_bytes(), static_only=True)
+                    raw, placed = place_generated_objects(raw, objects)
+                if (stage / 'scene/model.gia').exists():
+                    from miliastra.native.model_gia import add_elements_to_gil, normalize
+                    from miliastra.native.prefabs import author_objects
+
+                    scene_spec_raw = read_json(scene_path)
+                    model_spec = read_json(resolve(scene_path.parent, scene_spec_raw['models']))
+                    raw, elements_placed = add_elements_to_gil(raw, normalize(model_spec))
+                    instances = read_json(stage / 'scene/model-instances.json')['instances']
+                    if instances:
+                        raw, made = author_objects(raw, {'op': 'instantiate_object_templates', 'instances': [
+                            {'key': i['key'], 'name': i['name'], 'template_id': elements_placed[i['model']],
+                             'position_m': i['position_m'], 'rotation_deg': i['rotation_deg']}
+                            for i in instances]}, base)
+                        model_of = {i['key']: i['model'] for i in instances}
+                        placed += [{'key': m['key'], 'entity_id': m['entity_id'], 'name': m['name'],
+                                    'element': model_of[m['key']]} for m in made['instances']]
+                write_json(stage / 'scene/level-placement.json',
+                           {'schema': 1, 'objects': placed, 'elements': elements_placed})
+                evidence['native_static_scene'].update(placed_in_level=len(placed),
+                                                       elements_in_level=len(elements_placed))
         if 'native' in job:
             if raw is not None:
                 raise ValueError('Choose level generation or explicit native baseline')

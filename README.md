@@ -120,6 +120,8 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 - 感谢 Miliastra-toolbox-primitive-shape 提供经典与超限模式的 GIA 转换脚本。[Miliastra-toolbox-primitive-shape](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)
 - 感谢 XingGou 分享静态 GIA 和坐标转换的研究。[XingGou](https://github.com/Crazyfourrrrrrrrrrr/XingGou)
 - 感谢 Miliastra-Tools 分享白盒枢轴的做法。[Miliastra-Tools](https://github.com/Ayn1631/Miliastra-Tools)
+- 感谢 miliastra-crazyworld-3d-modeling 公开白盒元件 GIA 的字段说明。[miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)
+- 感谢 miliastra-3d-model-to-gia 公开编辑器导出的元件 GIA 样本。[miliastra-3d-model-to-gia](https://github.com/Interverse/miliastra-3d-model-to-gia)
 
 ## 许可证
 

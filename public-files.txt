@@ -299,6 +299,7 @@ scripts/miliastra/native/hud.py
 scripts/miliastra/native/ids.py
 scripts/miliastra/native/lint.py
 scripts/miliastra/native/model.py
+scripts/miliastra/native/model_gia.py
 scripts/miliastra/native/ports.py
 scripts/miliastra/native/prefabs.py
 scripts/miliastra/native/prototype.py
@@ -315,6 +316,7 @@ scripts/miliastra/native/variables.py
 scripts/miliastra/production.py
 scripts/miliastra/storage.py
 scripts/miliastra/storage_v3.py
+scripts/model_preview.py
 scripts/native-client-ports.json
 scripts/native-server-nodes.json
 scripts/node-contracts.json
@@ -368,6 +370,7 @@ scripts/scene_pixel_art.py
 scripts/scene_preview.py
 scripts/template-registry.mjs
 scripts/test_agent_protocols.py
+scripts/test_art_capabilities.py
 scripts/test_beyond_native.py
 scripts/test_chinese_lookup.py
 scripts/test_client_types.py
@@ -2143,6 +2146,9 @@ vendor/beyond/studio/ui/project.js
 vendor/beyond/studio/ui/projection.js
 vendor/beyond/studio/ui/sync.js
 vendor/beyond/studio/ui/transforms.js
+vendor/genshin-miliastra-mcp-models/LICENSE
+vendor/genshin-miliastra-mcp-models/SOURCE.json
+vendor/genshin-miliastra-mcp-models/asset-catalog.json
 vendor/genshin-ugc-webui/LICENSE
 vendor/genshin-ugc-webui/SOURCE.json
 vendor/genshin-ugc-webui/lib/QUICKSTART.md

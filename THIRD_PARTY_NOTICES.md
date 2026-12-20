@@ -17,6 +17,7 @@
 | genshin-ugc-webui | zmy15，[上游](https://github.com/zmy15/genshin-ugc-webui)，[MIT](vendor/genshin-ugc-webui/LICENSE) | HTML/CSS 风格的客户端 Lua 界面库、示例页面和说明，原样随包；上游提交及文件校验值见 [SOURCE.json](vendor/genshin-ugc-webui/SOURCE.json) |
 | miliastra-gil-toolkit | azkbzxf，[上游](https://github.com/azkbzxf/miliastra-gil-toolkit)，[MIT](vendor/miliastra-gil-toolkit/LICENSE) | GIL 解析脚本，原样随包，用于读取节点图布局；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-gil-toolkit/SOURCE.json) |
 | UGC-File-Generate-Utils | luern0313，[上游](https://github.com/luern0313/UGC-File-Generate-Utils)，[Apache-2.0](vendor/ugc-file-generate-utils/LICENSE) | 方块颜色表和颜色匹配脚本，原样随包，用于图片转像素方块；上游提交及文件校验值见 [SOURCE.json](vendor/ugc-file-generate-utils/SOURCE.json) |
+| genshin-miliastra-mcp 物件目录 | 8itlab，[上游](https://github.com/8itlab/genshin-miliastra-mcp)，[MIT](vendor/genshin-miliastra-mcp-models/LICENSE)；基础目录来自 qianxing-format-docs，CC BY 4.0 | 物件模板 ID、名称、分类和尺寸记录，原样随包，用于查找布景模型；上游提交及文件校验值见 [SOURCE.json](vendor/genshin-miliastra-mcp-models/SOURCE.json)，游戏素材权利归米哈游 |
 | Genshin-Impact-UGC-File-Converter | にゃが，[MIT](vendor/ayaya/LICENSES/Genshin-Impact-UGC-File-Converter.MIT.txt) | Ayaya 保留的转换器版权声明 |
 | genshin-ts | josStorer，[MIT](vendor/ayaya/LICENSES/genshin-ts.MIT.txt) | Ayaya 定义与报告相关来源 |
 | NodeEditorPack | Wu-Yijun，[MIT](vendor/ayaya/LICENSES/NodeEditorPack.MIT.txt) | Ayaya 节点定义相关来源 |
@@ -42,6 +43,8 @@
 内置的[音效与特效图鉴](references/platform/resource-catalogue.md#查询音效特效和界面图片)筛选并归一化了 8itlab 和贡献者采集的面板名称、编号、类别及标示时长。目录保留固定提交、来源与版本依据。随包内容为文字观察，米哈游保留音频、图像和游戏素材的权利。 [上游第三方声明](https://github.com/8itlab/genshin-miliastra-mcp/blob/70470757d6fcb319c5afec13b178c87f2d8d54b3/THIRD_PARTY_NOTICES.md) · [上游 MIT 许可](references/platform/8itlab-MIT.txt)
 
 `native_audit` 的交叉引用提示和编辑器上限沿用 [miliastra-search](https://github.com/klee-windtrace/miliastra-search/tree/d264ea5695ae508ed67434a97e761a2f40a8099d) 的规则名称、判定方式和游戏 7.1.0 上限数值，在本插件的原生模型上重新实现，未打包其代码。miliastra-search 采用 0BSD 许可。 [上游许可](https://github.com/klee-windtrace/miliastra-search/blob/d264ea5695ae508ed67434a97e761a2f40a8099d/LICENSE) · [本插件实现](scripts/miliastra/native/lint.py)
+
+白盒元件 GIA（`scene model`）的记录结构对照了 [miliastra-3d-model-to-gia](https://github.com/Interverse/miliastra-3d-model-to-gia/tree/29932424a31e69104a109a94509f330e74866f01/reference-samples) 公开的编辑器导出样本，以及 [miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling/tree/98f0f7709376951dde9bfc4ba67ee86de717d7b6) 离线导出器的字段说明（二者均为 GPL-3.0）。自定义颜色记录和白盒形状尺寸参考 genshin-miliastra-mcp 的 `shapes.mjs` 与 `shape-render.mjs`（MIT）。插件的写入、回读和软件草图为独立实现，未随包上述代码。
 
 感谢 [genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)与 [genshin-miliastra-file-format](https://github.com/script-1024/genshin-miliastra-file-format)。本节仅表示研究参考，不声称打包了它们完整的代码或获得额外许可。
 

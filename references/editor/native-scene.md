@@ -55,6 +55,18 @@ python scripts/qianxing.py scene inspect scene-output/scene.gia
 
 制作链 schema 2 中用 `"scene": {"spec": "layout.json"}` 执行同一生成器，输出位于 `scene/`。在同一任务的修改补丁中使用 `place_static_scene` 和 `"source":"@scene"` 可以把布局写入 GIL 基底。在补丁的 `prototypes` 中，将平台模型 ID 映射到基底中使用同一模型的静态实例。使用 portable 时，目录、GIA/GIL 样本和尺寸记录须位于声明的输入根内。
 
+### 随包物件目录
+
+不提供样本时，`resources search` 和 `resources_lookup` 也会查随包的物件目录。目录取自 [genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp/blob/70470757d6fcb319c5afec13b178c87f2d8d54b3/src/scene/asset-catalog.json)，基础数据来自 qianxing-format-docs（CC BY 4.0），收录建筑装饰、自然景观、建筑构件和白盒几何体共 2,232 个模板的 ID、名称和分类，其中 2,123 个附有尺寸。
+
+```text
+python scripts/qianxing.py resources search 围墙 --type model --version 7.2
+```
+
+这些条目的 `selection` 为 `catalogue_listed`，`scene build` 可以直接使用，结果的 `catalogue_listed_templates` 列出用到的目录模型。尺寸为第三方记录，`dimensions_verified` 保持 `false`，`size_m` 按记录尺寸换算缩放。版本与模式未经样本核对，导入后在编辑器中确认外观、尺寸和朝向。
+
+布局中的物件也可以用 `shape` 指定白盒形状（`cube`、`sphere`、`plane`、`prism`、`pentagonal_prism`、`pyramid`、`pentagonal_pyramid`、`cylinder`、`cone`，或对应中文名），代替 `template_id`。每个物件可加 `color`（`#RRGGBB` 或 `[R,G,B]`）、`opacity`（0–100）、`blend`（`cover` 覆盖或 `multiply` 正片叠底）和 `solid`（原生碰撞开关）。颜色写在「颜色与材质」的自定义颜色组件中。构建另出 `preview.png`，用斜视、正面、侧面和俯视四张软件草图展示布局；白盒按实际形状绘制，其他模型画成记录尺寸的灰色方块。
+
 ### 图片转像素方块
 
 ```text
@@ -65,6 +77,65 @@ python scripts/qianxing.py scene pixel-art picture.png --out floor-output --widt
 把图片缩到 `--width`（默认取图片宽度，最多 64）格，按颜色为每格选最接近的纯色方块模板，生成 `pixel-art.gia`。高度默认按原图比例，可用 `--height` 指定，单边最多 512 格。`--plane wall` 竖立在 XY 平面，`floor` 平铺在 XZ 平面；`--scale` 是每格边长缩放，默认 0.1；`--origin X Y Z` 设左下角世界坐标；透明度低于 `--alpha-threshold`（默认 128）的像素跳过。
 
 颜色匹配和缩放计算来自 [UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)，随包在 `vendor/ugc-file-generate-utils/`。这些方块模板不在场景模型目录里，因此不经过 `scene build` 的模型证据检查。`blocks.json` 列出每格的模板 ID 和坐标，`IMPORT.md` 说明导入步骤。方块数量就是物件数量，大图会占用较多物件额度，导入前先按 `blocks.json` 核对总数。导入和游戏内显示需在编辑器中复核。
+
+加 `--blocks whitebox` 改用白盒长方体拼画。每格的颜色原样写入自定义颜色，不再受方块颜色表限制；同一行相邻的同色像素合并成一个长方体，以减少物件数。`--colors N` 先把图片减到 N 种颜色（2–256），色块更大、物件更少。输出同样是 `pixel-art.gia` 和 `blocks.json`，另附 `preview.png`。
+
+```text
+python scripts/qianxing.py scene pixel-art picture.png --out pixel-output --width 64 --blocks whitebox --colors 32
+```
+
+## 用白盒零件建模
+
+编辑器不能导入外部三维模型，物件的外观只能由官方模型和白盒拼出。`scene model` 把零件清单写成元件 GIA：每个元件以空模型（10005018）为主体，零件作为装饰物挂在上面，一个元件最多 999 个零件。导入后元件进入元件库，可反复摆放。
+
+```json
+{
+  "schema": 1,
+  "name": "长凳",
+  "parts": [
+    {"name": "座板", "shape": "cube", "position_m": [0, 0.42, 0], "scale": [1.8, 0.08, 0.48], "color": "#AD7146"},
+    {"name": "左腿", "shape": "cube", "position_m": [-0.64, 0.19, 0], "scale": [0.14, 0.38, 0.42], "color": "#425650"},
+    {"name": "右腿", "shape": "cube", "position_m": [0.64, 0.19, 0], "scale": [0.14, 0.38, 0.42], "color": "#425650"}
+  ]
+}
+```
+
+```text
+python scripts/qianxing.py scene model bench.json --out bench-output
+```
+
+- 零件用 `shape` 选白盒，或用 `template_id` 选官方模型。`position_m`、`rotation_deg` 和 `scale` 是相对元件原点的局部变换，Y 向上；白盒在缩放 1 时约 1 米，枢轴在形状中心。
+- `color`、`opacity`、`blend`、`solid` 的写法同布局物件。省略 `color` 时保留模型原色。
+- 多个元件写在 `elements` 中，每项给 `key`、`name` 和 `parts`，输出到同一个 GIA。
+
+输出 `model.gia`、`preview.png`（四视图软件草图）和 `IMPORT.md`。生成后按原配置回读元件、零件、变换、颜色和碰撞，不一致时不写出。记录结构与编辑器导出的元件 GIA 相同（主体组件、装饰物依赖和归属链接），对照样本见 [miliastra-3d-model-to-gia](https://github.com/Interverse/miliastra-3d-model-to-gia/tree/29932424a31e69104a109a94509f330e74866f01/reference-samples)。导入、外观和碰撞以编辑器为准。
+
+## 一次做成完整关卡
+
+`produce` 同时声明 `level` 和 `scene` 时，布景直接写进新生成的关卡，交付目录里的 `level.gil` 就是包含布景的完整关卡，不必先导入 GIA 再搭场景。`scene/` 下仍保留单独的 `scene.gia` 和 `model.gia`，需要时可单独导入。
+
+```json
+{"schema": 2, "level": {"spec": "level.json"}, "scene": {"spec": "scene.json"}}
+```
+
+```json
+{"schema": "qianxing-level-spec/v1", "id": "tea-garden", "templates": []}
+```
+
+布局可加 `"models": "models.json"` 引用一份元件配置，物件写 `"model": "元件 key"` 摆放元件实例，只需 `key`、`name`、`position_m` 和可选 `rotation_deg`：
+
+```json
+{
+  "schema": 1, "version": "7.2", "mode": "beyond", "models": "models.json",
+  "objects": [
+    {"key": "ground", "name": "地面", "shape": "cube", "position_m": [0, -0.25, 0], "scale": [24, 0.5, 24], "color": "#6E9B5B"},
+    {"key": "wall", "name": "石质围墙", "template_id": 20001117, "position_m": [9, 0, 0]},
+    {"key": "tea", "name": "茶亭", "model": "pavilion", "position_m": [0, 0, 0]}
+  ]
+}
+```
+
+普通物件按编辑器保存静态布景时的组件写入摆放区，元件写入元件库并附带零件，实例的零件另存为实例装饰物。`scene/level-placement.json` 列出写入的实体 ID 和元件模板 ID，最终 GIL 仍经过原生审计。只要单独的 GIA 时，在 `scene` 中写 `"into_level": false`。`level.json` 的 `templates` 可以为空列表，需要界面时再声明控件模板。
 
 ## 修改已有 GIL
 

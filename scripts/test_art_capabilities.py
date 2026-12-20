@@ -1,0 +1,143 @@
+"""Whitebox elements, the bundled object catalogue, any-colour pixel art and one-run levels with scenery."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from authoring_io import read_json, write_json
+from level_authoring import initial_level
+from level_inventory import container, fields, unique, vals
+from miliastra.native import model_gia
+from miliastra.native.scene import ordinary_object, read_gia
+
+BENCH = {'schema': 1, 'name': '长凳', 'parts': [
+    {'name': '座板', 'shape': 'cube', 'position_m': [0, 0.42, 0], 'scale': [1.8, 0.08, 0.48], 'color': '#AD7146'},
+    {'name': '左腿', 'shape': '长方体', 'position_m': [-0.64, 0.19, 0], 'scale': [0.14, 0.38, 0.42],
+     'color': [66, 86, 80], 'opacity': 80, 'solid': False},
+    {'name': '灯', 'template_id': 20002125, 'position_m': [0.64, 0.6, 0], 'rotation_deg': [0, 45, 0]},
+]}
+
+
+class ElementGiaTests(unittest.TestCase):
+    def test_parts_read_back_with_colour_and_collision(self):
+        elements = model_gia.normalize(BENCH)
+        back = model_gia.decode(model_gia.encode(elements))
+        self.assertEqual(model_gia.comparable(back), model_gia.comparable(elements))
+        seat, leg, lamp = back[0]['parts']
+        self.assertEqual(seat['colour'], {'rgb': 0xAD7146, 'opacity': 100.0, 'blend': 'cover'})
+        self.assertEqual((leg['colour']['opacity'], leg['solid']), (80.0, False))
+        self.assertIsNone(lamp['colour'])
+        self.assertEqual(lamp['template_id'], 20002125)
+
+    def test_host_matches_the_editor_element_layout(self):
+        element, = model_gia.normalize({'schema': 1, 'name': 'White Square', 'parts': [
+            {'name': 'Decoration_1', 'shape': 'cube', 'scale': [10, 0.01, 10], 'color': '#FFFFFF'}]})
+        _, root = container(model_gia.encode([element]))
+        asset = fields(unique(root, 1))
+        self.assertEqual(unique(asset, 5, 0), 1)
+        core = fields(unique(fields(unique(asset, 11)), 1))
+        self.assertEqual((unique(core, 2, 0), unique(core, 10, 0)), (model_gia.HOST, 1))
+        props = sorted(unique(fields(raw), 1, 0) for raw in vals(core, 6))
+        comps = sorted(unique(fields(raw), 1, 0) for raw in vals(core, 7))
+        self.assertEqual(props, [1, 13, 14, 38, 40, 61, 62, 111])
+        self.assertEqual(comps, [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 16, 17, 19, 20, 22])
+
+    def test_several_elements_and_limits(self):
+        spec = {'schema': 1, 'elements': [
+            {'key': 'a', 'name': 'A', 'parts': [{'shape': 'sphere'}]},
+            {'key': 'b', 'name': 'B', 'parts': [{'shape': 'cone'}, {'shape': 'cylinder'}]}]}
+        back = model_gia.decode(model_gia.encode(model_gia.normalize(spec)))
+        self.assertEqual([len(e['parts']) for e in back], [1, 2])
+        for bad, message in (({'schema': 1, 'parts': [{'shape': 'torus'}]}, '未知白盒形状'),
+                             ({'schema': 1, 'parts': [{'shape': 'cube'}] * 1000}, '1–999'),
+                             ({'schema': 1, 'parts': [{'shape': 'cube', 'scale': [1, 0, 1]}]}, '缩放必须为正'),
+                             ({'schema': 1, 'parts': [{'shape': 'cube', 'opacity': 50}]}, 'color'),
+                             ({'schema': 1, 'parts': [{'shape': 'cube', 'template_id': 1}]}, '二选一')):
+            with self.assertRaisesRegex(ValueError, message):
+                model_gia.normalize(bad)
+
+    def test_elements_and_instances_go_into_a_level(self):
+        from miliastra.native.core import audit
+        from miliastra.native.prefabs import author_objects
+
+        data, mapping = model_gia.add_elements_to_gil(initial_level('t'), model_gia.normalize(BENCH))
+        data, made = author_objects(data, {'op': 'instantiate_object_templates', 'instances': [
+            {'key': 'one', 'name': '长凳', 'template_id': mapping['model'], 'position_m': [3, 0, 2]}]}, '.')
+        self.assertEqual(len(made['instances'][0]['decoration_ids']), 3)
+        self.assertEqual(audit(data)['status'], 'passed')
+
+
+class SceneTests(unittest.TestCase):
+    def test_catalogue_models_and_coloured_shapes_build(self):
+        from scene_authoring import build
+
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = Path(tmp) / 'scene.json'
+            write_json(spec, {'schema': 1, 'version': '7.2', 'mode': 'beyond', 'objects': [
+                {'key': 'wall', 'name': '石质围墙', 'template_id': 20001117, 'position_m': [0, 0, 0]},
+                {'key': 'ball', 'name': '红球', 'shape': 'sphere', 'position_m': [2, 0.5, 0],
+                 'color': '#CC2222', 'solid': False}]})
+            result = build(spec, Path(tmp) / 'out')
+            self.assertEqual(result['catalogue_listed_templates'], [10009002, 20001117])
+            ball, wall = read_gia((Path(tmp) / 'out/scene.gia').read_bytes(), static_only=True)
+            self.assertEqual((ball['colour']['rgb'], ball['solid']), (0xCC2222, False))
+            self.assertNotIn('colour', wall)
+            self.assertTrue((Path(tmp) / 'out/preview.png').exists())
+
+    def test_catalogue_search_finds_scenery_with_sizes(self):
+        from resource_catalogue import search
+
+        rows = search('7.2', '石质围墙', 'model')['resources']
+        wall = next(r for r in rows if r['id'] == 20001117)
+        self.assertEqual((wall['selection'], wall['dimensions_verified']), ('catalogue_listed', False))
+        self.assertEqual(wall['dimensions'], [1.401, 2.502, 3.581])
+
+
+class PixelArtTests(unittest.TestCase):
+    def test_whitebox_pixels_keep_exact_colours_and_merge_runs(self):
+        from PIL import Image
+        from scene_pixel_art import build
+
+        with tempfile.TemporaryDirectory() as tmp:
+            picture = Path(tmp) / 'p.png'
+            image = Image.new('RGBA', (4, 2), (12, 200, 90, 255))
+            image.putpixel((3, 0), (250, 10, 10, 255))
+            image.putpixel((0, 1), (0, 0, 0, 0))
+            image.save(picture)
+            result = build(picture, Path(tmp) / 'out', blocks_kind='whitebox', width=4)
+            records = read_gia((Path(tmp) / 'out/pixel-art.gia').read_bytes(), static_only=True)
+            self.assertEqual(result['block_count'], 3)
+            self.assertEqual(sorted(r['colour']['rgb'] for r in records), [0x0CC85A, 0x0CC85A, 0xFA0A0A])
+            self.assertEqual(max(r['scale'][0] for r in records), 0.30000001192092896)
+
+
+class OneRunLevelTests(unittest.TestCase):
+    def test_level_scene_and_models_make_one_gil(self):
+        from production_core import produce
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_json(root / 'models.json', {'schema': 1, 'elements': [
+                {'key': 'bench', 'name': '长凳', 'parts': BENCH['parts']}]})
+            write_json(root / 'scene.json', {'schema': 1, 'version': '7.2', 'mode': 'beyond', 'models': 'models.json',
+                                             'objects': [
+                {'key': 'ground', 'name': '地面', 'shape': 'cube', 'position_m': [0, -0.25, 0],
+                 'scale': [10, 0.5, 10], 'color': '#6E9B5B'},
+                {'key': 'bench-1', 'name': '长凳', 'model': 'bench', 'position_m': [1, 0, 1]},
+                {'key': 'bench-2', 'name': '长凳', 'model': 'bench', 'position_m': [-1, 0, 1],
+                 'rotation_deg': [0, 180, 0]}]})
+            write_json(root / 'level.json', {'schema': 'qianxing-level-spec/v1', 'id': 'bench-yard', 'templates': []})
+            write_json(root / 'job.json', {'schema': 2, 'level': {'spec': 'level.json'},
+                                           'scene': {'spec': 'scene.json'}})
+            produce(root / 'job.json', root / 'out')
+            placement = read_json(root / 'out/scene/level-placement.json')
+            self.assertEqual(len(placement['objects']), 3)
+            self.assertEqual(list(placement['elements']), ['bench'])
+            _, level = container((root / 'out/level.gil').read_bytes())
+            placed = [o for raw in vals(fields(unique(level, 5)), 1) if (o := ordinary_object(raw))]
+            self.assertIn('地面', [o['name'] for o in placed])
+            self.assertTrue((root / 'out/scene/model.gia').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

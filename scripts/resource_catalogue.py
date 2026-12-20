@@ -6,13 +6,18 @@ from authoring_io import schema,sha,read_json,resolve
 from platform_profiles import selection,CATALOGUE
 
 
-MODEL_SELECTIONS = ('native_verified', 'preview_only', 'whitebox_recipe')
+MODEL_SELECTIONS = ('native_verified', 'catalogue_listed', 'preview_only', 'whitebox_recipe')
 MODEL_CANDIDATES = Path(__file__).with_name('scene-model-candidates.json')
 MEDIA_OBSERVATIONS = Path(__file__).with_name('media-resource-observations.json')
 MEDIA_OBSERVATIONS_SHA256 = '430d3f111eaaee0fa7be9a3f9c5fb6862053308a468f983a1dc83bda8a327467'
 # miliastra-2d-lua-skill digests: interface images (UI_ASSETS) and sound effects, read unchanged.
 TWO_D_INDEX = Path(__file__).resolve().parents[1] / 'vendor' / 'miliastra-2d-lua-skill'
 TWO_D_FILES = {'image': 'asset-digest.tsv.gz', 'sound': 'audio-digest.tsv.gz'}
+# genshin-miliastra-mcp object catalogue: static scenery IDs, names and listed sizes, read unchanged.
+LISTED_MODELS = Path(__file__).resolve().parents[1] / 'vendor' / 'genshin-miliastra-mcp-models' / 'asset-catalog.json'
+LISTED_SOURCE = ('https://github.com/8itlab/genshin-miliastra-mcp/blob/70470757d6fcb319c5afec13b178c87f2d8d54b3/'
+                 'src/scene/asset-catalog.json')
+LISTED_GROUPS = ('建筑装饰', '自然景观', '建筑构件', '几何体')
 # Icons are the V7.1 set; sounds come from a 2026-10-01 game configuration snapshot (7.1 release window).
 TWO_D_SOURCE_VERSION = '7.1'
 
@@ -174,6 +179,35 @@ def model_row(row, directory, version, inputs, samples):
     }
 
 
+def listed_models(version, inputs, existing):
+    """Static scenery from the bundled third-party object catalogue: IDs, names and sizes as listed.
+
+    The rows are editor observations collected upstream, not native samples, so they
+    carry selection 'catalogue_listed' and their dimensions stay unverified.
+    """
+    raw = LISTED_MODELS.read_bytes()
+    record = read_json(LISTED_MODELS.with_name('SOURCE.json'))['files'][LISTED_MODELS.name]
+    if sha(raw) != record['sha256']:
+        raise ValueError('随包物件目录与 SOURCE.json 不一致')
+    inputs[str(LISTED_MODELS)] = sha(raw)
+    rows = []
+    for item in json.loads(raw.decode('utf-8'))['assets']:
+        ident = item['id']
+        if item['group'] not in LISTED_GROUPS or item.get('catalogOnly') or ident in existing:
+            continue
+        size = item.get('size')
+        rows.append({
+            'type': 'model', 'id': ident, 'name': item['name'], 'category': item['group'],
+            'mode': None, 'dimensions': [float(v) for v in size] if size else None,
+            'dependencies': None, 'selection': 'catalogue_listed', 'version': version,
+            'candidate_for_version': version, 'evidence': 'third_party_catalogue',
+            'dimensions_evidence': 'third_party_catalogue' if size else 'not_checked',
+            'dimensions_verified': False,
+            'source': {'path': str(LISTED_MODELS), 'sha256': record['sha256'], 'url': LISTED_SOURCE},
+        })
+    return rows
+
+
 def catalogue(version, extensions=(), *, include_model_candidates=False):
     samples = {}
     index, _, documents, digest = selection(version)
@@ -214,6 +248,7 @@ def catalogue(version, extensions=(), *, include_model_candidates=False):
             inputs[str(source_path)]=sha(source_raw)
             rows.append({**row,'version':version,'evidence':'declared','source':{**source,'path':str(source_path)}})
     if include_model_candidates:
+        rows.extend(listed_models(version, inputs, {row['id'] for row in rows if row['type'] == 'model'}))
         raw = MODEL_CANDIDATES.read_bytes()
         inputs[str(MODEL_CANDIDATES)] = sha(raw)
         existing = {row['id'] for row in rows if row['type'] == 'model' and row['id'] is not None}

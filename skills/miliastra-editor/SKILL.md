@@ -13,4 +13,6 @@ description: "查询原神千星奇域（UGC）平台资料和客户端 API，�
 - 用[行为接口](../../references/workflows/gameplay-components.md#声明入口依赖与行为接口)核对必需实例、控件角色和下游关系。以脚本主动报告判断接受或拒绝，未观察的动作保留待验。从问题标记新增回归时由创作者确认预期。中断现场只作排查。
 - 复用[本地库](../../references/workflows/gameplay-components.md#浏览本地库与升级)时按版本和摘要选择。升级先用 project_inspect 的 upgrade 范围比较，确认冲突已解决后用返回的 start_arguments 在新目录创建，再制作并复盘。
 - 复用客户端行为时用[玩法组件](../../references/workflows/gameplay-components.md)。多种行为可按版本组合，实例分别绑定控件。调参或恢复默认值后，重放同一局，核对目标成员、同组其他成员和其他实例。
+- 创作者要的是一个能直接打开的关卡时，用 produce 把 level 和 scene（含白盒元件 models）做成同一个 GIL；只在他们要单独素材时才单独导出 GIA。
+- 用白盒零件建模或摆布景时，交付前先看 preview.png 四视图核对比例和穿插；物件目录里的模型尺寸来自第三方记录，导入后以编辑器为准。
 - 交付时写明变更、保存位置、用法和本次实际做过的检查。

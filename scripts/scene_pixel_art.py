@@ -97,9 +97,67 @@ def blocks(image, *, width=None, height=None, scale=0.1, plane='wall', alpha_thr
     return records, size, source
 
 
-def build(image, out, **options):
+def whitebox_blocks(image, *, width=None, height=None, scale=0.1, plane='wall', alpha_threshold=128,
+                    origin=(0, 0, 0), colors=None):
+    """Any-colour pixel art: whitebox cubes with a custom colour, same-colour runs merged into one cube."""
+    if plane not in PLANES:
+        raise ValueError('plane 只能是 wall（竖墙）或 floor（地面）')
+    if type(scale) not in (int, float) or not 0.001 <= scale <= 100:
+        raise ValueError('scale 需为 0.001–100 的数值（每格边长，米）')
+    if type(alpha_threshold) is not int or not 0 <= alpha_threshold <= 255:
+        raise ValueError('alpha-threshold 需为 0–255 的整数')
+    if colors is not None and (type(colors) is not int or not 2 <= colors <= 256):
+        raise ValueError('colors 需为 2–256 的整数')
+    origin = vector(list(origin), 'origin')
+    pixels, size = _pixels(image, width, height)
+    if colors is not None:
+        from PIL import Image
+        flat = Image.new('RGB', size)
+        flat.putdata([tuple(px[:3]) for row in reversed(pixels) for px in row])
+        reduced = flat.quantize(colors=colors, dither=Image.Dither.NONE).convert('RGB')
+        rows = [[reduced.getpixel((x, y)) for x in range(size[0])] for y in range(size[1] - 1, -1, -1)]
+        pixels = [[(*rows[y][x], pixels[y][x][3]) for x in range(size[0])] for y in range(size[1])]
+    axes = PLANES[plane]
+    thickness = scale
+    records = []
+    for y, row in enumerate(pixels):
+        x = 0
+        while x < len(row):
+            rgba = row[x]
+            if rgba[3] < alpha_threshold:
+                x += 1
+                continue
+            end = x + 1
+            while end < len(row) and row[end][3] >= alpha_threshold and row[end][:3] == rgba[:3]:
+                end += 1
+            run = end - x
+            local = {'x': (x + run / 2) * scale, 'y': (y + 0.5) * scale, 'z': thickness / 2}
+            extent = {'x': run * scale, 'y': scale, 'z': thickness}
+            name = f'Pixel_{x}_{y}'
+            records.append({
+                'template_id': 10009001, 'name': name,
+                'position_m': vector([origin[i] + local[axis] for i, axis in enumerate(axes)], name),
+                'rotation_deg': [0.0, 0.0, 0.0],
+                'scale': vector([extent[axis] for axis in axes], name, positive=True),
+                'colour': {'rgb': (rgba[0] << 16) | (rgba[1] << 8) | rgba[2], 'opacity': 100.0, 'blend': 'cover'},
+            })
+            x = end
+    if not records:
+        raise ValueError('图片在透明度阈值下没有可用像素')
+    if len(records) > OBJECT_ID_END - OBJECT_ID_START + 1:
+        raise ValueError('方块数超过静态物件编号范围，请缩小尺寸或减少颜色')
+    for index, record in enumerate(records):
+        record.update(record_id=OBJECT_ID_START + index, static=True)
+    return records, size
+
+
+def build(image, out, *, blocks_kind='palette', colors=None, **options):
     image = Path(image).resolve()
     raw = image.read_bytes()
+    if blocks_kind == 'whitebox':
+        return _build_whitebox(image, raw, out, colors=colors, **options)
+    if colors is not None:
+        raise ValueError('--colors 只用于 --blocks whitebox')
     records, size, source = blocks(image, **options)
     upstream_inputs = {str(UPSTREAM / name): record['sha256'] for name, record in source['files'].items()}
     with output_directory(out) as stage:
@@ -122,4 +180,28 @@ def build(image, out, **options):
         return finish(stage, {str(image): sha(raw), **upstream_inputs}, kind='native-static-pixel-art',
                       upstream=source['source'], size=list(size), block_count=len(records),
                       templates=dict(sorted(counts.items())), coordinates='native_world_xyz_y_up',
+                      checks={'readback': 'passed', 'editor': 'not_checked', 'host': 'not_checked'})
+
+
+def _build_whitebox(image, raw, out, *, colors=None, **options):
+    records, size = whitebox_blocks(image, colors=colors, **options)
+    keys = ('name', 'template_id', 'static', 'position_m', 'rotation_deg', 'scale', 'colour', 'record_id')
+    expected = [{k: r[k] for k in keys} for r in records]
+    with output_directory(out) as stage:
+        gia = stage / 'pixel-art.gia'
+        gia.write_bytes(static_gia(expected))
+        if read_gia(gia.read_bytes(), static_only=True) != expected:
+            raise ValueError('静态 GIA 回读与方块布局不一致，未写出结果')
+        write_json(stage / 'blocks.json', {'schema': 1, 'size': list(size), 'blocks': expected})
+        from model_preview import render, triangles
+        render(triangles(expected), stage / 'preview.png')
+        (stage / 'IMPORT.md').write_text(
+            '# 导入全彩像素画\n\n'
+            '在超限模式的千星奇域编辑器中，通过「资产导入导出管理」加载 pixel-art.gia，转存所选资产。'
+            '每个方块是一个白盒长方体，颜色写在「颜色与材质」的自定义颜色里；同一行相邻的同色像素合并成一个长方体。'
+            '导入后核对颜色、位置和数量。方块很多时可减少颜色（--colors）或缩小宽高。\n',
+            encoding='utf-8', newline='\n')
+        return finish(stage, {str(image): sha(raw)}, kind='native-static-pixel-art', blocks='whitebox',
+                      size=list(size), block_count=len(records),
+                      colours=len({r['colour']['rgb'] for r in records}), coordinates='native_world_xyz_y_up',
                       checks={'readback': 'passed', 'editor': 'not_checked', 'host': 'not_checked'})

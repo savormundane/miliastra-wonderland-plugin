@@ -21,7 +21,7 @@ def scene_spec(path, *, allow_whitebox=False):
         schema(spec, ('schema', 'kind', 'version', 'mode', 'groups'),
                ('kind', 'version', 'mode', 'groups'), version=1)
     else:
-        schema(spec, ('schema', 'version', 'mode', 'catalogues', 'offset_m', 'objects'),
+        schema(spec, ('schema', 'version', 'mode', 'catalogues', 'offset_m', 'objects', 'models'),
                ('version', 'mode', 'objects'), version=1)
     catalogues = spec.get('catalogues', [])
     if not isinstance(catalogues, list) or any(not isinstance(p, str) or not p for p in catalogues):
@@ -31,7 +31,7 @@ def scene_spec(path, *, allow_whitebox=False):
     return spec, {str(path): sha(raw)}
 
 
-def static_layout(path, spec, inputs, *, draft=False):
+def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=None):
     from resource_catalogue import catalogue
 
     discovered = catalogue(spec['version'], [resolve(path.parent, p) for p in spec.get('catalogues', [])],
@@ -44,27 +44,49 @@ def static_layout(path, spec, inputs, *, draft=False):
         raise ValueError('Provide a nonempty scene that fits the ordinary object ID range')
 
     layout = {}
+    instances = {} if instances is None else instances
+    element_keys = set(elements or ())
     for obj in objects:
-        schema(obj, ('key', 'name', 'template_id', 'position_m', 'rotation_deg', 'scale', 'size_m'),
-               ('key', 'name', 'template_id', 'position_m'))
+        if 'model' in obj:
+            schema(obj, ('key', 'name', 'model', 'position_m', 'rotation_deg'), ('key', 'name', 'model', 'position_m'))
+            key = obj['key']
+            if not isinstance(key, str) or not key.strip() or key in layout or key in instances:
+                raise ValueError('Scene layout keys must be unique nonempty strings')
+            if obj['model'] not in element_keys:
+                raise ValueError('Scene object refers to an element missing from models: ' + repr(obj['model']))
+            position = vector([p + d for p, d in zip(vector(obj['position_m'], 'Position for ' + key), offset)],
+                              'World position for ' + key)
+            instances[key] = {'key': key, 'name': obj['name'], 'model': obj['model'], 'position_m': position,
+                              'rotation_deg': vector(obj.get('rotation_deg', [0, 0, 0]), 'Rotation for ' + key)}
+            continue
+        schema(obj, ('key', 'name', 'template_id', 'shape', 'position_m', 'rotation_deg', 'scale', 'size_m',
+                     'color', 'opacity', 'blend', 'solid'),
+               ('key', 'name', 'position_m'))
+        if 'shape' in obj:
+            from miliastra.native.model_gia import model_id
+            obj = {**obj, 'template_id': model_id({'shape': obj['shape']}, str(obj['key']))}
+        if 'template_id' not in obj:
+            raise ValueError('Scene object needs template_id or shape: ' + str(obj['key']))
         key, name, template = obj['key'], obj['name'], obj['template_id']
-        if not isinstance(key, str) or not key.strip() or key in layout:
+        if not isinstance(key, str) or not key.strip() or key in layout or key in instances:
             raise ValueError('Scene layout keys must be unique nonempty strings')
         if not isinstance(name, str) or not name.strip() or '\0' in name:
             raise ValueError('Scene object name must be nonempty')
         model = models.get(template) if type(template) is int else None
         if model is None:
             raise ValueError('Unknown native model template: ' + repr(template))
-        if not draft and model.get('selection') != 'native_verified':
+        listed = model.get('selection') == 'catalogue_listed'
+        if not draft and model.get('selection') != 'native_verified' and not listed:
             raise ValueError('Native static record evidence required for model ' + str(template))
-        if model['mode'] not in (MODE, 'both') and not (draft and model['mode'] is None):
+        if model['mode'] not in (MODE, 'both') and not ((draft or listed) and model['mode'] is None):
             raise ValueError('Model mode does not match the scene target: ' + str(template))
         position = vector(obj['position_m'], 'Position for ' + key)
         position = vector([p + d for p, d in zip(position, offset)], 'World position for ' + key)
         rotation = vector(obj.get('rotation_deg', [0, 0, 0]), 'Rotation for ' + key)
         if 'size_m' in obj:
             dims = model['dimensions']
-            if 'scale' in obj or dims is None or not model.get('dimensions_verified') or min(dims) <= 0:
+            measured = model.get('dimensions_verified') or model.get('dimensions_evidence') == 'third_party_catalogue'
+            if 'scale' in obj or dims is None or not measured or min(dims) <= 0:
                 raise ValueError('size_m requires positive model dimensions bound to the native sample and no scale: ' + key)
             size = vector(obj['size_m'], 'Size for ' + key, positive=True)
             scale = vector([value / basis for value, basis in zip(size, dims)], 'Scale for ' + key, positive=True)
@@ -74,6 +96,14 @@ def static_layout(path, spec, inputs, *, draft=False):
             'name': name, 'template_id': template, 'static': True,
             'position_m': position, 'rotation_deg': rotation, 'scale': scale,
         }
+        from miliastra.native.model_gia import colour_record
+        colour = colour_record(obj, 'Scene object ' + key)
+        if colour is not None:
+            layout[key]['colour'] = colour
+        if 'solid' in obj:
+            if type(obj['solid']) is not bool:
+                raise ValueError('solid must be true or false: ' + key)
+            layout[key]['solid'] = obj['solid']
     ordered = [
         (key, dict(layout[key], record_id=OBJECT_ID_START + index))
         for index, key in enumerate(sorted(layout))
@@ -85,15 +115,43 @@ def static_layout(path, spec, inputs, *, draft=False):
 def build(path, out):
     path = Path(path).resolve()
     spec, inputs = scene_spec(path)
-    ordered, models = static_layout(path, spec, inputs)
+    elements, instances = None, {}
+    if 'models' in spec:
+        from miliastra.native.model_gia import normalize
+        model_path = resolve(path.parent, spec['models'])
+        model_raw = model_path.read_bytes()
+        inputs[str(model_path)] = sha(model_raw)
+        elements = {e['key']: e for e in normalize(json.loads(model_raw.decode('utf-8-sig')))}
+    ordered, models = static_layout(path, spec, inputs, elements=elements, instances=instances)
+    if not ordered and not instances:
+        raise ValueError('Provide a nonempty scene')
     with output_directory(out) as stage:
-        gia = stage / 'scene.gia'
         expected = [record for _, record in ordered]
-        gia.write_bytes(static_gia(expected))
-        actual = read_gia(gia.read_bytes(), static_only=True)
-        if actual != expected:
-            raise ValueError('Static GIA readback differs from the scene layout')
+        actual = []
+        if expected:
+            gia = stage / 'scene.gia'
+            gia.write_bytes(static_gia(expected))
+            actual = read_gia(gia.read_bytes(), static_only=True)
+            if actual != expected:
+                raise ValueError('Static GIA readback differs from the scene layout')
+        if elements:
+            from miliastra.native.model_gia import comparable, decode, encode
+            model_gia = stage / 'model.gia'
+            model_gia.write_bytes(encode(list(elements.values())))
+            if comparable(decode(model_gia.read_bytes())) != comparable(list(elements.values())):
+                raise ValueError('元件 GIA 回读与模型配置不一致')
+            write_json(stage / 'model-instances.json', {'schema': 1, 'instances': list(instances.values())})
         write_json(stage / 'scene.json', spec)
+        from model_preview import render, triangles
+        from model_preview import _rotate
+        sizes = {ident: model['dimensions'] for ident, model in models.items() if model.get('dimensions')}
+        drawn = list(expected)
+        for item in instances.values():
+            for part in elements[item['model']]['parts']:
+                turned = _rotate(part['position_m'], item['rotation_deg'])
+                drawn.append({**part, 'position_m': [a + b for a, b in zip(turned, item['position_m'])],
+                              'rotation_deg': [a + b for a, b in zip(part['rotation_deg'], item['rotation_deg'])]})
+        render(triangles(drawn, sizes), stage / 'preview.png')
         write_json(stage / 'scene-resources.json', {
             'schema': 1, 'version': spec['version'], 'mode': spec['mode'],
             'identity_scope': 'output_gia',
@@ -118,6 +176,8 @@ def build(path, out):
             stage, inputs, kind='native-static-scene', specification=str(path),
             version=spec['version'], mode=spec['mode'], object_count=len(actual),
             native_templates=sorted(models), coordinates='native_world_xyz_y_up',
+            model_instances=len(instances), elements=sorted(elements or ()),
+            catalogue_listed_templates=sorted(i for i, m in models.items() if m.get('selection') == 'catalogue_listed'),
             checks={'readback': 'passed', 'editor': 'not_checked', 'host': 'not_checked'},
         )
 
@@ -317,6 +377,32 @@ def export_whitebox(path, template_id, out):
                       part_count=len(parts),editor='not_checked',host='not_checked')
 
 
+def model(path, out):
+    """Write whitebox models as element GIA, with a software sketch of every element."""
+    from miliastra.native.model_gia import comparable, decode, encode, normalize
+    from model_preview import render, triangles
+
+    path = Path(path).resolve()
+    raw = path.read_bytes()
+    elements = normalize(json.loads(raw.decode('utf-8-sig')))
+    with output_directory(out) as stage:
+        gia = stage / 'model.gia'
+        gia.write_bytes(encode(elements))
+        if comparable(decode(gia.read_bytes())) != comparable(elements):
+            raise ValueError('元件 GIA 回读与模型配置不一致，未写出结果')
+        render(triangles([p for e in elements for p in e['parts']]), stage / 'preview.png')
+        (stage / 'IMPORT.md').write_text(
+            '# 导入白盒元件\n\n'
+            '在千星奇域编辑器的「资产导入导出管理」中加载 model.gia，导入后元件出现在元件库，'
+            '可以反复摆放。每个元件以空模型为主体，零件是挂在上面的装饰物。'
+            'preview.png 是软件草图，颜色、尺寸和碰撞以编辑器里看到的为准。\n',
+            encoding='utf-8', newline='\n')
+        return finish(stage, {str(path): sha(raw)}, kind='whitebox-element-gia', specification=str(path),
+                      elements=[{'name': e['name'], 'parts': len(e['parts'])} for e in elements],
+                      part_count=sum(len(e['parts']) for e in elements),
+                      checks={'readback': 'passed', 'editor': 'not_checked', 'host': 'not_checked'})
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='operation', required=True)
@@ -346,6 +432,11 @@ def main(argv=None):
     pixel_command.add_argument('--plane', choices=['wall', 'floor'], default='wall')
     pixel_command.add_argument('--alpha-threshold', type=int, default=128)
     pixel_command.add_argument('--origin', type=float, nargs=3, default=[0.0, 0.0, 0.0])
+    pixel_command.add_argument('--blocks', choices=['palette', 'whitebox'], default='palette')
+    pixel_command.add_argument('--colors', type=int)
+    model_command = commands.add_parser('model')
+    model_command.add_argument('spec')
+    model_command.add_argument('--out', required=True)
     prefab_command = commands.add_parser('export-whitebox')
     prefab_command.add_argument('input')
     prefab_command.add_argument('--template-id', required=True,type=int)
@@ -356,7 +447,10 @@ def main(argv=None):
     elif args.operation == 'pixel-art':
         from scene_pixel_art import build as pixel_art
         result = pixel_art(args.image, args.out, width=args.width, height=args.height, scale=args.scale,
-                           plane=args.plane, alpha_threshold=args.alpha_threshold, origin=args.origin)
+                           plane=args.plane, alpha_threshold=args.alpha_threshold, origin=args.origin,
+                           blocks_kind=args.blocks, colors=args.colors)
+    elif args.operation == 'model':
+        result = model(args.spec, args.out)
     elif args.operation == 'catalogue':
         result = capture_catalogue(args.sample, args.out, args.version, args.mode)
     elif args.operation == 'inspect':
