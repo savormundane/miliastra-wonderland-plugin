@@ -115,50 +115,6 @@ python scripts/qianxing.py assets ui-gia SHAPES.json --out NEW_DIRECTORY [--name
 
 两种输入都附带 `preview.png` 软件预览，文本框用本机的中文字体绘制。单个界面控件组最多 1,000 个控件，超出时拒绝输出，需拆成多份。`--mode` 缺省为超限模式，`classic` 输出经典模式。清单记录控件数和生成器来源。编辑器导入和游戏内效果尚未验证，Beyond 目前也无法读取这类 GIA，导入后需在编辑器核对位置、颜色和层级。
 
-## 界面套件
-
-`assets ui-kit` 按一套主题生成风格统一的界面：每个组件和每个整屏界面各写成一个界面控件组 GIA，并附带同名预览图和汇总组件的 `sheet.png`。
-
-```text
-python scripts/qianxing.py assets ui-kit kit.json --out NEW_DIRECTORY [--backdrop scene.png] [--mode classic]
-```
-
-```json
-{
-  "schema": 1,
-  "theme": {"accent": "#D8B46A", "surface": "#1B2433", "radius": 10, "stroke": 3},
-  "components": [
-    {"key": "start", "name": "主按钮", "type": "button", "label": "开始游戏"},
-    {"key": "hp", "name": "生命条", "type": "bar", "value": 0.7, "label": "1250 / 1800"}
-  ],
-  "screens": [
-    {"key": "title", "name": "开始界面", "canvas": [1920, 1080], "items": [
-      {"type": "veil", "w": 1100, "h": 1080, "at": [550, 540]},
-      {"type": "title", "text": "星落之庭", "subtitle": "一段千星奇域的冒险", "at": [520, 300]},
-      {"type": "button", "label": "开始游戏", "at": [520, 560], "w": 380, "h": 84}
-    ]}
-  ]
-}
-```
-
-`theme` 统一配色、圆角和描边，可写 `surface`、`surface_hi`、`line`、`accent`、`accent_dark`、`accent_light`、`text`、`text_dim`、`text_on_accent`、`health`、`energy`、`success`（`#RRGGBB`）以及 `radius`、`stroke`（0–60），没写的取默认的深蓝底金色描边。默认主题只是兜底：创作者没说风格时，先问游戏的风格，或用不同 `theme` 各出一版预览让创作者挑，再生成整套。组件 `type` 可选：
-
-| type | 用途 | 主要参数 |
-| --- | --- | --- |
-| `button` | 按钮 | `label`、`w`、`h`、`variant`（`primary` 实心、`secondary` 描边、`quiet` 弱化） |
-| `panel` | 带标题栏和角饰的面板 | `w`、`h`、`title` |
-| `bar` | 生命、能量、进度条 | `w`、`h`、`value`（0–1）、`color`（主题色名或 `#RRGGBB`）、`label`、`ticks` |
-| `slot` | 技能格 | `size`、`hotkey`、`icon`（`star` 或 `diamond`）、`cooldown`（0–1） |
-| `icon_frame` | 圆形头像框 | `size`、`label` |
-| `tag` | 胶囊标签 | `label`、`w`、`h`、`color` |
-| `title` | 大标题、装饰线和副标题 | `text`、`subtitle`、`w`、`size` |
-| `dialog` | 确认弹窗 | `w`、`h`、`title`、`body`、`confirm`、`cancel` |
-| `minimap` | 小地图圆框 | `size` |
-| `veil` | 从屏幕一侧渐隐的暗色衬底 | `w`、`h`、`side`（`left`、`right`）、`strength` |
-| `text` | 文字 | `text`、`size`、`color`、`w`、`h`、`plate`（加实底名牌） |
-
-整屏界面的 `items` 用 `at` 写组件中心在画布上的位置，原点在左上角、Y 向下，与常见排版工具一致；生成时换算成控件组的中心原点、Y 向上坐标。`--backdrop` 把整屏界面的预览垫在一张图上（例如场景截图），看文字在亮背景上是否清楚，只影响预览图。圆角矩形和胶囊由互相重叠的图形拼成，只用不透明颜色；需要半透明的衬底用 `veil` 或矩形。字体、描边粗细和最终显示以编辑器为准。
-
 ## 接入与兼容
 
 已有项目可以继续使用 `pixel_to_lua.py` 和 `assets text/info/layouts` 的参数与产物。需要将数据或脚本写入已有 GIL 时，先确认实际布局和挂载位置，再按已有样本另存并读回。播放多帧素材见动画接入指南。 [客户端界面挂载](../gil/native-authoring.md#追加客户端界面模块) · [点阵帧动画](animation.md#点阵帧)

@@ -347,7 +347,7 @@ def run_image_group(source, out, name=None, mode='beyond'):
             from miliastra.assets.pipeline import procedural
             procedural(spec).save(stage / 'preview.png')
         else:
-            from miliastra.native.ui_kit import render
+            from miliastra.native.ui_preview import render
             document = normalize(spec)
             size = (document['canvas']['width'], document['canvas']['height']) if 'canvas' in document else None
             render(document, size).convert('RGB').save(stage / 'preview.png')
@@ -373,11 +373,6 @@ def main(argv=None):
     group.add_argument('--out', required=True)
     group.add_argument('--name')
     group.add_argument('--mode', choices=MODES, default='beyond')
-    kit = sub.add_parser('ui-kit', help='Write a themed interface kit: one GIA and preview per component and screen')
-    kit.add_argument('source', help='界面套件 JSON')
-    kit.add_argument('--out', required=True)
-    kit.add_argument('--mode', choices=MODES, default='beyond')
-    kit.add_argument('--backdrop', help='界面预览垫在这张图上（例如场景截图），只影响预览图')
     convert = sub.add_parser('gia-mode', help='Convert a GIA between classic and beyond mode')
     convert.add_argument('source')
     convert.add_argument('--to', dest='mode', choices=MODES, required=True)
@@ -385,9 +380,6 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.op == 'ui-gia':
         result = run_image_group(args.source, args.out, args.name, args.mode)
-    elif args.op == 'ui-kit':
-        from miliastra.native.ui_kit import run_kit
-        result = run_kit(args.source, args.out, args.mode, args.backdrop)
     else:
         result = run_convert(args.source, args.out, args.mode)
     print(json.dumps(result, ensure_ascii=False, indent=2))
