@@ -109,6 +109,15 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
             if type(obj['solid']) is not bool:
                 raise ValueError('solid must be true or false: ' + key)
             layout[key]['solid'] = obj['solid']
+    # Faces flush with each other flicker in the game; move the later one out a few millimetres.
+    from miliastra.native.coplanar import separate
+    # The editor's default ground is a plane at height 0, so floors laid exactly at 0 flicker against it too.
+    ground = {'template_id': 10009001, 'position_m': [0.0, -0.5, 0.0], 'rotation_deg': [0.0, 0.0, 0.0],
+              'scale': [100000.0, 1.0, 100000.0]}
+    keys = list(layout)
+    separated, moved = separate([ground] + [layout[key] for key in keys])
+    layout = dict(zip(keys, separated[1:]))
+    spec['_coplanar_fixed'] = len(moved)
     ordered = [
         (key, dict(layout[key], record_id=OBJECT_ID_START + index))
         for index, key in enumerate(sorted(layout))
@@ -130,6 +139,7 @@ def build(path, out):
                       else json.loads(model_raw.decode('utf-8-sig')))
         elements = {e['key']: e for e in normalize(model_spec)}
     ordered, models = static_layout(path, spec, inputs, elements=elements, instances=instances)
+    coplanar_fixed = spec.pop('_coplanar_fixed', 0) + sum(e.get('coplanar_fixed', 0) for e in (elements or {}).values())
     if not ordered and not instances:
         raise ValueError('Provide a nonempty scene')
     with output_directory(out) as stage:
@@ -184,6 +194,7 @@ def build(path, out):
             version=spec['version'], mode=spec['mode'], object_count=len(actual),
             native_templates=sorted(models), coordinates='native_world_xyz_y_up',
             model_instances=len(instances), elements=sorted(elements or ()),
+            coplanar_faces_separated=coplanar_fixed,
             catalogue_listed_templates=sorted(i for i, m in models.items() if m.get('selection') == 'catalogue_listed'),
             checks={'readback': 'passed', 'editor': 'not_checked', 'host': 'not_checked'},
         )
@@ -510,6 +521,7 @@ def model(path, out):
         return finish(stage, {str(path): sha(raw)}, kind='whitebox-element-gia', specification=str(path),
                       elements=[{'name': e['name'], 'parts': len(e['parts'])} for e in elements],
                       part_count=sum(len(e['parts']) for e in elements),
+                      coplanar_faces_separated=sum(e.get('coplanar_fixed', 0) for e in elements),
                       checks={'readback': 'passed', 'editor': 'not_checked', 'host': 'not_checked'})
 
 

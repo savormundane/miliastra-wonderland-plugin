@@ -134,7 +134,7 @@ class BuilderScriptTests(unittest.TestCase):
         '    b.place_assembly("arms", "R.", arm, 0, 0, 0)\n'
         '    b.place_assembly("arms", "L.", arm, 0, 0, 0, mirror_x=True)\n'
         '    for i in range(COUNT):\n'
-        '        b.box("dots", f"点{i}", 3, 3.01, 0, 0.01, 0, 0.01, color=(0, 0, 1, 1))\n'
+        '        b.box("dots", f"点{i}", 3 + i * 0.02, 3.01 + i * 0.02, 0, 0.01, 0, 0.01, color=(0, 0, 1, 1))\n'
         '    return b\n')
 
     def test_builder_script_becomes_an_element(self):
@@ -188,6 +188,32 @@ class BuilderScriptTests(unittest.TestCase):
             # Builder (X, Y, Z up) becomes native (x, y up, z); fit() lifts the pivot onto the ground.
             self.assertEqual([round(v, 2) for v in shrub['position_m']], [1.0, 0.11, 2.0])
             self.assertIn(str(root / 'garden.py'), read_json(root / 'out/manifest.json')['inputs'])
+
+
+class CoplanarTests(unittest.TestCase):
+    def test_flush_faces_are_separated_and_the_floor_clears_the_ground(self):
+        from miliastra.native import coplanar
+
+        panel = {'template_id': 10009001, 'position_m': [0, 1, 0], 'rotation_deg': [0, 0, 0], 'scale': [2, 2, 0.2]}
+        trim = {'template_id': 10009001, 'position_m': [0, 1, 0.05], 'rotation_deg': [0, 0, 0], 'scale': [0.4, 0.4, 0.1]}
+        self.assertEqual(len(coplanar.find([panel, trim])), 1)       # both front faces at z = 0.1
+        parts, moved = coplanar.separate([panel, trim])
+        self.assertEqual(len(moved), 1)
+        self.assertEqual(coplanar.find(parts), [])
+        self.assertGreater(parts[1]['position_m'][2] + parts[1]['scale'][2] / 2, 0.1 + 0.005)
+        self.assertEqual(parts[0], dict(panel, scale=list(panel['scale']), position_m=list(panel['position_m'])))
+
+    def test_scene_floor_at_height_zero_is_lifted(self):
+        from scene_authoring import build
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_json(root / 'scene.json', {'schema': 1, 'version': '7.2', 'mode': 'beyond', 'objects': [
+                {'key': 'floor', 'name': '地面', 'shape': 'cube', 'position_m': [0, -0.25, 0], 'scale': [10, 0.5, 10]}]})
+            result = build(root / 'scene.json', root / 'out')
+            self.assertEqual(result['coplanar_faces_separated'], 1)
+            floor = read_gia((root / 'out/scene.gia').read_bytes(), static_only=True)[0]
+            self.assertGreater(floor['position_m'][1] + floor['scale'][1] / 2, 0.005)
 
 
 class PreviewTests(unittest.TestCase):

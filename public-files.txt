@@ -289,6 +289,7 @@ scripts/miliastra/native/build.py
 scripts/miliastra/native/changes.py
 scripts/miliastra/native/client_lua.py
 scripts/miliastra/native/client_ui.py
+scripts/miliastra/native/coplanar.py
 scripts/miliastra/native/core.py
 scripts/miliastra/native/economy.py
 scripts/miliastra/native/gameplay.py

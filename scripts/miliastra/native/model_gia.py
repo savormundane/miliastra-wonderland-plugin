@@ -156,6 +156,10 @@ def normalize(spec):
                 'colour': colour_record(part, plabel), 'solid': _solid(part, plabel),
             })
             decoration += 1
+        # Faces flush with each other flicker in the game; move the later one out a few millimetres.
+        from miliastra.native.coplanar import separate
+        element['parts'], moved = separate(element['parts'])
+        element['coplanar_fixed'] = len(moved)
         elements.append(element)
     return elements
 
