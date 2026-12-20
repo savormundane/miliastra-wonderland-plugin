@@ -71,6 +71,21 @@ def _rotate(p, rotation):
     return x, y, z
 
 
+def _matrix(rotation):
+    cols = [_rotate(axis, rotation) for axis in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
+    return [[cols[j][i] for j in range(3)] for i in range(3)]
+
+
+def compose(outer, inner):
+    """Euler angles (degrees, Unity order) of rotating by inner and then by outer."""
+    a, b = _matrix(outer), _matrix(inner)
+    r = [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+    x = math.degrees(math.asin(max(-1.0, min(1.0, -r[1][2]))))
+    y = math.degrees(math.atan2(r[0][2], r[2][2]))
+    z = math.degrees(math.atan2(r[1][0], r[1][1]))
+    return [x, y, z]
+
+
 def triangles(parts, sizes=None):
     """parts: dicts with template_id, position_m, rotation_deg, scale and an optional colour record."""
     out = []
@@ -99,10 +114,20 @@ def triangles(parts, sizes=None):
 
 
 VIEWS = {
-    'angle': ((0.6, 0.45, 0.65), 'angle'),
+    'angle': ((0.62, 0.42, 0.66), 'angle'),
     'front': ((0, 0, 1), 'front (+Z)'),
     'side': ((1, 0, 0), 'side (+X)'),
-    'top': ((0, 1, 0.0001), 'top'),
+    'back': ((-0.55, 0.3, -0.75), 'back'),
+}
+HERO = ((0.6, 0.32, 0.74), 'hero')
+# Layouts are read from above more than from behind.
+SCENE_VIEWS = dict(VIEWS, back=((0, 1, 0), 'top'))
+# A picture wall faces -Z (it reads left to right from that side), so look at it from there.
+WALL_VIEWS = {
+    'face': ((0, 0, -1), 'face (-Z)'),
+    'angle': ((-0.45, 0.3, -0.84), 'angle'),
+    'side': ((1, 0, 0), 'side (+X)'),
+    'top': ((0, 1, 0), 'top'),
 }
 
 
@@ -113,62 +138,94 @@ def _basis(eye):
     up = (0, 0, -1) if abs(f[1]) > 0.99 else (0, 1, 0)
     r = (f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0])
     rl = math.sqrt(sum(v * v for v in r))
-    r = [v / rl for v in r]
-    u = (r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0])
+    # The game's frame is left-handed (Unity): flip the screen's x so views are not mirrored.
+    r = [-v / rl for v in r]
+    u = (-r[1] * f[2] + r[2] * f[1], -r[2] * f[0] + r[0] * f[2], -r[0] * f[1] + r[1] * f[0])
     return r, u, f
 
 
-def _split(tris, limit, cap=60000):
-    """Cut large triangles into small ones so that drawing back to front stays close to a depth test."""
-    out, todo = [], list(tris)
-    while todo:
-        world, rgb = todo.pop()
-        a, b, c = world
-        edges = [(math.dist(a, b), 0), (math.dist(b, c), 1), (math.dist(c, a), 2)]
-        longest, which = max(edges)
-        if longest <= limit or len(out) + len(todo) >= cap:
-            out.append((world, rgb))
+def _shade(world, rgb, light):
+    a, b, c = world
+    n = ((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+         (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+         (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+    nl = math.sqrt(sum(v * v for v in n)) or 1
+    k = abs(sum(n[i] / nl * light[i] for i in range(3)))
+    up = abs(n[1] / nl)
+    value = 0.42 + 0.45 * k + 0.13 * up
+    return tuple(min(255, round(ch * value)) for ch in rgb)
+
+
+def _raster(tris, eye, width, height, light, background):
+    """Depth-buffered orthographic drawing with dark outlines where depth jumps."""
+    r, u, f = _basis(eye)
+    projected = []
+    for world, rgb in tris:
+        pts = [(sum(p[i] * r[i] for i in range(3)), sum(p[i] * u[i] for i in range(3)),
+                sum(p[i] * f[i] for i in range(3))) for p in world]
+        projected.append((pts, _shade(world, rgb, light)))
+    xs = [p[0] for pts, _ in projected for p in pts]
+    ys = [p[1] for pts, _ in projected for p in pts]
+    span = max(max(xs) - min(xs), max(ys) - min(ys), 1e-6)
+    scale = min(width, height) * 0.86 / span
+    cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+    inf = float('inf')
+    depth = [inf] * (width * height)
+    colour = bytearray(bytes(background) * (width * height))
+    for pts, rgb in projected:
+        sp = [((x - cx) * scale + width / 2, height / 2 - (y - cy) * scale, z) for x, y, z in pts]
+        (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = sp
+        area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+        if abs(area) < 1e-9:
             continue
-        p, q, r = (a, b, c) if which == 0 else (b, c, a) if which == 1 else (c, a, b)
-        m = tuple((p[i] + q[i]) / 2 for i in range(3))
-        todo += [((p, m, r), rgb), ((m, q, r), rgb)]
+        minx, maxx = max(int(min(x0, x1, x2)), 0), min(int(max(x0, x1, x2)) + 1, width - 1)
+        miny, maxy = max(int(min(y0, y1, y2)), 0), min(int(max(y0, y1, y2)) + 1, height - 1)
+        inv = 1.0 / area
+        packed = bytes(rgb)
+        for py in range(miny, maxy + 1):
+            fy = py + 0.5
+            row = py * width
+            for px in range(minx, maxx + 1):
+                fx = px + 0.5
+                w0 = ((x1 - fx) * (y2 - fy) - (x2 - fx) * (y1 - fy)) * inv
+                w1 = ((x2 - fx) * (y0 - fy) - (x0 - fx) * (y2 - fy)) * inv
+                w2 = 1.0 - w0 - w1
+                if w0 < -1e-6 or w1 < -1e-6 or w2 < -1e-6:
+                    continue
+                z = w0 * z0 + w1 * z1 + w2 * z2
+                i = row + px
+                if z < depth[i]:
+                    depth[i] = z
+                    colour[i * 3:i * 3 + 3] = packed
+    # Outlines: darken a pixel whose depth differs sharply from a neighbour's.
+    edge = span * 0.012
+    out = bytearray(colour)
+    for py in range(1, height - 1):
+        row = py * width
+        for px in range(1, width - 1):
+            i = row + px
+            d = depth[i]
+            for j in (i - 1, i + 1, i - width, i + width):
+                e = depth[j]
+                if (d == inf) != (e == inf) or (d != inf and e != inf and abs(d - e) > edge):
+                    if d <= e:
+                        out[i * 3:i * 3 + 3] = bytes(max(0, c - 70) for c in out[i * 3:i * 3 + 3]) if d != inf else out[i * 3:i * 3 + 3]
+                    break
     return out
 
 
-def render(tris, path, size=360):
-    """Write a 2 x 2 sheet of views to path; returns the drawn triangle count."""
+def render(tris, path, size=360, hero=None, views=None):
+    """Write a 2 x 2 sheet of views to path, and optionally one large hero view."""
     from PIL import Image, ImageDraw
-    if tris:
-        points = [p for world, _ in tris for p in world]
-        extent = max(max(p[i] for p in points) - min(p[i] for p in points) for i in range(3))
-        tris = _split(tris, max(extent / 24, 1e-3))
-    sheet = Image.new('RGB', (size * 2, size * 2), BACKGROUND)
     light = [v / math.sqrt(sum(x * x for x in LIGHT)) for v in LIGHT]
-    for index, (eye, label) in enumerate(VIEWS.values()):
-        r, u, f = _basis(eye)
-        projected = []
-        for world, rgb in tris:
-            pts = [(sum(p[i] * r[i] for i in range(3)), sum(p[i] * u[i] for i in range(3)),
-                    sum(p[i] * f[i] for i in range(3))) for p in world]
-            a, b, c = world
-            n = ((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
-                 (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
-                 (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
-            nl = math.sqrt(sum(v * v for v in n)) or 1
-            shade = 0.55 + 0.45 * abs(sum(n[i] / nl * light[i] for i in range(3)))
-            colour = tuple(min(255, round(ch * shade)) for ch in rgb)
-            projected.append((sum(p[2] for p in pts) / 3, [(p[0], p[1]) for p in pts], colour))
-        if not projected:
-            continue
-        xs = [x for _, pts, _ in projected for x, _ in pts]
-        ys = [y for _, pts, _ in projected for _, y in pts]
-        span = max(max(xs) - min(xs), max(ys) - min(ys), 1e-6)
-        scale = (size - 40) / span
-        cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
-        ox, oy = (index % 2) * size + size / 2, (index // 2) * size + size / 2 + 8
-        tile = ImageDraw.Draw(sheet)
-        for _, pts, colour in sorted(projected, key=lambda item: -item[0]):
-            tile.polygon([(ox + (x - cx) * scale, oy - (y - cy) * scale) for x, y in pts], fill=colour)
-        tile.text((index % 2 * size + 8, index // 2 * size + 6), label, fill=(60, 60, 70))
+    sheet = Image.new('RGB', (size * 2, size * 2), BACKGROUND)
+    if tris:
+        for index, (eye, label) in enumerate((views or VIEWS).values()):
+            tile = Image.frombytes('RGB', (size, size), bytes(_raster(tris, eye, size, size, light, BACKGROUND)))
+            sheet.paste(tile, ((index % 2) * size, (index // 2) * size))
+            ImageDraw.Draw(sheet).text((index % 2 * size + 8, index // 2 * size + 6), label, fill=(60, 60, 70))
+        if hero is not None:
+            big = 900
+            Image.frombytes('RGB', (big, big), bytes(_raster(tris, HERO[0], big, big, light, BACKGROUND))).save(hero)
     sheet.save(path)
     return len(tris)

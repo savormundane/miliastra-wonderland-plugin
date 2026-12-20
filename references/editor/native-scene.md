@@ -78,10 +78,12 @@ python scripts/qianxing.py scene pixel-art picture.png --out floor-output --widt
 
 颜色匹配和缩放计算来自 [UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)，随包在 `vendor/ugc-file-generate-utils/`。这些方块模板不在场景模型目录里，因此不经过 `scene build` 的模型证据检查。`blocks.json` 列出每格的模板 ID 和坐标，`IMPORT.md` 说明导入步骤。方块数量就是物件数量，大图会占用较多物件额度，导入前先按 `blocks.json` 核对总数。导入和游戏内显示需在编辑器中复核。
 
-加 `--blocks whitebox` 改用白盒长方体拼画。每格的颜色原样写入自定义颜色，不再受方块颜色表限制；同一行相邻的同色像素合并成一个长方体，以减少物件数。`--colors N` 先把图片减到 N 种颜色（2–256），色块更大、物件更少。输出同样是 `pixel-art.gia` 和 `blocks.json`，另附 `preview.png`。
+加 `--blocks whitebox` 改用白盒长方体拼画。每格的颜色原样写入自定义颜色，不再受方块颜色表限制；相邻的同色像素合并成尽量大的矩形长方体，以减少物件数。`--colors N` 先把图片减到 N 种颜色（2–256），色块更大、物件更少。输出同样是 `pixel-art.gia` 和 `blocks.json`，另附 `preview.png`；竖墙画面朝向 -Z，草图从这一侧看。
+
+描边细、色彩层次多的插画，格数和颜色都不要压得太低，否则描边断开、羽毛糊成一片。192×192 的翠鸟插画用 128 格宽、64 色约 3,400 个方块，描边和羽毛都能看清；64 格宽、32 色只需约 900 个方块，但细节明显丢失。
 
 ```text
-python scripts/qianxing.py scene pixel-art picture.png --out pixel-output --width 64 --blocks whitebox --colors 32
+python scripts/qianxing.py scene pixel-art picture.png --out pixel-output --width 128 --blocks whitebox --colors 64
 ```
 
 ## 用白盒零件建模
@@ -108,7 +110,31 @@ python scripts/qianxing.py scene model bench.json --out bench-output
 - `color`、`opacity`、`blend`、`solid` 的写法同布局物件。省略 `color` 时保留模型原色。
 - 多个元件写在 `elements` 中，每项给 `key`、`name` 和 `parts`，输出到同一个 GIA。
 
-输出 `model.gia`、`preview.png`（四视图软件草图）和 `IMPORT.md`。生成后按原配置回读元件、零件、变换、颜色和碰撞，不一致时不写出。记录结构与编辑器导出的元件 GIA 相同（主体组件、装饰物依赖和归属链接），对照样本见 [miliastra-3d-model-to-gia](https://github.com/Interverse/miliastra-3d-model-to-gia/tree/29932424a31e69104a109a94509f330e74866f01/reference-samples)。导入、外观和碰撞以编辑器为准。
+输出 `model.gia`、`preview.png`（四视图软件草图）、`hero.png`（大图主视角）和 `IMPORT.md`。草图按游戏的左手坐标绘制，带深度和轮廓线，用来核对比例、穿插和左右朝向。生成后按原配置回读元件、零件、变换、颜色和碰撞，不一致时不写出。记录结构与编辑器导出的元件 GIA 相同（主体组件、装饰物依赖和归属链接），对照样本见 [miliastra-3d-model-to-gia](https://github.com/Interverse/miliastra-3d-model-to-gia/tree/29932424a31e69104a109a94509f330e74866f01/reference-samples)。导入、外观和碰撞以编辑器为准。
+
+### 用建模脚本拼复杂模型
+
+几十个零件以上的模型（机甲、载具、雕塑、整栋建筑），手写零件清单很难把控比例和对称。`scene model` 也接受 Python 建模脚本：脚本定义 `build()`，返回随包的 [miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)（`vendor/miliastra-crazyworld/`）中的 `MiliastraSceneBuilder`。脚本里可以用 `Assembly` 先拼好一侧的腿、手臂或翼，再用 `place_assembly(..., mirror_x=True)` 镜像到另一侧。
+
+```python
+from scene_builder import Assembly, MiliastraSceneBuilder, P_BOX
+
+def build():
+    b = MiliastraSceneBuilder('哨塔')
+    b.box('base', '塔基', -1, 1, -1, 1, 0, 0.6, color=(0.5, 0.5, 0.5, 1))
+    b.cyl('body', '塔身', 0, 0, 0.6, 5, 1.2, color=(0.85, 0.85, 0.82, 1))
+    return b
+```
+
+```text
+python scripts/qianxing.py scene model tower.py --out tower-output
+```
+
+建模脚本用 Blender 的坐标：X 向右，Y 向前，Z 向上，颜色写 0–1 的 RGBA；生成时自动换算成编辑器坐标（Y 向上），并写出换算后的 `model.json`。超过 999 个零件时自动拆成多个元件，原点相同。布局的 `models` 也可以直接引用建模脚本，元件 key 取脚本文件名。
+
+建模方法看随包技能的说明：[道具和载具](../../vendor/miliastra-crazyworld/references/hero-props.md)先定轮廓和两三处辨识特征，[造型语言](../../vendor/miliastra-crazyworld/references/shape-language.md)从用途推形体，[白盒拼装和细节](../../vendor/miliastra-crazyworld/references/primitive-building-and-dressing.md)先拼一组代表件、核对后再重复。实测尺寸在 `vendor/miliastra-crazyworld/data/measured_bounds_seed.json`。
+
+整个流程不需要 Blender。装了 Blender 的创作者可以按随包技能的[入门说明](../../vendor/miliastra-crazyworld/references/getting-started.md)额外得到可编辑的 `.blend` 和带光照的渲染图，那是可选的加强，插件的生成、回读和草图都不依赖它。
 
 ## 一次做成完整关卡
 

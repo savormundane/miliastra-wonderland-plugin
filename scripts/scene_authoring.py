@@ -121,7 +121,9 @@ def build(path, out):
         model_path = resolve(path.parent, spec['models'])
         model_raw = model_path.read_bytes()
         inputs[str(model_path)] = sha(model_raw)
-        elements = {e['key']: e for e in normalize(json.loads(model_raw.decode('utf-8-sig')))}
+        model_spec = (builder_spec(model_path) if model_path.suffix == '.py'
+                      else json.loads(model_raw.decode('utf-8-sig')))
+        elements = {e['key']: e for e in normalize(model_spec)}
     ordered, models = static_layout(path, spec, inputs, elements=elements, instances=instances)
     if not ordered and not instances:
         raise ValueError('Provide a nonempty scene')
@@ -142,16 +144,15 @@ def build(path, out):
                 raise ValueError('元件 GIA 回读与模型配置不一致')
             write_json(stage / 'model-instances.json', {'schema': 1, 'instances': list(instances.values())})
         write_json(stage / 'scene.json', spec)
-        from model_preview import render, triangles
-        from model_preview import _rotate
+        from model_preview import SCENE_VIEWS, _rotate, compose, render, triangles
         sizes = {ident: model['dimensions'] for ident, model in models.items() if model.get('dimensions')}
         drawn = list(expected)
         for item in instances.values():
             for part in elements[item['model']]['parts']:
                 turned = _rotate(part['position_m'], item['rotation_deg'])
                 drawn.append({**part, 'position_m': [a + b for a, b in zip(turned, item['position_m'])],
-                              'rotation_deg': [a + b for a, b in zip(part['rotation_deg'], item['rotation_deg'])]})
-        render(triangles(drawn, sizes), stage / 'preview.png')
+                              'rotation_deg': compose(item['rotation_deg'], part['rotation_deg'])})
+        render(triangles(drawn, sizes), stage / 'preview.png', views=SCENE_VIEWS)
         write_json(stage / 'scene-resources.json', {
             'schema': 1, 'version': spec['version'], 'mode': spec['mode'],
             'identity_scope': 'output_gia',
@@ -377,6 +378,74 @@ def export_whitebox(path, template_id, out):
                       part_count=len(parts),editor='not_checked',host='not_checked')
 
 
+def _listed_sizes():
+    """Native model sizes for sketches: CrazyWorld measured bounds first, then the bundled catalogue."""
+    from authoring_io import PLUGIN
+    sizes = {}
+    catalogue = json.loads((PLUGIN / 'vendor/genshin-miliastra-mcp-models/asset-catalog.json').read_text(encoding='utf-8'))
+    for item in catalogue['assets']:
+        if item.get('size') and all(v > 0 for v in item['size']):
+            sizes[item['id']] = item['size']
+    seed = PLUGIN / 'vendor/miliastra-crazyworld/data/measured_bounds_seed.json'
+    if seed.exists():
+        for ident, box in json.loads(seed.read_text(encoding='utf-8')).items():
+            # Blender Z-up bounds: x, y (depth), z (height) -> native x, y (height), z
+            lo, hi = box['lo'], box['hi']
+            sizes[int(ident)] = [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]]
+    return sizes
+
+
+def builder_spec(path):
+    """Run a CrazyWorld builder script (no Blender) and turn its parts into a model spec.
+
+    The script defines build() returning a MiliastraSceneBuilder from the bundled
+    miliastra-crazyworld-3d-modeling scripts. Its entities already use native
+    coordinates (Y up). More than 999 parts are split into several elements that
+    share one origin.
+    """
+    import runpy
+    import sys
+    from authoring_io import PLUGIN
+    from miliastra.native.model_gia import MAX_PARTS
+
+    scripts = str(PLUGIN / 'vendor' / 'miliastra-crazyworld' / 'scripts')
+    added = scripts not in sys.path
+    if added:
+        sys.path.insert(0, scripts)
+    try:
+        namespace = runpy.run_path(str(path), run_name='qianxing_model')
+        if not callable(namespace.get('build')):
+            raise ValueError('建模脚本需要定义 build()，返回 MiliastraSceneBuilder')
+        builder = namespace['build']()
+    finally:
+        if added:
+            sys.path.remove(scripts)
+    entities = getattr(builder, 'entities', None)
+    if not entities:
+        raise ValueError('建模脚本没有生成零件')
+    parts = []
+    for ent in entities:
+        part = {'name': str(ent['name'])[:60] or '零件', 'template_id': int(ent['prefab_id']),
+                'position_m': [ent['position'][a] for a in 'xyz'],
+                'rotation_deg': [ent['rotation'][a] for a in 'xyz'],
+                'scale': [ent['scale'][a] for a in 'xyz'],
+                'solid': bool(ent.get('collision', {}).get('is_active', True))}
+        look = ent.get('appearance') or {}
+        if look.get('custom_color_enabled'):
+            part['color'] = '#%06X' % look['color_rgb']
+            part['opacity'] = float(look.get('opacity', 100.0))
+            part['blend'] = 'multiply' if look.get('blend_mode') == 6701 else 'cover'
+        parts.append(part)
+    name = str(getattr(builder, 'scene_name', '') or '白盒模型')[:50]
+    key = Path(path).stem
+    if len(parts) <= MAX_PARTS:
+        return {'schema': 1, 'elements': [{'key': key, 'name': name, 'parts': parts}]}
+    chunks = [parts[i:i + MAX_PARTS] for i in range(0, len(parts), MAX_PARTS)]
+    return {'schema': 1, 'elements': [
+        {'key': f'{key}-{n}', 'name': f'{name} {n}/{len(chunks)}', 'parts': chunk}
+        for n, chunk in enumerate(chunks, 1)]}
+
+
 def model(path, out):
     """Write whitebox models as element GIA, with a software sketch of every element."""
     from miliastra.native.model_gia import comparable, decode, encode, normalize
@@ -384,18 +453,22 @@ def model(path, out):
 
     path = Path(path).resolve()
     raw = path.read_bytes()
-    elements = normalize(json.loads(raw.decode('utf-8-sig')))
+    spec = builder_spec(path) if path.suffix == '.py' else json.loads(raw.decode('utf-8-sig'))
+    elements = normalize(spec)
     with output_directory(out) as stage:
         gia = stage / 'model.gia'
         gia.write_bytes(encode(elements))
         if comparable(decode(gia.read_bytes())) != comparable(elements):
             raise ValueError('元件 GIA 回读与模型配置不一致，未写出结果')
-        render(triangles([p for e in elements for p in e['parts']]), stage / 'preview.png')
+        if path.suffix == '.py':
+            write_json(stage / 'model.json', spec)
+        render(triangles([p for e in elements for p in e['parts']], _listed_sizes()), stage / 'preview.png',
+               hero=stage / 'hero.png')
         (stage / 'IMPORT.md').write_text(
             '# 导入白盒元件\n\n'
             '在千星奇域编辑器的「资产导入导出管理」中加载 model.gia，导入后元件出现在元件库，'
             '可以反复摆放。每个元件以空模型为主体，零件是挂在上面的装饰物。'
-            'preview.png 是软件草图，颜色、尺寸和碰撞以编辑器里看到的为准。\n',
+            'preview.png 是四个方向的软件草图，hero.png 是大图主视角；颜色、尺寸和碰撞以编辑器里看到的为准。\n',
             encoding='utf-8', newline='\n')
         return finish(stage, {str(path): sha(raw)}, kind='whitebox-element-gia', specification=str(path),
                       elements=[{'name': e['name'], 'parts': len(e['parts'])} for e in elements],

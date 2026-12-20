@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="515" viewBox="0 0 1040 515" role="img" aria-labelledby="title desc">
+  <title id="title">Skyfin original concept, top and side</title>
+  <desc id="desc">Plan with a long central hull, two open ducts on short wings and a cockpit forward of center. A side sketch shows the raised tail.</desc>
+  <defs>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#dfe5e2" stroke-width="0.8"/></pattern>
+    <g id="wing"><path d="M20 -51L118 10L110 46L12 10Z" fill="#cddad7" stroke="#254454" stroke-width="2.5"/><path d="M18 78L126 32" fill="none" stroke="#254454" stroke-width="7"/>
+      <circle cx="140" cy="20" r="53" fill="#e4ebe7" stroke="#254454" stroke-width="6"/><circle cx="140" cy="20" r="41" fill="#fafaf3" stroke="#e17643" stroke-width="3"/>
+      <circle cx="140" cy="20" r="8" fill="#254454"/></g>
+  </defs>
+  <rect width="1040" height="515" rx="14" fill="#f7f8f2"/>
+  <rect x="18" y="18" width="1004" height="479" rx="10" fill="url(#grid)"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#213d49">
+    <text x="42" y="61" font-size="23" font-weight="650">Skyfin</text><text x="43" y="88" font-size="15">Original design study</text>
+    <g transform="translate(278 264)">
+      <use href="#wing"/><use href="#wing" transform="scale(-1 1)"/>
+      <path d="M0 -160C18 -150 42 -92 38 -18L27 104Q22 130 0 150Q-22 130 -27 104L-38 -18C-42 -92 -18 -150 0 -160Z" fill="#e9e7d7" stroke="#284a59" stroke-width="3"/>
+      <path d="M0 -119Q29 -99 23 -38Q0 -16 -23 -38Q-29 -99 0 -119Z" fill="#528996" stroke="#254454" stroke-width="2"/>
+      <path d="M-16 48L-43 121L-28 117L-7 63ZM16 48L43 121L28 117L7 63Z" fill="#d57a4b" stroke="#254454" stroke-width="2"/>
+      <path d="M0 -171V167" stroke="#81959b" stroke-dasharray="5 6" opacity=".7"/>
+    </g>
+    <g fill="none" stroke="#536f75" stroke-width="1.5"><path d="M287 169L345 117H451"/><path d="M421 253L453 215H492"/><path d="M356 307L410 366H488"/></g>
+    <g font-size="14"><text x="349" y="109">Forward canopy</text><text x="442" y="206">Open duct</text><text x="410" y="386">Rear spar</text></g>
+    <path d="M550 91V428" stroke="#cad5d2" stroke-width="1.5"/>
+    <text x="596" y="126" font-size="18" font-weight="600">Side profile</text>
+    <g stroke="#284a59" stroke-width="2.5">
+      <path d="M597 292Q645 278 710 278L850 272L945 287L931 301Q759 327 611 301Z" fill="#e9e7d7"/>
+      <path d="M644 280Q668 250 699 249Q731 247 750 276Z" fill="#528996"/>
+      <path d="M823 275L883 212L900 213L879 277Z" fill="#284a59"/><path d="M872 223L883 212L900 213L895 226Z" fill="#e17643"/>
+      <path d="M731 282H844V301H731Z" fill="#cddad7"/>
+    </g>
+    <g font-size="14"><text x="598" y="344">Nose</text><text x="845" y="197">Raised tail</text></g>
+    <text x="43" y="467" font-size="14" fill="#547078">Plan view · nose up</text><text x="596" y="467" font-size="14" fill="#547078">Shape targets · schematic, not to scale</text>
+  </g>
+</svg>

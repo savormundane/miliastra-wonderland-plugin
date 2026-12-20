@@ -120,28 +120,35 @@ def whitebox_blocks(image, *, width=None, height=None, scale=0.1, plane='wall', 
     axes = PLANES[plane]
     thickness = scale
     records = []
-    for y, row in enumerate(pixels):
-        x = 0
-        while x < len(row):
-            rgba = row[x]
-            if rgba[3] < alpha_threshold:
-                x += 1
+    width_cells, height_cells = size
+    key = [[(row[x][:3] if row[x][3] >= alpha_threshold else None) for x in range(width_cells)] for row in pixels]
+    used = [[False] * width_cells for _ in range(height_cells)]
+    # Greedy rectangles: widen along the row, then grow over rows while the whole span matches.
+    for y in range(height_cells):
+        for x in range(width_cells):
+            rgb = key[y][x]
+            if rgb is None or used[y][x]:
                 continue
             end = x + 1
-            while end < len(row) and row[end][3] >= alpha_threshold and row[end][:3] == rgba[:3]:
+            while end < width_cells and key[y][end] == rgb and not used[y][end]:
                 end += 1
-            run = end - x
-            local = {'x': (x + run / 2) * scale, 'y': (y + 0.5) * scale, 'z': thickness / 2}
-            extent = {'x': run * scale, 'y': scale, 'z': thickness}
+            top = y + 1
+            while top < height_cells and all(key[top][i] == rgb and not used[top][i] for i in range(x, end)):
+                top += 1
+            for yy in range(y, top):
+                for i in range(x, end):
+                    used[yy][i] = True
+            run, rows = end - x, top - y
+            local = {'x': (x + run / 2) * scale, 'y': (y + rows / 2) * scale, 'z': thickness / 2}
+            extent = {'x': run * scale, 'y': rows * scale, 'z': thickness}
             name = f'Pixel_{x}_{y}'
             records.append({
                 'template_id': 10009001, 'name': name,
                 'position_m': vector([origin[i] + local[axis] for i, axis in enumerate(axes)], name),
                 'rotation_deg': [0.0, 0.0, 0.0],
                 'scale': vector([extent[axis] for axis in axes], name, positive=True),
-                'colour': {'rgb': (rgba[0] << 16) | (rgba[1] << 8) | rgba[2], 'opacity': 100.0, 'blend': 'cover'},
+                'colour': {'rgb': (rgb[0] << 16) | (rgb[1] << 8) | rgb[2], 'opacity': 100.0, 'blend': 'cover'},
             })
-            x = end
     if not records:
         raise ValueError('图片在透明度阈值下没有可用像素')
     if len(records) > OBJECT_ID_END - OBJECT_ID_START + 1:
@@ -193,8 +200,9 @@ def _build_whitebox(image, raw, out, *, colors=None, **options):
         if read_gia(gia.read_bytes(), static_only=True) != expected:
             raise ValueError('静态 GIA 回读与方块布局不一致，未写出结果')
         write_json(stage / 'blocks.json', {'schema': 1, 'size': list(size), 'blocks': expected})
-        from model_preview import render, triangles
-        render(triangles(expected), stage / 'preview.png')
+        from model_preview import WALL_VIEWS, render, triangles
+        render(triangles(expected), stage / 'preview.png',
+               views=WALL_VIEWS if options.get('plane', 'wall') == 'wall' else None)
         (stage / 'IMPORT.md').write_text(
             '# 导入全彩像素画\n\n'
             '在超限模式的千星奇域编辑器中，通过「资产导入导出管理」加载 pixel-art.gia，转存所选资产。'

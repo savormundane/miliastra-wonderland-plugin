@@ -1,0 +1,31 @@
+# Building case studies and color tests on fixed geometry
+
+Use this with the [building art direction guide](building-art-direction.md). These observations come from comparing five modern urban buildings. The colors are examples. Choose materials based on the current brief and the actual references.
+
+## Where to spend the budget for each building type
+
+| Type | Features worth preserving | Common excesses | A small test build |
+|---|---|---|---|
+| Office tower with a curtain wall | The podium, setbacks and mechanical crown define the distant view. Continuous bands of reflected color and a few solid strips establish the scale of the offices. A little street planting ties the tower to the ground. | Equally wide, bright white divisions in both directions break up the glass. A striking spire cannot compensate for a confusing ground floor. | Build a window band that spans two stories and turns a corner. Soften only the secondary horizontal framing and check whether the glass reads as a continuous surface from a distance. At street level, check separately whether the copper-colored columns lead people into the darker lobby. |
+| Corner retail building | Two street walls frame a public corner. The display windows, warm walls and deep doorway occupy distinct planes. Keep the smaller storefronts lively too. | Ordinary shop awnings draw as much attention as the main entrance canopy. The bus stop, light box and lobby all converge on the corner. Recoloring a small sign has little effect on a large blank side wall. | Keep the storefront geometry and street view fixed. Desaturate the ordinary awnings and use warm metal only on the lobby frame and canopy edge. If the lamppost still stands in front of the door, test moving it in a separate comparison. |
+| Slab apartment block | Deep balconies cast a repeating pattern of shadows. The stair core, ends and top floor break the rhythm. Residential planting and activity at the entrances establish human scale. | A random bright color for every unit obscures groups of homes. Thick parapets consume usable balcony space. | Keep the slab edges off-white and use warm color on the side walls of a few adjacent balconies. Check the bay spacing head-on and the clear depth behind the parapets at an angle. Assess color and geometry separately. |
+| Subway entrance | Visible supports under the canopy, a clear first step, continuous handrails and a station sign work together to say “go down here.” | The entire roof edge shines as brightly as the station sign. Oversized lights, edge beams or tactile paving obscure the entrance at eye level. A striking roof alone can suggest a bus shelter. | Check the sign from the plaza, the first step from the entrance and the view back from inside the stairwell, in that order. Give the canopy a secondary color and reserve a distinct bright color for wayfinding. Align the color cue with the actual outline of the descent. |
+| Multistory parking garage | Continuous dark openings and light slab edges make the floors easy to count. The stair core gives a vertical reference. Color at the entrance and turns explains traffic flow. | Strong stripes on every end wall overpower the actual vehicle entrance. A broad gray roof can also dominate the facade from above. | Shorten a long color band to a section at one end, keeping the value contrast of the entrance portal. Check the driver's approach, then compare how much of an oblique overhead view the roof and floor edges occupy. |
+
+## How to read the color comparison
+
+The original palette appears on the left and the alternative on the right. Each row uses the same model, camera, lighting, exposure and material roughness. The comparison tests how color directs attention to specific components. It cannot establish the effects of geometry changes or in-game rendering.
+
+![Fixed-camera color comparison of a retail corner and a subway entrance](building-art-color-study.webp)
+
+- **Retail corner.** Warm stone #D8C6AD covers the main walls. Use blue-gray #597576 for the secondary material, a darker shade #28454A behind the door and copper #C08B56 around the main entrance. Look at how the light warm wall, dark door and copper trim meet. The lamppost beside the door still looks bulky. Move it separately to clear the sightline.
+- **Subway entrance.** Blue-gray #63847F unifies the previously fragmented canopy. Dark steel #335455 picks out the supports and amber #E3A744 draws attention to the station sign. The horizontal block in the foreground looks more like a barrier once painted yellow. This is a useful counterexample. To indicate a route along the ground, first fix the silhouette, thickness or placement.
+- **Limits of a shared palette.** Each building in the test used 15–18 native colors, with 13 common to all five. A shared neighborhood palette can create a sense of unity on its own. In the fixed oblique overhead view, one light gray covered about 43% of visible surfaces in the retail model and orange covered less than 1%. Three light to medium grays together covered about 75% in the residential model. Recoloring a small sign rarely changes the overall impression when the issue is a large expanse of the primary material or an obstruction. These percentages include roofs, scene dressing and ground surfaces, exclude the background and lighting, and apply only to this camera.
+
+## Turn an aesthetic comment into a change you can check
+
+A short entry in the existing work notes is enough.
+
+> Intended use and character → specific relationships in the reference that support this reading → component the viewer should notice first → first change to try → difference visible from a fixed camera → remaining issues with the form.
+
+For example, a community library should feel calm and open. In the reference, deep window recesses form a continuous band along the reading room, and a light colonnade extends to the door. Make the street entrance the focal point and the reading area secondary. Start by reducing contrast along the top edge of a nearby kiosk and check the continuity of the colonnade in the same street view. If street trees still cover the last bay, try moving a group of tree pits in a separate test. Select materials for the specific site and preserve the street life that already works.

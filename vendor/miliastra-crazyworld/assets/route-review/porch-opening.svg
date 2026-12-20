@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 740 222" role="img" aria-labelledby="title desc">
+  <title id="title">Guesthouse approach from the same eye-level position</title>
+  <desc id="desc">Both paths lead to the central door. The left porch rail runs across the entrance. On the right it ends at the posts beside the door.</desc>
+  <defs>
+    <g id="bay">
+      <rect width="352" height="162" rx="4" fill="#e7efed"/>
+      <path d="M0 108h352v54H0z" fill="#acbba2"/>
+      <path d="M148 112h56l59 50H88z" fill="#e6d8bc"/>
+      <path d="M22 57h308v53H22z" fill="#e9d3aa"/>
+      <path d="M18 55 48 22h256l32 33-5 7H21z" fill="#3e5655"/>
+      <path d="M27 61h298" stroke="#79634d" stroke-width="5"/>
+      <path d="M151 67h50v42h-50z" fill="#765d4b"/>
+      <path d="M158 73h36v36h-36z" fill="#4e4841"/>
+      <circle cx="188" cy="93" r="1.6" fill="#e7d1a0"/>
+      <path d="M51 73h54v25H51zm196 0h54v25h-54z" fill="#829b97" stroke="#88755e" stroke-width="3"/>
+      <path d="M78 73v25m196-25v25" stroke="#dfcda9" stroke-width="3"/>
+      <path d="M20 106h312l5 8H15z" fill="#907d67"/>
+      <path d="M24 114h304v4H24z" fill="#6b6051"/>
+      <path d="M151 114h50l7 7h-64z" fill="#b7a48a"/>
+      <g stroke="#615849" stroke-width="5">
+        <path d="M33 62v49m102-49v49m82-49v49m102-49v49"/>
+        <path d="M33 87h102m82 0h102" stroke-width="4"/>
+        <path d="M33 99h102m82 0h102" stroke-width="3"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="740" height="222" rx="6" fill="#faf9f5"/>
+  <g font-family="system-ui, sans-serif" font-size="15" font-weight="600" fill="#304745">
+    <text x="12" y="27">Rail crosses the entrance</text>
+    <text x="376" y="27">Rail ends at the doorway</text>
+  </g>
+  <g transform="translate(12 42)">
+    <use xlink:href="#bay"/>
+    <path d="M135 87h82" stroke="#615849" stroke-width="4"/>
+    <path d="M135 99h82" stroke="#615849" stroke-width="3"/>
+  </g>
+  <use xlink:href="#bay" x="376" y="42"/>
+</svg>

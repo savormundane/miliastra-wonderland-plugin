@@ -24,6 +24,7 @@ SKILL_RULES = {
         '复用客户端行为时用[玩法组件](../../references/workflows/gameplay-components.md)。多种行为可按版本组合，实例分别绑定控件。调参或恢复默认值后，重放同一局，核对目标成员、同组其他成员和其他实例。',
         '创作者要的是一个能直接打开的关卡时，用 produce 把 level 和 scene（含白盒元件 models）做成同一个 GIL；只在他们要单独素材时才单独导出 GIA。',
         '用白盒零件建模或摆布景时，交付前先看 preview.png 四视图核对比例和穿插；物件目录里的模型尺寸来自第三方记录，导入后以编辑器为准。',
+        '做机甲、载具、雕塑等复杂模型时，写建模脚本交给 scene model：先读随包疯狂世界技能的 hero-props 和 shape-language，定轮廓和辨识特征，拼一侧再镜像，每轮看 hero.png 和四视图改到成品程度再交付；不要依赖 Blender，它只是可选加强。',
         '交付时写明变更、保存位置、用法和本次实际做过的检查。',
     ],
     'miliastra-graph-code': [
@@ -188,7 +189,7 @@ TASK_ENTRYPOINTS = {
         'cli': [
             'resources search QUERY --type model --version VERSION',
             'scene catalogue SAMPLE --version VERSION --mode MODE --out MODELS.json',
-            'scene model MODEL.json --out DIR',
+            'scene model MODEL.json|BUILD.py --out DIR',
             'scene preview INPUT --out DIR',
             'scene build SPEC.json --out DIR',
             'scene pixel-art IMAGE --blocks whitebox --out DIR',

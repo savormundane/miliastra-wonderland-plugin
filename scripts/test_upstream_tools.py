@@ -21,6 +21,7 @@ VENDORED = {
     'genshin-ugc-webui': 'MIT',
     'ugc-file-generate-utils': 'Apache-2.0',
     'genshin-miliastra-mcp-models': 'MIT',
+    'miliastra-crazyworld': 'GPL-3.0',
 }
 ENTRANCE = PLUGIN / 'samples' / 'creator-demos' / 'gil' / 'entrance.gil'
 GRAPHS = PLUGIN / 'vendor' / 'ayaya' / 'assets' / 'gil-templates' / 'server' / 'direct_export_smoke_test.gil'

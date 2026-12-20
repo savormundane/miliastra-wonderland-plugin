@@ -1,0 +1,41 @@
+{
+  "entities": [
+    {
+      "entity_id": 1001,
+      "prefab_id": 10005018,
+      "name": "示例宿主",
+      "position": {"x": 0, "y": 0, "z": 0},
+      "rotation": {"x": 0, "y": 0, "z": 0},
+      "scale": {"x": 1, "y": 1, "z": 1},
+      "unit": {"is_static": true},
+      "collision": {"is_active": false, "penetrable": false},
+      "appearance": {"custom_color_enabled": false, "custom_material_enabled": false}
+    },
+    {
+      "entity_id": 1002,
+      "gia_parent_id": 1001,
+      "prefab_id": 10009001,
+      "name": "示例方块",
+      "position": {"x": 0, "y": 0.5, "z": 0},
+      "rotation": {"x": 0, "y": 0, "z": 0},
+      "scale": {"x": 2, "y": 1, "z": 2},
+      "collision": {"is_active": true, "penetrable": true},
+      "appearance": {"custom_color_enabled": true, "color_argb": 4293231616,
+                     "color_rgb": 15041536, "opacity": 100, "blend_mode": 6700,
+                     "custom_material_enabled": false}
+    },
+    {
+      "entity_id": 1003,
+      "gia_parent_id": 1001,
+      "prefab_id": 10009002,
+      "name": "示例球体",
+      "position": {"x": 0, "y": 2, "z": 0},
+      "rotation": {"x": 0, "y": 0, "z": 0},
+      "scale": {"x": 1, "y": 1, "z": 1},
+      "collision": {"is_active": true, "penetrable": false},
+      "appearance": {"custom_color_enabled": true, "color_argb": 4291030630,
+                     "color_rgb": 12840550, "opacity": 100, "blend_mode": 6700,
+                     "custom_material_enabled": false}
+    }
+  ]
+}

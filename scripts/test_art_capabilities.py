@@ -111,6 +111,79 @@ class PixelArtTests(unittest.TestCase):
             self.assertEqual(max(r['scale'][0] for r in records), 0.30000001192092896)
 
 
+    def test_whitebox_pixels_merge_into_rectangles(self):
+        from PIL import Image
+        from scene_pixel_art import build
+
+        with tempfile.TemporaryDirectory() as tmp:
+            picture = Path(tmp) / 'p.png'
+            Image.new('RGBA', (3, 3), (40, 60, 200, 255)).save(picture)
+            result = build(picture, Path(tmp) / 'out', blocks_kind='whitebox', width=3)
+            self.assertEqual(result['block_count'], 1)
+            record = read_gia((Path(tmp) / 'out/pixel-art.gia').read_bytes(), static_only=True)[0]
+            self.assertEqual([round(v, 3) for v in record['scale']], [0.3, 0.3, 0.1])
+
+
+class BuilderScriptTests(unittest.TestCase):
+    SCRIPT = (
+        'from scene_builder import Assembly, MiliastraSceneBuilder, P_BOX\n'
+        'def build():\n'
+        '    b = MiliastraSceneBuilder("哨塔")\n'
+        '    b.box("base", "塔基", -1, 1, -1, 1, 0, 0.6, color=(0.5, 0.5, 0.5, 1))\n'
+        '    arm = Assembly("arm").box("臂", 0.5, 1.5, -0.1, 0.1, 2, 2.2, (1, 0, 0, 1))\n'
+        '    b.place_assembly("arms", "R.", arm, 0, 0, 0)\n'
+        '    b.place_assembly("arms", "L.", arm, 0, 0, 0, mirror_x=True)\n'
+        '    for i in range(COUNT):\n'
+        '        b.box("dots", f"点{i}", 3, 3.01, 0, 0.01, 0, 0.01, color=(0, 0, 1, 1))\n'
+        '    return b\n')
+
+    def test_builder_script_becomes_an_element(self):
+        from scene_authoring import model
+
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / 'tower.py'
+            script.write_text(self.SCRIPT.replace('COUNT', '0'), encoding='utf-8')
+            model(script, Path(tmp) / 'out')
+            spec = read_json(Path(tmp) / 'out/model.json')
+            element = spec['elements'][0]
+            self.assertEqual((element['key'], element['name']), ('tower', '哨塔'))
+            base, right, left = element['parts']
+            self.assertEqual(base['position_m'], [0.0, 0.3, 0.0])   # Blender Z up becomes native Y
+            self.assertEqual(base['scale'], [2.0, 0.6, 2.0])
+            self.assertEqual((right['position_m'][0], left['position_m'][0]), (1.0, -1.0))
+            self.assertEqual(right['color'], '#FF0000')
+            for name in ('model.gia', 'preview.png', 'hero.png'):
+                self.assertTrue((Path(tmp) / 'out' / name).exists(), name)
+
+    def test_large_builds_split_into_elements(self):
+        from scene_authoring import builder_spec
+
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / 'big.py'
+            script.write_text(self.SCRIPT.replace('COUNT', '1000'), encoding='utf-8')
+            spec = builder_spec(script)
+            self.assertEqual([len(e['parts']) for e in spec['elements']], [999, 4])
+            self.assertEqual(len(model_gia.normalize(spec)), 2)
+
+
+class PreviewTests(unittest.TestCase):
+    def test_front_view_follows_the_left_handed_game_frame(self):
+        from PIL import Image
+        from model_preview import render, triangles
+
+        part = {'template_id': 10009001, 'position_m': [2, 0, 0], 'rotation_deg': [0, 0, 0], 'scale': [1, 1, 1],
+                'colour': {'rgb': 0xFF0000, 'opacity': 100.0, 'blend': 'cover'}}
+        centre = dict(part, position_m=[0, 0, 0], colour={'rgb': 0x0000FF, 'opacity': 100.0, 'blend': 'cover'})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'p.png'
+            render(triangles([part, centre]), path, size=100)
+            front = Image.open(path).crop((100, 0, 200, 100)).convert('RGB')
+            reds = [x for x in range(100) for y in range(100)
+                    if (px := front.getpixel((x, y)))[0] > 100 and px[0] > 3 * px[2]]
+            # Seen from +Z, the game's +X lies on the viewer's left.
+            self.assertTrue(reds and max(reds) < 50)
+
+
 class OneRunLevelTests(unittest.TestCase):
     def test_level_scene_and_models_make_one_gil(self):
         from production_core import produce

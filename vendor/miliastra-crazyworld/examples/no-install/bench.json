@@ -1,0 +1,10 @@
+{
+  "asset_kind": "prop",
+  "name": "长凳",
+  "coordinate_system": "Y-up",
+  "components": [
+    {"id": "seat", "shape": "cube", "position": [0, 0.42, 0], "scale": [1.8, 0.08, 0.48], "color": "#AD7146"},
+    {"id": "left_support", "shape": "cube", "position": [-0.64, 0.19, 0], "scale": [0.14, 0.38, 0.42], "color": "#425650"},
+    {"id": "right_support", "shape": "cube", "position": [0.64, 0.19, 0], "scale": [0.14, 0.38, 0.42], "color": "#425650"}
+  ]
+}

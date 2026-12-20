@@ -582,7 +582,12 @@ def produce(
                     from miliastra.native.prefabs import author_objects
 
                     scene_spec_raw = read_json(scene_path)
-                    model_spec = read_json(resolve(scene_path.parent, scene_spec_raw['models']))
+                    model_path = resolve(scene_path.parent, scene_spec_raw['models'])
+                    if model_path.suffix == '.py':
+                        from scene_authoring import builder_spec
+                        model_spec = builder_spec(model_path)
+                    else:
+                        model_spec = read_json(model_path)
                     raw, elements_placed = add_elements_to_gil(raw, normalize(model_spec))
                     instances = read_json(stage / 'scene/model-instances.json')['instances']
                     if instances:
