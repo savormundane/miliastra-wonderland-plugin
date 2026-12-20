@@ -71,6 +71,35 @@ def _rotate(p, rotation):
     return x, y, z
 
 
+STAND_IN_COLOURS = {'tree': (78, 128, 70), 'trunk': (110, 82, 58), 'shrub': (92, 140, 78),
+                    'flower': (214, 150, 170), 'grass': (126, 164, 92), 'lotus': (88, 150, 96),
+                    'rock': (150, 146, 136), 'lamp': (226, 186, 120), 'box': (150, 150, 150)}
+
+
+def _fit(mesh, lo, hi):
+    """Stretch a unit mesh (centred, side 1) into the box lo..hi."""
+    return [tuple(tuple(lo[i] + (q[i] + 0.5) * (hi[i] - lo[i]) for i in range(3)) for q in tri) for tri in mesh]
+
+
+def _stand_in(info):
+    """Mesh and colour for a native model drawn from its measured bounds (native lo/hi and a kind)."""
+    lo, hi, kind = info['lo'], info['hi'], info.get('kind', 'box')
+    if kind == 'tree':
+        height = hi[1] - lo[1]
+        cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
+        trunk_w = max(0.25, min(hi[0] - lo[0], hi[2] - lo[2]) * 0.08)
+        trunk = _fit(MESHES[10009008], [cx - trunk_w, lo[1], cz - trunk_w], [cx + trunk_w, lo[1] + height * 0.45, cz + trunk_w])
+        crown = _fit(MESHES[10009002], [lo[0], lo[1] + height * 0.3, lo[2]], hi)
+        return trunk + crown, STAND_IN_COLOURS['tree']
+    if kind == 'lamp':
+        return _fit(MESHES[10009001], lo, hi), STAND_IN_COLOURS['lamp']
+    if kind in ('shrub', 'flower', 'grass', 'rock'):
+        return _fit(MESHES[10009002], lo, hi), STAND_IN_COLOURS[kind]
+    if kind == 'lotus':
+        return _fit(MESHES[10009008], lo, hi), STAND_IN_COLOURS[kind]
+    return _fit(MESHES[10009001], lo, hi), STAND_IN_COLOURS['box']
+
+
 def _matrix(rotation):
     cols = [_rotate(axis, rotation) for axis in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
     return [[cols[j][i] for j in range(3)] for i in range(3)]
@@ -92,13 +121,19 @@ def triangles(parts, sizes=None):
     for part in parts:
         mesh = MESHES.get(part['template_id'])
         unit = (1.0, 1.0, 1.0)
+        rgb = None
         if mesh is None:
-            # Native models stand on their pivot; draw them as a box resting on it.
-            unit = tuple((sizes or {}).get(part['template_id']) or (1.0, 1.0, 1.0))
-            mesh = [tuple((q[0], q[1] + 0.5, q[2]) for q in tri) for tri in MESHES[10009001]]
+            info = (sizes or {}).get(part['template_id'])
+            if isinstance(info, dict):
+                # Measured bounds: draw a stand-in of the model's kind inside its real box.
+                mesh, rgb = _stand_in(info)
+            else:
+                # Native models stand on their pivot; draw them as a box resting on it.
+                unit = tuple(info or (1.0, 1.0, 1.0))
+                mesh = [tuple((q[0], q[1] + 0.5, q[2]) for q in tri) for tri in MESHES[10009001]]
         colour = part.get('colour')
         if colour is None:
-            rgb = WHITE if part['template_id'] in MESHES else (150, 150, 150)
+            rgb = rgb or (WHITE if part['template_id'] in MESHES else (150, 150, 150))
         else:
             k = colour['opacity'] / 100
             base = ((colour['rgb'] >> 16) & 255, (colour['rgb'] >> 8) & 255, colour['rgb'] & 255)

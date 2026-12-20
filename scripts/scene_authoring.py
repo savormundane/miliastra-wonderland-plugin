@@ -21,14 +21,19 @@ def scene_spec(path, *, allow_whitebox=False):
         schema(spec, ('schema', 'kind', 'version', 'mode', 'groups'),
                ('kind', 'version', 'mode', 'groups'), version=1)
     else:
-        schema(spec, ('schema', 'version', 'mode', 'catalogues', 'offset_m', 'objects', 'models'),
-               ('version', 'mode', 'objects'), version=1)
+        schema(spec, ('schema', 'version', 'mode', 'catalogues', 'offset_m', 'objects', 'models', 'builder'),
+               ('version', 'mode') + (() if 'builder' in spec else ('objects',)), version=1)
     catalogues = spec.get('catalogues', [])
     if not isinstance(catalogues, list) or any(not isinstance(p, str) or not p for p in catalogues):
         raise ValueError('Scene catalogues must be paths relative to the scene specification')
     if (spec['version'], spec['mode']) != (VERSION, MODE):
         raise ValueError('Static scene build supports platform 7.2 in beyond mode')
-    return spec, {str(path): sha(raw)}
+    inputs = {str(path): sha(raw)}
+    if 'builder' in spec:
+        builder = resolve(path.parent, spec['builder'])
+        inputs[str(builder)] = sha(builder.read_bytes())
+        spec = {**spec, 'objects': builder_objects(builder) + list(spec.get('objects', []))}
+    return spec, inputs
 
 
 def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=None):
@@ -146,6 +151,7 @@ def build(path, out):
         write_json(stage / 'scene.json', spec)
         from model_preview import SCENE_VIEWS, _rotate, compose, render, triangles
         sizes = {ident: model['dimensions'] for ident, model in models.items() if model.get('dimensions')}
+        sizes.update({ident: shape for ident, shape in _listed_sizes().items() if isinstance(shape, dict)})
         drawn = list(expected)
         for item in instances.values():
             for part in elements[item['model']]['parts']:
@@ -386,13 +392,24 @@ def _listed_sizes():
     for item in catalogue['assets']:
         if item.get('size') and all(v > 0 for v in item['size']):
             sizes[item['id']] = item['size']
+    names = {item['id']: item['name'] for item in catalogue['assets']}
     seed = PLUGIN / 'vendor/miliastra-crazyworld/data/measured_bounds_seed.json'
     if seed.exists():
         for ident, box in json.loads(seed.read_text(encoding='utf-8')).items():
             # Blender Z-up bounds: x, y (depth), z (height) -> native x, y (height), z
             lo, hi = box['lo'], box['hi']
-            sizes[int(ident)] = [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]]
+            sizes[int(ident)] = {'lo': [lo[0], lo[2], lo[1]], 'hi': [hi[0], hi[2], hi[1]],
+                                 'kind': _stand_in_kind(names.get(int(ident), ''))}
     return sizes
+
+
+def _stand_in_kind(name):
+    for kind, words in (('tree', ('乔木',)), ('flower', ('花丛',)), ('lotus', ('荷',)),
+                        ('grass', ('草丛', '水草')), ('shrub', ('灌木', '藤', '攀缘', '荆棘')),
+                        ('rock', ('岩石', '山石', '石堆', '碎石')), ('lamp', ('灯',))):
+        if any(w in name for w in words):
+            return kind
+    return 'box'
 
 
 def builder_spec(path):
@@ -403,10 +420,33 @@ def builder_spec(path):
     coordinates (Y up). More than 999 parts are split into several elements that
     share one origin.
     """
+    from miliastra.native.model_gia import MAX_PARTS
+
+    builder = _run_builder(path)
+    parts = _builder_parts(builder)
+    name = str(getattr(builder, 'scene_name', '') or '白盒模型')[:50]
+    key = Path(path).stem
+    if len(parts) <= MAX_PARTS:
+        return {'schema': 1, 'elements': [{'key': key, 'name': name, 'parts': parts}]}
+    chunks = [parts[i:i + MAX_PARTS] for i in range(0, len(parts), MAX_PARTS)]
+    return {'schema': 1, 'elements': [
+        {'key': f'{key}-{n}', 'name': f'{name} {n}/{len(chunks)}', 'parts': chunk}
+        for n, chunk in enumerate(chunks, 1)]}
+
+
+def builder_objects(path):
+    """Run a CrazyWorld builder script and return its parts as independent scene objects."""
+    objects = []
+    for index, part in enumerate(_builder_parts(_run_builder(path)), 1):
+        obj = {'key': f'b{index}', **part}
+        objects.append(obj)
+    return objects
+
+
+def _run_builder(path):
     import runpy
     import sys
     from authoring_io import PLUGIN
-    from miliastra.native.model_gia import MAX_PARTS
 
     scripts = str(PLUGIN / 'vendor' / 'miliastra-crazyworld' / 'scripts')
     added = scripts not in sys.path
@@ -420,6 +460,10 @@ def builder_spec(path):
     finally:
         if added:
             sys.path.remove(scripts)
+    return builder
+
+
+def _builder_parts(builder):
     entities = getattr(builder, 'entities', None)
     if not entities:
         raise ValueError('建模脚本没有生成零件')
@@ -436,14 +480,7 @@ def builder_spec(path):
             part['opacity'] = float(look.get('opacity', 100.0))
             part['blend'] = 'multiply' if look.get('blend_mode') == 6701 else 'cover'
         parts.append(part)
-    name = str(getattr(builder, 'scene_name', '') or '白盒模型')[:50]
-    key = Path(path).stem
-    if len(parts) <= MAX_PARTS:
-        return {'schema': 1, 'elements': [{'key': key, 'name': name, 'parts': parts}]}
-    chunks = [parts[i:i + MAX_PARTS] for i in range(0, len(parts), MAX_PARTS)]
-    return {'schema': 1, 'elements': [
-        {'key': f'{key}-{n}', 'name': f'{name} {n}/{len(chunks)}', 'parts': chunk}
-        for n, chunk in enumerate(chunks, 1)]}
+    return parts
 
 
 def model(path, out):

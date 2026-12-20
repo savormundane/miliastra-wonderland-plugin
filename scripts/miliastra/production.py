@@ -158,6 +158,9 @@ def produce(
             scene_models = read_json(scene_path).get('models')
             if isinstance(scene_models, str):
                 track(resolve(scene_path.parent, scene_models))
+            scene_builder = read_json(scene_path).get('builder')
+            if isinstance(scene_builder, str):
+                track(resolve(scene_path.parent, scene_builder))
         if 'whitebox' in scene_job:
             whitebox = scene_job['whitebox']
             schema(whitebox, ('source', 'template_id'), ('source', 'template_id'))

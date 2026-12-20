@@ -65,7 +65,7 @@ python scripts/qianxing.py resources search 围墙 --type model --version 7.2
 
 这些条目的 `selection` 为 `catalogue_listed`，`scene build` 可以直接使用，结果的 `catalogue_listed_templates` 列出用到的目录模型。尺寸为第三方记录，`dimensions_verified` 保持 `false`，`size_m` 按记录尺寸换算缩放。版本与模式未经样本核对，导入后在编辑器中确认外观、尺寸和朝向。
 
-布局中的物件也可以用 `shape` 指定白盒形状（`cube`、`sphere`、`plane`、`prism`、`pentagonal_prism`、`pyramid`、`pentagonal_pyramid`、`cylinder`、`cone`，或对应中文名），代替 `template_id`。每个物件可加 `color`（`#RRGGBB` 或 `[R,G,B]`）、`opacity`（0–100）、`blend`（`cover` 覆盖或 `multiply` 正片叠底）和 `solid`（原生碰撞开关）。颜色写在「颜色与材质」的自定义颜色组件中。构建另出 `preview.png`，用斜视、正面、侧面和俯视四张软件草图展示布局；白盒按实际形状绘制，其他模型画成记录尺寸的灰色方块。
+布局中的物件也可以用 `shape` 指定白盒形状（`cube`、`sphere`、`plane`、`prism`、`pentagonal_prism`、`pyramid`、`pentagonal_pyramid`、`cylinder`、`cone`，或对应中文名），代替 `template_id`。每个物件可加 `color`（`#RRGGBB` 或 `[R,G,B]`）、`opacity`（0–100）、`blend`（`cover` 覆盖或 `multiply` 正片叠底）和 `solid`（原生碰撞开关）。颜色写在「颜色与材质」的自定义颜色组件中。构建另出 `preview.png`，用斜视、正面、侧面和俯视四张软件草图展示布局；白盒按实际形状绘制；有实测包围盒的官方模型按类别画成树、灌木、花丛、石头或灯具的示意形状，其余模型画成记录尺寸的灰色方块。
 
 ### 图片转像素方块
 
@@ -133,6 +133,14 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 建模脚本用 Blender 的坐标：X 向右，Y 向前，Z 向上，颜色写 0–1 的 RGBA；生成时自动换算成编辑器坐标（Y 向上），并写出换算后的 `model.json`。超过 999 个零件时自动拆成多个元件，原点相同。布局的 `models` 也可以直接引用建模脚本，元件 key 取脚本文件名。
 
 建模方法看随包技能的说明：[道具和载具](../../vendor/miliastra-crazyworld/references/hero-props.md)先定轮廓和两三处辨识特征，[造型语言](../../vendor/miliastra-crazyworld/references/shape-language.md)从用途推形体，[白盒拼装和细节](../../vendor/miliastra-crazyworld/references/primitive-building-and-dressing.md)先拼一组代表件、核对后再重复。实测尺寸在 `vendor/miliastra-crazyworld/data/measured_bounds_seed.json`。
+
+整片场景也可以写成建模脚本。布局里写 `"builder": "garden.py"`，脚本生成的每个零件都成为独立的静态物件，`objects` 可以省略，写了就追加在脚本物件之后。官方模型用 `fit(...)` 放置：它按 `measured_bounds_seed.json` 里的实测包围盒把模型底面落到地面，不必自己换算枢轴。
+
+```json
+{"schema": 1, "version": "7.2", "mode": "beyond", "builder": "garden.py"}
+```
+
+场景先定主视角和路线，再放体块，最后才补植物和小物件，做法见随包技能的[场景构图](../../vendor/miliastra-crazyworld/references/scenic-composition.md)和[原生模型搭配](../../vendor/miliastra-crazyworld/references/scenic-prefab-recipes.md)。
 
 整个流程不需要 Blender。装了 Blender 的创作者可以按随包技能的[入门说明](../../vendor/miliastra-crazyworld/references/getting-started.md)额外得到可编辑的 `.blend` 和带光照的渲染图，那是可选的加强，插件的生成、回读和草图都不依赖它。
 

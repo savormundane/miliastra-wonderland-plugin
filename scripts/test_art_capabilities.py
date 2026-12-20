@@ -166,6 +166,30 @@ class BuilderScriptTests(unittest.TestCase):
             self.assertEqual(len(model_gia.normalize(spec)), 2)
 
 
+    def test_scene_objects_can_come_from_a_builder_script(self):
+        from scene_authoring import build
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'garden.py').write_text(
+                'from scene_builder import MiliastraSceneBuilder\n'
+                'def build():\n'
+                '    b = MiliastraSceneBuilder("小院")\n'
+                '    b.box("ground", "草地", -5, 5, -5, 5, -0.2, 0, (0.4, 0.55, 0.3, 1))\n'
+                '    b.fit("plants", "灌木", 20001187, 1, 2, 0, anchor="bottom")\n'
+                '    return b\n', encoding='utf-8')
+            write_json(root / 'scene.json', {'schema': 1, 'version': '7.2', 'mode': 'beyond', 'builder': 'garden.py',
+                                             'objects': [{'key': 'lamp', 'name': '石灯', 'shape': 'cube',
+                                                          'position_m': [0, 0.5, 0]}]})
+            result = build(root / 'scene.json', root / 'out')
+            self.assertEqual(result['object_count'], 3)
+            records = read_gia((root / 'out/scene.gia').read_bytes(), static_only=True)
+            shrub = next(r for r in records if r['template_id'] == 20001187)
+            # Builder (X, Y, Z up) becomes native (x, y up, z); fit() lifts the pivot onto the ground.
+            self.assertEqual([round(v, 2) for v in shrub['position_m']], [1.0, 0.11, 2.0])
+            self.assertIn(str(root / 'garden.py'), read_json(root / 'out/manifest.json')['inputs'])
+
+
 class PreviewTests(unittest.TestCase):
     def test_front_view_follows_the_left_handed_game_frame(self):
         from PIL import Image
