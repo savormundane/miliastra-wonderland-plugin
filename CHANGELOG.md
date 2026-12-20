@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+- 新增 `scene model`：用白盒零件清单或建模脚本拼模型，写成元件 GIA，每个元件最多 999 个零件，超出自动拆分；附四视图和主视角草图。建模脚本沿用随包的疯狂世界建模方法，不需要 Blender。[用法](references/editor/native-scene.md#用白盒零件建模)
+- 资源搜索在没有样本时也能查随包物件目录（2,232 个模板，2,123 个附尺寸），布局可直接用目录模型或白盒形状，并给白盒上自定义颜色。[用法](references/editor/native-scene.md#随包物件目录)
+- `produce` 可把关卡、布景和白盒元件一次写成一个完整 GIL，不必分别导出再导入。[用法](references/editor/native-scene.md#一次做成完整关卡)
+- `scene pixel-art` 新增 `--blocks whitebox`：用任意颜色的白盒拼画，同色相邻格合并，`--colors` 可先减色。[用法](references/editor/native-scene.md#图片转像素方块)
+- 同一平面上重叠的白盒面在建模和布景时自动错开几毫米，地板抬离默认地面，导入后不再闪烁。
+- `assets ui-gia` 的元素输入也附带预览图。以上新功能的编辑器导入已在机甲元件、庭院关卡和防闪烁上核对，其余待验证。
+
 ## 1.5.1
 
 - 收录千星奇域 7.3（2026 年 12 月 16 日）平台资料：可用 `--version 7.3` 查询和检查配置，`docs diff --from 7.2 --to 7.3` 可列出本次更新的文档，包括镜像存档、玩家通知、人物模型等新文档。
