@@ -312,6 +312,7 @@ scripts/miliastra/native/structures.py
 scripts/miliastra/native/timers.py
 scripts/miliastra/native/ui.py
 scripts/miliastra/native/ui_gia.py
+scripts/miliastra/native/ui_kit.py
 scripts/miliastra/native/variables.py
 scripts/miliastra/production.py
 scripts/miliastra/storage.py

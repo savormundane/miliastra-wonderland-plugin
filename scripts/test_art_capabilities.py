@@ -208,6 +208,44 @@ class PreviewTests(unittest.TestCase):
             self.assertTrue(reds and max(reds) < 50)
 
 
+class InterfaceKitTests(unittest.TestCase):
+    KIT = {'schema': 1, 'theme': {'accent': '#3FA7A0'}, 'components': [
+        {'key': 'ok', 'name': '确定按钮', 'type': 'button', 'label': '确定'},
+        {'key': 'hp', 'type': 'bar', 'value': 0.5, 'label': '50 / 100'}],
+        'screens': [{'key': 'title', 'name': '标题界面', 'canvas': [1920, 1080], 'items': [
+            {'type': 'veil', 'w': 960, 'h': 1080, 'at': [480, 540]},
+            {'type': 'button', 'label': '开始', 'at': [100, 100]}]}]}
+
+    def test_kit_writes_one_group_and_preview_per_item(self):
+        from miliastra.native.ui_gia import top_level
+        from miliastra.native.ui_kit import run_kit
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_json(root / 'kit.json', self.KIT)
+            result = run_kit(root / 'kit.json', root / 'out')
+            self.assertEqual([r['key'] for r in result['items']], ['ok', 'hp', 'title'])
+            for row in result['items']:
+                data = (root / 'out' / row['gia']).read_bytes()
+                self.assertEqual(sum(1 for f, _, _ in top_level(data) if f == 2), row['controls'])
+                self.assertTrue((root / 'out' / row['preview']).exists())
+            self.assertTrue((root / 'out/sheet.png').exists())
+
+    def test_theme_colours_and_screen_positions(self):
+        from miliastra.native.ui_kit import build_kit
+
+        kit = build_kit(self.KIT)
+        colours = {e.get('color') for e in kit['ok']['elements']}
+        self.assertIn('#3FA7A0', colours)
+        # Screen positions use a top-left origin; elements use the centre with Y up.
+        label = [e for e in kit['title']['elements'] if e['type'] == 'textbox'][0]
+        self.assertEqual(label['center'], {'x': -860.0, 'y': 440.0})
+        bands = [e for e in kit['title']['elements'] if e['type'] == 'rectangle' and 'alpha' in e]
+        self.assertEqual(len(bands), 24)
+        with self.assertRaisesRegex(ValueError, 'theme'):
+            build_kit({'schema': 1, 'theme': {'glow': '#FFFFFF'}, 'components': []})
+
+
 class OneRunLevelTests(unittest.TestCase):
     def test_level_scene_and_models_make_one_gil(self):
         from production_core import produce
