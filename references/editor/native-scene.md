@@ -170,7 +170,7 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 ```
 
 ```json
-{"schema": "qianxing-level-spec/v1", "id": "tea-garden", "templates": []}
+{"schema": "miliastra-level-spec/v1", "id": "tea-garden", "templates": []}
 ```
 
 布局可加 `"models": "models.json"` 引用一份元件配置，物件写 `"model": "元件 key"` 摆放元件实例，只需 `key`、`name`、`position_m` 和可选 `rotation_deg`：

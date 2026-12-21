@@ -355,7 +355,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         protocol = {'schema': 2, 'signals': rows}
 
     # Screen: one Lua script on the client root with named control templates.
-    level: dict[str, Any] = {'schema': 'qianxing-level-spec/v1', 'id': re.sub(r'[^0-9A-Za-z_-]', '', game.get('id', '')) or 'game',
+    level: dict[str, Any] = {'schema': 'miliastra-level-spec/v1', 'id': re.sub(r'[^0-9A-Za-z_-]', '', game.get('id', '')) or 'game',
                              'templates': []}
     if 'ui' in game:
         ui = game['ui']

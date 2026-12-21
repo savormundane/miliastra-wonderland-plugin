@@ -73,7 +73,7 @@ def prepare(spec, base, roots):
     if not isinstance(level, dict):
         raise ValueError('原型的关卡制作配置须为 JSON 对象。')
     scripts = level.get('scripts', [])
-    if (level.get('schema') != 'qianxing-level-spec/v1' or not isinstance(scripts, list) or len(scripts) != 1
+    if (level.get('schema') not in ('miliastra-level-spec/v1', 'qianxing-level-spec/v1') or not isinstance(scripts, list) or len(scripts) != 1
             or not isinstance(scripts[0], dict) or scripts[0].get('name') != level.get('root_script')):
         raise ValueError('当前可接入一个挂在根容器上的客户端玩法脚本及其控件模板；其他脚本须另行审阅。')
     script = scripts[0]

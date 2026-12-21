@@ -70,7 +70,7 @@ class LevelScriptTests(unittest.TestCase):
 
     def test_graph_layout_lists_node_coordinates(self):
         layout = graph_layout(GRAPHS)
-        self.assertEqual(layout['schema'], 'qianxing-graph-layout/v1')
+        self.assertEqual(layout['schema'], 'miliastra-graph-layout/v1')
         self.assertGreater(layout['graph_count'], 0)
         node = layout['graphs'][0]['nodes'][0]
         self.assertEqual(set(node), {'nodeIndex', 'nodeId', 'x', 'y'})

@@ -324,3 +324,19 @@ class ReadTests(unittest.TestCase):
         write_json(self.tmp / 'removed.json', value)
         with self.assertRaisesRegex(UpdateRefused, '删掉了物件'):
             update(self.tmp / 'removed.json', self.tmp / 'read', self.tmp / 'removed')
+
+
+class EntryTests(unittest.TestCase):
+    def test_every_command_sits_in_one_group_of_the_overview(self):
+        import qianxing
+
+        _, choices = qianxing.command_parser()
+        grouped = [name for _, rows in qianxing.GROUPS for name, _ in rows]
+        self.assertEqual(sorted(grouped), sorted(choices))
+        self.assertEqual(len(grouped), len(set(grouped)))
+
+    def test_level_specs_with_the_earlier_schema_name_still_read(self):
+        from level_authoring import SCHEMA, SCHEMAS
+
+        self.assertEqual('miliastra-level-spec/v1', SCHEMA)
+        self.assertIn('qianxing-level-spec/v1', SCHEMAS)

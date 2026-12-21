@@ -20,7 +20,7 @@ PROJECT_JOB = {'schema': 2, 'level': {'spec': 'level.json'}, 'beyond': {'spec': 
 
 def _client_project(path, expected_files=None, *, source_only=False):
     """Read only the named roles of a recognized single-script, final-GIL starter."""
-    from level_authoring import SCHEMA
+    from level_authoring import SCHEMAS
     from miliastra.mcp.workspace import directory, linked
 
     if path.name != 'job.json':
@@ -47,7 +47,7 @@ def _client_project(path, expected_files=None, *, source_only=False):
         raise ValueError('此回放使用独立场景；请沿用原工程配置修改。客户端起步工程要求回放本次生成的 GIL。')
     keys(level, ('schema','id','scripts','root_script','templates','map_size'), ('schema','id','scripts','root_script','templates'))
     keys(play, ('schema','gil','scripts','case','regressions','render','render_checks'), ('schema','gil','scripts','case','render'))
-    if (level['schema'] != SCHEMA or play['schema'] != 2 or play['render'] is not True
+    if (level['schema'] not in SCHEMAS or play['schema'] != 2 or play['render'] is not True
             or not isinstance(level['scripts'], list) or len(level['scripts']) != 1
             or not isinstance(play['scripts'], list) or len(play['scripts']) != 1):
         raise ValueError('可续改的客户端起步工程需要单脚本及其实际关卡回放。请沿用原工程的独立配置修改。')

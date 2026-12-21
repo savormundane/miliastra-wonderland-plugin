@@ -14,7 +14,7 @@ LEVEL.json：
 
 ```json
 {
-  "schema": "qianxing-level-spec/v1",
+  "schema": "miliastra-level-spec/v1",
   "id": "new_level",
   "map_size": [20, 20],
   "scripts": [{"name": "main.lua", "source": "client.lua"}],
@@ -96,7 +96,7 @@ python scripts/qianxing.py level bind CURRENT.gil --control CONTROL_GUID --scrip
 
 [`replace-lua`](gil-tooling.md) 和 `produce` 的 `gil.mapping` 都要求完整映射名，含 `.lua` 后缀。例如 `main` 无法匹配 `main.lua`。匹配失败时查看工具列出的实际映射名。
 
-inspect单文件返回schema=qianxing-inspect/v2、file/graphs/client_bindings等顶层字段；目录返回同一schema及files数组。统一CLI的--collection可显式保留单文件files数组结构。绑定报告schema为qianxing-client-bindings/v1，含scripts、controls、templates、script_bindings和diagnostics。
+inspect单文件返回schema=miliastra-inspect/v2、file/graphs/client_bindings等顶层字段；目录返回同一schema及files数组。统一CLI的--collection可显式保留单文件files数组结构。绑定报告schema为miliastra-client-bindings/v1，含scripts、controls、templates、script_bindings和diagnostics。
 
 ## 将图、信号和 Lua 写入同一份 GIL
 

@@ -67,7 +67,7 @@ class ReleaseBehaviorTests(unittest.TestCase):
                 path.mkdir()
             lua = work / 'counter.lua'
             lua.write_text('function OnStart() print("counter") end\n', encoding='utf-8')
-            layout = {'schema': 'qianxing-level-spec/v1', 'id': 'counter', 'root_script': lua.name,
+            layout = {'schema': 'miliastra-level-spec/v1', 'id': 'counter', 'root_script': lua.name,
                       'scripts': [{'name': lua.name, 'source': lua.name, 'templates_as': 'Labels'}],
                       'templates': [{'kind': 'text', 'name': 'Value'}]}
             original, bindings = compile_spec(layout, work)
@@ -819,7 +819,7 @@ class StaticDefinitionGraph:
             existing = 'function OnStart() end\n'
             (root / 'existing.lua').write_bytes(existing.encode('utf-8'))
             raw, initial = compile_spec({
-                'schema': 'qianxing-level-spec/v1', 'id': 'existing', 'map_size': [2, 2],
+                'schema': 'miliastra-level-spec/v1', 'id': 'existing', 'map_size': [2, 2],
                 'root_script': 'existing.lua',
                 'scripts': [{'name': 'existing.lua', 'source': 'existing.lua'}],
                 'templates': [{'name': 'MarkerRect', 'kind': 'image', 'size': [24, 24]},
@@ -932,7 +932,7 @@ class StaticDefinitionGraph:
             self.assertEqual(source, assembled.encode('utf-8'))
             spec_path = root / 'level.json'
             spec = {
-                'schema': 'qianxing-level-spec/v1', 'id': 'checkpoint-marker',
+                'schema': 'miliastra-level-spec/v1', 'id': 'checkpoint-marker',
                 'map_size': [2, 2],
                 'templates': [{'name': 'MarkerRect', 'kind': 'image', 'size': [24, 24]},
                               {'name': 'WrongKind', 'kind': 'container', 'size': [24, 24]}],

@@ -213,7 +213,7 @@ def main():
     for path in paths:
         try:reports.append(inspect_file(path))
         except (ValueError,OSError) as exc:reports.append({'file':str(path.resolve()),'error':str(exc)})
-    output={'schema':'qianxing-inspect/v2','files':reports} if src.is_dir() else {'schema':'qianxing-inspect/v2',**reports[0]}
+    output={'schema':'miliastra-inspect/v2','files':reports} if src.is_dir() else {'schema':'miliastra-inspect/v2',**reports[0]}
     if a.out:
         with Path(a.out).open('x',encoding='utf-8') as f:json.dump(output,f,ensure_ascii=False,indent=2)
     print(json.dumps(output,ensure_ascii=False,indent=2))

@@ -261,7 +261,7 @@ class ComponentTests(unittest.TestCase):
                         if version == 'original':
                             from level_authoring import compile_spec
                             host, bindings = compile_spec({
-                                'schema': 'qianxing-level-spec/v1', 'id': 'container',
+                                'schema': 'miliastra-level-spec/v1', 'id': 'container',
                                 'templates': [{'name': 'Title', 'kind': 'text'}],
                             }, project)
                             target = project/'container.gil'

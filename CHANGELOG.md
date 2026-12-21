@@ -19,6 +19,8 @@
 - 游戏描述可设出生点（`spawn`）、每名玩家的倒计时（`players.timer`，结束时按规则判胜负）和画面倒计时文字；规则新增 `trigger_off`，机关可以只触发一次。[用法](references/workflows/game.md)
 - 游戏导入编辑器并改过以后，改游戏描述再用 `miliastra-game-update/v1` 任务交给 `produce`，只把描述的改动写进现在的关卡：移动或新增物件、改规则、改界面文字、加玩家变量等，编辑器里的其他修改保留。[用法](references/workflows/game.md#生成后接着改)
 - 新增 `game read`：把编辑器做的或别人的关卡读回成游戏描述，已有元件、物件、玩家变量和节点图名按名字列出。改完用 `game update` 写回，可以移动已有物件、放新物件、加玩家变量、给已有元件挂规则，已有节点图、信号和界面保持原样。17 个官方关卡模板都已读回并写入改动，编辑器导入待验证。[用法](references/workflows/game.md#改已有关卡)
+- 不带参数运行 `qianxing.py` 时，按做、改、查、试四类列出全部命令和中文说明。
+- 文件格式名统一用 `miliastra-` 开头：关卡配置写 `miliastra-level-spec/v1`，旧的 `qianxing-level-spec/v1` 仍可读取；检查报告等输出也改用新名字。
 - 移除 `client webui`。整关游戏的界面改由游戏描述生成，自己写界面时用客户端 Lua 和控件模板。
 
 ## 1.5.1

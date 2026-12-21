@@ -1,4 +1,4 @@
-"""Unified Qianxing task routing, node discovery, input inventory and graph build CLI."""
+"""千星奇域插件命令行：按做、改、查、试分组，各命令转给对应模块。"""
 from pathlib import Path
 import argparse,json,os,subprocess,sys
 from importlib import import_module
@@ -6,33 +6,89 @@ from authoring_io import PLUGIN, missing_input, read_json
 from capability_index import TASK_ENTRYPOINTS, route
 
 DELEGATED = {
-    'assets': ('miliastra.assets.pipeline', 'Preview, generate, fit, inspect, or import assets'),
-    'graph': ('graph_validation', 'Check one Graph Code source before building'),
-    'workflow': ('qianxing_workflow', 'Select a development workflow'),
-    'level': ('level_authoring', 'Create levels and bind client scripts'),
-    'simulate': ('client_simulator', 'Check startup, preview UI, or run a scenario'),
-    'native': ('miliastra.native.core', 'Inspect, diff, plan, or apply native changes'),
-    'storage': ('miliastra.storage', 'Generate storage contracts'),
-    'client': ('miliastra.client.assembly', 'Assemble or check Lua'),
-    'experiment': ('experiments', 'Run or compare experiments'),
-    'verify': ('delivery_verify', 'Verify a delivery'),
-    'docs': ('platform_profiles', 'Query platform documents'),
-    'platform': ('platform_profiles', 'Check platform configuration'),
-    'project': ('project_index', 'Search and inspect project objects and references'),
-    'logs': ('log_diagnostics', 'Diagnose logs'),
-    'ids': ('id_registry', 'Check registered IDs'),
-    'ui': ('miliastra.native.ui', 'Check or update native UI layout'),
-    'resources': ('resource_catalogue', 'Find or verify resources'),
-    'mcp': ('miliastra.mcp.bridge', 'Run the local MCP service or make a fixed-operation call'),
-    'beyond': ('beyond_backend', 'Run a Beyond software scenario'),
-    'knowledge': ('knowledge', 'Query pinned API and documentation sources'),
-    'diagnose': ('project_diagnosis', 'Run explicit read-only checks'),
-    'scene': ('scene_authoring', 'Build static scenes and export native whitebox geometry'),
-    'game': ('game_update', 'Build a level from a game description, or write a changed description into a level'),
+    'assets': 'miliastra.assets.pipeline',
+    'graph': 'graph_validation',
+    'workflow': 'qianxing_workflow',
+    'level': 'level_authoring',
+    'simulate': 'client_simulator',
+    'native': 'miliastra.native.core',
+    'storage': 'miliastra.storage',
+    'client': 'miliastra.client.assembly',
+    'experiment': 'experiments',
+    'verify': 'delivery_verify',
+    'docs': 'platform_profiles',
+    'platform': 'platform_profiles',
+    'project': 'project_index',
+    'logs': 'log_diagnostics',
+    'ids': 'id_registry',
+    'ui': 'miliastra.native.ui',
+    'resources': 'resource_catalogue',
+    'mcp': 'miliastra.mcp.bridge',
+    'beyond': 'beyond_backend',
+    'knowledge': 'knowledge',
+    'diagnose': 'project_diagnosis',
+    'scene': 'scene_authoring',
+    'game': 'game_update',
 }
 
+# One overview for people and agents: what to run for making, changing, looking up and checking.
+GROUPS = [
+    ('做：生成关卡、模型、逻辑和界面', [
+        ('produce', '制作：交给它游戏描述、制作配置或读回、更新任务，出完整交付'),
+        ('game', '游戏描述：build 出整关，read 读回已有关卡，update 把改动写回'),
+        ('scene', '场景：布局、白盒元件建模、像素画和网页预览'),
+        ('build', '编译 Graph Code 节点图'),
+        ('level', '新建关卡、绑定客户端脚本'),
+        ('project', '客户端玩法工程：新建、组件、模板、对照和升级'),
+        ('assets', '素材：预览、生成、拟合和导入'),
+        ('client', '客户端 Lua 组装和检查'),
+        ('storage', '存档结构'),
+    ]),
+    ('改：改已有关卡', [
+        ('native', '原生改动：查看、对比、生成计划、写入'),
+        ('ui', '原生界面布局的检查和更新'),
+    ]),
+    ('查：节点、接口、资料和关卡内容', [
+        ('nodes', '按名字或用途查节点'),
+        ('api', '查客户端宿主接口'),
+        ('docs', '查平台文档'),
+        ('knowledge', '查固定版本的接口和文档来源'),
+        ('resources', '查资源和官方物件目录'),
+        ('inspect', '读出 GIL、GIA 的结构'),
+        ('ids', '查已登记的 ID'),
+        ('plan', '按任务类型给出步骤'),
+        ('workflow', '选择开发流程'),
+        ('platform', '查看平台配置'),
+        ('capabilities', '列出能力和验证情况'),
+        ('doctor', '检查安装'),
+    ]),
+    ('试：检查和试玩', [
+        ('graph', '编译前检查节点图源码'),
+        ('simulate', '客户端启动检查、界面预览和场景回放'),
+        ('verify', '校验交付目录'),
+        ('diagnose', '只读检查'),
+        ('logs', '诊断运行日志'),
+        ('experiment', '运行和对照实验'),
+        ('beyond', '运行超限模式后端场景'),
+    ]),
+    ('其他', [
+        ('mcp', '运行本地 MCP 服务，或直接调用一次固定操作'),
+    ]),
+]
+SUMMARY = {name: text for _, rows in GROUPS for name, text in rows}
+
+
+def overview():
+    lines = ['用法：python scripts/qianxing.py 命令 ...（命令后加 -h 看参数）', '']
+    for title, rows in GROUPS:
+        lines.append(title)
+        lines.extend(f'  {name:<13}{text}' for name, text in rows)
+        lines.append('')
+    return '\n'.join(lines).rstrip() + '\n'
+
+
 def command_parser():
-    p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='command',required=True)
+    p=argparse.ArgumentParser(description='千星奇域插件命令行');sub=p.add_subparsers(dest='command',required=True)
     plan=sub.add_parser('plan');plan.add_argument('--kind',choices=TASK_ENTRYPOINTS,default='game');plan.add_argument('--interface',choices=['lua','html','native','none'],default='lua');plan.add_argument('--multiplayer',action='store_true');plan.add_argument('--format',choices=['gia','gil','both','source'],default='gil')
     plan.add_argument('--task-mode',choices=['feature','fix','ui','assets','delivery'])
     plan.add_argument('--target-domain', choices=['editor','graph','client','gil','assets'], help='Object domain for shared diagnosis')
@@ -44,8 +100,8 @@ def command_parser():
     production.add_argument('--next',action='store_true',dest='next_output')
     production.add_argument('--summary',action='store_true')
     view.add_argument('--collection',action='store_true')
-    for name, (_, description) in DELEGATED.items():
-        sub.add_parser(name, help=description)
+    for name in DELEGATED:
+        sub.add_parser(name, help=SUMMARY[name])
     doctor_parser=sub.add_parser('doctor');doctor_parser.add_argument('--compare',metavar='PLUGIN_ROOT')
     capability=sub.add_parser('capabilities');capability.add_argument('--evidence')
     capability.add_argument(
@@ -65,9 +121,12 @@ def main(argv=None):
             print(f'[runtime.env.deprecated] {old} 已停用，请使用 {current}。', file=sys.stderr)
             del os.environ[old]
     p, _ = command_parser()
+    if not argv or argv in (['-h'], ['--help']):
+        print(overview(), end='')
+        return 0
     try:
         if argv and argv[0] in DELEGATED:
-            module, _ = DELEGATED[argv[0]]
+            module = DELEGATED[argv[0]]
             value = import_module(module).main(argv[1:])
             if isinstance(value, dict):
                 print(json.dumps(value, ensure_ascii=False, indent=2))
@@ -101,7 +160,7 @@ def main(argv=None):
                 reports=[inspect_file(p) for p in paths]
             except FileNotFoundError as exc:
                 raise missing_input(exc.filename or path, str(exc)) from exc
-            value={'schema':'qianxing-inspect/v2','files':reports} if path.is_dir() or a.collection else {'schema':'qianxing-inspect/v2',**reports[0]}
+            value={'schema':'miliastra-inspect/v2','files':reports} if path.is_dir() or a.collection else {'schema':'miliastra-inspect/v2',**reports[0]}
             if a.out:
                 with Path(a.out).open('x',encoding='utf-8') as f:json.dump(value,f,ensure_ascii=False,indent=2)
         print(json.dumps(value,ensure_ascii=False,indent=2));return 2 if a.command=='doctor' and value['status']=='failed' else 0

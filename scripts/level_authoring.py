@@ -5,7 +5,8 @@ import argparse,hashlib,json,math,re,struct
 from level_inventory import GIL_HEADER,calibrated_container,fields,vals,unique,container
 import platform_schema as platform
 
-SCHEMA='qianxing-level-spec/v1'
+SCHEMA='miliastra-level-spec/v1'
+SCHEMAS=(SCHEMA,'qianxing-level-spec/v1')  # the earlier name still reads
 KINDS={'container':4,'text':5,'image':6,'area':7}
 CLIENT_KIND_COMPONENTS={(68,91):'container',(64,84):'text',(74,97):'image',(65,85):'area',(70,93):'button'}
 def vi(v):
@@ -103,7 +104,7 @@ def export_scripts(path,out):
     if file.lower() in used:file='script-%d-%s'%(sid,file)
     used.add(file.lower());(stage/file).write_bytes(body)
     rows.append({'id':sid,'name':name,'display_name':unique(ef,2,default=b'').decode('utf-8',errors='replace'),'file':file,'bytes':len(body),'sha256':hashlib.sha256(body).hexdigest()})
-  (stage/'scripts.json').write_text(json.dumps({'schema':'qianxing-level-scripts/v1','input':str(src),'input_sha256':sha_file(src),'scripts':rows},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+  (stage/'scripts.json').write_text(json.dumps({'schema':'miliastra-level-scripts/v1','input':str(src),'input_sha256':sha_file(src),'scripts':rows},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
  if sha_file(src)!=hashlib.sha256(data).hexdigest():raise ValueError('输入在导出期间被改动：'+str(src))
  return {'output':str(Path(out).resolve()),'count':len(rows),'scripts':rows}
 
@@ -150,7 +151,7 @@ def graph_layout(path):
       if (n,w)==(6,5):y=struct.unpack('<f',raw)[0]
      nodes.append({'nodeIndex':index,'nodeId':node,'x':x,'y':y})
     graphs.append({'id':gid,'name':name,'offset':graph[4],'node_count':len(nodes),'nodes':nodes})
- return {'schema':'qianxing-graph-layout/v1','input':str(Path(path).resolve()),'graph_count':len(graphs),'graphs':graphs}
+ return {'schema':'miliastra-graph-layout/v1','input':str(Path(path).resolve()),'graph_count':len(graphs),'graphs':graphs}
 
 def replace_lua(data: bytes, mapping: str, code: bytes) -> bytes:
     """Replace one script body while preserving all other container fields."""
@@ -243,7 +244,7 @@ def inspect_bindings(data):
     for ref in vals(group,1):
      sid=unique(fields(ref),1,0);bindings.append({'control_guid':gid,'control_name':names[gid],'script_guid':sid,'mapping_found':sid in script_ids})
      if sid not in script_ids:diagnostics.append('控件引用不存在的脚本映射：'+str(sid))
- return {'schema':'qianxing-client-bindings/v1','scripts':scripts,'controls':[{'guid':g,'name':names[g],'parent':unique(fs,504,0)} for g,fs in known.items()],'templates':templates,'script_bindings':bindings,'diagnostics':diagnostics,'editor_import_tested':False,'host_tested':False}
+ return {'schema':'miliastra-client-bindings/v1','scripts':scripts,'controls':[{'guid':g,'name':names[g],'parent':unique(fs,504,0)} for g,fs in known.items()],'templates':templates,'script_bindings':bindings,'diagnostics':diagnostics,'editor_import_tested':False,'host_tested':False}
 
 def register_script(data,name,code,display_name=None,script_id=None):
  if not isinstance(name,str) or not name.endswith('.lua') or not name.strip():raise ValueError('脚本映射名须为完整文件名，例如 main.lua')
@@ -334,7 +335,7 @@ def with_template_alias(code,alias,indices):
  return prefix+code
 
 def compile_spec(spec,base):
- if not isinstance(spec,dict) or set(spec)-{'schema','id','scripts','root_script','templates','map_size'} or spec.get('schema')!=SCHEMA:raise ValueError('需要qianxing-level-spec/v1，存在未知或缺失字段')
+ if not isinstance(spec,dict) or set(spec)-{'schema','id','scripts','root_script','templates','map_size'} or spec.get('schema') not in SCHEMAS:raise ValueError('需要miliastra-level-spec/v1，存在未知或缺失字段')
  data=initial_level(spec.get('id','qianxing_level'),spec.get('map_size',[20,20]));sources={};script_ids={};script_sources={};aliases={}
  scripts=spec.get('scripts',[])
  if not isinstance(scripts,list):raise ValueError('scripts须为列表')

@@ -142,7 +142,7 @@ class SoftwarePlaytestTests(unittest.TestCase):
                 label.text = "{value}"
             end''', encoding='utf-8')
             raw, bindings = compile_spec({
-                'schema': 'qianxing-level-spec/v1', 'id': 'label', 'root_script': script.name,
+                'schema': 'miliastra-level-spec/v1', 'id': 'label', 'root_script': script.name,
                 'scripts': [{'name': script.name, 'source': script.name, 'templates_as': 'TEMPLATES'}],
                 'templates': [{'name': 'Caption', 'kind': 'text', 'size': [250, 8]}],
             }, self.project)

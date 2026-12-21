@@ -142,7 +142,7 @@ class NativeWorkflowTests(unittest.TestCase):
         for name, source in scripts.items():
             (self.project / name).write_text(source, encoding='utf-8')
         raw, _ = compile_spec({
-            'schema': 'qianxing-level-spec/v1', 'id': 'startup', 'root_script': 'main.lua',
+            'schema': 'miliastra-level-spec/v1', 'id': 'startup', 'root_script': 'main.lua',
             'scripts': [{'name': name, 'source': name} for name in scripts],
             'templates': [{'name': 'Root', 'kind': 'container'}],
         }, self.project)
@@ -343,7 +343,7 @@ class NativeWorkflowTests(unittest.TestCase):
                     # A real replay passed with only a log assertion; pixel checks are optional.
                     from level_authoring import compile_spec
                     host, bindings = compile_spec({
-                        'schema': 'qianxing-level-spec/v1', 'id': 'target',
+                        'schema': 'miliastra-level-spec/v1', 'id': 'target',
                         'templates': [{'name': 'TargetTitle', 'kind': 'text'}],
                     }, self.outputs)
                     target = self.outputs / 'target.gil'
@@ -447,7 +447,7 @@ class NativeWorkflowTests(unittest.TestCase):
         source = self.project / "client.lua"
         source.write_text("function OnInit() end\n", encoding="utf-8")
         write_json(self.project / "level.json", {
-            "schema": "qianxing-level-spec/v1", "id": "portable-mcp",
+            "schema": "miliastra-level-spec/v1", "id": "portable-mcp",
             "scripts": [{"name": "main.lua", "source": source.name}],
             "root_script": "main.lua", "templates": [{"name": "Root", "kind": "container"}],
         })
@@ -508,7 +508,7 @@ class NativeWorkflowTests(unittest.TestCase):
         source.write_text('function OnStart() print("Round A") end\n', encoding='utf-8')
         layout = self.project / 'layout.json'
         write_json(layout, {
-            'schema': 'qianxing-level-spec/v1', 'id': 'continue-game',
+            'schema': 'miliastra-level-spec/v1', 'id': 'continue-game',
             'scripts': [{'name': 'game.lua', 'source': source.name}], 'root_script': 'game.lua',
             'templates': [{'name': 'Tag', 'kind': 'text'}],
         })
@@ -1638,13 +1638,13 @@ class NativeWorkflowTests(unittest.TestCase):
         source.write_text('function OnStart() print(Widgets.Label, Widgets.Hit) end\n', encoding='utf-8')
         templates = [{'name': 'Label', 'kind': 'text'}, {'name': 'Hit', 'kind': 'area', 'size': [160, 80]}]
         original, prototype = compile_spec({
-            'schema': 'qianxing-level-spec/v1', 'id': 'prototype',
+            'schema': 'miliastra-level-spec/v1', 'id': 'prototype',
             'scripts': [{'name': mapping, 'source': mapping, 'templates_as': 'Widgets'}],
             'root_script': mapping, 'templates': templates,
         }, self.project)
         (self.project / 'lobby.lua').write_text('function OnStart() print("lobby") end\n', encoding='utf-8')
         destination, existing = compile_spec({
-            'schema': 'qianxing-level-spec/v1', 'id': 'lobby',
+            'schema': 'miliastra-level-spec/v1', 'id': 'lobby',
             'root_script': 'lobby.lua', 'scripts': [{'name': 'lobby.lua', 'source': 'lobby.lua'}],
             'templates': [{'name': 'LobbyTitle', 'kind': 'text'}, {'name': 'LobbyScore', 'kind': 'text'}],
         }, self.project)

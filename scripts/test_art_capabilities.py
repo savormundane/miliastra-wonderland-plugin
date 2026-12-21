@@ -301,7 +301,7 @@ class MotionTests(unittest.TestCase):
                 {'key': 'bench-1', 'name': '长凳', 'model': 'bench', 'position_m': [2, 0, 0]}]
             write_json(root / 'scene.json', {'schema': 1, 'name': '风扇', 'version': '7.2', 'mode': 'beyond',
                                              'models': 'models.json', 'objects': objects})
-            write_json(root / 'level.json', {'schema': 'qianxing-level-spec/v1', 'id': 'fan', 'templates': []})
+            write_json(root / 'level.json', {'schema': 'miliastra-level-spec/v1', 'id': 'fan', 'templates': []})
             write_json(root / 'job.json', {'schema': 2, 'level': {'spec': 'level.json'}, 'scene': {'spec': 'scene.json'}})
             produce(root / 'job.json', root / 'out')
             elements = read_json(root / 'out/scene/level-placement.json')['elements']
@@ -344,7 +344,7 @@ class TerrainTests(unittest.TestCase):
             write_json(root / 'scene.json', {'schema': 1, 'version': '7.2', 'mode': 'beyond', 'objects': [
                 {'key': 'rock', 'name': '石', 'shape': 'cube', 'position_m': [0, 5.5, -20]}],
                 'environment': {'terrain': [{'from_m': [-5, -25], 'to_m': [5, -15], 'top_m': 5, 'material': 'stone_wall'}]}})
-            write_json(root / 'level.json', {'schema': 'qianxing-level-spec/v1', 'id': 'hill', 'templates': []})
+            write_json(root / 'level.json', {'schema': 'miliastra-level-spec/v1', 'id': 'hill', 'templates': []})
             write_json(root / 'job.json', {'schema': 2, 'level': {'spec': 'level.json'}, 'scene': {'spec': 'scene.json'}})
             produce(root / 'job.json', root / 'out')
             self.assertEqual(read_json(root / 'out/scene/level-placement.json')['environment'], {'terrain_cells': 4})
@@ -377,7 +377,7 @@ class UnpackTests(unittest.TestCase):
             write_json(root / 'scene.json', {'schema': 1, 'version': '7.2', 'mode': 'beyond', 'models': 'models.json',
                                              'objects': [{'key': 'b', 'name': '长凳', 'model': 'bench',
                                                           'position_m': [0, 0, 0]}]})
-            write_json(root / 'level.json', {'schema': 'qianxing-level-spec/v1', 'id': 'bench', 'templates': []})
+            write_json(root / 'level.json', {'schema': 'miliastra-level-spec/v1', 'id': 'bench', 'templates': []})
             write_json(root / 'job.json', {'schema': 2, 'level': {'spec': 'level.json'}, 'scene': {'spec': 'scene.json'}})
             produce(root / 'job.json', root / 'level')
             unpack(root / 'level/level.gil', root / 'from-level')
@@ -453,7 +453,7 @@ class OneRunLevelTests(unittest.TestCase):
                 {'key': 'bench-1', 'name': '长凳', 'model': 'bench', 'position_m': [1, 0, 1]},
                 {'key': 'bench-2', 'name': '长凳', 'model': 'bench', 'position_m': [-1, 0, 1],
                  'rotation_deg': [0, 180, 0]}]})
-            write_json(root / 'level.json', {'schema': 'qianxing-level-spec/v1', 'id': 'bench-yard', 'templates': []})
+            write_json(root / 'level.json', {'schema': 'miliastra-level-spec/v1', 'id': 'bench-yard', 'templates': []})
             write_json(root / 'job.json', {'schema': 2, 'level': {'spec': 'level.json'},
                                            'scene': {'spec': 'scene.json'}})
             produce(root / 'job.json', root / 'out')

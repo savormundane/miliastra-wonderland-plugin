@@ -1,5 +1,5 @@
 {
-  "schema": "qianxing-level-spec/v1",
+  "schema": "miliastra-level-spec/v1",
   "id": "local-board",
   "scripts": [{"name": "board.lua", "source": "board.lua", "templates_as": "BOARD_TEMPLATES"}],
   "root_script": "board.lua",
