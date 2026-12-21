@@ -1,51 +1,51 @@
 """Turn a picture into a wall or floor of coloured blocks as a static scene GIA.
 
-Colour matching, block templates and per-template scale come unchanged from the
-vendored UGC-File-Generate-Utils (config/block_config.py and
-helper/block_helper.py). The records are written with this plugin's static
-scene GIA writer and read back before the output directory is kept.
+The block templates, their colours and sizes are data from UGC-File-Generate-Utils
+(scripts/pixel-blocks.json); colour matching and scaling are this plugin's own code.
+The records are written with this plugin's static scene GIA writer and read back
+before the output directory is kept.
 """
-import contextlib
-import hashlib
-import importlib.util
-import sys
-import types
+import colorsys
+import math
 from pathlib import Path
 
 from authoring_io import PLUGIN, finish, output_directory, read_json, sha, write_json
 from miliastra.native.scene import OBJECT_ID_END, OBJECT_ID_START, read_gia, static_gia, vector
 
-UPSTREAM = PLUGIN / 'vendor' / 'ugc-file-generate-utils'
-# Upstream axis choices: 1 = vertical wall (default), 2 = floor.
+# Axis choices: 1 = vertical wall (default), 2 = floor.
 PLANES = {'wall': ('x', 'y', 'z'), 'floor': ('x', 'z', 'y')}
 MAX_SIDE = 512
 
 
-@contextlib.contextmanager
-def _upstream_modules():
-    """Load block_helper with its own `config.block_config` import, then remove the temporary names."""
-    source = read_json(UPSTREAM / 'SOURCE.json')
-    for name, record in source['files'].items():
-        if hashlib.sha256((UPSTREAM / name).read_bytes()).hexdigest() != record['sha256']:
-            raise ValueError('随包 UGC-File-Generate-Utils 文件与 SOURCE.json 不一致：' + name)
-    saved = {k: sys.modules.get(k) for k in ('config', 'config.block_config')}
-    try:
-        spec = importlib.util.spec_from_file_location('config.block_config', UPSTREAM / 'block_config.py')
-        config = importlib.util.module_from_spec(spec)
-        package = types.ModuleType('config')
-        package.block_config = config
-        sys.modules['config'], sys.modules['config.block_config'] = package, config
-        spec.loader.exec_module(config)
-        spec = importlib.util.spec_from_file_location('ugc_block_helper', UPSTREAM / 'block_helper.py')
-        helper = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(helper)
-        yield source, config.BlockConfig, helper.BlockHelper
-    finally:
-        for key, module in saved.items():
-            if module is None:
-                sys.modules.pop(key, None)
-            else:
-                sys.modules[key] = module
+BLOCKS = PLUGIN / 'scripts' / 'pixel-blocks.json'
+
+
+def palette():
+    """The 21 coloured block templates and their sizes, from scripts/pixel-blocks.json."""
+    data = read_json(BLOCKS)
+    return data, data['blocks']
+
+
+def _hsv(rgb):
+    h, s, v = colorsys.rgb_to_hsv(*(c / 255.0 for c in rgb))
+    return h * 360, s, v
+
+
+def closest(rgb, blocks):
+    """Nearest block by distance in the HSV cone: hue and saturation as polar, value as height."""
+    h1, s1, v1 = _hsv(rgb)
+    best, distance = None, float('inf')
+    for block in blocks:
+        h2, s2, v2 = _hsv(block['rgb'])
+        d = math.sqrt(s1 ** 2 + s2 ** 2 - 2 * s1 * s2 * math.cos(math.radians(h1) - math.radians(h2)) + (v1 - v2) ** 2)
+        if d < distance:
+            best, distance = block, d
+    return best
+
+
+def block_scale(block, cell):
+    """Scale that makes the block one cell wide on each axis."""
+    return tuple(axis / block['size_units'] * cell for axis in block['default_scale'])
 
 
 def _pixels(image, width, height):
@@ -75,19 +75,19 @@ def blocks(image, *, width=None, height=None, scale=0.1, plane='wall', alpha_thr
     origin = vector(list(origin), 'origin')
     pixels, size = _pixels(image, width, height)
     axes = PLANES[plane]
-    with _upstream_modules() as (source, config, helper):
-        records = []
-        for y, row in enumerate(pixels):
-            for x, rgba in enumerate(row):
-                if rgba[3] < alpha_threshold:
-                    continue
-                template = helper.find_closest_template_rgb(rgba[:3], config.AVAILABLE_BLOCKS)
-                local = {'x': x * scale, 'y': y * scale, 'z': 0.0}
-                position = [origin[i] + local[axis] for i, axis in enumerate(axes)]
-                records.append({'template_id': template.template_id, 'name': f'Pixel_{x}_{y}',
-                                'position_m': vector(position, f'Pixel_{x}_{y}'),
-                                'rotation_deg': [0.0, 0.0, 0.0],
-                                'scale': vector(list(helper.calculate_scale(template, scale)), 'scale', positive=True)})
+    source, table = palette()
+    records = []
+    for y, row in enumerate(pixels):
+        for x, rgba in enumerate(row):
+            if rgba[3] < alpha_threshold:
+                continue
+            block = closest(rgba[:3], table)
+            local = {'x': x * scale, 'y': y * scale, 'z': 0.0}
+            position = [origin[i] + local[axis] for i, axis in enumerate(axes)]
+            records.append({'template_id': block['template_id'], 'name': f'Pixel_{x}_{y}',
+                            'position_m': vector(position, f'Pixel_{x}_{y}'),
+                            'rotation_deg': [0.0, 0.0, 0.0],
+                            'scale': vector(list(block_scale(block, scale)), 'scale', positive=True)})
     if not records:
         raise ValueError('图片在透明度阈值下没有可用像素')
     if len(records) > OBJECT_ID_END - OBJECT_ID_START + 1:
@@ -166,7 +166,6 @@ def build(image, out, *, blocks_kind='palette', colors=None, **options):
     if colors is not None:
         raise ValueError('--colors 只用于 --blocks whitebox')
     records, size, source = blocks(image, **options)
-    upstream_inputs = {str(UPSTREAM / name): record['sha256'] for name, record in source['files'].items()}
     with output_directory(out) as stage:
         gia = stage / 'pixel-art.gia'
         expected = [{k: r[k] for k in ('name', 'template_id', 'static', 'position_m', 'rotation_deg', 'scale', 'record_id')}
@@ -184,8 +183,8 @@ def build(image, out, *, blocks_kind='palette', colors=None, **options):
             '方块模板和配色取自 UGC-File-Generate-Utils 的方块表，导入后核对位置、颜色和数量。'
             '方块很多时导入和运行会变慢，可缩小宽高或调大每格边长。\n',
             encoding='utf-8', newline='\n')
-        return finish(stage, {str(image): sha(raw), **upstream_inputs}, kind='native-static-pixel-art',
-                      upstream=source['source'], size=list(size), block_count=len(records),
+        return finish(stage, {str(image): sha(raw), str(BLOCKS): sha(BLOCKS.read_bytes())}, kind='native-static-pixel-art',
+                      upstream=f"{source['source']['project']}/tree/{source['source']['commit']}", size=list(size), block_count=len(records),
                       templates=dict(sorted(counts.items())), coordinates='native_world_xyz_y_up',
                       checks={'readback': 'passed', 'editor': 'not_checked', 'host': 'not_checked'})
 

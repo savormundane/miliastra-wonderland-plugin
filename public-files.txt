@@ -132,6 +132,7 @@ references/platform/native-client-ports.LICENSE.txt
 references/platform/platform-profiles.md
 references/platform/resource-catalogue.md
 references/platform/sources-and-conflicts.md
+references/platform/ugc-file-generate-utils-Apache-2.0.txt
 references/workflows/algorithms-experiments.md
 references/workflows/beyond-backend.md
 references/workflows/client-simulation.md
@@ -332,6 +333,7 @@ scripts/node-contracts.json
 scripts/node_build.py
 scripts/node_contracts.py
 scripts/package_release.py
+scripts/pixel-blocks.json
 scripts/pixel_to_lua.py
 scripts/platform-sources.json
 scripts/platform_native.py
@@ -2360,7 +2362,3 @@ vendor/qianxing-pintu-algorithm/LICENSE
 vendor/qianxing-pintu-algorithm/SOURCE.json
 vendor/qianxing-pintu-algorithm/几何工具.py
 vendor/qianxing-pintu-algorithm/图元优化.py
-vendor/ugc-file-generate-utils/LICENSE
-vendor/ugc-file-generate-utils/SOURCE.json
-vendor/ugc-file-generate-utils/block_config.py
-vendor/ugc-file-generate-utils/block_helper.py

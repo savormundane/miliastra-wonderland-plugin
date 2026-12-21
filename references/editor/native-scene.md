@@ -78,7 +78,7 @@ python scripts/qianxing.py scene pixel-art picture.png --out floor-output --widt
 
 把图片缩到 `--width`（默认取图片宽度，最多 64）格，按颜色为每格选最接近的纯色方块模板，生成 `pixel-art.gia`。高度默认按原图比例，可用 `--height` 指定，单边最多 512 格。`--plane wall` 竖立在 XY 平面，`floor` 平铺在 XZ 平面；`--scale` 是每格边长缩放，默认 0.1；`--origin X Y Z` 设左下角世界坐标；透明度低于 `--alpha-threshold`（默认 128）的像素跳过。
 
-颜色匹配和缩放计算来自 [UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)，随包在 `vendor/ugc-file-generate-utils/`。这些方块模板不在场景模型目录里，因此不经过 `scene build` 的模型证据检查。`blocks.json` 列出每格的模板 ID 和坐标，`IMPORT.md` 说明导入步骤。方块数量就是物件数量，大图会占用较多物件额度，导入前先按 `blocks.json` 核对总数。导入和游戏内显示需在编辑器中复核。
+方块模板、代表色和尺寸表来自 [UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)，随包在 `scripts/pixel-blocks.json`，按 HSV 色锥中的距离选最接近的方块。这些方块模板不在场景模型目录里，因此不经过 `scene build` 的模型证据检查。`blocks.json` 列出每格的模板 ID 和坐标，`IMPORT.md` 说明导入步骤。方块数量就是物件数量，大图会占用较多物件额度，导入前先按 `blocks.json` 核对总数。导入和游戏内显示需在编辑器中复核。
 
 加 `--blocks whitebox` 改用白盒长方体拼画。每格的颜色原样写入自定义颜色，不再受方块颜色表限制；相邻的同色像素合并成尽量大的矩形长方体，以减少物件数。`--colors N` 先把图片减到 N 种颜色（2–256），色块更大、物件更少。输出同样是 `pixel-art.gia` 和 `blocks.json`，另附 `preview.png`；竖墙画面朝向 -Z，草图从这一侧看。
 

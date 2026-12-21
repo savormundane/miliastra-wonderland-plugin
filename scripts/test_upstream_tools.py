@@ -18,7 +18,6 @@ VENDORED = {
     'qianxing-pintu-algorithm': 'MIT',
     'miliastra-2d-lua-skill': 'MIT',
     'genshin-ugc-webui': 'MIT',
-    'ugc-file-generate-utils': 'Apache-2.0',
     'genshin-miliastra-mcp-models': 'MIT',
     'miliastra-crazyworld': 'GPL-3.0',
 }
