@@ -476,6 +476,9 @@ def _produce(spec_path, out, evidence, *, include_runtime=True, fallback_gil=Non
 
         evidence['v3_pipeline'] = {'status': 'not_checked', 'reason': 'in_progress'}
         return produce_v2(path, out, evidence, job=job, job_digest=job_digest)
+    if job.get('schema') == 1:
+        raise ValueError('顶层 schema 1 制作配置已停用。请按 schema 2 改写：各阶段写在 level、scene、native、graphs、client 等字段下，'
+                         '用法见 references/workflows/produce.md')
     return build_stages(path, job, job_digest, out, evidence, include_runtime=include_runtime,
                         fallback_gil=fallback_gil)
 
@@ -844,7 +847,7 @@ class ProductionError(ValueError):
 
 
 def produce(spec_path: str | Path, out: str | Path, next_output: bool = False) -> dict[str, Any]:
-    """Produce a job. Public schema 1 jobs are deprecated, with removal planned for V2.0.0."""
+    """Produce a job: schema 2 stages, a game description, or a game read or update task."""
     out = Path(out).resolve()
     if next_output:
         requested = out

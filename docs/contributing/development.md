@@ -67,7 +67,7 @@ MCP 流程测试覆盖[公开样例](../../samples/creator-demos/gil/README.md)�
 
 | 从 V1.2.0 起列为弃用的入口 | 计划移除 | 现有配置如何处理 |
 | --- | --- | --- |
-| `produce` 顶层 schema 1 任务 | V2.0.0 | 按 schema 2 改写任务并核对 GIL 映射和交付校验值。 [制作指南](../../references/workflows/produce.md) |
-| `assets fit` 的 schema 1 配置和续跑 | V2.0.0 | 使用 schema 2 参数，可通过 `--initial` 导入旧检查点中的图元。 [拟合指南](../../references/assets/asset-fit.md) |
+| `produce` 顶层 schema 1 任务 | 已移除，见 CHANGELOG | 按 schema 2 改写任务并核对 GIL 映射和交付校验值。 [制作指南](../../references/workflows/produce.md) |
+| `assets fit` 的 schema 1 配置和续跑 | 已移除，见 CHANGELOG | 使用 schema 2 参数，可通过 `--initial` 导入旧检查点中的图元。 [拟合指南](../../references/assets/asset-fit.md) |
 
-两种旧入口当前仍可执行。schema 2 的制作流程复用资源、图编译和 Lua 写回阶段。调整旧入口前使用原配置与公开样例复测。
+两种旧入口已停用，执行时报错并说明如何改写。schema 2 的制作流程仍在内部复用资源、图编译和 Lua 写回阶段。

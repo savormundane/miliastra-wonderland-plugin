@@ -1062,8 +1062,10 @@ class StaticDefinitionGraph:
                         with self.assertRaisesRegex(ValueError, r'over-limit\.png: 513x512 exceeds 262144'):
                             build(source, spec, output)
                         self.assertFalse(output.exists())
-            with self.assertRaisesRegex(ValueError, 'Fit schema 1 or 2'):
+            with self.assertRaisesRegex(ValueError, '拟合配置须是 schema 2'):
                 parameters({'schema': 3})
+            with self.assertRaisesRegex(ValueError, 'schema 1 配置已停用.*--initial'):
+                parameters({'schema': 1})
 
     @unittest.skipUnless(find_spec('lupa') and find_spec('lupa.lua53'), 'full production requires lupa.lua53')
     def test_production_rejects_oversized_layer_without_output(self):
@@ -1324,7 +1326,7 @@ class StaticDefinitionGraph:
                     verify(root, portable=True)
 
     @unittest.skipUnless(find_spec('lupa') and find_spec('lupa.lua53'), 'full production requires lupa.lua53')
-    def test_workflow_checks_legacy_and_current_production_reports(self):
+    def test_workflow_checks_production_reports_and_refuses_schema_1_jobs(self):
         from production_core import produce
         from qianxing_workflow import check
 
@@ -1342,7 +1344,10 @@ class StaticDefinitionGraph:
                 }],
             })
             (root / 'source.lua').write_text('return 1\n', encoding='utf-8')
-            for schema, artifact in ((1, 'client.lua'), (2, 'build/client.lua')):
+            write_json(job, {'schema': 1, 'client': {'source': 'source.lua'}})
+            with self.assertRaisesRegex(ValueError, '顶层 schema 1 制作配置已停用'):
+                produce(job, root / 'output-1')
+            for schema, artifact in ((2, 'build/client.lua'),):
                 with self.subTest(schema=schema):
                     write_json(job, {'schema': schema, 'client': {'source': 'source.lua'}})
                     output = root / f'output-{schema}'

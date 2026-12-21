@@ -146,7 +146,6 @@ references/workflows/native-timers.md
 references/workflows/playability-workflow.md
 references/workflows/playtest-recording.md
 references/workflows/portable-delivery.md
-references/workflows/produce-schema1.md
 references/workflows/produce.md
 references/workflows/project-diagnosis.md
 references/workflows/protocol-v2.md

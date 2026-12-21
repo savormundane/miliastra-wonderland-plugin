@@ -37,11 +37,13 @@ def parameters(spec: object) -> dict[str, Any]:
         not isinstance(spec, dict)
         or set(spec) - allowed
         or type(version) != int
-        or version not in (1, 2)
+        or version != 2
     ):
-        raise ValueError(
-            'Fit schema 1 or 2 required; uncalibrated transforms and unknown fields are refused'
-        )
+        if version == 1:
+            raise ValueError('assets fit 的 schema 1 配置已停用，请改用 schema 2；旧检查点里的图元可以用 --initial 导入')
+        from authoring_io import field_problems
+        problem = field_problems(spec, sorted(allowed)) if isinstance(spec, dict) else '须是 JSON 对象'
+        raise ValueError('拟合配置须是 schema 2' + (f'；{problem}' if problem else ''))
     cfg = dict(
         shapes=['rect', 'ellipse', 'circle', 'line'],
         budget=100,
