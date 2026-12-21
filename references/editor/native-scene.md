@@ -67,6 +67,8 @@ python scripts/qianxing.py resources search 围墙 --type model --version 7.2
 
 布局中的物件也可以用 `shape` 指定白盒形状（`cube`、`sphere`、`plane`、`prism`、`pentagonal_prism`、`pyramid`、`pentagonal_pyramid`、`cylinder`、`cone`，或对应中文名），代替 `template_id`。每个物件可加 `color`（`#RRGGBB` 或 `[R,G,B]`）、`opacity`（0–100）、`blend`（`cover` 覆盖或 `multiply` 正片叠底）和 `solid`（原生碰撞开关）。颜色写在「颜色与材质」的自定义颜色组件中。构建另出 `preview.png`，用斜视、正面、侧面和俯视四张软件草图展示布局；白盒按实际形状绘制；有实测包围盒的官方模型按类别画成树、灌木、花丛、石头或灯具的示意形状，其余模型画成记录尺寸的灰色方块。
 
+构建和 `scene model` 还会输出 `preview.html`：单个网页文件，内嵌模型和随包的 Three.js 运行库，断网也能打开，电脑和手机浏览器都能用鼠标或手指转动、缩放和平移，并切换斜视、正面、侧面、俯视、平视和三种光照。网页里的颜色和形状与草图一致，官方模型同样画成示意形状；游戏的左手坐标在网页里按镜像换算，左右朝向与游戏一致。
+
 ### 图片转像素方块
 
 ```text
@@ -111,6 +113,8 @@ python scripts/qianxing.py scene model bench.json --out bench-output
 - 多个元件写在 `elements` 中，每项给 `key`、`name` 和 `parts`，输出到同一个 GIA。
 
 输出 `model.gia`、`preview.png`（四视图软件草图）、`hero.png`（大图主视角）和 `IMPORT.md`。草图按游戏的左手坐标绘制，带深度和轮廓线，用来核对比例、穿插和左右朝向。
+
+另附 `preview.html`，可在浏览器里转动查看，说明见[随包物件目录](#随包物件目录)一节末尾。
 
 两个零件朝同一方向的面落在同一平面上并互相重叠时（贴面的饰条、与底座齐平的盖板、同高的两片水面），游戏分不清先画哪个，画面会闪烁。`scene model` 和 `scene build` 写出前会找出这类白盒面（长方体的六个面、圆柱和圆锥的底面），把后放的零件的那个面向外挪 6 毫米，结果的 `coplanar_faces_separated` 记录挪了几处。编辑器自带的地面在高度 0，顶面正好在 0 的地板也会被抬高 6 毫米。官方模型的网格未知，不在检查范围内。生成后按原配置回读元件、零件、变换、颜色和碰撞，不一致时不写出。记录结构与编辑器导出的元件 GIA 相同（主体组件、装饰物依赖和归属链接），对照样本见 [miliastra-3d-model-to-gia](https://github.com/Interverse/miliastra-3d-model-to-gia/tree/29932424a31e69104a109a94509f330e74866f01/reference-samples)。导入、外观和碰撞以编辑器为准。
 

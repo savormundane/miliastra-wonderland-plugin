@@ -169,6 +169,9 @@ def build(path, out):
                 drawn.append({**part, 'position_m': [a + b for a, b in zip(turned, item['position_m'])],
                               'rotation_deg': compose(item['rotation_deg'], part['rotation_deg'])})
         render(triangles(drawn, sizes), stage / 'preview.png', views=SCENE_VIEWS)
+        from model_web import write_html
+        write_html(drawn, stage / 'preview.html', title=spec.get('name') or '场景', sizes=sizes,
+                   meta=[f'{len(expected)} 个物件' + (f'，{len(instances)} 个元件实例' if instances else '')])
         write_json(stage / 'scene-resources.json', {
             'schema': 1, 'version': spec['version'], 'mode': spec['mode'],
             'identity_scope': 'output_gia',
@@ -510,13 +513,17 @@ def model(path, out):
             raise ValueError('元件 GIA 回读与模型配置不一致，未写出结果')
         if path.suffix == '.py':
             write_json(stage / 'model.json', spec)
-        render(triangles([p for e in elements for p in e['parts']], _listed_sizes()), stage / 'preview.png',
-               hero=stage / 'hero.png')
+        parts = [p for e in elements for p in e['parts']]
+        render(triangles(parts, _listed_sizes()), stage / 'preview.png', hero=stage / 'hero.png')
+        from model_web import write_html
+        write_html(parts, stage / 'preview.html', title='、'.join(e['name'] for e in elements),
+                   sizes=_listed_sizes(), meta=[f'{len(parts)} 个零件，{len(elements)} 个元件'])
         (stage / 'IMPORT.md').write_text(
             '# 导入白盒元件\n\n'
             '在千星奇域编辑器的「资产导入导出管理」中加载 model.gia，导入后元件出现在元件库，'
             '可以反复摆放。每个元件以空模型为主体，零件是挂在上面的装饰物。'
-            'preview.png 是四个方向的软件草图，hero.png 是大图主视角；颜色、尺寸和碰撞以编辑器里看到的为准。\n',
+            'preview.png 是四个方向的软件草图，hero.png 是大图主视角，preview.html 用浏览器打开可以转动和缩放；'
+            '颜色、尺寸和碰撞以编辑器里看到的为准。\n',
             encoding='utf-8', newline='\n')
         return finish(stage, {str(path): sha(raw)}, kind='whitebox-element-gia', specification=str(path),
                       elements=[{'name': e['name'], 'parts': len(e['parts'])} for e in elements],

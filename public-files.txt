@@ -319,6 +319,7 @@ scripts/miliastra/production.py
 scripts/miliastra/storage.py
 scripts/miliastra/storage_v3.py
 scripts/model_preview.py
+scripts/model_web.py
 scripts/native-client-ports.json
 scripts/native-server-nodes.json
 scripts/node-contracts.json

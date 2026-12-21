@@ -234,6 +234,41 @@ class PreviewTests(unittest.TestCase):
             self.assertTrue(reds and max(reds) < 50)
 
 
+class WebPreviewTests(unittest.TestCase):
+    def test_glb_mirrors_z_and_groups_by_colour(self):
+        import struct
+        from model_web import glb
+        parts = [
+            {'template_id': 10009001, 'position_m': [0, 0.5, 2], 'rotation_deg': [0, 0, 0], 'scale': [1, 1, 1],
+             'colour': {'rgb': 0xFF0000, 'opacity': 100.0, 'blend': 'cover'}},
+            {'template_id': 10009002, 'position_m': [3, 0.5, 0], 'rotation_deg': [0, 0, 0], 'scale': [1, 1, 1],
+             'colour': {'rgb': 0x0000FF, 'opacity': 100.0, 'blend': 'cover'}},
+        ]
+        data = glb(parts)
+        magic, version, length = struct.unpack_from('<III', data)
+        self.assertEqual((magic, version, length), (0x46546C67, 2, len(data)))
+        size, kind = struct.unpack_from('<II', data, 12)
+        self.assertEqual(kind, 0x4E4F534A)
+        document = json.loads(data[20:20 + size])
+        self.assertEqual(len(document['meshes']), 2)
+        boxes = sorted((a['min'], a['max']) for a in document['accessors'])
+        # The red box sits at game z = +2, so the glTF copy sits at z = -2.
+        red = [b for b in boxes if b[0][0] < 0][0]
+        self.assertAlmostEqual(red[0][2], -2.5, places=5)
+        self.assertAlmostEqual(red[1][2], -1.5, places=5)
+
+    def test_model_writes_a_self_contained_page(self):
+        from scene_authoring import model
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_json(root / 'bench.json', BENCH)
+            model(root / 'bench.json', root / 'out')
+            page = (root / 'out/preview.html').read_text(encoding='utf-8')
+            self.assertIn('长凳', page)
+            self.assertIn('MiliastraViewer', page)
+            self.assertNotIn('__GLB_BASE64__', page)
+
+
 class InterfacePreviewTests(unittest.TestCase):
     def test_element_groups_get_a_software_preview(self):
         from PIL import Image
