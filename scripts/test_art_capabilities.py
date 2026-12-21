@@ -355,6 +355,37 @@ class TerrainTests(unittest.TestCase):
             self.assertTrue(all(c['top_m'] == 5 and c['material'] == 4 for c in raised))
 
 
+class UnpackTests(unittest.TestCase):
+    def test_element_gia_and_level_read_back_into_an_editable_model(self):
+        from production_core import produce
+        from scene_authoring import model, unpack
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_json(root / 'bench.json', BENCH)
+            model(root / 'bench.json', root / 'built')
+            unpack(root / 'built/model.gia', root / 'back')
+            spec = read_json(root / 'back/model.json')
+            seat, leg, lamp = spec['elements'][0]['parts']
+            self.assertEqual((seat['shape'], seat['color']), ('cube', '#AD7146'))
+            self.assertEqual((leg['opacity'], leg['solid']), (80.0, False))
+            self.assertEqual((lamp['template_id'], 'color' in lamp), (20002125, False))
+            self.assertTrue((root / 'back/rebuilt/model.gia').exists())
+            self.assertTrue((root / 'back/rebuilt/preview.html').exists())
+            # From a level: the element library is read back the same way.
+            write_json(root / 'models.json', {'schema': 1, 'elements': [
+                {'key': 'bench', 'name': '长凳', 'parts': BENCH['parts']}]})
+            write_json(root / 'scene.json', {'schema': 1, 'version': '7.2', 'mode': 'beyond', 'models': 'models.json',
+                                             'objects': [{'key': 'b', 'name': '长凳', 'model': 'bench',
+                                                          'position_m': [0, 0, 0]}]})
+            write_json(root / 'level.json', {'schema': 'qianxing-level-spec/v1', 'id': 'bench', 'templates': []})
+            write_json(root / 'job.json', {'schema': 2, 'level': {'spec': 'level.json'}, 'scene': {'spec': 'scene.json'}})
+            produce(root / 'job.json', root / 'level')
+            unpack(root / 'level/level.gil', root / 'from-level')
+            again = read_json(root / 'from-level/model.json')['elements']
+            self.assertEqual([e['name'] for e in again], ['长凳'])
+            self.assertEqual([p['name'] for p in again[0]['parts']], ['座板', '左腿', '灯'])
+
+
 class InterfacePreviewTests(unittest.TestCase):
     def test_element_groups_get_a_software_preview(self):
         from PIL import Image

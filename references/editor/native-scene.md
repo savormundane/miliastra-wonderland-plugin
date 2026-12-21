@@ -118,6 +118,17 @@ python scripts/qianxing.py scene model bench.json --out bench-output
 
 两个零件朝同一方向的面落在同一平面上并互相重叠时（贴面的饰条、与底座齐平的盖板、同高的两片水面），游戏分不清先画哪个，画面会闪烁。`scene model` 和 `scene build` 写出前会找出这类白盒面（长方体的六个面、圆柱和圆锥的底面），把后放的零件的那个面向外挪 6 毫米，结果的 `coplanar_faces_separated` 记录挪了几处。编辑器自带的地面在高度 0，顶面正好在 0 的地板也会被抬高 6 毫米。官方模型的网格未知，不在检查范围内。生成后按原配置回读元件、零件、变换、颜色和碰撞，不一致时不写出。记录结构与编辑器导出的元件 GIA 相同（主体组件、装饰物依赖和归属链接），对照样本见 [miliastra-3d-model-to-gia](https://github.com/Interverse/miliastra-3d-model-to-gia/tree/29932424a31e69104a109a94509f330e74866f01/reference-samples)。导入、外观和碰撞以编辑器为准。
 
+### 读回现成的元件再改
+
+`scene unpack` 把已有的元件读回成 `scene model` 能用的零件清单，改完再生成新的元件 GIA：
+
+```text
+python scripts/qianxing.py scene unpack LEVEL.gil --out unpacked [--template-id ID]
+python scripts/qianxing.py scene unpack model.gia --out unpacked
+```
+
+输入可以是关卡 GIL，也可以是元件 GIA。GIL 里所有以空模型为主体、挂着装饰物的元件都会读出来，`--template-id` 只读其中一个。输出的 `model.json` 每个零件写成白盒形状名或官方模型 ID，带位置、旋转、缩放、颜色、透明度、叠加方式和碰撞开关，改完交给 `scene model` 就行。`rebuilt/` 是按原样重新生成的元件和草图（含 `preview.html`），用来核对读回是否完整。以官方模型为主体的元件、带节点图或其他组件的元件不在读回范围，组件只读回零件外形，元件上的运动器和节点图不会带过来。编辑器自己导出的元件 GIA 还没有拿真实文件核对过，读不了时改从保存后的关卡 GIL 读。
+
 ### 用建模脚本拼复杂模型
 
 几十个零件以上的模型（机甲、载具、雕塑、整栋建筑），手写零件清单很难把控比例和对称。`scene model` 也接受 Python 建模脚本：脚本定义 `build()`，返回随包的 [miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)（`vendor/miliastra-crazyworld/`）中的 `MiliastraSceneBuilder`。脚本里可以用 `Assembly` 先拼好一侧的腿、手臂或翼，再用 `place_assembly(..., mirror_x=True)` 镜像到另一侧。

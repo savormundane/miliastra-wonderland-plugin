@@ -530,6 +530,103 @@ def _builder_parts(builder):
     return parts
 
 
+def _part_spec(part):
+    """A decoration read from a file, written the way `scene model` takes it."""
+    from miliastra.native.model_gia import SHAPES
+    names = {v: k for k, v in SHAPES.items() if k.isascii() and k != 'box'}
+    spec = {'name': part['name'] or '零件'}
+    if part['template_id'] in names:
+        spec['shape'] = names[part['template_id']]
+    else:
+        spec['template_id'] = part['template_id']
+    spec.update(position_m=[round(v, 4) for v in part['position_m']],
+                rotation_deg=[round(v, 3) for v in part['rotation_deg']], scale=[round(v, 4) for v in part['scale']])
+    colour = part.get('colour')
+    if colour:
+        spec['color'] = '#%06X' % colour['rgb']
+        if colour['opacity'] != 100:
+            spec['opacity'] = colour['opacity']
+        if colour['blend'] != 'cover':
+            spec['blend'] = colour['blend']
+    if part.get('solid') is False:
+        spec['solid'] = False
+    return spec
+
+
+def _gil_elements(raw, template_id=None):
+    """Empty-model elements of a level with their decorations, as normalized element dicts."""
+    from level_inventory import container, fields, unique, vals
+    from miliastra.native.core import get
+    from miliastra.native.model_gia import HOST, read_colour
+    from miliastra.native.scene import read_templates, typed_record
+    from miliastra.native.scene_edits import decoration_links, describe_decoration, select_record
+
+    _, root = container(raw)
+    templates = read_templates(root)
+    section = unique(root, 27, default=b'')
+    found = []
+    for record in vals(fields(unique(root, 4, default=b'')), 1):
+        ident = get(record, 1, 0)
+        if template_id is not None and ident != template_id:
+            continue
+        if get(record, 2, 0) != HOST:
+            continue
+        _, links = decoration_links(record, 4)
+        if not links:
+            continue
+        parts = []
+        for link in links:
+            part = select_record(section, 1, link, 'Element decoration')
+            detail = describe_decoration(part)
+            comp = typed_record(part, 5, 22)
+            hit = typed_record(part, 5, 5)
+            hit_fields = fields(get(hit, 15, default=b'')) if hit is not None else []
+            parts.append({'name': detail['name'], 'template_id': detail['model_id'],
+                          'position_m': detail['position_m'], 'rotation_deg': detail['rotation_deg'],
+                          'scale': detail['scale'],
+                          'colour': read_colour(fields(get(comp, 32, default=b''))) if comp is not None else None,
+                          'solid': unique(hit_fields, 1, 0) == 1 and unique(hit_fields, 2, 0) == 1 if hit else True})
+        found.append({'record_id': ident, 'name': (templates.get(ident) or {}).get('name') or f'元件{ident}',
+                      'parts': parts})
+    if template_id is not None and not found:
+        raise ValueError(f'关卡里没有编号 {template_id} 的白盒元件（空模型主体加装饰物）')
+    if not found:
+        raise ValueError('关卡里没有白盒元件（空模型主体加装饰物）')
+    return found
+
+
+def unpack(path, out, template_id=None):
+    """Read elements from an element GIA or a level back into an editable model.json, with sketches."""
+    from miliastra.native.model_gia import decode
+
+    path = Path(path).resolve()
+    raw = path.read_bytes()
+    if path.suffix.lower() == '.gil':
+        elements = _gil_elements(raw, template_id)
+    else:
+        if template_id is not None:
+            raise ValueError('--template-id 只用于 .gil')
+        elements = decode(raw)
+    keys, spec = set(), {'schema': 1, 'elements': []}
+    for index, element in enumerate(elements, 1):
+        key = f'element-{index}'
+        keys.add(key)
+        spec['elements'].append({'key': key, 'name': element['name'][:60] or key,
+                                 'parts': [_part_spec(p) for p in element['parts']]})
+    with output_directory(out) as stage:
+        write_json(stage / 'model.json', spec)
+        result = model(stage / 'model.json', stage / 'rebuilt')
+        (stage / 'IMPORT.md').write_text(
+            '# 读回的元件\n\n'
+            'model.json 是从文件里读回的零件清单，可以直接改零件的形状、位置、颜色，或增删零件，'
+            '再用 scene model model.json 生成新的元件 GIA。rebuilt/ 是按原样重新生成的结果和草图，'
+            '用来核对读回是否完整。\n', encoding='utf-8', newline='\n')
+        return finish(stage, {str(path): sha(raw)}, kind='element-unpack', source=str(path),
+                      elements=[{'key': e['key'], 'name': e['name'], 'parts': len(e['parts'])} for e in spec['elements']],
+                      rebuilt_parts=result['part_count'],
+                      checks={'readback': 'passed', 'editor': 'not_checked'})
+
+
 def model(path, out):
     """Write whitebox models as element GIA, with a software sketch of every element."""
     from miliastra.native.model_gia import comparable, decode, encode, normalize
@@ -596,6 +693,10 @@ def main(argv=None):
     pixel_command.add_argument('--origin', type=float, nargs=3, default=[0.0, 0.0, 0.0])
     pixel_command.add_argument('--blocks', choices=['palette', 'whitebox'], default='palette')
     pixel_command.add_argument('--colors', type=int)
+    unpack_command = commands.add_parser('unpack')
+    unpack_command.add_argument('input')
+    unpack_command.add_argument('--out', required=True)
+    unpack_command.add_argument('--template-id', type=int)
     model_command = commands.add_parser('model')
     model_command.add_argument('spec')
     model_command.add_argument('--out', required=True)
@@ -613,6 +714,8 @@ def main(argv=None):
                            blocks_kind=args.blocks, colors=args.colors)
     elif args.operation == 'model':
         result = model(args.spec, args.out)
+    elif args.operation == 'unpack':
+        result = unpack(args.input, args.out, args.template_id)
     elif args.operation == 'catalogue':
         result = capture_catalogue(args.sample, args.out, args.version, args.mode)
     elif args.operation == 'inspect':
