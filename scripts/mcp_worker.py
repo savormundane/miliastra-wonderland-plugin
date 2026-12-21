@@ -176,7 +176,7 @@ def production_continuation(report, request):
         # Editable starters may live in a separately bound output directory.
         project = spec.parent
     output = Path(request['destination'])
-    if report.get('kind') == 'miliastra-game-update' or 'game' in report:
+    if report.get('kind') in ('miliastra-game-update', 'miliastra-game-read') or 'game' in report:
         # A game description's level sits under level/; the expanded, editable description under source/.
         level = output / 'level' / 'level.gil'
         return {'spec': str(spec), 'project_root': str(project),

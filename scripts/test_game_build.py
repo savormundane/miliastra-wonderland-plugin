@@ -237,7 +237,7 @@ class UpdateTests(unittest.TestCase):
             value['ui']['labels'][0]['text'] = '分数 {score}'
         out = self.tmp / 'second'
         report = update(self.changed(edit), self.tmp / 'first', out)
-        self.assertEqual(report['changes'], ['新增物件 bridge、coin2', '调整物件 gate', '更新逻辑 coin-enter.py',
+        self.assertEqual(report['changes'], ['新增物件 bridge、coin2', '调整物件 gate', '更新逻辑 coin进入规则',
                                              '更新界面脚本 screen.lua'])
         before = (self.tmp / 'first' / 'level' / 'level.gil').read_bytes()
         after = (out / 'level' / 'level.gil').read_bytes()
@@ -262,3 +262,65 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaisesRegex(UpdateRefused, '删掉了物件 coin1.*改了信号'):
             update(self.changed(edit), self.tmp / 'first', out)
         self.assertFalse(out.exists())
+
+
+class ReadTests(unittest.TestCase):
+    """A level made anywhere is read back into a description and changed like a generated one."""
+
+    @classmethod
+    def setUpClass(cls):
+        from game_read import read
+        from production_core import produce
+
+        cls.tmp = Path(tempfile.mkdtemp())
+        write_json(cls.tmp / 'models.json', COIN)
+        write_json(cls.tmp / 'game.json', game())
+        produce(cls.tmp / 'game.json', cls.tmp / 'made')
+        cls.report = read(cls.tmp / 'made' / 'level' / 'level.gil', cls.tmp / 'read', name='读回')
+        cls.description = read_json(cls.tmp / 'read' / 'source' / 'game.json')
+
+    def test_elements_objects_variables_and_graphs_are_named(self):
+        existing = self.description['existing']
+        self.assertIn('金币', [e['name'] for e in existing['elements']])
+        self.assertTrue(all(e.get('trigger') for e in existing['elements']))
+        self.assertEqual({'element': '金币', 'position_m': [8.0, 0.0, 0.0]},
+                         {k: next(o for o in existing['objects'] if o['position_m'][0] == 8.0)[k]
+                          for k in ('element', 'position_m')})
+        self.assertIn('coin进入规则', existing['graphs'])
+        self.assertEqual(['score', '信号序号'], [v['name'] for v in self.description['players']['variables']])
+        self.assertTrue((self.tmp / 'read' / 'level' / 'protocol-graph-resources').is_dir())
+        self.assertIn('score_changed', (self.tmp / 'read' / 'README.md').read_text(encoding='utf-8'))
+
+    def test_moves_new_objects_and_rules_go_into_the_level(self):
+        from game_read import read
+        from game_update import update
+
+        value = json.loads(json.dumps(self.description))
+        coin = next(o for o in value['existing']['objects'] if o['position_m'][0] == 8.0)
+        coin['position_m'] = [9.0, 0.0, 0.0]
+        value['scene']['objects'] = [{'key': 'extra', 'name': '新金币', 'model': '金币', 'position_m': [0, 0, 5]},
+                                     {'key': 'step', 'name': '台阶', 'shape': 'cube', 'position_m': [3, 0, 3], 'scale': [1, 1, 1]}]
+        value['players']['variables'].append({'name': 'bonus', 'type': 'integer'})
+        value['behaviors'] = [{'element': '金币', 'on_enter': [{'add': 'bonus'}]}]
+        write_json(self.tmp / 'changed.json', value)
+        report = update(self.tmp / 'changed.json', self.tmp / 'read', self.tmp / 'changed')
+        self.assertEqual('passed', report['status'])
+        again = read(self.tmp / 'changed' / 'level' / 'level.gil', self.tmp / 'again')
+        self.assertEqual(again['objects'], self.report['objects'] + 2)
+        back = read_json(self.tmp / 'again' / 'source' / 'game.json')
+        self.assertIn([9.0, 0.0, 0.0], [o['position_m'] for o in back['existing']['objects']])
+        self.assertIn('金币进入规则', back['existing']['graphs'])
+        self.assertIn('bonus', [v['name'] for v in back['players']['variables']])
+
+    def test_existing_content_is_not_built_again_or_removed(self):
+        from game_build import build
+        from game_update import UpdateRefused, update
+
+        write_json(self.tmp / 'fresh.json', self.description)
+        with self.assertRaisesRegex(ValueError, 'game update'):
+            build(self.tmp / 'fresh.json', self.tmp / 'fresh')
+        value = json.loads(json.dumps(self.description))
+        value['existing']['objects'].pop()
+        write_json(self.tmp / 'removed.json', value)
+        with self.assertRaisesRegex(UpdateRefused, '删掉了物件'):
+            update(self.tmp / 'removed.json', self.tmp / 'read', self.tmp / 'removed')

@@ -59,12 +59,52 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     blocked: list[str] = []
     changes: dict[str, Any] = {'static_added': [], 'instances_added': [], 'static_moved': [],
                                'instances_moved': [], 'variables_added': [], 'variable_defaults': [],
-                               'triggers_added': [], 'graphs_replaced': [], 'graphs_added': [], 'screen': None}
+                               'triggers_added': [], 'graphs_replaced': [], 'graphs_added': [], 'screen': None,
+                               'existing_moved': []}
+
+    # What the level already had when it was read back: only moved or resized here, never rebuilt.
+    old_existing, new_existing = old_game.get('existing', {}), new_game.get('existing', {})
+    old_kept = {e['key']: e for e in old_existing.get('elements', [])}
+    new_kept = {e['key']: e for e in new_existing.get('elements', [])}
+    for key in sorted(set(old_kept) | set(new_kept)):
+        if key not in new_kept:
+            blocked.append(f'从 existing 里删掉了元件 {key}（删除已有内容请在编辑器里做）')
+        elif key not in old_kept:
+            blocked.append(f'在 existing 里新加了元件 {key}（existing 只列读回时已有的内容）')
+        elif old_kept[key] != new_kept[key]:
+            blocked.append(f'改了已有元件 {key} 的名字')
+    if old_existing.get('graphs') != new_existing.get('graphs'):
+        blocked.append('改了 existing 里的节点图名单（已有节点图请用节点图工具改）')
+    old_placed = {o['key']: o for o in old_existing.get('objects', [])}
+    new_placed = {o['key']: o for o in new_existing.get('objects', [])}
+    for key in sorted(set(old_placed) | set(new_placed)):
+        if key not in new_placed:
+            blocked.append(f'从 existing 里删掉了物件 {key}（删除已有内容请在编辑器里做）')
+            continue
+        if key not in old_placed:
+            blocked.append(f'在 existing 里新加了物件 {key}（新物件写在 scene.objects）')
+            continue
+        before, after = old_placed[key], new_placed[key]
+        if {k: v for k, v in before.items() if k not in TRANSFORM} != {k: v for k, v in after.items() if k not in TRANSFORM}:
+            blocked.append(f'改了已有物件 {key} 的名字、元件或 locked')
+            continue
+        moved = {k: after[k] for k in TRANSFORM if before[k] != after[k]}
+        if moved and before.get('locked'):
+            blocked.append(f'已有物件 {key} 标了 locked，它的位置不能从这里改')
+        elif moved:
+            changes['existing_moved'].append((key, moved))
+    if old_game.get('spawn') != new_game.get('spawn'):
+        blocked.append('改了出生点（要重新生成关卡）')
+    if old_game.get('players', {}).get('timer') != new_game.get('players', {}).get('timer'):
+        blocked.append('改了玩家倒计时（要重新生成关卡）')
 
     for field in ('environment', 'builder'):
         if old_scene.get(field) != new_scene.get(field):
             blocked.append(f'场景的 {field} 改了')
     old_elements, new_elements = _elements(previous, old_scene), _elements(source, new_scene)
+    for key in set(old_kept) & set(new_kept):  # existing elements take new placements like generated ones
+        old_elements.setdefault(key, {'existing': True})
+        new_elements.setdefault(key, {'existing': True})
     for key in sorted(set(old_elements) | set(new_elements)):
         if key not in new_elements:
             blocked.append(f'删掉了元件 {key}')
@@ -166,12 +206,17 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     return {'changes': changes, 'blocked': blocked}
 
 
-def _summary(changes: dict[str, Any]) -> list[str]:
+def _summary(changes: dict[str, Any], source: Path) -> list[str]:
+    from node_build import metadata
+
+    def graph(relative: str) -> str:
+        return metadata(source / relative)['graph_name']
     lines = []
     if changes['static_added'] or changes['instances_added']:
         lines.append('新增物件 ' + '、'.join(o['key'] for o in changes['static_added'] + changes['instances_added']))
-    if changes['static_moved'] or changes['instances_moved']:
-        lines.append('调整物件 ' + '、'.join(changes['static_moved'] + changes['instances_moved']))
+    moved = changes['static_moved'] + changes['instances_moved'] + [key for key, _ in changes['existing_moved']]
+    if moved:
+        lines.append('调整物件 ' + '、'.join(moved))
     if changes['variables_added']:
         lines.append('新增玩家变量 ' + '、'.join(v['name'] for v in changes['variables_added']))
     if changes['variable_defaults']:
@@ -179,9 +224,9 @@ def _summary(changes: dict[str, Any]) -> list[str]:
     if changes['triggers_added']:
         lines.append('新加触发区 ' + '、'.join(name for name, _ in changes['triggers_added']))
     if changes['graphs_replaced']:
-        lines.append('更新逻辑 ' + '、'.join(Path(g).name for g in changes['graphs_replaced']))
+        lines.append('更新逻辑 ' + '、'.join(graph(g) for g in changes['graphs_replaced']))
     if changes['graphs_added']:
-        lines.append('新增逻辑 ' + '、'.join(Path(g).name for g in changes['graphs_added']))
+        lines.append('新增逻辑 ' + '、'.join(graph(g) for g in changes['graphs_added']))
     if changes['screen']:
         lines.append('更新界面脚本 ' + changes['screen']['mapping'])
     return lines
@@ -213,7 +258,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         if blocked:
             raise UpdateRefused('这些改动不能直接写进现有关卡：' + '；'.join(blocked)
                                 + '。可以改用 produce 按新描述重新生成整关（编辑器里做过的改动不会保留）。')
-        summary = _summary(changes)
+        summary = _summary(changes, source)
         if not summary:
             raise UpdateRefused('新描述和上次相比没有可写入的改动')
 
@@ -233,10 +278,27 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         from scene_authoring import build as build_scene
 
         scene_dir = work / 'scene'
-        build_scene(source / 'scene.json', scene_dir)
-        built = {row['key']: row for row in read_json(scene_dir / 'scene-resources.json')['objects']}
-        placed = {row['key']: row for row in read_json(scene_dir / 'model-instances.json')['instances']} \
-            if (scene_dir / 'model-instances.json').exists() else {}
+        layout = read_json(source / 'scene.json')
+        # New placements of elements the level already had are written where the description puts them;
+        # the scene build only knows the elements it makes itself.
+        kept_elements = {e['key'] for e in read_json(source / 'game.json').get('existing', {}).get('elements', [])}
+        direct = {o['key']: {'position_m': o.get('position_m', [0, 0, 0]), 'rotation_deg': o.get('rotation_deg', [0, 0, 0])}
+                  for o in layout.get('objects', []) if o.get('model') in kept_elements}
+        if direct:
+            layout['objects'] = [o for o in layout['objects'] if o['key'] not in direct]
+            for field in ('models', 'builder'):
+                if isinstance(layout.get(field), str):
+                    layout[field] = str(source / layout[field])
+            write_json(work / 'scene-build.json', layout)
+        if layout.get('objects') or layout.get('models') or layout.get('builder'):
+            build_scene(work / 'scene-build.json' if direct else source / 'scene.json', scene_dir)
+            built = {row['key']: row for row in read_json(scene_dir / 'scene-resources.json')['objects']}
+            placed = {row['key']: row for row in read_json(scene_dir / 'model-instances.json')['instances']} \
+                if (scene_dir / 'model-instances.json').exists() else {}
+        else:  # a level read back with nothing new placed yet
+            scene_dir.mkdir()
+            built, placed = {}, {}
+        placed.update(direct)
 
         if changes['static_added']:
             from miliastra.native.scene import read_gia
@@ -258,6 +320,8 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
                 bindings.add('entity', row['key'], row['entity_id'])
 
         operations: list[dict[str, Any]] = []
+        for key, moved in changes['existing_moved']:
+            operations.append({'op': 'set_entity_transform', 'section': 5, 'entity_id': ident('entity:' + key), **moved})
         for key in changes['static_moved']:
             operations.append({'op': 'set_object_transform', 'section': 5, 'entity_id': ident('entity:' + key),
                                **{k: built[key][k] for k in TRANSFORM}})
@@ -288,7 +352,9 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
             operations.append({'op': 'add_box_trigger', 'section': 4, 'entity_id': ident('template:' + name), **trigger})
         native_report = None
         if operations:
-            spec = {'schema': 2, 'base_sha256': sha(raw), 'allowed_top_level_fields': NATIVE_FIELDS, 'operations': operations}
+            # The level may already carry findings from the editor or an earlier tool; keep those, add none.
+            spec = {'schema': 2, 'base_sha256': sha(raw), 'allowed_top_level_fields': NATIVE_FIELDS,
+                    'existing_issues': 'keep', 'operations': operations}
             raw, native_report = apply(raw, spec, source, bindings=bindings)
             bindings.merge(native_report.get('bindings', {}).get('bindings', {}))
 
@@ -418,7 +484,15 @@ def main(argv=None):
     change.add_argument('--from', dest='previous', required=True, help='Output directory of the previous build')
     change.add_argument('--base', help='The level as it is now, e.g. re-exported from the editor (default: the previous level)')
     change.add_argument('--out', required=True)
+    reading = sub.add_parser('read', help='把已有关卡读回成游戏描述，之后用 update 写回改动')
+    reading.add_argument('level', help='关卡 GIL，编辑器导出的或其他工具做的都可以')
+    reading.add_argument('--name', help='关卡名，默认用文件名')
+    reading.add_argument('--out', required=True, help='新目录')
     args = parser.parse_args(argv)
+    if args.operation == 'read':
+        from game_read import read
+
+        return read(args.level, args.out, name=args.name)
     if args.operation == 'build':
         from production_core import produce, produce_summary
 

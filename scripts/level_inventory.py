@@ -91,6 +91,31 @@ def graph_records(data):
     return graph_records_from_container(*container(data))
 
 
+def canonical(blob, depth=0):
+    """Message bytes with fields in number order (repeated fields keep their order), for comparing two
+    encodings of the same content. Length-delimited values that parse as messages are normalized too."""
+    try:
+        rows=fields(blob)
+    except ValueError:
+        return blob
+    if not rows or depth>40:return blob
+    out=[]
+    for n,w,v,raw in sorted(rows,key=lambda row:row[0]):
+        if w==2 and v:
+            inner=canonical(v,depth+1)
+            out.append(raw[:len(raw)-len(v)]+inner if len(inner)==len(v) else raw)
+        else:
+            out.append(raw)
+    return b''.join(out)
+
+
+def graph_canonical_digests(data):
+    """Order-insensitive digest of every ordinary graph body, by graph ID."""
+    header,root=container(data)
+    return {graph_summary(raw)['id']:hashlib.sha256(canonical(raw)).hexdigest()
+            for kind,raw in graph_records_from_container(header,root) if kind=='ordinary'}
+
+
 def graph_records_from_container(header, root):
     """Read ordinary and composite bodies without treating dependencies as roots."""
     records = []

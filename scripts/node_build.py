@@ -380,10 +380,17 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
                 found=[g for g in inv['composite_graphs']if g['id']==old['id']]
                 if len(found)!=1 or found[0]['sha256']!=old['sha256']:raise ValueError('Existing composite graph changed unexpectedly')
             preserved_graphs=0
+            canonical_before=canonical_after=None
             for old in original_inventory['graphs']:
                 if old['name'] in names:raise ValueError('Existing graph replacement requires the dedicated sample-based patch workflow: '+old['name'])
                 candidates=[g for g in inv['graphs'] if g['id']==old['id']]
-                if len(candidates)!=1 or candidates[0]['sha256']!=old['sha256']:raise ValueError('Existing graph body changed unexpectedly: '+old['name'])
+                if len(candidates)!=1:raise ValueError('Existing graph body changed unexpectedly: '+old['name'])
+                if candidates[0]['sha256']!=old['sha256']:
+                    # The writer may emit an untouched graph's fields in another order; the content must match.
+                    if canonical_before is None:
+                        from level_inventory import graph_canonical_digests
+                        canonical_before=graph_canonical_digests(baseline.read_bytes());canonical_after=graph_canonical_digests(newgil.read_bytes())
+                    if canonical_before.get(old['id'])!=canonical_after.get(old['id']):raise ValueError('Existing graph body changed unexpectedly: '+old['name'])
                 preserved_graphs+=1
             for name in names:
                 found=[g for g in inv['graphs'] if g['name']==name]

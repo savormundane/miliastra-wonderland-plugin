@@ -439,8 +439,8 @@ class Bridge:
                     # Portable deliveries can list thousands of files. Keep the handoff compact.
                     # A game description delivers its level under level/ beside the expanded source/.
                     level = 'level/' if (delivery / 'level').is_dir() and (delivery / 'source').is_dir() else ''
-                    report_name = level + ('update-report.json' if (delivery / level / 'update-report.json').is_file()
-                                           else 'production-report.json')
+                    report_name = level + next((name for name in ('update-report.json', 'read-report.json')
+                                                if (delivery / level / name).is_file()), 'production-report.json')
                     output_hashes = {report_name: sha_file(delivery / report_name)}
                     if (delivery / level / 'manifest.json').is_file():
                         output_hashes[level + 'manifest.json'] = sha_file(delivery / level / 'manifest.json')

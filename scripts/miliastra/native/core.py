@@ -1164,7 +1164,7 @@ def apply(data, spec, base, *, bindings=None):
     bindings = Bindings(bindings.ids if bindings is not None else {})
     schema(
         spec,
-        ('schema', 'base_sha256', 'allowed_top_level_fields', 'operations', 'strict_audit'),
+        ('schema', 'base_sha256', 'allowed_top_level_fields', 'operations', 'strict_audit', 'existing_issues'),
         ('base_sha256', 'allowed_top_level_fields', 'operations'),
     )
     digest = sha(data)
@@ -1223,7 +1223,13 @@ def apply(data, spec, base, *, bindings=None):
             raise ValueError(label + ' edits require strict audit')
         baseline = project_index(data, include_scene=False)
         require_gameplay(baseline, 'baseline')
-        if baseline['status'] != 'passed':
+        # A level made elsewhere may already carry findings the edit does not touch. With
+        # existing_issues "keep" they are accepted as found, and the result may add none.
+        if spec.get('existing_issues', 'refuse') not in ('refuse', 'keep'):
+            raise ValueError('existing_issues must be "refuse" or "keep"')
+        if spec.get('existing_issues') == 'keep':
+            kept_findings = _findings(baseline)
+        elif baseline['status'] != 'passed':
             raise write_audit_error(
                 baseline,
                 'baseline',
@@ -1568,6 +1574,9 @@ def apply(data, spec, base, *, bindings=None):
     if guarded:
         final = project_index(data, include_scene=False, validation=report)
         require_gameplay(final, 'result')
+        if spec.get('existing_issues') == 'keep':
+            final = {**final, 'issues': [], 'unresolved': [], 'status': 'passed'} \
+                if not (_findings(final) - kept_findings) else final
         if final['status'] != 'passed':
             raise write_audit_error(
                 final,
@@ -1591,6 +1600,14 @@ def apply(data, spec, base, *, bindings=None):
             raise ValueError('Arrangement keys must identify distinct placed instances')
         result['layout_bindings'] = bindings_for_gil(data, layout_bindings)
     return data, result
+
+
+def _findings(report):
+    """Comparable findings of a project index, to tell new ones from those the level already had."""
+    from collections import Counter
+
+    return Counter(json.dumps(item, sort_keys=True, ensure_ascii=False, default=str)
+                   for item in report.get('issues', []) + report.get('unresolved', []))
 
 
 def main(argv=None):

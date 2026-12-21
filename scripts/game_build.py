@@ -84,7 +84,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     base = path.parent
     game = read_json(path)
     original = json.loads(json.dumps(game))
-    schema(game, ('schema', 'name', 'scene', 'spawn', 'players', 'behaviors', 'logic', 'signals', 'ui'), ('schema', 'name', 'scene'))
+    schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'logic', 'signals', 'ui'), ('schema', 'name', 'scene'))
     if not isinstance(game['name'], str) or not game['name'].strip():
         raise ValueError('游戏描述需要 name')
     out = Path(source_dir)
@@ -138,6 +138,41 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     else:
         model_spec = {'schema': 1, 'elements': []}
 
+    # What a level read back with `game read` already holds: named here so the rest can refer to it,
+    # never built again. Only `game update` writes a description that has it.
+    existing = game.get('existing', {})
+    schema(existing, ('elements', 'objects', 'graphs'), (), 'existing')
+    if not isinstance(existing.get('graphs', []), list) or not all(isinstance(g, str) for g in existing.get('graphs', [])):
+        raise ValueError('existing.graphs 须是节点图名字列表')
+    taken_graphs = set(existing.get('graphs', []))  # names already used in the level; new logic avoids them
+
+    def fresh(name: str) -> str:
+        n, candidate = 1, name
+        while candidate in taken_graphs:
+            n += 1
+            candidate = f'{name}{n}'
+        taken_graphs.add(candidate)
+        return candidate
+    for row in existing.get('elements', []):
+        schema(row, ('key', 'name', 'static', 'trigger'), ('key',), 'existing.elements')
+        key = _key(row['key'], 'existing.elements.key')
+        if key in element_keys:
+            raise ValueError(f'元件名 {key} 重复')
+        element_keys.add(key)
+    existing_elements = {row['key']: row for row in existing.get('elements', [])}
+    for row in existing.get('objects', []):
+        schema(row, ('key', 'name', 'element', 'official', 'position_m', 'rotation_deg', 'scale', 'locked'),
+               ('key', 'position_m', 'rotation_deg', 'scale'), 'existing.objects')
+        key = _key(row['key'], 'existing.objects.key')
+        if key in object_keys:
+            raise ValueError(f'物件名 {key} 重复')
+        if ('element' in row) == ('official' in row):
+            raise ValueError(f'existing.objects 的 {key} 须写 element（摆的是哪个已有元件）或 official（官方物件编号）之一')
+        if 'element' in row and row['element'] not in existing_elements:
+            raise ValueError(f"existing.objects 的 {key}：existing.elements 里没有元件 {row['element']}")
+        object_keys.add(key)
+    existing_objects = {row['key'] for row in existing.get('objects', [])}
+
     # Static scenery cannot carry triggers or logic in the editor. An object that has a behaviour
     # becomes its own one-part element, placed where it stood, so it can.
     acting = {b.get('object') for b in game.get('behaviors', []) if isinstance(b, dict)} - {None}
@@ -177,6 +212,8 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
             relative = take(item, f'{label}.logic', logic_dir)
             if relative not in graph_names:
                 graph_names[relative] = _graph_name(out / relative)
+                if graph_names[relative] in taken_graphs:
+                    raise ValueError(f'{label}：关卡里已经有叫 {graph_names[relative]} 的节点图，新逻辑请换个 graph_name')
                 graphs.append({'source': relative, 'scope': 'server'})
             mounts.append({'graph_name': graph_names[relative], 'section': section, 'entity_id': {'ref': ref}})
 
@@ -213,12 +250,20 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         schema(item, ('element', 'object', 'trigger', 'logic', 'on_enter'), (), label)
         if ('element' in item) == ('object' in item):
             raise ValueError(f'{label} 须写 element（元件，所有摆放一起生效）或 object（单个物件）之一')
+        kept = None
         if 'element' in item:
             key, section, ref = _key(item['element'], label + '.element'), 4, 'template:' + item['element']
             if key not in element_keys:
                 raise ValueError(f'{label}：场景里没有叫 {key} 的元件')
+            kept = existing_elements.get(key)
+            if kept and kept.get('static'):
+                raise ValueError(f'{label}：已有元件 {key} 是静态物件或没有节点图组件，不能挂行为')
+            if kept and kept.get('trigger') and 'trigger' in item:
+                raise ValueError(f'{label}：已有元件 {key} 已经有触发区，规则直接用它，不用再写 trigger')
         else:
             key = _key(item['object'], label + '.object')
+            if key in existing_objects:
+                raise ValueError(f'{label}：{key} 是关卡里已有的物件，行为请挂到它的元件上（behaviors 写 element）')
             if key not in object_keys:
                 raise ValueError(f'{label}：场景里没有叫 {key} 的物件')
             if key + '·物件' not in converted:
@@ -233,7 +278,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         if 'logic' in item:
             mount(item['logic'], label, section, ref)
         if 'on_enter' in item:
-            if 'trigger' not in item:
+            if 'trigger' not in item and not (kept and kept.get('trigger')):
                 raise ValueError(f'{label}：on_enter 需要同时写 trigger（触发区大小）')
             rules.append((key, section, ref, item['on_enter'], label + '.on_enter'))
         if not ({'trigger', 'logic', 'on_enter'} & set(item)):
@@ -248,19 +293,21 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         sequence = False
         for key, section, ref, actions, label in rules:
             ident = re.sub(r'[^0-9A-Za-z_]', '_', key)
-            code, uses = enter_rule(f"game_rule_{section}_{ident}_{hashlib.sha256(key.encode('utf-8')).hexdigest()[:8]}", f'{key}进入规则', actions,
+            rule_name = fresh(f'{key}进入规则')
+            code, uses = enter_rule(f"game_rule_{section}_{ident}_{hashlib.sha256(rule_name.encode('utf-8')).hexdigest()[:8]}", rule_name, actions,
                                     variables=declared, signals=signal_rows,
                                     objects={k for k in object_keys if k}, label=label)
             sequence |= uses
-            relative = f'logic/rules/{ident}-enter.py'
+            relative = f"logic/rules/{ident}-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:8]}-enter.py"
             (out / relative).parent.mkdir(parents=True, exist_ok=True)
             (out / relative).write_text(code, encoding='utf-8')
             graph_names[relative] = _graph_name(out / relative)
             graphs.append({'source': relative, 'scope': 'server'})
             mounts.append({'graph_name': graph_names[relative], 'section': section, 'entity_id': {'ref': ref}})
         if timer is not None:
-            code, uses = timer_rule(f"game_timer_{hashlib.sha256(timer['name'].encode('utf-8')).hexdigest()[:8]}",
-                                    f"{timer['name']}结束规则", timer['name'], timer['on_end'], variables=declared,
+            timer_name = fresh(f"{timer['name']}结束规则")
+            code, uses = timer_rule(f"game_timer_{hashlib.sha256(timer_name.encode('utf-8')).hexdigest()[:8]}",
+                                    timer_name, timer['name'], timer['on_end'], variables=declared,
                                     signals=signal_rows, objects={k for k in object_keys if k},
                                     label='players.timer.on_end')
             sequence |= uses
@@ -390,6 +437,8 @@ def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None 
     out = Path(out).resolve()
     if out.exists():
         raise ValueError('输出目录已存在，请指定新目录：' + str(out))
+    if read_json(Path(path)).get('existing'):
+        raise ValueError('这份描述来自读回的关卡（含 existing），请用 game update 把改动写回那个关卡')
     source = out / 'source'
     expand(path, source)
     report = produce(source / 'job.json', out / 'level', evidence)

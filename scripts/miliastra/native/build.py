@@ -117,7 +117,11 @@ def build(spec_path,out_dir):
         after=model(result)
         for old in before['graphs']:
             matches=[g for g in after['graphs']if g['id']==old['id']]
-            if len(matches)!=1 or old not in selected and matches[0]['raw']!=old['raw']:raise ValueError('Unrelated graph changed')
+            if len(matches)!=1:raise ValueError('Unrelated graph changed')
+            if old not in selected and matches[0]['raw']!=old['raw']:
+                # Field order may differ after the writer re-encodes an untouched graph; the content may not.
+                from level_inventory import canonical as same_order
+                if same_order(matches[0]['raw'])!=same_order(old['raw']):raise ValueError('Unrelated graph changed')
         protected=lambda b:[r for n,w,v,r in container(b)[1]if n not in job['allowed_top_level_fields']]
         if protected(original)!=protected(result):raise ValueError('Protected fields changed')
         final=audit(result,job.get('strict_audit',True))
