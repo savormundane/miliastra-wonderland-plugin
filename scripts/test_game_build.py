@@ -194,6 +194,71 @@ class ProduceTests(unittest.TestCase):
         self.assertIn('goal', {row['key'] for row in placement['objects']})
         self.assertIn('gate', {row['key'] for row in placement['objects']})
 
+    def test_screen_components_keep_their_own_state_in_the_level(self):
+        from client_simulator import check_startup
+        from production_core import produce
+
+        tmp = Path(tempfile.mkdtemp())
+        write_json(tmp / 'models.json', COIN)
+        (tmp / 'screen.lua').write_text(
+            'function OnStart()\n'
+            '  print("taps " .. COMPONENTS.taps.trigger() .. " " .. COMPONENTS.taps.trigger())\n'
+            '  print("bonus " .. COMPONENTS.bonus.trigger())\n'
+            'end\n', encoding='utf-8')
+        ui = {'script': 'screen.lua', 'templates': [{'name': 'Tap', 'kind': 'area', 'size': [200, 80]}],
+              'components': {'defaults': {'counter@1': {'step': 2}},
+                             'instances': {'taps': {'type': 'counter@1'},
+                                           'bonus': {'type': 'counter@1', 'overrides': {'initial': 10}}}}}
+        write_json(tmp / 'game.json', game(ui=ui))
+        produce(tmp / 'game.json', tmp / 'out')
+        level = tmp / 'out' / 'level' / 'level.gil'
+        startup = check_startup(level)
+        self.assertEqual(startup['status'], 'passed', startup['diagnostics'])
+        self.assertEqual(startup['logs'], ['taps 2 4', 'bonus 12'])
+        description = read_json(tmp / 'out' / 'source' / 'game.json')
+        self.assertEqual(description['ui']['script'], 'ui/screen.lua')
+        # The delivered play.json binds this level and its component map, so playtest review can read instances.
+        from joint_simulator import script_from_gil
+        from miliastra.client.component_review import verify_map
+
+        play = read_json(tmp / 'out' / 'level' / 'play.json')
+        code, _ = script_from_gil(level.read_bytes(), play['scripts'][0]['mapping'])
+        self.assertEqual(sorted(play['component_map']['instances']), ['bonus', 'taps'])
+        verify_map(play['component_map'], play['gil']['sha256'], code)
+
+        # A parameter changed on the review page goes back into the description, then into the same level.
+        from game_update import update, apply_review
+
+        write_json(tmp / 'edits.json', {'base_script_sha256': 'stale', 'edits': {'taps': {'set': {'step': 3}}}})
+        with self.assertRaisesRegex(ValueError, '另一版界面脚本'):
+            apply_review(tmp / 'game.json', tmp / 'out', tmp / 'edits.json')
+        write_json(tmp / 'edits.json', {'base_script_sha256': play['component_map']['script_sha256'],
+                                        'edits': {'taps': {'set': {'step': 3}}}})
+        self.assertEqual(apply_review(tmp / 'game.json', tmp / 'out', tmp / 'edits.json'), ['组件参数 taps'])
+        self.assertEqual(read_json(tmp / 'game.json')['ui']['components']['instances']['taps']['overrides'], {'step': 3})
+        report = update(tmp / 'game.json', tmp / 'out', tmp / 'v2')
+        self.assertEqual(report['changes'], ['更新界面脚本 screen-components.lua'])
+        again = check_startup(tmp / 'v2' / 'level' / 'level.gil')
+        self.assertEqual(again['logs'], ['taps 3 6', 'bonus 12'])
+        self.assertEqual(read_json(tmp / 'v2' / 'level' / 'play.json')['component_map']['instances']['taps']
+                         ['parameters']['step']['value'], 3)
+        # The delivered source/ is where the creator edits next; the update still sees what changed.
+        screen = tmp / 'v2' / 'source' / 'ui' / 'screen.lua'
+        screen.write_text(screen.read_text(encoding='utf-8').replace('"bonus "', '"extra "'), encoding='utf-8')
+        update(tmp / 'v2' / 'source' / 'game.json', tmp / 'v2', tmp / 'v3')
+        self.assertEqual(check_startup(tmp / 'v3' / 'level' / 'level.gil')['logs'], ['taps 3 6', 'extra 12'])
+
+    def test_components_need_a_screen_script(self):
+        with self.assertRaisesRegex(ValueError, 'ui.components 配合 ui.script'):
+            expand_into(game(ui={'labels': [], 'components': {'instances': {}}}))
+
+
+def expand_into(value):
+    tmp = Path(tempfile.mkdtemp())
+    write_json(tmp / 'models.json', COIN)
+    write_json(tmp / 'game.json', value)
+    return expand(tmp / 'game.json', tmp / 'source')
+
 
 if __name__ == '__main__':
     unittest.main()

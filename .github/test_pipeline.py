@@ -37,17 +37,16 @@ class CiPlan(unittest.TestCase):
 
     def test_component_consumers_and_mcp_selection(self):
         component = "scripts/miliastra/client/components.py"
-        expected = {"test_components", "test_compositions", "test_interfaces", "test_kit_authoring",
-                    "test_starter_kits", "test_library"}
+        expected = {"test_components", "test_compositions", "test_game_build", "test_interfaces"}
         selected, packages = ci_plan.plan("pull_request", [component])
         self.assertFalse(packages)
         self.assertEqual(set(selected.split()), expected | {ci_plan.MCP_CAPABILITIES})
-        mixed, _ = ci_plan.plan("pull_request", [component, "scripts/mcp_worker.py", "scripts/test_library.py"])
+        mixed, _ = ci_plan.plan("pull_request", [component, "scripts/mcp_worker.py", "scripts/test_game_build.py"])
         self.assertEqual(mixed.split(), sorted(expected | {"test_mcp_native_workflow"}))
 
     def test_targeted_suites_and_shared_code(self):
-        paths = ["scripts/miliastra/client/library.py", "scripts/test_components.py", "README.md"]
-        self.assertEqual(ci_plan.plan("pull_request", paths), ("test_components test_library", False))
+        paths = ["scripts/miliastra/client/regressions.py", "scripts/test_components.py", "README.md"]
+        self.assertEqual(ci_plan.plan("pull_request", paths), ("test_components test_game_build test_interfaces test_playtest", False))
         for path in ("scripts/new_shared.py", "scripts/test_removed.py"):
             self.assertEqual(ci_plan.plan("pull_request", [path]), ("all", False))
         for group in ci_plan.SUITES:
@@ -61,9 +60,9 @@ class CiPlan(unittest.TestCase):
         for path in ("docs/dsh/overview.zh.md", "scripts/mcp_launcher.cjs", "scripts/test_dsh_host.py",
                      "uv.lock", "plugin.json", "install.ps1"):
             self.assertEqual(ci_plan.plan("pull_request", [path]), ("test_agent_protocols", False))
-        paths = ["scripts/mcp_worker.py", "scripts/miliastra/client/library.py", "scripts/mcp_launcher.cjs"]
+        paths = ["scripts/mcp_worker.py", "scripts/miliastra/client/regressions.py", "scripts/mcp_launcher.cjs"]
         self.assertEqual(ci_plan.plan("pull_request", paths),
-                         ("test_agent_protocols test_library test_mcp_native_workflow", False))
+                         ("test_agent_protocols test_game_build test_interfaces test_mcp_native_workflow test_playtest", False))
 
     def test_full_ci_events(self):
         self.assertEqual(ci_plan.plan("push", version_changed=True), ("all", True))

@@ -24,7 +24,6 @@ DELEGATED = {
     'ui': 'miliastra.native.ui',
     'resources': 'resource_catalogue',
     'mcp': 'miliastra.mcp.bridge',
-    'beyond': 'beyond_backend',
     'knowledge': 'knowledge',
     'diagnose': 'project_diagnosis',
     'scene': 'scene_authoring',
@@ -38,8 +37,7 @@ GROUPS = [
         ('game', '游戏描述：build 出整关，read 读回已有关卡，update 把改动写回'),
         ('scene', '场景：布局、白盒元件建模、像素画和网页预览'),
         ('build', '编译 Graph Code 节点图'),
-        ('level', '新建关卡、绑定客户端脚本'),
-        ('project', '客户端玩法工程：新建、组件、模板、对照和升级'),
+        ('level', '绑定客户端脚本、导出脚本'),
         ('assets', '素材：预览、生成、拟合和导入'),
         ('client', '客户端 Lua 组装和检查'),
         ('storage', '存档结构'),
@@ -54,7 +52,8 @@ GROUPS = [
         ('docs', '查平台文档'),
         ('knowledge', '查固定版本的接口和文档来源'),
         ('resources', '查资源和官方物件目录'),
-        ('inspect', '读出 GIL、GIA 的结构'),
+        ('inspect', '查关卡：结构、对象和变量、场景、客户端绑定一次读出'),
+        ('project', '查关卡对象之间的引用，列出界面组件'),
         ('ids', '查已登记的 ID'),
         ('plan', '按任务类型给出步骤'),
         ('workflow', '选择开发流程'),
@@ -64,12 +63,11 @@ GROUPS = [
     ]),
     ('试：检查和试玩', [
         ('graph', '编译前检查节点图源码'),
-        ('simulate', '客户端启动检查、界面预览和场景回放'),
+        ('simulate', '客户端 Lua 启动检查、联合场景、画面预览、鼠标试玩和复盘'),
         ('verify', '校验交付目录'),
         ('diagnose', '只读检查'),
         ('logs', '诊断运行日志'),
         ('experiment', '运行和对照实验'),
-        ('beyond', '运行超限模式后端场景'),
     ]),
     ('其他', [
         ('mcp', '运行本地 MCP 服务，或直接调用一次固定操作'),
@@ -93,8 +91,8 @@ def command_parser():
     plan.add_argument('--task-mode',choices=['feature','fix','ui','assets','delivery'])
     plan.add_argument('--target-domain', choices=['editor','graph','client','gil','assets'], help='共享诊断的对象范围')
     find=sub.add_parser('nodes');find.add_argument('query',nargs='?',default='');find.add_argument('--scope',choices=['all','client','server'],default='all');find.add_argument('--limit',type=int,default=20)
-    view=sub.add_parser('inspect');view.add_argument('input');view.add_argument('--out')
-    make=sub.add_parser('build');make.add_argument('spec',help='节点图 .py 或构建配置 JSON');make.add_argument('--out',required=True)
+    view=sub.add_parser('inspect');view.add_argument('input');view.add_argument('--out');view.add_argument('--terrain-id',type=int,help='另读这块地形的栅格')
+    make=sub.add_parser('build');make.add_argument('spec',help='节点图 .py，或多图构建配置 JSON；只出 GIA，写进 GIL 用 produce 的 graphs 阶段');make.add_argument('--out',required=True)
     production=sub.add_parser('produce');production.add_argument('spec');production.add_argument('--out',required=True)
     search=sub.add_parser('api');search.add_argument('query');search.add_argument('--limit',type=int,default=20)
     production.add_argument('--next',action='store_true',dest='next_output')
@@ -151,13 +149,13 @@ def main(argv=None):
             value=catalog(a.query,a.scope,a.limit)
         elif a.command=='build':
             from node_build import build
-            value=build(a.spec,a.out)
+            value=build(a.spec,a.out,gia_only=True)
         else:
-            from level_inventory import inspect_file
+            from level_report import report as inspect_file
             path=Path(a.input)
             paths=sorted(path.glob('*.gil'))+sorted(path.glob('*.gia')) if path.is_dir() else [path]
             try:
-                reports=[inspect_file(p) for p in paths]
+                reports=[inspect_file(p, a.terrain_id) for p in paths]
             except FileNotFoundError as exc:
                 raise missing_input(exc.filename or path, str(exc)) from exc
             value={'schema':'miliastra-inspect/v2','files':reports} if path.is_dir() or a.collection else {'schema':'miliastra-inspect/v2',**reports[0]}

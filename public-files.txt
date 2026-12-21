@@ -160,9 +160,7 @@ samples/beyond-button/project.json
 samples/creator-demos/README.md
 samples/creator-demos/board/README.md
 samples/creator-demos/board/board.lua
-samples/creator-demos/board/job.json
-samples/creator-demos/board/level.json
-samples/creator-demos/board/play.json
+samples/creator-demos/board/game.json
 samples/creator-demos/board/preview.png
 samples/creator-demos/gil/README.md
 samples/creator-demos/gil/diff.json
@@ -219,7 +217,6 @@ scripts/check_repository.py
 scripts/client_ast.cjs
 scripts/client_check.py
 scripts/client_diagnostics.lua
-scripts/client_simulator.lua
 scripts/client_simulator.py
 scripts/configure_runtime.py
 scripts/delivery_artifacts.py
@@ -234,7 +231,6 @@ scripts/game_read.py
 scripts/game_rules.py
 scripts/game_update.py
 scripts/gia_backend_adapter.py
-scripts/gil-generator.mjs
 scripts/gil-toolkit.mjs
 scripts/graph_resources.py
 scripts/graph_validation.py
@@ -246,7 +242,10 @@ scripts/knowledge-sources.json
 scripts/knowledge.py
 scripts/level_authoring.py
 scripts/level_inventory.py
+scripts/level_report.py
 scripts/log_diagnostics.py
+scripts/lua_host.mjs
+scripts/lua_host.py
 scripts/marketplace_release.py
 scripts/mcp_launcher.cjs
 scripts/mcp_worker.py
@@ -270,17 +269,11 @@ scripts/miliastra/client/check.py
 scripts/miliastra/client/component_review.py
 scripts/miliastra/client/components.py
 scripts/miliastra/client/interfaces.py
-scripts/miliastra/client/kit_authoring.py
-scripts/miliastra/client/kit_creator.html
-scripts/miliastra/client/library.html
-scripts/miliastra/client/library.py
 scripts/miliastra/client/luals.py
 scripts/miliastra/client/observations.py
 scripts/miliastra/client/references.py
 scripts/miliastra/client/regressions.py
 scripts/miliastra/client/signal_binding.py
-scripts/miliastra/client/starter_catalog.py
-scripts/miliastra/client/starter_kits.py
 scripts/miliastra/client/variables.py
 scripts/miliastra/mcp/__init__.py
 scripts/miliastra/mcp/bridge.py
@@ -387,7 +380,6 @@ scripts/scene-model-looks.json
 scripts/scene_authoring.py
 scripts/scene_pixel_art.py
 scripts/scene_preview.py
-scripts/template-registry.mjs
 scripts/test_agent_protocols.py
 scripts/test_art_capabilities.py
 scripts/test_beyond_native.py
@@ -400,8 +392,6 @@ scripts/test_dsh_host.py
 scripts/test_game_build.py
 scripts/test_gil.mjs
 scripts/test_interfaces.py
-scripts/test_kit_authoring.py
-scripts/test_library.py
 scripts/test_log_diagnostics.py
 scripts/test_mcp_native_workflow.py
 scripts/test_native_entity_transform.py
@@ -411,7 +401,6 @@ scripts/test_playtest.py
 scripts/test_public_scope.py
 scripts/test_release.py
 scripts/test_release_behaviors.py
-scripts/test_starter_kits.py
 scripts/test_ui_gia.py
 scripts/test_upstream_tools.py
 scripts/validation-contract.json
@@ -2340,10 +2329,6 @@ vendor/miliastra-lua-api/library/enums/EnumItem.d.lua
 vendor/miliastra-lua-api/library/event_data/CursorEventData.d.lua
 vendor/miliastra-lua-api/library/game.d.lua
 vendor/miliastra-lua-api/library/math.d.lua
-vendor/miliastra-primitive-shape/LICENSE
-vendor/miliastra-primitive-shape/SOURCE.json
-vendor/miliastra-primitive-shape/convert_to_classic.py
-vendor/miliastra-primitive-shape/convert_to_overlimit.py
 vendor/qianxing-pintu-algorithm/LICENSE
 vendor/qianxing-pintu-algorithm/SOURCE.json
 vendor/qianxing-pintu-algorithm/几何工具.py

@@ -104,7 +104,7 @@ def append_client_ui(data, op, base):
         fields_required = ('schema', 'kind', 'assets')
         schema(packed, fields_required, fields_required, version=1)
         if packed['kind'] != 'asset-batch-data' or not isinstance(packed['assets'], dict) or not packed['assets']:
-            raise ValueError('asset_data must be data.json from assets batch generate')
+            raise ValueError('asset_data 须是多素材 assets generate 输出的 data.json')
         code = ('local qx_assets = ' + lua(packed['assets']) + '\n').encode('utf-8') + code
         asset_info = {'asset_data_sha256': sha(data_bytes), 'asset_alias': 'qx_assets'}
     result, script_id = register_script(set_section(data, 9, section), op['mapping'], code, script_id=ids[-1])

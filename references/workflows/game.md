@@ -63,7 +63,7 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 | --- | --- | --- |
 | `schema` | 是 | 固定为 `miliastra-game/v1`。 |
 | `name` | 是 | 关卡名，同时写进场景。 |
-| `scene` | 是 | 场景布局，内联对象或布局文件路径。 |
+| `scene` | 否 | 场景布局，内联对象或布局文件路径。只在屏幕上玩的游戏（例如棋盘）可以省略。 |
 | `spawn` | 否 | 玩家出生的位置 `position_m` 和朝向 `rotation_deg`，省略时在原点。 |
 | `players` | 否 | 玩家变量、倒计时和挂在玩家模板上的节点图。 |
 | `behaviors` | 否 | 元件或物件的触发区、规则和节点图。 |
@@ -125,6 +125,18 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 - `labels` 每项是一段文字：`name`、`text`、`size`（宽、高像素），可选 `anchor`（`center`、`top`、`bottom`、`left`、`right` 及四角，如 `top-left`）、`offset_px`、`font_size`。`on` 指定一个信号后，`text` 中的 `{字段名}` 随信号更新，开局显示同名玩家变量的初始值；`cases` 按字段的比较依次匹配，命中时显示对应文字。`countdown` 写秒数时，`text` 中的 `{left}` 显示剩余秒数，在玩家画面上从界面打开起计时，与服务端倒计时可能差几分之一秒。没写的外观沿用编辑器默认值。插件生成 `source/ui/screen.lua` 和所需的文字模板。
 - `script` 指向自己的 Lua，配合 `templates` 和 `templates_as` 声明控件模板，写法见[原生结构生成](../gil/native-authoring.md#lua按名称使用模板)。
 
+写 `script` 时还可以加：
+
+| 字段 | 内容 |
+| --- | --- |
+| `components` | 可复用的界面行为。每个实例各有状态和参数，脚本里用 `COMPONENTS.实例名` 调用，写法见[玩法组件](gameplay-components.md)。 |
+| `wiring` | 组件的入口依赖和动作报告。 |
+| `case` | 一段点击和断言。每次 `produce` 和 `game update` 都在生成的关卡上跑一遍，不通过就不交付。 |
+| `regressions` | 命名的回归用例，跟着 `case` 逐条运行，都要通过。 |
+| `render_checks` | 画面检查：某一帧某个控件应在的位置和尺寸，跟着 `case` 运行。 |
+
+`case`、`regressions` 和 `render_checks` 用界面预览运行，需要 Windows x64。
+
 超限模式关卡的界面由客户端 Lua 承载。生成的关卡没有原生 HUD 控件库，`native_hud` 不用于这类关卡。
 
 ## 交付目录
@@ -136,6 +148,7 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 | `level/level.gil` | 完整关卡。 |
 | `level/scene/preview.html` | 可在浏览器中转动缩放的 3D 场景预览。 |
 | `level/production-report.json` | 各阶段的检查结果。 |
+| `level/play.json` | 写了界面时生成，交给 `simulate play` 试玩、`simulate review` 复盘。 |
 
 ## 生成后接着改
 
@@ -165,6 +178,7 @@ python scripts/qianxing.py game update game.json --from 上次的输出目录 --
 | 给没有触发区的元件加触发区 | 在它的 `behaviors` 项加 `trigger`。 |
 | 改规则或手写逻辑、给元件新加规则 | 改 `on_enter` 或逻辑文件。节点图在原位替换，图 ID 和挂载不变。 |
 | 改界面文字 | 改 `labels` 的文字、位置、字号或 `cases`，文字条数不变。 |
+| 改界面脚本、组件参数或试玩用例 | 改 `script` 指向的 Lua、`components`、`case`、`regressions` 或 `render_checks`，控件模板不变。复盘页导出的参数修改和新用例用 `--review` 写回描述。 |
 
 删除物件或元件、改元件零件、改物件外观、给普通物件新加行为、改触发区大小、改信号、增减界面文字条数、改地形、改出生点和改玩家倒计时，需要重新生成整关。遇到这些改动时插件列出全部原因，不写出结果。
 

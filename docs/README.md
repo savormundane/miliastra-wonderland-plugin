@@ -30,10 +30,10 @@
 
 | 想了解什么 | 入口 |
 | --- | --- |
-| 组件分工、设计边界、改 GIL 的四步、30 个 MCP 工具、上游组件 | [工作原理](how-it-works.md) |
+| 组件分工、设计边界、改 GIL 的四步、28 个 MCP 工具、上游组件 | [工作原理](how-it-works.md) |
 | 源码目录和各模块负责什么 | [源码索引](../scripts/README.md) |
 | 开发环境、按改动选检查、文档维护规则、旧配置退出计划 | [本地开发](contributing/development.md) |
-| 扩展玩法组件、Starter Kit 和试玩复盘 | [玩法组件的设计边界](contributing/gameplay-components.md) |
+| 扩展玩法组件和试玩复盘 | [玩法组件的设计边界](contributing/gameplay-components.md) |
 | 更新平台资料、Lua API 合同和用例 | [平台资料维护](contributing/platform-maintenance.md) |
 | 更新上游、核对分发内容、定版发行 | [维护与发行](contributing/maintenance.md) |
 | 提交 Issue、样例或代码 | [参与贡献](../CONTRIBUTING.md) |

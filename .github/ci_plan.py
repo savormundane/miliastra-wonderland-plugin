@@ -27,23 +27,15 @@ NPM_INPUTS = (
     ".gitignore", ".npmignore", "*/.npmignore", "scripts/*_release.py", "scripts/check_public_scope.py",
 )
 
-# These consumers compile, extract, or upgrade component definitions.
-COMPONENT_TESTS = "test_components test_compositions test_interfaces test_kit_authoring test_starter_kits test_library"
+# These consumers compile component definitions.
+COMPONENT_TESTS = "test_components test_compositions test_game_build test_interfaces"
 MCP_CAPABILITIES = "test_mcp_native_workflow.NativeWorkflowTests.test_tool_metadata_and_compact_capabilities"
 SUITES = {
-    "test_library": ("miliastra/client/library.*",),
     f"{COMPONENT_TESTS} {MCP_CAPABILITIES}": ("miliastra/client/components.py", "miliastra/client/interfaces.py"),
-    COMPONENT_TESTS: ("production_core.py", "miliastra/production/*"),
-    "test_playtest test_interfaces": ("playtest*", "preview_player*", "qianxing_playtest.py",
-                                      "miliastra/client/observations.py"),
-    "test_playtest test_interfaces test_components test_compositions test_starter_kits": (
-        "miliastra/client/component_review.py",
-    ),
-    "test_kit_authoring test_starter_kits test_interfaces": ("miliastra/client/kit_*",),
-    "test_kit_authoring test_starter_kits test_interfaces test_library": ("miliastra/client/starter_*",),
-    "test_kit_authoring test_starter_kits test_interfaces test_library test_playtest": (
-        "miliastra/client/regressions.py",
-    ),
+    COMPONENT_TESTS: ("production_core.py", "miliastra/production/*", "game_*"),
+    "test_playtest test_interfaces": ("playtest*", "preview_player*", "qianxing_playtest.py", "miliastra/client/observations.py"),
+    "test_playtest test_components test_compositions": ("miliastra/client/component_review.py",),
+    "test_playtest test_game_build test_interfaces": ("miliastra/client/regressions.py",),
     "test_client_types test_chinese_lookup": ("miliastra/client/luals.py", "miliastra/client/check.py"),
     "test_chinese_lookup": ("knowledge*", "platform-sources.json", "capabilit*"),
     "test_beyond_native test_playtest": ("beyond*",),
@@ -53,7 +45,7 @@ SUITES = {
     "test_native_entity_transform test_native_lint": ("miliastra/native/*", "scene_*"),
     "test_release_behaviors test_ui_gia": ("asset*", "miliastra/assets/*", "pixel_to_lua.py"),
     "test_mcp_native_workflow": ("miliastra/mcp/*", "mcp_worker.py", "project_index.py", "portable_delivery.py"),
-    "test_playtest": ("client_simulator.*",),
+    "test_playtest test_release_behaviors test_client_types": ("client_simulator.*", "lua_host.*", "joint_simulator.py"),
     "test_release": ("validation-contract.json",),
     "test_distribution test_release": ("*_release.py", "check_repository.py"),
     "test_public_scope": ("check_public_scope.py",),

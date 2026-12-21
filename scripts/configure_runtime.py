@@ -23,7 +23,7 @@ def configure(python,destination,project,outputs,config,resume=False):
     subprocess.run([str(python),'-m','venv',str(destination)],check=True)
     exe=destination/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
     subprocess.run([str(exe),'-m','pip','install','--disable-pip-version-check','--require-hashes','--only-binary=:all:','-r',str(requirements)],check=True)
-    subprocess.run([str(exe),'-c','import mcp,lupa.lua53,PIL'],check=True)
+    subprocess.run([str(exe),'-c','import mcp,PIL'],check=True)
     lock=subprocess.check_output([str(exe),'-m','pip','freeze','--all'],text=True)
     (destination/'installed-requirements.lock').write_text(lock,encoding='utf-8')
     outputs.mkdir(parents=True,exist_ok=True);config=Path(config).resolve();config.parent.mkdir(parents=True,exist_ok=True)

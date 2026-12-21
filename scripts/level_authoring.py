@@ -399,28 +399,15 @@ def compile_spec(spec,base):
  report.update(generator='miliastra-wonderland-native-authoring',whole_game_template_used=False,source_sha256=sources,sha256=hashlib.sha256(data).hexdigest(),structural_generation=True,playable_level_verified=False)
  return data,report
 
-def create(spec_path,out):
- p=Path(spec_path).resolve();data,report=compile_spec(json.loads(p.read_text(encoding='utf-8-sig')),p.parent)
- out=Path(out).resolve()
- if out.suffix.lower()!='.gil':raise ValueError('输出扩展名须为.gil')
- if out.exists():raise ValueError('输出已存在，请选择新文件：'+str(out))
- out.parent.mkdir(parents=True,exist_ok=True)
- with out.open('xb') as f:f.write(data)
- return {**report,'output':str(out)}
-
 def main(argv=None):
- p=argparse.ArgumentParser(description='新建关卡、绑定客户端脚本、读取节点图布局');s=p.add_subparsers(dest='op',required=True)
- c=s.add_parser('create');c.add_argument('spec');c.add_argument('--out',required=True)
- i=s.add_parser('inspect');i.add_argument('input')
+ p=argparse.ArgumentParser(description='绑定客户端脚本、导出脚本、读取节点图布局；新建关卡用 produce 的 level 阶段，查看绑定用 inspect');s=p.add_subparsers(dest='op',required=True)
  x=s.add_parser('scripts');x.add_argument('input');x.add_argument('--out',required=True)
  g=s.add_parser('graphs');g.add_argument('input')
  b=s.add_parser('bind');b.add_argument('input');b.add_argument('--control',type=int,required=True);b.add_argument('--script',required=True);b.add_argument('--mapping',required=True);b.add_argument('--out',required=True)
  a=p.parse_args(argv)
- if a.op=='create':return create(a.spec,a.out)
  if a.op=='scripts':return export_scripts(a.input,a.out)
  if a.op=='graphs':return graph_layout(a.input)
  data=Path(a.input).read_bytes()
- if a.op=='inspect':return inspect_bindings(data)
  target=Path(a.out).resolve()
  if target.exists() or target==Path(a.input).resolve():raise ValueError('不覆盖原文件或现有输出，请选择新文件')
  data,sid=register_script(data,a.mapping,Path(a.script).read_bytes());data=bind_script(data,a.control,sid)

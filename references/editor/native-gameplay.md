@@ -4,7 +4,7 @@
 
 ## 组织一次工程修改
 
-1. 从目标模式的副本开始。用 `project inspect LEVEL.gil --scope scene` 确认实例、元件和图，用 `scene inspect LEVEL.gil` 查看预设点、地形和环境。通过 `nodes_lookup` 确认事件、节点作用域和参数。
+1. 从目标模式的副本开始。用 `project inspect LEVEL.gil --scope scene` 确认实例、元件和图，用 `inspect LEVEL.gil` 的 `scene` 部分查看预设点、地形和环境。通过 `nodes_lookup` 确认事件、节点作用域和参数。
 2. 把下面的操作写进 schema 2 补丁。用 `native plan` 审阅生成的身份、变化和基底摘要，再用 `native apply --plan` 另存。MCP 使用同样的操作数据。创建顺序有依赖时，把被引用对象的操作放在前面。 [原生修改合同](../gil/native-changes.md)
 3. 用 schema 2 的 `build` 编译 Graph Code，用 `mounts` 按图名和工程对象 ID 挂载普通服务端图。用 `produce` 一次交付最终 GIL、场景和图源码。需要引用本次编译图的技能可以在 `native.after_graphs` 阶段登记。 [制作链](../workflows/produce.md)
 

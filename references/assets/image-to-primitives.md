@@ -41,8 +41,8 @@ python scripts/qianxing.py assets generate --from-preview NEW_PREVIEW/report.jso
 ## 多素材共用控件预算
 
 ```text
-python scripts/qianxing.py assets batch preview BATCH.json --out REVIEW
-python scripts/qianxing.py assets batch generate REVIEW/report.json --out GENERATED
+python scripts/qianxing.py assets preview BATCH.json --out REVIEW
+python scripts/qianxing.py assets generate --from-preview REVIEW/report.json --out GENERATED
 ```
 
 ```json
@@ -56,7 +56,7 @@ python scripts/qianxing.py assets batch generate REVIEW/report.json --out GENERA
 }
 ```
 
-每项可指定 `display`、`min_grid`、`max_error` 和生成选项 `options`。预览先为每项选择满足约束且控件最少的候选，再比较每增加一个控件能让加权误差降低多少，据此分配剩余预算。预算不足时查看 `minimum_controls`。找不到可用候选时，按报告中的素材键调整输入或约束。
+`assets preview` 读到带 `assets` 列表的清单时按多素材处理，参数写在清单里；`assets generate` 读到多素材试算报告时不需要 `--candidate`。每项可指定 `display`、`min_grid`、`max_error` 和生成选项 `options`。预览先为每项选择满足约束且控件最少的候选，再比较每增加一个控件能让加权误差降低多少，据此分配剩余预算。预算不足时查看 `minimum_controls`。找不到可用候选时，按报告中的素材键调整输入或约束。
 
 生成时核对源摘要、实际控件数和参考图摘要。`catalog.json` 给出各项资源，`data.json` 汇集 Lua 可用的数据。已有试算报告也可通过 MCP `produce` 生成，在配置的 `assets` 中加 `{"name":"hud","kind":"batch","source":"REVIEW/report.json"}`。已有 GIL 的 Lua 脚本可通过 [`append_client_ui`](../gil/native-authoring.md#追加客户端界面模块) 使用这份数据。
 

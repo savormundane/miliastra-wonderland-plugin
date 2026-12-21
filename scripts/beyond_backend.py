@@ -1,6 +1,6 @@
 """Run the maintained preview backend with explicit project and final-source bindings."""
 from pathlib import Path
-import argparse,json,re,subprocess,tempfile,shutil
+import json,re,subprocess,tempfile,shutil
 from authoring_io import read_json,sha,sha_file,schema,resolve,output_directory,write_json,finish
 from beyond_native import LOCK_NAME, native_canvas_environment, native_library_path, read_native_lock
 PIN='d2f0f4612f983043e466f99753d04bb03c493c38'
@@ -120,21 +120,6 @@ def run(path,backend,out,*,final_gil=None,preview=False,interactive=False,record
         else:scripts.append({k:item[k]for k in ('controlId','controlAsset','path')}|{'source':code})
     if gil and mounted!={(b['control_guid'],b['script_guid']) for b in gil['bindings']}:raise ValueError('Every selected native script mount must be supplied')
     observed = []
-    if (uses_final_ui and component_map is None and 'component_map' not in spec
-            and path.name == 'play.json' and path.with_name('job.json').is_file()
-            and path.with_name('compiled.lua').is_file()):
-        # A source play.json uses @level and has no embedded map. Only attach its
-        # bindings if the current project reproduces the supplied artifact exactly.
-        from production_core import component_project
-        from level_authoring import compile_spec
-        contents, level, mapping = component_project(path.with_name('job.json'))
-        if contents['play.json'] != spec_bytes:
-            raise ValueError('读取期间 play.json 已修改，请重新选择工程。')
-        _, built = compile_spec(level, path.parent)
-        if built['sha256'] != gil_binding['sha256']:
-            raise ValueError('源工程与 --level 指定的关卡不一致，请重新制作或使用对应成品的 play.json。')
-        inputs.update({str(path.parent / name): sha(data) for name, data in contents.items()})
-        spec['component_map'] = {**mapping, 'artifact_sha256': built['sha256']}
     if 'component_map' in spec:
         from miliastra.client.component_review import verify_map
         if not gil or len(scripts) != 1:
@@ -236,6 +221,3 @@ def run(path,backend,out,*,final_gil=None,preview=False,interactive=False,record
             return {**report,'inputs':inputs,'output':str(destination) if passed else None,
                     'diagnostics_output':str(destination) if not passed else None}
         return manifest
-def main(argv=None):
-    p=argparse.ArgumentParser();p.add_argument('spec');p.add_argument('--backend');p.add_argument('--out',required=True);a=p.parse_args(argv)
-    print(json.dumps(run(a.spec,a.backend,a.out),ensure_ascii=False));return 0

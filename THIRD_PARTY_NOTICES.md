@@ -7,10 +7,9 @@
 | 内容 | 来源与许可 | 本项目中的使用 |
 | --- | --- | --- |
 | Ayaya | [上游](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)，[GPLv3](vendor/ayaya/LICENSE) | 选定的无界面子集；修改和文件摘要见 [NOTICE](vendor/ayaya/NOTICE.md)与 [VENDORED](vendor/ayaya/VENDORED.json) |
-| Beyond | [上游](https://github.com/1475505/miliastra-beyond-simulator)，[GPL-3.0-only](vendor/beyond/LICENSE) | 无界面预览源码。上游提交见[修订锁](scripts/beyond-revision.json)，随包文件及其校验值见[bundle](vendor/beyond/bundle.json) |
+| Beyond | [上游](https://github.com/1475505/miliastra-beyond-simulator)，[GPL-3.0-only](vendor/beyond/LICENSE) | 客户端 Lua 运行时（官方 Lua 5.3.6 编译的 WASM 和宿主接口）及无界面预览源码。上游提交见[修订锁](scripts/beyond-revision.json)，随包文件及其校验值见[bundle](vendor/beyond/bundle.json) |
 | luaparse | Oskar Schöldström，[MIT](vendor/luaparse/LICENSE) | Lua 语法解析器 |
 | miliastra-lua-api | haminpants，[上游](https://github.com/haminpants/miliastra-lua-api)，[MIT](vendor/miliastra-lua-api/LICENSE) | 客户端 Lua API 类型注解，供可选的 LuaLS 类型检查使用；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-lua-api/SOURCE.json) |
-| Miliastra-toolbox-primitive-shape | LiuL，[上游](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)，[MIT](vendor/miliastra-primitive-shape/LICENSE) | 经典与超限两种 GIA 模式互转的脚本，原样随包；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-primitive-shape/SOURCE.json) |
 | Miliastra-image-editor-webui | LiuL，[上游](https://github.com/duduk233/Miliastra-image-editor-webui)，[GPL-3.0](LICENSE) | 界面素材组 GIA 的生成脚本（图片模式）及其模板，原样随包；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-image-editor/SOURCE.json) |
 | miliastra-2d-lua-skill | HarukaTea，[上游](https://github.com/HarukaTea/miliastra-2d-lua-skill)，[MIT](vendor/miliastra-2d-lua-skill/LICENSE) | 界面图片和音效索引（两份压缩表），原样随包，供资源搜索使用；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-2d-lua-skill/SOURCE.json) |
 | qianxing-pintu-algorithm | 幻萌，[上游](https://github.com/333zzz33364/qianxing-pintu-algorithm)，[MIT](vendor/qianxing-pintu-algorithm/LICENSE) | 圆角矩形、胶囊和多边形拆分成基础图形的几何脚本，原样随包；未打包其图标模板和配方。上游提交及文件校验值见 [SOURCE.json](vendor/qianxing-pintu-algorithm/SOURCE.json) |

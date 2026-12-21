@@ -46,7 +46,7 @@ python scripts/qianxing.py resources search 围墙 --type model --version 7.2 --
 ```text
 python scripts/qianxing.py scene preview layout.json --out scene-draft
 python scripts/qianxing.py scene build layout.json --out scene-output
-python scripts/qianxing.py scene inspect scene-output/scene.gia
+python scripts/qianxing.py inspect scene-output/scene.gia
 ```
 
 同一份布局 JSON 可直接交给 MCP `scene_preview`。在 `top.png`、`side.png` 看建议点位，在 `layout.json` 查看世界变换。报告的 `pending_native_evidence` 列出仍需要原生样本的对象键，预览图只显示点位。确认布局后，若该清单为空，用 `scene_build` 提供原布局、摘要和新目录。导出会重新校验模型证据，并按相同的世界坐标数据回读 GIA。
@@ -219,7 +219,7 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 ## 修改已有 GIL
 
-先用 `scene inspect LEVEL.gil` 查看场景、触发器和关卡配置，或用 `project inspect LEVEL.gil --scope scene` 查询原生物件、自定义元件实例与已知挂载。为 `native plan` 编写 schema 2 补丁，填入原始 GIL 的 `base_sha256` 和表中所需的 `allowed_top_level_fields`。审阅计划后，用 `native apply --plan` 写出新的 GIL。步骤和保护范围见[原生修改](../gil/native-changes.md)。
+先用 `inspect LEVEL.gil` 的 `scene` 部分查看场景、触发器和关卡配置，或用 `project inspect LEVEL.gil --scope scene` 查询原生物件、自定义元件实例与已知挂载。为 `native plan` 编写 schema 2 补丁，填入原始 GIL 的 `base_sha256` 和表中所需的 `allowed_top_level_fields`。审阅计划后，用 `native apply --plan` 写出新的 GIL。步骤和保护范围见[原生修改](../gil/native-changes.md)。
 
 | 操作 | 对象与参数 | 可写章节 |
 | --- | --- | --- |
@@ -249,7 +249,7 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 ### 重复布设
 
-在已有 7.2 超限 GIL 中选择可复制的普通静态实例或机关作为原型。使用 `scene inspect` 或 `project inspect --scope scene` 取得 `source_entity_id`。在 schema 2 原生补丁中加入 `{"op":"arrange_instances","source":"layout.json"}`，并按需允许字段 5 和 6。路径相对补丁文件，MCP 内联补丁的路径相对工程根。
+在已有 7.2 超限 GIL 中选择可复制的普通静态实例或机关作为原型。使用 `inspect` 的 `scene` 部分或 `project inspect --scope scene` 取得 `source_entity_id`。在 schema 2 原生补丁中加入 `{"op":"arrange_instances","source":"layout.json"}`，并按需允许字段 5 和 6。路径相对补丁文件，MCP 内联补丁的路径相对工程根。
 
 ```json
 {
@@ -272,9 +272,9 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 下一轮使用上轮输出 GIL 作为基底，更新补丁的 `base_sha256`，并在操作中填入 `"previous_bindings":"layout-bindings.json"`。调整已有实例时保留其布局键，新增实例使用新键。布局中省略的旧键显示为 `retained`，实例及映射仍可供后续使用。每轮使用新的计划和输出路径。`produce` 的后续挂图可用 `{"ref":"entity:gate"}`，详见[制作链](../workflows/produce.md#按名称连接制作阶段)。
 
-白盒形状 ID 支持长方体 `10009001`、球体 `10009002`、圆柱 `10009008` 和圆锥 `10009009`。颜色为 `#RRGGBB`。新增装饰写到元件，场景已有实例的装饰列表独立保留。`scene preview LEVEL.gil --template-id ID --out PREVIEW` 用 Pillow 绘制零件的俯视图和侧视图，以轴对齐包围盒表示轮廓。
+白盒形状 ID 支持长方体 `10009001`、球体 `10009002`、圆柱 `10009008` 和圆锥 `10009009`。颜色为 `#RRGGBB`。新增装饰写到元件，场景已有实例的装饰列表独立保留。单个元件的零件外形用 `scene unpack LEVEL.gil --template-id ID --out DIR` 读回后在 `rebuilt/preview.html` 里看。
 
-省略 `--template-id` 可预览 GIL 中读到的实体世界坐标。运行 `scene preview LEVEL.gil --before OLD.gil --out PREVIEW` 或 MCP `scene_preview` 可按原生对象键对照新增、移动、旋转和移除。`top.png` 和 `side.png` 使用同一比例，并在各实体的原点处绘制标记，符合条件的白盒另绘按缩放计算的单位包围盒近似。`layout.json` 与返回摘要的 `coverage` 分别统计当前和对照文件中的索引实体、有世界坐标的实体、仅有原点而无法绘制轮廓的实体、缺少世界坐标的实体与未解析记录。模型尺寸、编辑器导入和游戏运行需另行核对。触发路线可按[联合模拟](../workflows/joint-simulation.md#盒形触发路线)检查离线模型。
+`scene preview LEVEL.gil --out PREVIEW` 预览 GIL 中读到的实体世界坐标。运行 `scene preview LEVEL.gil --before OLD.gil --out PREVIEW` 或 MCP `scene_preview` 可按原生对象键对照新增、移动、旋转和移除。`top.png` 和 `side.png` 使用同一比例，并在各实体的原点处绘制标记，符合条件的白盒另绘按缩放计算的单位包围盒近似。`layout.json` 与返回摘要的 `coverage` 分别统计当前和对照文件中的索引实体、有世界坐标的实体、仅有原点而无法绘制轮廓的实体、缺少世界坐标的实体与未解析记录。模型尺寸、编辑器导入和游戏运行需另行核对。触发路线可按[联合模拟](../workflows/joint-simulation.md#盒形触发路线)检查离线模型。
 
 `scene export-whitebox LEVEL.gil --template-id ID --out OUTPUT` 将原点空模型元件的白盒零件另存为独立 `whitebox.gia`。它随包记录形状、局部变换、颜色和依赖索引。使用 `"scene":{"whitebox":{"source":"@level","template_id":ID}}` 可在制作任务最终 GIL 上执行相同导出。交互、组件和每个实例的修改由 GIL 版本承载。 [原生玩法制作](native-gameplay.md)
 
@@ -303,7 +303,7 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 将 JSON 交给 `scene_preview` 或 `scene preview`，在俯视及侧视图里看十字标记。`layout.json` 的 `pivot_groups` 给出建议枢轴位置、原零件位置和相对枢轴的新位置。把新位置加回枢轴坐标可复原初始摆放。该配置只用于软件草案，原生枢轴写入需要同版本、同模式的实物对照样本。 [上游白盒枢轴参考](https://github.com/Ayn1631/Miliastra-Tools/blob/44db6abd01ac80d135ad3c06b3ea388e879b5b69/docs/gpt2gia.md)
 
-查看地形栅格时用 `scene inspect LEVEL.gil --terrain-id ID`。每格 5 米，每层 2.5 米，可读取格心、顶部高度、水面、路径及斜坡。平格用顶部高度定位布景，斜坡的落点高度需要按落点复核。写入只改已有格。材质使用 `grass`、`tile`、`sand`、`stone_wall`、`snow`。地块 `layers` 加上 `water_layers` 的合计从 1 到 20。道路用 `path:true`，水体用 `water_layers`，直线斜坡用 `slope` 的 `+z`、`+x`、`-z`、`-x` 或 `flat`，方向对应下降的一侧。水体和道路、直线斜坡分格布设。先保存关卡副本，再按需要烘焙寻路。
+查看地形栅格时用 `inspect LEVEL.gil --terrain-id ID`。每格 5 米，每层 2.5 米，可读取格心、顶部高度、水面、路径及斜坡。平格用顶部高度定位布景，斜坡的落点高度需要按落点复核。写入只改已有格。材质使用 `grass`、`tile`、`sand`、`stone_wall`、`snow`。地块 `layers` 加上 `water_layers` 的合计从 1 到 20。道路用 `path:true`，水体用 `water_layers`，直线斜坡用 `slope` 的 `+z`、`+x`、`-z`、`-x` 或 `flat`，方向对应下降的一侧。水体和道路、直线斜坡分格布设。先保存关卡副本，再按需要烘焙寻路。
 
 交互的图和 Lua 通过已有[制作链](../workflows/produce.md)装配。用 `nodes_lookup` 查看“进入碰撞触发器时”和“获取角色归属的玩家实体”的编译器端口声明，再与目标版本资料或已有工程证据核对。将节点图挂载到触发器所属实体。需要只提示进入者时，声明 `server_to_client` 信号，以业务参数中的玩家实体做定向目标。用已有 HUD 控件的 Lua 映射注册和注销信号处理，参见[复杂类型协议](../workflows/protocol-v2.md)与[客户端装配](lua/client-assembly.md)。
 

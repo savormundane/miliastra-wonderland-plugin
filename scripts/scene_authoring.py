@@ -339,44 +339,6 @@ def inspect(path, terrain_id=None):
             if row['kind'] in ('entity', 'template', 'decoration')], 'spatial_unresolved': scene['unresolved'], **settings}
 
 
-def preview(path, template_id, out):
-    """Draw scale and local position as orthographic whitebox proxies."""
-    from PIL import Image, ImageDraw
-    from miliastra.native.scene_edits import WHITEBOX
-
-    report = inspect(path)
-    if report['format'] != 'gil':
-        raise ValueError('白盒预览需要 GIL 里的元件')
-    parts = [part for part in report['decorations']
-             if part['section'] == 4 and part['owner_id'] == template_id
-             and part['model_id'] in WHITEBOX and min(part['scale']) > 0]
-    if not parts:
-        raise ValueError('这个元件没有支持的白盒零件')
-    with output_directory(out) as stage:
-        for name, axes in (('top', (0, 2)), ('side', (0, 1))):
-            image = Image.new('RGB', (640, 480), '#20252E')
-            draw = ImageDraw.Draw(image)
-            low = [min(p['position_m'][axis]-p['scale'][axis]/2 for p in parts) for axis in axes]
-            high = [max(p['position_m'][axis]+p['scale'][axis]/2 for p in parts) for axis in axes]
-            # Separate positions from widths in pixel space so small but valid
-            # proxies do not collapse to zero extent near a large coordinate.
-            zoom = min(580 / max(high[0]-low[0], max(p['scale'][axes[0]] for p in parts)),
-                       400 / max(high[1]-low[1], max(p['scale'][axes[1]] for p in parts)))
-            for part in parts:
-                x, y = (part['position_m'][axis] for axis in axes)
-                w, h = (part['scale'][axis] * zoom for axis in axes)
-                cx, cy = 30 + (x-low[0])*zoom, 440 - (y-low[1])*zoom
-                box = (cx-w/2, cy-h/2, cx+w/2, cy+h/2)
-                shape = draw.ellipse if part['model_id'] == 10009002 else draw.rectangle
-                shape(box, fill=part['color_rgb'] or '#9AABC3', outline='white')
-                draw.text((cx+2, cy+2), str(part['decoration_id']), fill='white', stroke_width=1, stroke_fill='black')
-            draw.text((18, 16), f'{name} projection | native metres | local positions and scales', fill='white')
-            image.save(stage / (name + '.png'))
-        return finish(stage, {str(Path(path).resolve()): report['input_sha256']}, kind='whitebox-preview',
-                      template_id=template_id, parts=len(parts), scope='axis_aligned_part_proxies',
-                      editor='not_checked', host='not_checked')
-
-
 def export_whitebox(path, template_id, out):
     """Export the shape dependencies of an empty-model GIL template."""
     from level_inventory import container, fields, unique, vals
@@ -672,14 +634,9 @@ def main(argv=None):
     catalogue_command.add_argument('--version', required=True)
     catalogue_command.add_argument('--mode', choices=['classic', 'beyond'], required=True)
     catalogue_command.add_argument('--out', required=True)
-    inspect_command = commands.add_parser('inspect')
-    inspect_command.add_argument('input')
-    inspect_command.add_argument('--terrain-id', type=int)
     preview_command = commands.add_parser('preview')
     preview_command.add_argument('input')
-    preview_selection = preview_command.add_mutually_exclusive_group()
-    preview_selection.add_argument('--template-id', type=int)
-    preview_selection.add_argument('--before')
+    preview_command.add_argument('--before')
     preview_command.add_argument('--out', required=True)
     pixel_command = commands.add_parser('pixel-art')
     pixel_command.add_argument('image')
@@ -717,10 +674,6 @@ def main(argv=None):
         result = unpack(args.input, args.out, args.template_id)
     elif args.operation == 'catalogue':
         result = capture_catalogue(args.sample, args.out, args.version, args.mode)
-    elif args.operation == 'inspect':
-        result = inspect(args.input, args.terrain_id)
-    elif args.operation == 'preview' and args.template_id is not None:
-        result = preview(args.input, args.template_id, args.out)
     elif args.operation == 'preview':
         from scene_preview import preview as preview_scene
         result = preview_scene(args.input, args.out, before=args.before)

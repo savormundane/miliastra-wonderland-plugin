@@ -1,5 +1,4 @@
 """Allocate and apply a shared control budget using measured asset previews."""
-import argparse
 import json
 from pathlib import Path
 import re
@@ -109,7 +108,7 @@ def generate(path, output):
     raw = path.read_bytes()
     report = json.loads(raw.decode('utf-8-sig'))
     if report.get('schema') != 1 or report.get('kind') != 'asset-batch-preview' or report.get('status') != 'passed':
-        raise ValueError('A feasible assets batch preview report is required')
+        raise ValueError('需要一份可行的多素材试算报告（assets preview 清单的输出）')
     budget = report['max_controls']
     positive(budget, 'total control budget')
     if not isinstance(report['assets'], list) or not report['assets']:
@@ -152,16 +151,3 @@ def generate(path, output):
         return finish(stage, inputs, kind='asset-batch', status='passed', controls=controls, max_controls=budget,
                       catalog='catalog.json')
 
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(prog='qianxing.py assets batch', description='批量处理素材')
-    commands = parser.add_subparsers(dest='operation', required=True)
-    for name, command in (('preview', preview), ('generate', generate)):
-        entry = commands.add_parser(name)
-        entry.set_defaults(command=command)
-        entry.add_argument('input')
-        entry.add_argument('--out', required=True)
-    args = parser.parse_args(argv)
-    result = args.command(args.input, args.out)
-    print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 0 if result['status'] == 'passed' else 2

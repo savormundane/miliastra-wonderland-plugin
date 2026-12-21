@@ -88,7 +88,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 - **新手入门**。一步一步的安装说明、跟做教程、名词解释和常见问题。[新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/) · [常见问题](https://savormundane.github.io/miliastra-wonderland-plugin/faq.html)
 - **使用文档**。安装、排错、工程绑定、MCP 和终端工具。[文档目录](docs/README.md)
-- **工作原理**。插件由哪几部分组成，改关卡时怎样避免写坏原文件，工具能验证到哪一层，30 个 MCP 工具一览。[工作原理](docs/how-it-works.md)
+- **工作原理**。插件由哪几部分组成，改关卡时怎样避免写坏原文件，工具能验证到哪一层，28 个 MCP 工具一览。[工作原理](docs/how-it-works.md)
 - **教程与样例**。跟做井字棋、关卡审阅、Lua 排错或图片转图元。[教程目录](samples/creator-demos/README.md)
 - **技术参考**。平台资料来源、文件格式、工具流程和验证范围。[参考目录](references/README.md)
 
@@ -113,7 +113,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 - 感谢 UGC-File-Generate-Utils 分享用代码生成 GIA、GIL 文件的工具。[UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)
 - 感谢 Miliastra-image-editor-webui 提供生成界面素材组 GIA 的脚本。[Miliastra-image-editor-webui](https://github.com/duduk233/Miliastra-image-editor-webui)
 - 感谢 qianxing-pintu-algorithm 提供把圆角矩形、胶囊和多边形拆成基础图形的几何算法。[qianxing-pintu-algorithm](https://github.com/333zzz33364/qianxing-pintu-algorithm)
-- 感谢 Miliastra-toolbox-primitive-shape 提供经典与超限模式的 GIA 转换脚本。[Miliastra-toolbox-primitive-shape](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)
+- 感谢 Miliastra-toolbox-primitive-shape 分享经典与超限模式 GIA 的转换方法。[Miliastra-toolbox-primitive-shape](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)
 - 感谢 XingGou 分享静态 GIA 和坐标转换的研究。[XingGou](https://github.com/Crazyfourrrrrrrrrrr/XingGou)
 - 感谢 Miliastra-Tools 分享白盒枢轴的做法。[Miliastra-Tools](https://github.com/Ayn1631/Miliastra-Tools)
 - 感谢 miliastra-crazyworld-3d-modeling 提供白盒建模方法、设计指南和实测尺寸，并公开白盒元件 GIA 的字段说明。[miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)

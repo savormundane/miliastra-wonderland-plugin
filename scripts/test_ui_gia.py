@@ -21,7 +21,7 @@ DRAWING = {'schema': 1, 'size': [8, 6], 'shapes': [
 
 class UiGiaTests(unittest.TestCase):
     def test_vendored_files_match_recorded_upstream(self):
-        for folder, licence in (('miliastra-image-editor', 'GPL-3.0'), ('miliastra-primitive-shape', 'MIT')):
+        for folder, licence in (('miliastra-image-editor', 'GPL-3.0'), ('qianxing-pintu-algorithm', 'MIT')):
             root = PLUGIN / 'vendor' / folder
             source = read_json(root / 'SOURCE.json')
             self.assertEqual(source['license'], licence)

@@ -520,12 +520,37 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
     return report
 
 
+def _batch_job(operation, source, opts):
+    """Several assets sharing one control budget go through the same preview and generate entries."""
+    if operation == 'preview':
+        if source is None or Path(source).suffix.lower() != '.json':
+            return None
+        try:
+            spec = json.loads(Path(source).read_bytes().decode('utf-8-sig'))
+        except (OSError, ValueError):
+            return None
+        if not (isinstance(spec, dict) and 'assets' in spec and 'shapes' not in spec):
+            return None
+        if any(value is not None for value in opts.values()):
+            raise SystemExit('多素材清单的参数写在清单里，assets preview 不再接受命令行参数。')
+        return source
+    report = opts.get('from_preview')
+    if report is None:
+        return None
+    try:
+        kind = json.loads(Path(report).read_bytes().decode('utf-8-sig')).get('kind')
+    except (OSError, ValueError, AttributeError):
+        return None
+    if kind != 'asset-batch-preview':
+        return None
+    if source is not None or any(value not in (None, False) for key, value in opts.items() if key != 'from_preview'):
+        raise SystemExit('多素材试算报告直接生成，不需要 SOURCE、--candidate 或其他参数。')
+    return report
+
+
 def main(argv=None):
     # Keep established info/text/layouts commands available through the same public entry.
     args=list(sys.argv[1:] if argv is None else argv)
-    if args and args[0]=='batch':
-        from miliastra.assets.batch import main as batch_main
-        return batch_main(args[1:])
     if args and args[0]=='fit':
         from miliastra.assets.fit import main as fit_main
         return fit_main(args[1:])
@@ -548,6 +573,8 @@ def main(argv=None):
         c.add_argument('source',nargs='?' if name=='generate' else None)
         c.add_argument('--out',required=True)
         targets = ['auto','rectangles','text'] + (['compare'] if name == 'preview' else [])
+        c.description = ('试算一张图，或一份多素材清单（schema、max_controls、assets）按共用预算分配' if name == 'preview'
+                         else '按试算报告生成素材；多素材报告不需要 --candidate')
         target_mode = c.add_mutually_exclusive_group() if name == 'generate' else c
         target_mode.add_argument('--target', choices=targets, default=argparse.SUPPRESS)
         if name == 'generate':
@@ -569,7 +596,6 @@ def main(argv=None):
             c.add_argument('--template-index', type=int, help='用当前关卡的图片或文本框模板生成挂载 Lua')
             c.add_argument('--preview', action='store_true', help='运行生成的挂载 Lua 并交付素材预览图')
     for name, description in (('fit','Fit primitives to an image or layer manifest'),
-                              ('batch','Allocate a shared control budget across assets'),
                               ('check','Inspect asset statistics'),('diff','Compare asset statistics'),
                               ('import-gia','Read calibrated native rectangle assets'),
                               ('ui-gia','Write an interface image-group GIA from shapes'),
@@ -582,6 +608,16 @@ def main(argv=None):
     operation=opts.pop('op')
     source=opts.pop('source')
     out=opts.pop('out')
+    batch = _batch_job(operation, source, opts)
+    if batch is not None:
+        from miliastra.assets import batch as batch_assets
+        try:
+            result = batch_assets.preview(source, out) if operation == 'preview' else batch_assets.generate(batch, out)
+        except (ValueError, OSError, KeyError) as e:
+            print(str(e), file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result['status'] == 'passed' else 2
     if operation == 'preview':
         context = {key: opts.pop(key) for key in ('screen_used', 'screen_budget', 'group_used', 'reserve', 'instances') if key in opts}
         if context:

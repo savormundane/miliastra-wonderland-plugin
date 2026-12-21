@@ -1,5 +1,0 @@
-{
-  "schema": 2,
-  "level": {"spec": "level.json"},
-  "beyond": {"spec": "play.json"}
-}

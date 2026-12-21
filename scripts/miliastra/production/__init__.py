@@ -59,7 +59,6 @@ def produce(
         (
             'schema',
             'client',
-            'components',
             'client_check',
             'level',
             'storage',
@@ -86,13 +85,6 @@ def produce(
     ctx.evidence = {} if ctx.evidence is None else ctx.evidence
     ctx.inputs = ProductionInputs({str(ctx.path): ctx.job_digest})
     ctx.component_map = None
-    if 'components' in ctx.job:
-        from production_core import component_project
-        ctx.component_project = component_project
-
-        ctx.contents, ctx._, ctx.component_map = ctx.component_project(ctx.path)
-        for ctx.name, ctx.content in ctx.contents.items():
-            ctx.inputs.bind(ctx.base / ctx.name, sha(ctx.content), 'components')
     ctx.stages = []
     ctx.executions = []
     ctx.previous_outputs = {}
@@ -146,8 +138,11 @@ def produce(
     if 'graphs' in ctx.job or 'storage' in ctx.job:
         if not ctx.environment['python_supported'] or not ctx.environment['ayaya']:
             raise ValueError('随包后端需要受支持的 Python 和 Ayaya 源码')
-    if 'experiment' in ctx.job and not ctx.environment['lua53']:
-        raise ValueError('配置里的实验需要 lupa.lua53')
+    if ('experiment' in ctx.job or 'simulation' in ctx.job) and not ctx.environment['lua_runtime']:
+        raise ValueError('客户端 Lua 运行需要 Node 22 和随包的 Lua 运行时')
+    if 'beyond' in ctx.job and not ctx.environment['beyond']['studio']:
+        raise ValueError('试玩用例、回归用例和画面检查要在 Windows x64 上运行（界面预览依赖 Windows 画布）。'
+                         '其他系统上可以先去掉 ui.case 等字段制作，客户端 Lua 的启动检查照常进行')
     if ctx.job.get('assets') and not ctx.environment['pillow']:
         raise ValueError('生成素材需要 Pillow')
     ctx.platform_report = None
@@ -369,8 +364,6 @@ def produce(
         ctx.scene = read_json(ctx.sp)
         if ctx.scene.get('schema') != 2:
             raise ValueError('联合模拟须是 schema 2')
-        if ctx.scene['clients'] and not ctx.environment['lua53']:
-            raise ValueError('配置里的 Lua 模拟需要 lupa.lua53')
         for ctx.item in ctx.scene['clients'] + ([ctx.scene['server']] if ctx.scene.get('server') else []):
             if ctx.item['source'] != '@level':
                 ctx.track(resolve(ctx.sp.parent, ctx.item['source']))
@@ -380,7 +373,7 @@ def produce(
         if ctx.experiment.get('schema') != 2:
             raise ValueError('不认识的实验配置版本')
         ctx.track(resolve(ctx.ep.parent, ctx.experiment['source']))
-    if not ctx.environment['lua53']:
+    if not ctx.environment['lua_runtime']:
         from level_authoring import script_records
         ctx.script_records = script_records
 
@@ -395,7 +388,7 @@ def produce(
             or ('storage' in ctx.job and not ctx.storage_server)
             or any(k in ctx.job for k in ('client', 'assets', 'animation', 'protocol'))
         ):
-            raise ValueError('最终 Lua 编译需要 lupa.lua53')
+            raise ValueError('最终 Lua 编译需要 Node 22 和随包的 Lua 运行时')
     for ctx.p in (PLUGIN / 'scripts').glob('*'):
         if ctx.p.is_file():
             ctx.track(ctx.p)

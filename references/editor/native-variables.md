@@ -1,17 +1,17 @@
 # 原生自定义变量索引
 
-`native-variables` 读取 GIL 中已校准的模板默认变量和实例覆盖。实现位于 `scripts/miliastra/native/variables.py`，供 `native inspect/audit`、`project inspect/check/consumers`、`native diff/plan` 及 `produce` 的最终审计使用。依赖Python标准库、包内字段读取与结构体定义，不需要宿主文件系统或require。
+`native-variables` 读取 GIL 中已校准的模板默认变量和实例覆盖。实现位于 `scripts/miliastra/native/variables.py`，供 `inspect`、`native audit`、`project inspect/check/consumers`、`native diff/plan` 及 `produce` 的最终审计使用。依赖Python标准库、包内字段读取与结构体定义，不需要宿主文件系统或require。
 
 ## 读取与查询
 
 ```text
-python scripts/qianxing.py native inspect LEVEL.gil
+python scripts/qianxing.py inspect LEVEL.gil
 python scripts/qianxing.py native audit LEVEL.gil
 python scripts/qianxing.py project inspect LEVEL.gil
 python scripts/qianxing.py project consumers LEVEL.gil --kind custom_variable --name Counter --transitive
 ```
 
-native inspect的custom_variables返回section、entity_id、name、type_id、原始组/条目位置及描述符/默认值摘要。project对象的kind为custom_variable，key区分template/entity及所属ID；同名变量可存在于不同实体。同一实体或模板内重复名称失败，不按大小写折叠或替换中文名称。
+inspect 报告 `objects` 里的custom_variables返回section、entity_id、name、type_id、原始组/条目位置及描述符/默认值摘要。project对象的kind为custom_variable，key区分template/entity及所属ID；同名变量可存在于不同实体。同一实体或模板内重复名称失败，不按大小写折叠或替换中文名称。
 
 按名称查到多个对象时必须使用inspect返回的完整key。例如level/custom_variable/template/1086324800/Counter与level/custom_variable/entity/1086324800/Counter是不同对象，数字只是说明命名空间的示例，实际ID来自当前文件。
 

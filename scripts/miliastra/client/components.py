@@ -5,8 +5,7 @@ import re
 
 from authoring_io import canonical, require_fields, sha
 from miliastra.assets.pipeline import lua
-from miliastra.client.interfaces import (check_interface, check_methods, observer_source, validate_origin,
-                                         wiring_report)
+from miliastra.client.interfaces import check_interface, check_methods, observer_source, wiring_report
 
 # No template, player, input, timer or settlement is assumed by these factories.
 LIBRARY = {
@@ -227,7 +226,7 @@ def revise(previous, game):
         spec = game['components']
         require_fields(spec, ('definitions', 'compositions', 'defaults', 'instances'), ('instances',))
         result = {'schema': 1, 'source': 'game.lua', **deepcopy(spec)}
-        for key in ('wiring', 'kit_origin'):
+        for key in ('wiring',):
             if key in (previous or {}):
                 result[key] = deepcopy(previous[key])
     elif previous is None:
@@ -391,12 +390,10 @@ def _assemble(library, instances, trace):
 def compile_components(spec, host):
     """Return deterministic source and the exact parameter origins used for this build."""
     require_fields(spec, ('schema', 'source', 'definitions', 'compositions', 'defaults', 'instances',
-                          'wiring', 'kit_origin'),
+                          'wiring'),
                    ('schema', 'source', 'instances'))
     if type(spec['schema']) is not int or spec['schema'] != 1 or spec['source'] != 'game.lua':
         raise ValueError('组件制作源需要 schema 1 和同目录的 game.lua。')
-    if 'kit_origin' in spec:
-        validate_origin(spec['kit_origin'])
     library = _definitions(spec.get('definitions', {}), spec.get('compositions', {}))
     defaults, instances = spec.get('defaults', {}), spec['instances']
     _names(defaults, 'defaults', versioned=True)

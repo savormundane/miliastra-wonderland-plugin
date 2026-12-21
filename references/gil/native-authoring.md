@@ -5,12 +5,11 @@
 使用平台字段类型、默认玩家/队伍/环境配置和创建算法构建新载荷，不读取完整游戏GIL，不继承旧玩法的节点图、脚本或挂载。`platform_schema.py` 保存经校准的字段类型和平台默认配置。地图、UI、脚本及其关联由 `level_authoring.py` 生成。它不是任意版本格式的完整实现，也没有通过编辑器或实机证明生成关卡可玩。
 
 ```text
-python scripts/qianxing.py level create LEVEL.json --out NEW.gil
-python scripts/qianxing.py level inspect NEW.gil
-python scripts/qianxing.py inspect NEW.gil
+python scripts/qianxing.py produce JOB.json --out NEW
+python scripts/qianxing.py inspect NEW/level.gil
 ```
 
-LEVEL.json：
+JOB.json 写 `{"schema": 2, "level": {"spec": "LEVEL.json"}}`。LEVEL.json：
 
 ```json
 {
@@ -28,7 +27,7 @@ LEVEL.json：
 }
 ```
 
-source相对配置文件。地图当前只允许已校准的1..20格范围，固定平台地图坐标；不把它称为自动地形/关卡内容生成器。id是顶层字段2的存档标识，不是游戏内显示名。关卡创建使用 `qianxing.py level create`。scripts创建字段50的映射与正文；root_script挂到新建客户端根控件。templates创建可实例化模板，运行时代码依据回读结果取GUID。
+source相对配置文件。地图当前只允许已校准的1..20格范围，固定平台地图坐标；不把它称为自动地形/关卡内容生成器。id是顶层字段2的存档标识，不是游戏内显示名。关卡创建走 `produce` 的 `level` 阶段。scripts创建字段50的映射与正文；root_script挂到新建客户端根控件。templates创建可实例化模板，运行时代码依据回读结果取GUID。
 
 统一制作配置可包含 `"level": {"spec": "LEVEL.json"}`。produce先生成新基底，随后graphs未显式指定base_gil时自动使用它；现有图写回仍按类型、字段保护和挂载合同验证。gil阶段的mapping仍是完整名称，不猜测。未声明任何图时，生成文件的字段10为空，不会残留完整游戏逻辑。完整新玩法仍须实际编写Lua/Graph Code并接入真实事件，结构生成不等于玩法实现。
 
@@ -56,7 +55,7 @@ python scripts/qianxing.py level bind CURRENT.gil --control CONTROL_GUID --scrip
 
 ## 追加客户端界面模块
 
-已有客户端原型库的 GIL 可通过 `native plan/apply` 增加容器和预设按钮模板，并给指定的现有客户端容器追加一份 Lua 映射。原生补丁允许顶层字段 `9`、`50`。以 `project inspect` 或 `level inspect` 核对实际挂载 GUID。
+已有客户端原型库的 GIL 可通过 `native plan/apply` 增加容器和预设按钮模板，并给指定的现有客户端容器追加一份 Lua 映射。原生补丁允许顶层字段 `9`、`50`。以 `inspect` 的 `client_bindings` 核对实际挂载 GUID。
 
 ```json
 {

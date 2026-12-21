@@ -203,6 +203,9 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             if (previous / script['source']).read_bytes() != (source / script['source']).read_bytes():
                 changes['screen'] = {'mapping': script['name'], 'source': script['source'],
                                      'alias': script.get('templates_as')}
+    # Playtest cases live next to the level, not in it: only play.json changes.
+    play_keys = ('case', 'regressions', 'render_checks')
+    changes['play'] = any(old_game.get('ui', {}).get(k) != new_game.get('ui', {}).get(k) for k in play_keys)
     return {'changes': changes, 'blocked': blocked}
 
 
@@ -229,12 +232,16 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
         lines.append('新增逻辑 ' + '、'.join(graph(g) for g in changes['graphs_added']))
     if changes['screen']:
         lines.append('更新界面脚本 ' + changes['screen']['mapping'])
+    if changes.get('play'):
+        lines.append('更新试玩用例')
     return lines
 
 
 def update(description: str | Path, previous: str | Path, out: str | Path, *, base: str | Path | None = None) -> dict[str, Any]:
     """Write the difference between the previous build's description and DESCRIPTION into BASE (default: the previous level)."""
-    from game_build import expand
+    import zipfile
+
+    from game_build import BASELINE, expand, keep_baseline
     from level_authoring import replace_lua, with_template_alias
     from miliastra.native.bindings import Bindings, bindings_for_gil
     from miliastra.native.core import apply, audit
@@ -243,7 +250,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
     out = Path(out).resolve()
     if out.exists():
         raise ValueError('输出目录已存在，请指定新目录：' + str(out))
-    for needed in ('source/game.json', 'level/level.gil', 'level/bindings.json'):
+    for needed in ('level/' + BASELINE, 'level/level.gil', 'level/bindings.json'):
         if not (previous / needed).is_file():
             raise ValueError(f'上次的制作目录里缺少 {needed}；请传 produce 游戏描述得到的输出目录')
     base_path = Path(base).resolve() if base else previous / 'level' / 'level.gil'
@@ -251,9 +258,13 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
     original_sha = sha(raw)
     work = Path(tempfile.mkdtemp(prefix='game-update-'))
     try:
+        # Compare with what the previous level was made from, not with previous/source, which the creator may have edited.
+        baseline = work / 'built'
+        with zipfile.ZipFile(previous / 'level' / BASELINE) as archive:
+            archive.extractall(baseline)
         source = work / 'source'
         expand(description, source)
-        result = plan(previous / 'source', source, raw)
+        result = plan(baseline, source, raw)
         changes, blocked = result['changes'], result['blocked']
         if blocked:
             raise UpdateRefused('这些改动不能直接写进现有关卡：' + '；'.join(blocked)
@@ -338,7 +349,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
                          for v in changes['variables_added']]
         native = read_json(source / 'native.json') if (source / 'native.json').exists() else {'operations': []}
         generated = next((op for op in native['operations'] if op['op'] == 'add_native_variables'), None)
-        old_names = {v['name'] for v in read_json(previous / 'source' / 'game.json').get('players', {}).get('variables', [])}
+        old_names = {v['name'] for v in read_json(baseline / 'game.json').get('players', {}).get('variables', [])}
         if generated:  # rules may need the sequence counter for the first time
             new_variables += [v for v in generated['variables'] if v['name'] not in old_names
                               and v['name'] not in {n['name'] for n in new_variables}
@@ -400,23 +411,37 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         checked = audit(raw)
         if checked['status'] != 'passed':
             raise ValueError('写入后的原生审计没有通过，未保存结果')
+        cases = 'not_applicable'
+        if (source / 'play.json').is_file():
+            # Same playtest case and regression cases as a fresh build, on the updated level.
+            from beyond_backend import run as run_beyond
+
+            probe = work / 'level.gil'
+            probe.write_bytes(raw)
+            mapping = source / 'ui' / 'component-map.json'
+            run_beyond(source / 'play.json', None, work / 'beyond', final_gil=probe,
+                       component_map=read_json(mapping) if mapping.is_file() else None)
+            cases = 'passed'
         out.mkdir(parents=True)
         shutil.copytree(source, out / 'source')
         level_dir = out / 'level'
         level_dir.mkdir()
         (level_dir / 'level.gil').write_bytes(raw)
+        keep_baseline(source, level_dir)
         shutil.copytree(scene_dir, level_dir / 'scene')
         resources = previous / 'level' / 'protocol-graph-resources'
         if resources.is_dir():
             shutil.copytree(resources, level_dir / 'protocol-graph-resources')
         write_json(level_dir / 'bindings.json', bindings_for_gil(raw, bindings))
         write_json(level_dir / 'native-audit.json', checked)
+        from game_build import write_play
+        write_play(out / 'source', level_dir)
         report = {'schema': 1, 'kind': 'miliastra-game-update', 'status': 'passed',
                   'base': str(base_path), 'base_sha256': original_sha, 'level_sha256': sha(raw),
                   'changes': summary, 'keys_missing_in_base': gone,
                   'native_operations': [op['op'] for op in (native_report or {}).get('operations', [])],
                   'graphs_written': [Path(g).name for g in changes['graphs_replaced'] + changes['graphs_added']],
-                  'checks': {'native_audit': 'passed', 'editor': 'not_checked', 'host': 'not_checked'},
+                  'checks': {'native_audit': 'passed', 'playtest_cases': cases, 'editor': 'not_checked', 'host': 'not_checked'},
                   'output_directory': str(level_dir)}
         write_json(level_dir / 'update-report.json', report)
         return report
@@ -453,6 +478,40 @@ def _alias_indices(data: bytes, mapping: str, alias: str) -> dict[str, int]:
 UPDATE_SCHEMA = 'miliastra-game-update/v1'
 
 
+def apply_review(description: str | Path, previous: str | Path, review: str | Path) -> list[str]:
+    """Write a playtest review export into the game description itself, so the description stays the one source.
+
+    The review page exports either component edits or new regression cases, both tied to the script they were made on.
+    """
+    from miliastra.client.components import revise
+    from miliastra.client.regressions import add_regressions
+
+    description, previous = Path(description).resolve(), Path(previous).resolve()
+    export = read_json(review)
+    kinds = [k for k in ('edits', 'additional_regressions') if k in export]
+    if set(export) - {'base_script_sha256', 'edits', 'additional_regressions'} or len(kinds) != 1 \
+            or 'base_script_sha256' not in export:
+        raise ValueError('复盘导出需要是复盘页导出的组件修改或新增用例文件')
+    play = previous / 'level' / 'play.json'
+    if not play.is_file() or 'component_map' not in read_json(play):
+        raise ValueError('上次的制作里没有界面组件，复盘导出用不上')
+    if read_json(play)['component_map']['script_sha256'] != export['base_script_sha256']:
+        raise ValueError('这份复盘导出来自另一版界面脚本；请在复盘页切到 --from 这一版再导出')
+    game = read_json(description)
+    ui = game.get('ui', {})
+    if 'components' not in ui:
+        raise ValueError('游戏描述的 ui 里没有 components')
+    if kinds == ['edits']:
+        revised = revise(revise(None, {'components': ui['components']}), {'edits': export['edits']})
+        ui['components']['instances'] = revised['instances']
+        done = ['组件参数 ' + '、'.join(sorted(export['edits']))]
+    else:
+        ui['regressions'] = add_regressions(ui.get('regressions', {}), export['additional_regressions'])
+        done = ['回归用例 ' + '、'.join(sorted(export['additional_regressions']))]
+    write_json(description, game)
+    return done
+
+
 def is_update(value: Any) -> bool:
     return isinstance(value, dict) and value.get('schema') == UPDATE_SCHEMA
 
@@ -463,12 +522,15 @@ def from_job(path: str | Path, out: str | Path) -> dict[str, Any]:
 
     path = Path(path).resolve()
     job = read_json(path)
-    unknown = set(job) - {'schema', 'description', 'previous', 'base'}
+    unknown = set(job) - {'schema', 'description', 'previous', 'base', 'review'}
     missing = {'description', 'previous'} - set(job)
     if unknown or missing:
-        raise ValueError('更新任务写 description（新游戏描述）、previous（上次的制作目录），可选 base（现在的关卡 GIL）')
-    return update(resolve(path.parent, job['description']), resolve(path.parent, job['previous']), out,
-                  base=resolve(path.parent, job['base']) if job.get('base') else None)
+        raise ValueError('更新任务写 description（新游戏描述）、previous（上次的制作目录），'
+                         '可选 base（现在的关卡 GIL）和 review（复盘页的导出）')
+    description, previous = resolve(path.parent, job['description']), resolve(path.parent, job['previous'])
+    applied = apply_review(description, previous, resolve(path.parent, job['review'])) if job.get('review') else []
+    report = update(description, previous, out, base=resolve(path.parent, job['base']) if job.get('base') else None)
+    return {**report, 'review_applied': applied} if applied else report
 
 
 def main(argv=None):
@@ -483,6 +545,7 @@ def main(argv=None):
     change.add_argument('description')
     change.add_argument('--from', dest='previous', required=True, help='上次 build 或 read 的输出目录')
     change.add_argument('--base', help='现在的关卡，例如从编辑器重新导出的 GIL（默认用上次的关卡）')
+    change.add_argument('--review', help='复盘页导出的组件修改或新增用例，先写进游戏描述再更新')
     change.add_argument('--out', required=True)
     reading = sub.add_parser('read', help='把已有关卡读回成游戏描述，之后用 update 写回改动')
     reading.add_argument('level', help='关卡 GIL，编辑器导出的或其他工具做的都可以')
@@ -497,4 +560,6 @@ def main(argv=None):
         from production_core import produce, produce_summary
 
         return produce_summary(produce(args.description, args.out))
-    return update(args.description, args.previous, args.out, base=args.base)
+    applied = apply_review(args.description, args.previous, args.review) if args.review else []
+    report = update(args.description, args.previous, args.out, base=args.base)
+    return {**report, 'review_applied': applied} if applied else report

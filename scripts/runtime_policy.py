@@ -35,7 +35,6 @@ def probe():
     if mismatches:
         raise ValueError('Python 依赖版本需匹配锁定版本。\n' + '\n'.join(mismatches))
     import mcp.server
-    import lupa.lua53
     import PIL.Image
     return sys.executable
 

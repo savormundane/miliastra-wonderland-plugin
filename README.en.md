@@ -92,7 +92,7 @@ Documentation is in Chinese.
 
 - **Getting started.** Step-by-step installation, follow-along tutorials, a glossary and a FAQ. [Getting-started site](https://savormundane.github.io/miliastra-wonderland-plugin/en/) · [FAQ](https://savormundane.github.io/miliastra-wonderland-plugin/en/faq.html)
 - **User documentation.** Installation, troubleshooting, project binding, MCP and terminal tools. [Documentation index](docs/README.md)
-- **How it works.** The plugin's parts, how level edits avoid damaging the original file, how far the tools can verify, and all 30 MCP tools. [How it works](docs/how-it-works.md)
+- **How it works.** The plugin's parts, how level edits avoid damaging the original file, how far the tools can verify, and all 28 MCP tools. [How it works](docs/how-it-works.md)
 - **Tutorials and samples.** Tic-tac-toe, level review, Lua debugging and image-to-primitive conversion. [Tutorial index](samples/creator-demos/README.md)
 - **Technical reference.** Platform sources, file formats, tool workflows and verification scope. [Reference index](references/README.md)
 
@@ -117,7 +117,7 @@ Documentation is in Chinese.
 - Thanks to UGC-File-Generate-Utils for sharing tools that generate GIA and GIL files from code. [UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)
 - Thanks to Miliastra-image-editor-webui for the script that generates interface image-group GIA files. [Miliastra-image-editor-webui](https://github.com/duduk233/Miliastra-image-editor-webui)
 - Thanks to qianxing-pintu-algorithm for the geometry that splits rounded rectangles, capsules and polygons into basic shapes. [qianxing-pintu-algorithm](https://github.com/333zzz33364/qianxing-pintu-algorithm)
-- Thanks to Miliastra-toolbox-primitive-shape for the script that converts GIA files between classic and beyond mode. [Miliastra-toolbox-primitive-shape](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)
+- Thanks to Miliastra-toolbox-primitive-shape for sharing how GIA files convert between classic and beyond mode. [Miliastra-toolbox-primitive-shape](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)
 - Thanks to XingGou for sharing research on static GIA and coordinate conversion. [XingGou](https://github.com/Crazyfourrrrrrrrrrr/XingGou)
 - Thanks to Miliastra-Tools for sharing the white-box pivot approach. [Miliastra-Tools](https://github.com/Ayn1631/Miliastra-Tools)
 - Thanks to miliastra-crazyworld-3d-modeling for its whitebox modeling method, design guides and measured sizes, and for publishing notes on whitebox element GIA fields. [miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)

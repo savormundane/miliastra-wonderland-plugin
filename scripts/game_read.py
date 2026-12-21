@@ -205,7 +205,7 @@ def _readme(name: str, found: dict[str, Any]) -> str:
 
 def read(level: str | Path, out: str | Path, *, name: str | None = None) -> dict[str, Any]:
     """Write OUT/source/game.json and OUT/level (the level and its key bindings) for an existing level."""
-    from game_build import SCHEMA, expand
+    from game_build import SCHEMA, expand, keep_baseline
     from miliastra.native.bindings import Bindings, bindings_for_gil
 
     level = Path(level).resolve()
@@ -242,6 +242,7 @@ def read(level: str | Path, out: str | Path, *, name: str | None = None) -> dict
         level_dir = staging / 'level'
         level_dir.mkdir()
         (level_dir / 'level.gil').write_bytes(raw)
+        keep_baseline(staging / 'source', level_dir)
         write_json(level_dir / 'bindings.json', bindings_for_gil(raw, bindings))
         signal_resources(raw, level_dir / 'protocol-graph-resources')
         (staging / 'README.md').write_text(_readme(title, found), encoding='utf-8', newline='\n')

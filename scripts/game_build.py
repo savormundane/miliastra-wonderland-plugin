@@ -83,7 +83,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     base = path.parent
     game = read_json(path)
     original = json.loads(json.dumps(game))
-    schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'logic', 'signals', 'ui'), ('schema', 'name', 'scene'))
+    schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'logic', 'signals', 'ui'), ('schema', 'name'))
     if not isinstance(game['name'], str) or not game['name'].strip():
         raise ValueError('游戏描述需要 name')
     out = Path(source_dir)
@@ -105,7 +105,9 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         return copied[src]
 
     # Scene: the layout format of `scene build`, with version and mode set here.
-    scene = game['scene']
+    # A game that lives on the screen alone, like a board game, has no scene.
+    scene = game.setdefault('scene', {'objects': []})
+    original.setdefault('scene', {'objects': []})
     if isinstance(scene, str):
         scene_path = resolve(base, scene)
         scene = read_json(scene_path)
@@ -358,9 +360,25 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                              'templates': []}
     if 'ui' in game:
         ui = game['ui']
-        schema(ui, ('script', 'templates', 'templates_as', 'labels'), (), 'ui')
+        schema(ui, ('script', 'templates', 'templates_as', 'labels', 'components', 'wiring', 'case', 'regressions', 'render_checks'), (), 'ui')
+        if ('regressions' in ui or 'render_checks' in ui) and 'case' not in ui:
+            raise ValueError('ui.regressions 和 ui.render_checks 配合 ui.case 使用：制作时先跑 case，再逐条跑回归用例')
+        if 'case' in ui:
+            _write(out / 'play-case.json', ui['case'])
+        if 'regressions' in ui:
+            if 'components' not in ui:
+                from miliastra.client.regressions import resolve_regressions
+
+                resolve_regressions(ui['regressions'], None)
+            _write(out / 'play-regressions.json', ui['regressions'])
+        if 'render_checks' in ui:
+            _write(out / 'play-render-checks.json', ui['render_checks'])
+        if 'regressions' in ui and 'components' not in ui:
+            raise ValueError('ui.regressions 按组件实例核对，需要 ui.components')
         if ('script' in ui) == ('labels' in ui):
             raise ValueError('ui 写 labels（随信号更新的文字），或写 script（自己的 Lua 界面），二选一')
+        if ('components' in ui or 'wiring' in ui) and 'script' not in ui:
+            raise ValueError('ui.components 配合 ui.script 使用：script 里通过 COMPONENTS 调用这些组件')
         if 'labels' in ui:
             from game_rules import screen_script
 
@@ -374,6 +392,20 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
             script = 'ui/screen.lua'
         else:
             script = take(ui['script'], 'ui.script', out / 'ui')
+            if 'components' in ui:
+                # Reusable client behaviors: each instance keeps its own state and parameters;
+                # the screen script reaches them through COMPONENTS.
+                from miliastra.client.components import compile_components, revise
+
+                spec = revise(None, {'components': ui['components'], **({'wiring': ui['wiring']} if 'wiring' in ui else {})})
+                code, component_map = compile_components(spec, (out / script).read_bytes())
+                script = 'ui/' + Path(script).stem + '-components.lua'
+                (out / script).write_bytes(code)
+                component_map['script_sha256'] = hashlib.sha256(code).hexdigest()
+                if 'regressions' in ui:
+                    from miliastra.client.regressions import resolve_regressions
+
+                    resolve_regressions(ui['regressions'], component_map)  # refuse unknown roles now, not at play time
         templates = ui.get('templates', [])
         for t in templates:
             schema(t, ('name', 'kind', 'size'), ('name', 'kind', 'size'), 'ui.templates')
@@ -382,9 +414,23 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         name = Path(script).name
         level.update(scripts=[{'name': name, 'source': script, 'templates_as': ui.get('templates_as', 'UI')}],
                      root_script=name, templates=templates)
+        if 'components' in ui:
+            # Playtest review reads each instance's parameters and controls from this map.
+            from authoring_io import canonical
+
+            component_map.update(project=level['id'], layout_sha256=hashlib.sha256(canonical(level).encode()).hexdigest())
+            _write(out / 'ui' / 'component-map.json', component_map)
     _write(out / 'level.json', level)
 
-    job: dict[str, Any] = {'schema': 2, 'level': {'spec': 'level.json'}, 'scene': {'spec': 'scene.json'}}
+    job: dict[str, Any] = {'schema': 2, 'level': {'spec': 'level.json'}}
+    if (out / 'play-case.json').is_file():
+        # The playtest case and regression cases run on the finished level, every build.
+        _write(out / 'play.json', play_spec(out, '@level', '@level'))
+        job['beyond'] = {'spec': 'play.json'}
+        if (out / 'ui' / 'component-map.json').is_file():
+            job['beyond']['component_map'] = 'ui/component-map.json'
+    if scene.get('objects') or scene.get('builder') or scene.get('environment'):
+        job['scene'] = {'spec': 'scene.json'}
     if operations:
         _write(out / 'native.json', {'schema': 2, 'allowed_top_level_fields': NATIVE_FIELDS, 'operations': operations})
         job['native'] = {'spec': 'native.json'}
@@ -441,6 +487,59 @@ def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None 
     source = out / 'source'
     expand(path, source)
     report = produce(source / 'job.json', out / 'level', evidence)
+    keep_baseline(source, out / 'level')
     report['game'] = {'schema': SCHEMA, 'description': str(Path(path).resolve()), 'source': 'source',
                       'level': 'level/level.gil', 'preview': 'level/scene/preview.html'}
+    if write_play(source, out / 'level'):
+        report['game']['play'] = 'level/play.json'
     return report
+
+
+BASELINE = 'built-source.zip'
+
+
+def keep_baseline(source: Path, level_dir: Path) -> None:
+    """The expansion this level was made from. `game update` compares against it, so source/ can be edited in place."""
+    import zipfile
+
+    with zipfile.ZipFile(level_dir / BASELINE, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(source.rglob('*')):
+            if path.is_file():
+                archive.write(path, path.relative_to(source).as_posix())
+
+
+def write_play(source: Path, level_dir: Path) -> bool:
+    """Beside a level with a screen, a play.json for `simulate play`, `preview` and `review` bound to that exact file."""
+    import hashlib
+
+    if not read_json(source / 'level.json').get('root_script'):
+        return False
+    digest = hashlib.sha256((level_dir / 'level.gil').read_bytes()).hexdigest()
+    play = play_spec(source, 'level.gil', digest)
+    if (source / 'ui' / 'component-map.json').is_file():
+        play['component_map'] = {**read_json(source / 'ui' / 'component-map.json'), 'artifact_sha256': digest}
+    _write(level_dir / 'play.json', play)
+    return True
+
+
+def play_spec(source: Path, gil: str, digest: str) -> dict[str, Any]:
+    """The screen, case and regression cases of SOURCE, bound to GIL (a file next to it, or @level while producing)."""
+    from level_authoring import compile_spec
+
+    spec = read_json(source / 'level.json')
+    _, binding = compile_spec(spec, source)
+    root, mapping = binding['root_guid'], spec['root_script']
+    case = read_json(source / 'play-case.json') if (source / 'play-case.json').is_file() else {
+        'format': 'qxqy-autotest', 'version': 1, 'name': '开局', 'events': [], 'asserts': []}
+    play = {'schema': 2,
+            'gil': {'source': gil, 'sha256': digest, 'root_guid': root, 'canvas': 'pc-16-9',
+                    'template_names': [t['name'] for t in spec.get('templates', [])]},
+            'scripts': [{'source': gil, 'sha256': digest, 'mapping': mapping, 'control_guid': root,
+                         'path': Path(mapping).stem}],
+            'case': case}
+    if (source / 'play-regressions.json').is_file():
+        play['regressions'] = read_json(source / 'play-regressions.json')
+    if (source / 'play-render-checks.json').is_file():
+        play['render'] = True
+        play['render_checks'] = read_json(source / 'play-render-checks.json')
+    return play

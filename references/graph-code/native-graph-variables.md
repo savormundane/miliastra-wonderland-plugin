@@ -1,11 +1,11 @@
 # 节点图变量声明、默认值与访问
 
-`scripts/miliastra/native/graph_variables.py` 读取普通图和复合图中经过校准的变量表及内建读写节点，检查变量声明、服务端 `VarBase` 默认值和静态访问类型。`native inspect`、`native audit`、项目索引、`native diff` 和 `produce` 最终审计均使用此检查。工具只用包内读取器和 Python 标准库，原始输入只读。
+`scripts/miliastra/native/graph_variables.py` 读取普通图和复合图中经过校准的变量表及内建读写节点，检查变量声明、服务端 `VarBase` 默认值和静态访问类型。`inspect`、`native audit`、项目索引、`native diff` 和 `produce` 最终审计均使用此检查。工具只用包内读取器和 Python 标准库，原始输入只读。
 
 ## 使用与作用域
 
 ```text
-python scripts/qianxing.py native inspect LEVEL.gil
+python scripts/qianxing.py inspect LEVEL.gil
 python scripts/qianxing.py native audit LEVEL.gil
 python scripts/qianxing.py project inspect LEVEL.gil
 python scripts/qianxing.py project consumers LEVEL.gil --key level/graph_variable/ordinary/1073742600/Value
@@ -14,7 +14,7 @@ python scripts/qianxing.py native diff BEFORE.gil AFTER.gil
 
 将 `key` 中的图 ID、图种类和变量名换成当前检查结果中的值。变量名在同一张图内必须唯一，不同图可以使用同名变量。普通图和复合图使用各自的命名空间。节点图变量的生命周期和访问范围随图确定，实体自定义变量单独管理。读取复合图资源只覆盖静态结构，运行调用模型需另行验证。
 
-`native inspect` 返回 `graph_variables`，其中包含 `graph`、`graph_kind`、`name`、`type_id`、默认值摘要和字典子类型。`graph_variable_accesses` 单独列出读写节点、名称来源和解析状态。`project` 查询保留这些对象信息，也可查询默认值中显式引用的结构体和静态读写节点。`native diff` 同时报告整图变化，以及变量对象摘要、条目原始字节和读写关系的变化。
+`inspect` 报告的 `objects` 返回 `graph_variables`，其中包含 `graph`、`graph_kind`、`name`、`type_id`、默认值摘要和字典子类型。`graph_variable_accesses` 单独列出读写节点、名称来源和解析状态。`project` 查询保留这些对象信息，也可查询默认值中显式引用的结构体和静态读写节点。`native diff` 同时报告整图变化，以及变量对象摘要、条目原始字节和读写关系的变化。
 
 ## 原生合同
 

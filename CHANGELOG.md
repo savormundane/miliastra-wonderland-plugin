@@ -24,6 +24,13 @@
 - 文件格式名统一用 `miliastra-` 开头：关卡配置写 `miliastra-level-spec/v1`，旧的 `qianxing-level-spec/v1` 仍可读取；检查报告等输出也改用新名字。
 - 移除 `produce` 顶层 schema 1 任务和 `assets fit` 的 schema 1 配置及续跑（原计划 V2.0.0 移除，提前）。执行旧配置会提示按 schema 2 改写；旧拟合检查点里的图元仍可用 `--initial` 导入。
 - 移除 `client webui`。整关游戏的界面改由游戏描述生成，自己写界面时用客户端 Lua 和控件模板。
+- 客户端 Lua 的启动检查、联合模拟、回归用例和最终编译改用随包 Beyond 的官方 Lua 5.3.6（WebAssembly）运行，与预览、试玩用同一个 Lua，所有平台都能离线运行，不再需要 lupa。界面预览、鼠标试玩和复盘仍需 Windows x64。
+- 游戏描述的 `ui` 可以写玩法组件（`components`、`wiring`）、试玩用例（`case`）、回归用例（`regressions`）和画面检查（`render_checks`），`scene` 可以省略，只在屏幕上玩的游戏也用游戏描述做。复盘页导出的参数修改和新用例用 `game update --review` 写回描述和关卡。写了 `ui.case` 时，`produce` 和 `game update` 都在生成的关卡上跑试玩用例和回归用例（需要 Windows x64）。直接改交付目录 `source/` 里的文件再 `game update`，也能认出改动。[用法](references/workflows/gameplay-components.md)
+- 移除 `project start`、Starter Kit、模板提取页、本地组件库和版本升级（`project kits`、`project kit`、`project library`、`project compare`、`project upgrade`、`project assemble`）及 MCP 的 `project_start`、`project_kit`，组件工程改由游戏描述承载。井字棋样例改成一份游戏描述。
+- 查关卡合成一个 `inspect`：一次给出结构、对象和变量、场景布局和客户端绑定，MCP 对应 `level_inspect`。移除 `native inspect`、`level inspect`、`scene inspect` 和 MCP 的 `native_inspect`。
+- 移除 `level create`，新建关卡走 `produce` 的 `level` 阶段；`build` 只出 GIA，写进 GIL 走 `produce` 的 `graphs` 阶段。
+- 单张和多张素材合用 `assets preview` / `assets generate`，移除 `assets batch`；移除 `scene preview --template-id` 的白盒草图，单个元件的零件外形用 `scene unpack` 读回后看网页预览。移除顶层 `beyond` 命令，用 `simulate`。
+- `assets gia-mode` 的经典与超限模式转换改为插件自带实现，结果与原上游脚本逐字节一致。
 
 ## 1.5.1
 
@@ -44,7 +51,7 @@
 ## 1.5.0
 
 - 新增[玩法组件](references/workflows/gameplay-components.md)：计数器、开关、容量、单次触发等行为可以多次实例化，每个实例单独调参和绑定控件，也能恢复默认值。多个行为可以组成可复用的组合，跨工程提取使用。
-- 新增 [Starter Kit](references/workflows/gameplay-components.md#starter-kit)：可从空目录创建「阶段目标」或「达标确认」，也能把已有组件工程在离线页面挑选后保存成自己的模板，只需 `kit.json` 就能复用。[本地组件库](references/workflows/gameplay-components.md#浏览本地库与升级)支持检索、比较版本和在新目录升级。
+- 新增 Starter Kit：可从空目录创建「阶段目标」或「达标确认」，也能把已有组件工程在离线页面挑选后保存成自己的模板，只需 `kit.json` 就能复用。本地组件库支持检索、比较版本和在新目录升级。
 - 新增[试玩录制与复盘](references/workflows/playtest-recording.md)：桌面试玩可以录一局并按 F8 标记问题，之后在原版重放，或用同一段操作对照新版。复盘页和 `simulate` 会指出首次差异，区分参数直接影响、声明的下游和其他变化，并显示规则接受或拒绝的原因。
 - 新增[回归用例](references/workflows/playtest-recording.md#回归用例)：可从问题标记生成用例，由作者填写预期；`produce` 制作时逐条运行，列出断言数量和失败位置。以上结果均为软件观察，千星编辑器导入和游戏内表现仍需另验。
 - 客户端 Lua 检查新增可选的类型检查：`client_check` 传 `check_types=true`（命令行 `--check-types`）时，调用本机的 lua-language-server，按随包的社区类型注解检查参数类型、方法名拼写和未定义的全局变量。结果仅供参考，不影响检查结论。LuaLS 不随包，可从 PATH、编辑器的 Lua 扩展或 `MILIASTRA_WONDERLAND_LUALS` 找到。

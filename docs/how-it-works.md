@@ -29,7 +29,7 @@ MCP 工具（[`scripts/miliastra/mcp`](../scripts/miliastra/mcp)）和 CLI（[`s
 
 ## 改 GIL 不写回原文件
 
-1. `native_inspect` 或 `project_inspect` 只读定位对象、变量和引用，并返回输入文件的 SHA-256。
+1. `level_inspect` 或 `project_inspect` 只读定位对象、变量和引用，并返回输入文件的 SHA-256。
 2. `native_plan` 预演修改，生成待审计划，绑定输入校验值和允许修改的范围。
 3. 创作者确认计划后，`native_apply` 另存到新目录，返回副本校验值、实际变化字段和已识别引用的检查结果。原文件不写入。
 4. `native_diff` 可再核对允许范围外的字节是否原样保留。
@@ -54,15 +54,12 @@ MCP 工具（[`scripts/miliastra/mcp`](../scripts/miliastra/mcp)）和 CLI（[`s
 | 节点图 | `graph_check` | 检查 Graph Code 源文件和工程声明 |
 | | `graph_build` | 编译独立 GIA，回读图名、图 ID 和节点数 |
 | 读取与修改 GIL | `project_inspect` | 查看工程概览，按关键词找对象和引用 |
-| | `native_inspect` | 读取原生文件中的对象和声明 |
+| | `level_inspect` | 查关卡：结构、对象和变量、场景布局和客户端绑定 |
 | | `native_audit` | 只读审计类型、引用和编辑器上限 |
 | | `native_plan` | 预演修改并生成待审计划 |
 | | `native_apply` | 按确认的计划另存 GIL |
 | | `native_diff` | 比较两份原生文件，核对保护范围 |
-| 制作玩法 | `project_start` | 从 [Starter Kit](../references/workflows/gameplay-components.md#starter-kit) 或自定义源码创建客户端玩法，复用[行为和组合](../references/workflows/gameplay-components.md#组合与成员)，按实例或成员调参、恢复绑定 |
-| | `project_kit` | 从组件工程生成离线选择页，按清单试制并保存独立模板 |
-| | `project_inspect` | [检索本地组件库、比较模板与预览升级](../references/workflows/gameplay-components.md#浏览本地库与升级)，查看实例参数和声明的接线 |
-| | `produce` | 按任务配置制作产物并另存，执行作者声明的[回归用例](../references/workflows/playtest-recording.md#回归用例) |
+| 制作玩法 | `produce` | 按[游戏描述](../references/workflows/game.md)或任务配置制作产物并另存，装配[玩法组件](../references/workflows/gameplay-components.md)，执行作者声明的[回归用例](../references/workflows/playtest-recording.md#回归用例)；读回已有关卡、把改动写回关卡也交给它 |
 | Lua 检查与模拟 | `client_check` | 定位 Lua 语法错误，按需检查 API 调用；装了 LuaLS 时可加查类型 |
 | | `simulate` | 离线启动检查、联合模拟、界面预览与[试玩复盘](../references/workflows/playtest-recording.md) |
 | | `experiment_run` | 按种子和策略运行离线 Lua 模拟 |

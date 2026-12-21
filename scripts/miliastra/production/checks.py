@@ -470,8 +470,11 @@ def run(ctx):
         from beyond_backend import run as run_beyond
         ctx.run_beyond = run_beyond
 
-        schema(ctx.job['beyond'], ('spec', 'backend'), ('spec',))
+        schema(ctx.job['beyond'], ('spec', 'backend', 'component_map'), ('spec',))
         ctx.external = ctx.track(resolve(ctx.base, ctx.job['beyond']['spec']))
+        if 'component_map' in ctx.job['beyond']:
+            # The game description's component map: startup controls and regression roles resolve against it.
+            ctx.component_map = json.loads(ctx.read_input(ctx.track(resolve(ctx.base, ctx.job['beyond']['component_map'])), 'beyond'))
         ctx.outcome = ctx.run_beyond(
             ctx.external,
             resolve(ctx.base, ctx.job['beyond']['backend']) if 'backend' in ctx.job['beyond'] else None,

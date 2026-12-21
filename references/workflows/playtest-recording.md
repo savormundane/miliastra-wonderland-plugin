@@ -4,10 +4,10 @@
 
 ## 先玩，再决定是否记录
 
-在插件根目录打开成品的 `play.json`。成品目录与试玩记录分开保存，给每一局一个新目录。
+在插件根目录打开成品的 `play.json`。游戏描述生成的关卡在交付目录的 `level/play.json`。成品目录与试玩记录分开保存，给每一局一个新目录。
 
 ```powershell
-node scripts/mcp_launcher.cjs --play build-a/play.json
+node scripts/mcp_launcher.cjs --play build-a/level/play.json
 ```
 
 1. 普通试玩默认不保存。点「从头录一局…」并选保存位置，会回到初始状态，之前的试探操作不计入。想从启动就记录，可在命令末尾加 `--record takes/first`。
@@ -21,9 +21,9 @@ node scripts/mcp_launcher.cjs --play build-a/play.json
 
 ## 从一次操作看规则反馈
 
-选择松开或标记所在的关键帧。在开启[动作报告](gameplay-components.md#声明入口依赖与行为接口)的组件工程中，先核对按下目标，再看「规则反馈」中的接受或拒绝、原因、状态归属和变化。下方列出接口声明的输入和本帧实际观察到的反馈控件。标记本身没有新动作时，会注明上次操作。按钮可以跳到本版下一处拒绝。
+选择松开或标记所在的关键帧。在开启[动作报告](gameplay-components.md#声明入口依赖与行为接口)的游戏中，先核对按下目标，再看「规则反馈」中的接受或拒绝、原因、状态归属和变化。下方列出接口声明的输入和本帧实际观察到的反馈控件。标记本身没有新动作时，会注明上次操作。按钮可以跳到本版下一处拒绝。
 
-例如暂停后再次推进，按下目标可以是推进按钮，同时脚本报告「拒绝 · 已暂停」，数值保持原值。控制台普通打印、单次按下和画面静止都不能代替规则判定。打开「查看接线与待验项」，检查未报告的动作、未声明的依赖和本帧缺失的控件。声明可能没有覆盖全部分支。没有开启观察的旧工程仍可按原坐标复盘。
+例如暂停后再次推进，按下目标可以是推进按钮，同时脚本报告「拒绝 · 已暂停」，数值保持原值。控制台普通打印、单次按下和画面静止都不能代替规则判定。打开「查看接线与待验项」，检查未报告的动作、未声明的依赖和本帧缺失的控件。声明可能没有覆盖全部分支。没有开启观察的游戏仍可按原坐标复盘。
 
 ## 中断现场
 
@@ -34,13 +34,13 @@ node scripts/mcp_launcher.cjs --play build-a/play.json
 ## 重放与对照
 
 ```powershell
-node scripts/mcp_launcher.cjs --review build-a/play.json --recording takes/first/recording.json --out reviews/replay
-node scripts/mcp_launcher.cjs --review build-b/play.json --recording takes/first/recording.json --compare --out reviews/compare
+node scripts/mcp_launcher.cjs --review build-a/level/play.json --recording takes/first/recording.json --out reviews/replay
+node scripts/mcp_launcher.cjs --review build-b/level/play.json --recording takes/first/recording.json --compare --out reviews/compare
 ```
 
 使用开发环境时，两个入口分别是 `python scripts/qianxing.py simulate play` 和 `python scripts/qianxing.py simulate review`，其余参数保持一致。若原配置仍引用 `@level`，两种命令都要加 `--level 本次的关卡.gil`。
 
-使用组件工程的源文件 `play.json` 时，保留同目录的 `job.json`、`level.json`、`game.lua` 和 `compiled.lua`。插件会核对装配结果和关卡摘要，再用当前工程的绑定解析控件和规则。工程改动后请重新制作。要复盘旧版，可直接用那次制作保留的成品目录和其中的 `play.json`。切换源配置和成品配置时，使用 `--compare` 明确指定对照。
+`play.json` 绑定那一次生成的关卡。游戏改动后请重新制作。要复盘旧版，可直接用那次制作保留的成品目录和其中的 `play.json`。
 
 - 默认核对配置、GIL 或场景、挂载脚本和后端。即使只改了配置中的断言，也会要求明确对照。请保留原版成品。
 - `--compare` 用新配置解析实际脚本和挂载，再投递原记录里的指针输入。两版须同为 GIL 或同为场景工程，后端、画布预设和尺寸一致。控件改了位置，仍点原坐标。不会按名字替你重新找目标。
@@ -52,7 +52,7 @@ node scripts/mcp_launcher.cjs --review build-b/play.json --recording takes/first
 
 ## 回归用例
 
-[Starter Kit](gameplay-components.md#starter-kit) 的 `play.json` 同时保存 `case` 和 `regressions`。前者控制启动检查与截图，后者按名称保存独立的单人用例。每条从初始状态运行，包含事件列表与至少一条由作者编写的断言。点击和控件断言可以用 `binding` 指定实例与控件角色，制作时按当前绑定解析。它与直接指定 `name` 二选一。
+游戏描述的 `ui.case` 和 `ui.regressions` 制作后写进 `play.json`。前者控制启动检查与截图，后者按名称保存独立的单人用例。每条从初始状态运行，包含事件列表与至少一条由作者编写的断言。点击和控件断言可以用 `binding` 指定实例与控件角色，制作时按当前绑定解析。它与直接指定 `name` 二选一。
 
 ```json
 {
@@ -70,17 +70,15 @@ node scripts/mcp_launcher.cjs --review build-b/play.json --recording takes/first
 
 ### 从标记追加用例
 
-1. 在组件工程的复盘页切到想续改的版本，点松开帧或标记，再点「整理为回归用例」。确认帧号、脚本摘要和输入数量。导出保留从开局到本帧的指针操作。
+1. 在使用组件的游戏的复盘页切到想续改的版本，点松开帧或标记，再点「整理为回归用例」。确认帧号、脚本摘要和输入数量。导出保留从开局到本帧的指针操作。
 2. 选动作判定或控件文字，**按设计填写预期**。例如同一动作第二次应拒绝。导出 `regression-addition.json`。标记备注仅用作可修改的用例名称，分享前请审阅。
-3. 把文件载入模板创作页的「补充用例」，或按下例续改对应工程。这里沿用[起步示例](gameplay-components.md#starter-kit)的变量和目录，在原版录制上追加。若从新版对照导出，换用对应新版的源工程。
+3. 用 `--review` 把文件写回游戏描述，同时写进那一版关卡。这里沿用[两个计数器](gameplay-components.md#从两个独立计数器开始)的目录，在原版录制上追加。若从新版对照导出，`--from` 换成新版的交付目录。
 
 ```powershell
-python $tool project inspect v1/job.json --scope source --summary --out source-check.json
-python $tool project start components --from-project source-check.json --game regression-addition.json --out checked
-python $tool produce checked/job.json --out checked-build
+python $tool game update game.json --from build1 --review regression-addition.json --out checked
 ```
 
-`additional_regressions` 只追加新标识，`base_script_sha256` 防止套用到错误的脚本版本。要替换整套用例则传入 `game.regressions`。常规回归按固定步长投递输入，有拖动、计时或布局改动时请再做精确复盘。制作结果见 `evidence.regressions`。失败或断言未完整执行会阻止交付，诊断列出用例和首处失败。
+`additional_regressions` 只追加新标识，`base_script_sha256` 防止套用到错误的脚本版本。要替换整套用例，直接改描述里的 `ui.regressions`。常规回归按固定步长投递输入，有拖动、计时或布局改动时请再做精确复盘。制作结果见 `evidence.regressions`。失败或断言未完整执行会阻止交付，诊断列出用例和首处失败。
 
 ### 验证判定和步长
 
@@ -102,9 +100,9 @@ python $tool produce checked/job.json --out checked-build
 
 ## 检查实例的修改范围
 
-使用[玩法组件](gameplay-components.md)的成品可以在复盘页查看每个实例的参数和来源。先切换到准备续改的版本，点「调整参数」。修改一项数值或点「恢复默认」，导出修改文件，交给插件按对应版本另存工程。重新制作后，用新成品对照原始记录。
+使用[玩法组件](gameplay-components.md)的成品可以在复盘页查看每个实例的参数和来源。先切换到准备续改的版本，点「调整参数」。修改一项数值或点「恢复默认」，导出修改文件，用 `game update --review` 写回游戏描述和关卡。重新制作后，用新成品对照原始记录。
 
-「实例对照」把参数变更和实际观察分开列出。「定位差异」可跳到该实例首个不同的关键帧。`review.json` 和 MCP 的 `component_scope` 提供相同判断。`changes` 保留参数来源和默认值的变化。`targets` 只包含生效值改变的实例。比如调整工程默认步长时，已有独立步长的实例仍保持原值。若它的控件也变了，会列入 `outside`。
+「实例对照」把参数变更和实际观察分开列出。「定位差异」可跳到该实例首个不同的关键帧。`review.json` 和 MCP 的 `component_scope` 提供相同判断。`changes` 保留参数来源和默认值的变化。`targets` 只包含生效值改变的实例。比如调整游戏默认步长时，已有独立步长的实例仍保持原值。若它的控件也变了，会列入 `outside`。
 
 使用[可复用组合](gameplay-components.md#组合与成员)时，面板首先显示公开参数。展开成员查看继承值和局部覆盖，展开「控件绑定」查看每个角色的实际名称。恢复一项成员覆盖后，预览值会跟随同一次修改中的公开参数。控件绑定发生变化时，`binding_changes` 记录新旧名称。先核对绑定，再用修改后的版本重新录制。
 
@@ -118,7 +116,7 @@ python $tool produce checked/job.json --out checked-build
 | `no_effect` | 至少一个改了参数的实例没有观察到变化。检查操作是否触发对应行为。 |
 | `incomplete` | 某版缺少按下和动作报告，或控件缺失、重名。补齐观察后再判断。 |
 | `same` | 参数生效值、所报告的行为和绑定控件的观察一致。全局画面差异另看时间线。 |
-| `not_comparable` | 缺少同一工程的两份映射，或入口、布局、定义、实例集合、接线或绑定发生变化。仍可逐帧查看。 |
+| `not_comparable` | 缺少同一游戏的两份映射，或入口、布局、定义、实例集合、接线或绑定发生变化。仍可逐帧查看。 |
 
 实例范围覆盖脚本主动报告的动作及绑定控件在关键帧的按下目标、文字、可用性、布局和绘制状态。没有报告的内部变量、未绑定的界面、服务端和场景对象均需另验。
 

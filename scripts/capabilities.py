@@ -1,6 +1,6 @@
 """Actual execution prerequisites and source-bound capability evidence."""
 
-import importlib.util, importlib.metadata, json, os, shutil, sys, subprocess
+import importlib.util, importlib.metadata, json, os, platform, shutil, sys, subprocess
 from pathlib import Path
 from authoring_io import PLUGIN, canonical, inventory, read_json, sha, sha_file
 from miliastra.mcp.bridge import BUILTIN_OPERATIONS, OPERATIONS, project_context
@@ -341,7 +341,7 @@ SUPPORT = {
             'per_file_digest',
             'line_map',
             'embedded_source_check',
-            'final_lua53_compilation',
+            'final_lua536_compilation',
             'all_embedded_mappings',
             'digest_bound_syntax_diagnostics',
             'contract_bound_lexical_API_check',
@@ -357,10 +357,15 @@ SUPPORT = {
         'api_scope': 'lexical host members, permissions, call convention, arity and resolved types; dynamic containers and engineering references incomplete',
     },
     'simulation': {
-        'optional_external_backend': {
-            'entry': 'beyond',
+        'lua_runtime': {
+            'entry': 'simulate check / run / replay',
+            'implementation': 'bundled qxqy-lua-runtime: official Lua 5.3.6 WASM and client host API',
+            'dependency': 'Node 22+; every platform',
+        },
+        'studio': {
+            'entry': 'simulate preview / play / review',
             'commit': 'd2f0f4612f983043e466f99753d04bb03c493c38',
-            'dependency': 'bundled Windows x64 runtime; Node 22+',
+            'dependency': 'bundled Windows x64 canvas; Node 22+',
             'gil_controls': ['container', 'text', 'area', 'button'],
             'rendering': 'software PNG',
             'production_binding': '@level final GIL and SHA256',
@@ -568,7 +573,8 @@ CAPABILITY_GROUPS = {
         'scripts/miliastra/client/signal_binding.py',
         'references/platform/client-api.md',
         'scripts/client_simulator.py',
-        'scripts/client_simulator.lua',
+        'scripts/lua_host.py',
+        'scripts/lua_host.mjs',
         'scripts/joint_simulator.py',
         'scripts/beyond_backend.py',
         'scripts/log_diagnostics.py',
@@ -609,14 +615,8 @@ CAPABILITY_GROUPS = {
         'scripts/miliastra/client/components.py',
         'scripts/miliastra/client/interfaces.py',
         'scripts/miliastra/client/component_review.py',
-        'scripts/miliastra/client/kit_authoring.py',
-        'scripts/miliastra/client/kit_creator.html',
-        'scripts/miliastra/client/library.html',
-        'scripts/miliastra/client/library.py',
         'scripts/miliastra/client/observations.py',
         'scripts/miliastra/client/regressions.py',
-        'scripts/miliastra/client/starter_catalog.py',
-        'scripts/miliastra/client/starter_kits.py',
         'scripts/miliastra/production/__init__.py',
         'scripts/miliastra/production/prepare.py',
         'scripts/miliastra/production/client.py',
@@ -731,7 +731,7 @@ def doctor(compare=None):
         for name, required in REQUIREMENTS.items()
     }
     imports = subprocess.run(
-        [sys.executable, '-B', '-c', 'import mcp,lupa.lua53,PIL'], capture_output=True, text=True
+        [sys.executable, '-B', '-c', 'import mcp,PIL'], capture_output=True, text=True
     )
     supported = sys.implementation.name == 'cpython' and supported_python(sys.version_info)
     node_supported = bool(
@@ -791,7 +791,8 @@ def doctor(compare=None):
         'scripts/miliastra/assets/fit_residual.py',
         'scripts/miliastra/client/check.py',
         'scripts/client_simulator.py',
-        'scripts/client_simulator.lua',
+        'scripts/lua_host.py',
+        'scripts/lua_host.mjs',
         'scripts/joint_simulator.py',
         'scripts/miliastra/native/model.py',
         'scripts/miliastra/native/timers.py',
@@ -810,14 +811,8 @@ def doctor(compare=None):
         'scripts/miliastra/client/components.py',
         'scripts/miliastra/client/interfaces.py',
         'scripts/miliastra/client/component_review.py',
-        'scripts/miliastra/client/kit_authoring.py',
-        'scripts/miliastra/client/kit_creator.html',
-        'scripts/miliastra/client/library.html',
-        'scripts/miliastra/client/library.py',
         'scripts/miliastra/client/observations.py',
         'scripts/miliastra/client/regressions.py',
-        'scripts/miliastra/client/starter_catalog.py',
-        'scripts/miliastra/client/starter_kits.py',
         'scripts/miliastra/production/__init__.py',
         'scripts/miliastra/production/prepare.py',
         'scripts/miliastra/production/client.py',
@@ -849,12 +844,12 @@ def doctor(compare=None):
             'error': imports.stderr[-1500:] if imports.returncode else None,
         },
         'pillow': importlib.util.find_spec('PIL') is not None,
-        'lua53': importlib.util.find_spec('lupa') is not None
-        and importlib.util.find_spec('lupa.lua53') is not None,
+        'lua_runtime': node_supported and (PLUGIN / 'vendor/beyond/client/lua-runtime/wasm/lua53.wasm').is_file(),
         'ayaya': (PLUGIN / 'vendor/ayaya/private_extensions/run_ugc_file_tools.py').is_file(),
         'beyond': {
             'bundled': (PLUGIN / 'vendor/beyond/bundle.json').is_file(),
-            'platform': 'Windows x64',
+            'platform': '客户端 Lua 运行在所有平台；画面预览、试玩、复盘和试玩用例需要 Windows x64',
+            'studio': sys.platform == 'win32' and platform.machine().lower() in ('amd64', 'x86_64'),
             'requires': 'Node 22+',
             'integrity': 'checked_on_run',
             'runtime': 'not_checked',
@@ -867,7 +862,6 @@ def doctor(compare=None):
 def capabilities_summary():
     from capability_index import TASK_ENTRYPOINTS
     from miliastra.client.components import library_summary
-    from miliastra.client.starter_kits import kit_summary
     from platform_profiles import CATALOGUE
 
     tasks = {name: routes['mcp'] for name, routes in TASK_ENTRYPOINTS.items()}
@@ -877,7 +871,6 @@ def capabilities_summary():
         'version': read_json(PLUGIN / 'plugin.json')['version'],
         'platform_versions': list(read_json(CATALOGUE)['profiles']),
         'component_library': library_summary(),
-        'starter_kits': kit_summary(),
         'tasks': tasks,
         'task_labels': {name: task['label'] for name, task in TASK_ENTRYPOINTS.items()},
         'other_tools': [tool for tool in OPERATIONS if tool not in routed],

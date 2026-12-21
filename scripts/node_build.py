@@ -155,7 +155,7 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
         job = json.loads(spec_bytes.decode('utf-8-sig'))
     if gia_only and (not isinstance(job, dict) or type(job.get('schema')) is not int
                      or job['schema'] != SCHEMA or job.get('formats', ['gia']) != ['gia']):
-        raise ValueError('graph_build 接受节点图 .py 或 schema 1 构建配置，输出格式为 ["gia"]。写入 GIL 请先审阅修改计划。')
+        raise ValueError('编译节点图接受节点图 .py 或 schema 1 构建配置，只输出 GIA（formats 为 ["gia"]）。要写进 GIL，把同一份配置交给 produce 的 graphs.spec。')
     if job.get('schema')==2:
         from miliastra.native.build import build as build_native
         return build_native(spec_path,out_dir)

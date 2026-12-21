@@ -87,17 +87,6 @@ def startup_controls(instances):
     return checks
 
 
-def validate_origin(origin):
-    """Keep portable authoring metadata separate from the generated Lua and the playable file."""
-    require_fields(origin, ('type', 'title', 'sha256', 'editor_checks'), ('type', 'title', 'sha256', 'editor_checks'))
-    if (not isinstance(origin['type'], str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_.-]*@[1-9][0-9]*', origin['type'])
-            or not isinstance(origin['title'], str) or not origin['title'].strip()
-            or not isinstance(origin['sha256'], str) or not re.fullmatch('[0-9a-f]{64}', origin['sha256'])
-            or not isinstance(origin['editor_checks'], list)
-            or any(not isinstance(c, str) or not c.strip() for c in origin['editor_checks'])):
-        raise ValueError('模板来源需要版本、标题、内容摘要和待验事项。')
-
-
 # Ordinary Lua. No custom globals, input interception, runtime plugin or native API extension.
 # Each participating definition calls observe(action, accepted, reason, before, after) itself.
 _TRACE = r'''local observationIndex = 0

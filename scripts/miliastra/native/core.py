@@ -1611,12 +1611,11 @@ def _findings(report):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description='原生改动：查看、对比、生成计划、写入和审计')
+    p = argparse.ArgumentParser(description='原生改动：对比、生成计划、写入和审计；查看关卡用 inspect')
     s = p.add_subparsers(dest='op', required=True)
-    for name in ('inspect', 'audit'):
-        a = s.add_parser(name)
-        a.add_argument('input')
-        a.add_argument('--out')
+    a = s.add_parser('audit')
+    a.add_argument('input')
+    a.add_argument('--out')
     a = s.add_parser('diff')
     a.add_argument('input')
     a.add_argument('other')
@@ -1662,7 +1661,7 @@ def main(argv=None):
             with Path(a.out).open('x', encoding='utf-8') as f:
                 json.dump(report, f, ensure_ascii=False, indent=2)
     else:
-        report = inspect(data) if a.op == 'inspect' else audit(data)
+        report = audit(data)
         if a.out:
             with Path(a.out).open('x', encoding='utf-8') as f:
                 json.dump(report, f, ensure_ascii=False, indent=2)
