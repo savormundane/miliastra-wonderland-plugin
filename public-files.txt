@@ -284,6 +284,7 @@ scripts/miliastra/mcp/service.py
 scripts/miliastra/mcp/workspace.py
 scripts/miliastra/native/__init__.py
 scripts/miliastra/native/assets.py
+scripts/miliastra/native/atmosphere.py
 scripts/miliastra/native/bindings.py
 scripts/miliastra/native/build.py
 scripts/miliastra/native/changes.py

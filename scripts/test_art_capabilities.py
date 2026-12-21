@@ -320,6 +320,41 @@ class MotionTests(unittest.TestCase):
                 build(root / 'scene.json', root / 'again')
 
 
+class TerrainTests(unittest.TestCase):
+    def test_regions_in_metres_become_cells_and_layers(self):
+        from miliastra.native.atmosphere import DEFAULT_ORIGIN, normalize, terrain_op
+        env = normalize({'terrain': [
+            {'from_m': [-4, -4], 'to_m': [4, 4], 'top_m': 5, 'material': 'snow'},
+            {'from_m': [8, 0], 'to_m': [12, 4], 'top_m': -2.5, 'water_top_m': 0}]})
+        self.assertEqual(env['terrain'][0]['layers'], 3)
+        self.assertEqual((env['terrain'][1]['layers'], env['terrain'][1]['water_layers']), (0, 1))
+        op = terrain_op(env, 7, DEFAULT_ORIGIN)
+        # Cells are 5 m with edges on multiples of 5; a region too thin for any centre takes the cell under it.
+        self.assertEqual([c['index'] for c in op['cells']], [[109, 109], [109, 110], [110, 109], [110, 110], [112, 110]])
+        for bad in ({'terrain': [{'from_m': [0, 0], 'top_m': 1}]}, {'terrain': [{'from_m': [0, 0]}]},
+                    {'terrain': [{'from_m': [0, 0], 'top_m': 0, 'water_top_m': 0}]}, {'hour': 9, 'terrain': []}):
+            with self.assertRaises(ValueError):
+                normalize(bad)
+
+    def test_produce_writes_terrain_into_the_level(self):
+        from production_core import produce
+        from miliastra.native.scene_settings import terrain_settings
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_json(root / 'scene.json', {'schema': 1, 'version': '7.2', 'mode': 'beyond', 'objects': [
+                {'key': 'rock', 'name': '石', 'shape': 'cube', 'position_m': [0, 5.5, -20]}],
+                'environment': {'terrain': [{'from_m': [-5, -25], 'to_m': [5, -15], 'top_m': 5, 'material': 'stone_wall'}]}})
+            write_json(root / 'level.json', {'schema': 'qianxing-level-spec/v1', 'id': 'hill', 'templates': []})
+            write_json(root / 'job.json', {'schema': 2, 'level': {'spec': 'level.json'}, 'scene': {'spec': 'scene.json'}})
+            produce(root / 'job.json', root / 'out')
+            self.assertEqual(read_json(root / 'out/scene/level-placement.json')['environment'], {'terrain_cells': 4})
+            _, level = container((root / 'out/level.gil').read_bytes())
+            cells = terrain_settings(vals(fields(unique(level, 7)), 1)[0])['cells']
+            raised = [c for c in cells if c['layers'] == 3]
+            self.assertEqual(len(raised), 4)
+            self.assertTrue(all(c['top_m'] == 5 and c['material'] == 4 for c in raised))
+
+
 class InterfacePreviewTests(unittest.TestCase):
     def test_element_groups_get_a_software_preview(self):
         from PIL import Image

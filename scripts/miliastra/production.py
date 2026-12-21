@@ -611,8 +611,24 @@ def produce(
                                     'motions': [mover(item['motion'], item['name'], item['key'] + '.motion')]})
                         placed += [{'key': m['key'], 'entity_id': m['entity_id'], 'name': m['name'],
                                     'element': model_of[m['key']]} for m in made['instances']]
+                scene_spec_env = read_json(scene_path).get('environment')
+                applied = {}
+                if scene_spec_env is not None:
+                    # The scene's terrain regions go into the level's own terrain grid.
+                    from level_inventory import container as gil_container, fields as gil_fields, unique as gil_unique, vals as gil_vals
+                    from miliastra.native.atmosphere import normalize as environment, terrain_op
+                    from miliastra.native.scene_settings import set_terrain_cells, terrain_header
+                    env = environment(scene_spec_env)
+                    _, gil_root = gil_container(raw)
+                    grids = gil_vals(gil_fields(gil_unique(gil_root, 7, default=b'')), 1)
+                    if len(grids) != 1:
+                        raise ValueError('关卡里需要正好一块地形才能改地形')
+                    header = terrain_header(grids[0])
+                    raw, edited = set_terrain_cells(raw, terrain_op(env, header['terrain_id'], header['origin_m']))
+                    applied['terrain_cells'] = len(edited['cells'])
                 write_json(stage / 'scene/level-placement.json',
-                           {'schema': 1, 'objects': placed, 'elements': elements_placed})
+                           {'schema': 1, 'objects': placed, 'elements': elements_placed,
+                            **({'environment': applied} if applied else {})})
                 evidence['native_static_scene'].update(placed_in_level=len(placed),
                                                        elements_in_level=len(elements_placed))
         if 'native' in job:

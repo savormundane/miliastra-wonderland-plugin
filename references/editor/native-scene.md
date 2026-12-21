@@ -190,6 +190,22 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 转动围绕元件的原点，建模时把转轴放在原点上。运动器挂在元件上，同一个元件的所有摆放要么都不动，要么动法相同；需要不同动法时，把元件复制一份换个 key。网页预览 `preview.html` 按同样的路点播放动作，可以暂停。路点的旋转在游戏里按元件自身轴向叠加还是按世界轴向叠加尚未在编辑器核对，带初始旋转的元件导入后先看一遍动作。
 
+### 地形一起写进关卡
+
+布局可加 `environment.terrain`，`produce` 写关卡时按区域改关卡自带的地形格。新关卡的地形是 20×20 格，每格 5 米，覆盖原点周围 ±50 米，格子边线落在 5 的整数倍上，默认是顶面高 0 米的一层草地。
+
+```json
+"environment": {"terrain": [
+  {"from_m": [-25, -30], "to_m": [25, -20], "top_m": 5},
+  {"from_m": [16, -6], "to_m": [26, 10], "top_m": -2.5, "water_top_m": 0},
+  {"from_m": [-1, 16], "to_m": [1, 32], "path": true, "material": "tile"}
+]}
+```
+
+`from_m` 和 `to_m` 是地面上的 `[x, z]` 米，区域内格心落在范围里的格子都会改；区域窄到盖不住格心时，改它中间那一格。`top_m` 是地面顶部高度，`water_top_m` 是水面高度，都取 2.5 米的整数倍，水面要高于地面。`material` 可选 `grass`、`tile`、`sand`、`stone_wall`、`snow`，`path` 铺路，`slope` 设直线斜坡（`+x`、`-x`、`+z`、`-z` 或 `flat`，方向是下降的一侧）。后写的区域覆盖先写的。草图和 `preview.html` 画出整块地形，改过的格子按材质和水面上色，网页预览的初始视角对准布景而不是整块地形。物件的高度要和改过的地面对齐，比如地面抬到 5 米，摆在上面的物件 `position_m` 的 y 也从 5 开始。
+
+关卡的时间和灯光这一轮还写不进去：`produce` 新建关卡的天空记录了自己的太阳角度，这种天空的时间字段还没有对照样本，新关卡里也没有现成的点光源可改。
+
 ## 修改已有 GIL
 
 先用 `scene inspect LEVEL.gil` 查看场景、触发器和关卡配置，或用 `project inspect LEVEL.gil --scope scene` 查询原生物件、自定义元件实例与已知挂载。为 `native plan` 编写 schema 2 补丁，填入原始 GIL 的 `base_sha256` 和表中所需的 `allowed_top_level_fields`。审阅计划后，用 `native apply --plan` 写出新的 GIL。步骤和保护范围见[原生修改](../gil/native-changes.md)。

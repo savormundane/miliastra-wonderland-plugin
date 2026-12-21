@@ -68,12 +68,12 @@ def _primitives(parts, sizes, binary, views, accessors, materials):
     return primitives
 
 
-def glb(parts, sizes=None, moving=()):
+def glb(parts, sizes=None, moving=(), ground=()):
     """GLB bytes: the still parts as one node, and one node per moving group named move:N, placed at
     the group's pivot with its parts in local coordinates. Game X and Y are kept and Z mirrored."""
     binary = bytearray()
     views, accessors, materials, meshes, nodes = [], [], [], [], []
-    for name, group, translation in [('still', parts, None)] + [
+    for name, group, translation in [('still', parts, None), ('ground', ground, None)] + [
             (f'move:{i}', m['parts'], m['position_m']) for i, m in enumerate(moving)]:
         primitives = _primitives(group, sizes, binary, views, accessors, materials)
         if not primitives:
@@ -94,15 +94,16 @@ def glb(parts, sizes=None, moving=()):
     return struct.pack('<III', 0x46546C67, 2, 12 + len(body)) + body
 
 
-def write_html(parts, path, *, title, meta=(), sizes=None, moving=()):
+def write_html(parts, path, *, title, meta=(), sizes=None, moving=(), ground=()):
     """Write a self-contained viewer page for the parts; `meta` lines show in the corner panel.
 
     `moving` lists groups that play their motion in the page: each has `parts` (local to the pivot),
-    `position_m`, `rotation_deg` and `motion` (see miliastra.native.motion)."""
+    `position_m`, `rotation_deg` and `motion` (see miliastra.native.motion). `ground` parts are drawn
+    but left out of the first framing, so a wide terrain does not shrink the scene on it."""
     from miliastra.native.motion import waypoints
     runtime = (RUNTIME / 'viewer.min.js').read_text(encoding='utf-8')
     licence = (RUNTIME / 'LICENSE').read_text(encoding='utf-8').replace('*/', '* /')
-    data = base64.b64encode(glb(parts, sizes, moving)).decode('ascii')
+    data = base64.b64encode(glb(parts, sizes, moving, ground)).decode('ascii')
     plays = []
     for i, group in enumerate(moving):
         steps, loop = waypoints(group['motion'])
@@ -233,6 +234,7 @@ const LIGHTS = [
   { name: '白天', bg: 0xc5d8ee, sun: 0xffffff, sunI: 2.2, hemiI: 0.9, exp: 1.0 },
   { name: '阴天', bg: 0xd5dce4, sun: 0xf4f7fb, sunI: 1.2, hemiI: 1.2, exp: 1.0 },
   { name: '傍晚', bg: 0x2a3346, sun: 0xffb27a, sunI: 1.0, hemiI: 0.5, exp: 0.95 },
+  { name: '夜晚', bg: 0x0d1420, sun: 0x9db4ff, sunI: 0.35, hemiI: 0.25, exp: 0.9 },
 ];
 let light = 0;
 function applyLight() {
@@ -316,7 +318,9 @@ function loaded(gltf) {
   }
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(root);
-  const box = new THREE.Box3().setFromObject(root);
+  const box = new THREE.Box3();
+  for (const child of root.children) if (child.name !== 'ground') box.expandByObject(child);
+  if (box.isEmpty()) box.setFromObject(root);
   box.getCenter(center); box.getSize(size);
   const sphere = new THREE.Sphere(); box.getBoundingSphere(sphere);
   radius = Math.max(sphere.radius, 0.01);
@@ -333,6 +337,7 @@ function loaded(gltf) {
   sun.shadow.camera.updateProjectionMatrix();
   fill.position.set(center.x - radius, center.y + radius, center.z + radius);
   setView('angle');
+  applyLight();
   statusEl.style.display = 'none';
 }
 try {

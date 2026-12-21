@@ -21,8 +21,12 @@ def scene_spec(path, *, allow_whitebox=False):
         schema(spec, ('schema', 'kind', 'version', 'mode', 'groups'),
                ('kind', 'version', 'mode', 'groups'), version=1)
     else:
-        schema(spec, ('schema', 'name', 'version', 'mode', 'catalogues', 'offset_m', 'objects', 'models', 'builder'),
+        schema(spec, ('schema', 'name', 'version', 'mode', 'catalogues', 'offset_m', 'objects', 'models', 'builder',
+                      'environment'),
                ('version', 'mode') + (() if 'builder' in spec else ('objects',)), version=1)
+    if 'environment' in spec:
+        from miliastra.native.atmosphere import normalize as environment
+        environment(spec['environment'])
     catalogues = spec.get('catalogues', [])
     if not isinstance(catalogues, list) or any(not isinstance(p, str) or not p for p in catalogues):
         raise ValueError('Scene catalogues must be paths relative to the scene specification')
@@ -184,7 +188,11 @@ def build(path, out):
                 turned = _rotate(part['position_m'], item['rotation_deg'])
                 drawn.append({**part, 'position_m': [a + b for a, b in zip(turned, item['position_m'])],
                               'rotation_deg': compose(item['rotation_deg'], part['rotation_deg'])})
-        render(triangles(drawn, sizes), stage / 'preview.png', views=SCENE_VIEWS)
+        ground = []
+        if 'environment' in spec:
+            from miliastra.native.atmosphere import normalize as environment, preview_parts
+            ground = preview_parts(environment(spec['environment']))
+        render(triangles(drawn + ground, sizes), stage / 'preview.png', views=SCENE_VIEWS)
         from model_web import write_html
         still = list(expected)
         for item in instances.values():
@@ -194,6 +202,7 @@ def build(path, out):
                     still.append({**part, 'position_m': [a + b for a, b in zip(turned, item['position_m'])],
                                   'rotation_deg': compose(item['rotation_deg'], part['rotation_deg'])})
         write_html(still, stage / 'preview.html', title=spec.get('name') or '场景', sizes=sizes, moving=moving,
+                   ground=ground,
                    meta=[f'{len(expected)} 个物件' + (f'，{len(instances)} 个元件实例' if instances else '')
                          + (f'，{len(moving)} 个在动' if moving else '')])
         write_json(stage / 'scene-resources.json', {
