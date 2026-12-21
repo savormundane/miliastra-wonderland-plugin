@@ -112,6 +112,18 @@ def build(spec_path,out_dir):
                     raise ValueError('Expected one ordinary server graph to mount: '+repr(item['graph_name']))
                 operations.append({'op':'mount','section':item['section'],'entity_id':item['entity_id'],
                                    'graph_id':graphs[0]['id']})
+                if item['section']==4:
+                    # The editor lists a template's graphs on each of its placements too
+                    # (1016 of 1017 placements across 22 editor-made levels); do the same.
+                    from level_inventory import fields as entity_fields, unique as entity_unique, vals as entity_vals
+                    placed=entity_unique(entity_fields(result[20:-4]),5,default=b'')
+                    for entity in entity_vals(entity_fields(placed),1):
+                        parts=entity_fields(entity)
+                        link=entity_unique(parts,2,default=None)
+                        if isinstance(link,bytes) and entity_unique(entity_fields(link),1,0)==item['entity_id'] and \
+                                sum(get(c,1,0)==3 for c in entity_vals(parts,6))==1:
+                            operations.append({'op':'mount','section':5,'entity_id':entity_unique(parts,1,0),
+                                               'graph_id':graphs[0]['id']})
             result,_=apply(result,{'schema':2,'base_sha256':sha(result),'operations':operations,
                                    'allowed_top_level_fields':job['allowed_top_level_fields']},base)
         after=model(result)

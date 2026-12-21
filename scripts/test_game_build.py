@@ -193,6 +193,16 @@ class ProduceTests(unittest.TestCase):
         placement = read_json(tmp / 'out' / 'level' / 'scene' / 'level-placement.json')
         self.assertIn('goal', {row['key'] for row in placement['objects']})
         self.assertIn('gate', {row['key'] for row in placement['objects']})
+        # Like editor-made levels, each placement of an element lists the element's graphs too.
+        from level_inventory import container, entity_graph_ids, fields, unique, vals
+
+        _, root = container((tmp / 'out' / 'level' / 'level.gil').read_bytes())
+        graphs = {unique(fields(e), 1, 0): set(entity_graph_ids(e, 4)) for e in vals(fields(unique(root, 4)), 1)}
+        placed = [(unique(fields(unique(fields(e), 2)), 1, 0), set(entity_graph_ids(e, 5)))
+                  for e in vals(fields(unique(root, 5)), 1) if isinstance(unique(fields(e), 2), bytes)]
+        coins = [ids for template, ids in placed if graphs.get(template)]
+        self.assertTrue(coins)
+        self.assertTrue(all(ids == graphs[t] for t, ids in placed if graphs.get(t)))
 
     def test_screen_components_keep_their_own_state_in_the_level(self):
         from client_simulator import check_startup

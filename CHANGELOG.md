@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 1.6.0
+
 - 新增 `scene model`：用白盒零件清单或建模脚本拼模型，写成元件 GIA，每个元件最多 999 个零件，超出自动拆分；附四视图和主视角草图。建模脚本沿用随包的疯狂世界建模方法，不需要 Blender。[用法](references/editor/native-scene.md#用白盒零件建模)
 - 资源搜索在没有样本时也能查随包物件目录（2,232 个模板，2,123 个附尺寸），布局可直接用目录模型或白盒形状，并给白盒上自定义颜色。[用法](references/editor/native-scene.md#随包物件目录)
 - `produce` 可把关卡、布景和白盒元件一次写成一个完整 GIL，不必分别导出再导入。[用法](references/editor/native-scene.md#一次做成完整关卡)
@@ -31,6 +33,7 @@
 - 移除 `level create`，新建关卡走 `produce` 的 `level` 阶段；`build` 只出 GIA，写进 GIL 走 `produce` 的 `graphs` 阶段。
 - 单张和多张素材合用 `assets preview` / `assets generate`，移除 `assets batch`；移除 `scene preview --template-id` 的白盒草图，单个元件的零件外形用 `scene unpack` 读回后看网页预览。移除顶层 `beyond` 命令，用 `simulate`。
 - `assets gia-mode` 的经典与超限模式转换改为插件自带实现，结果与原上游脚本逐字节一致。
+- 给元件挂规则或节点图时，元件在关卡里的每个摆放也列上同样的节点图，和编辑器保存的关卡一致（22 个编辑器关卡里 1,017 个摆放中 1,016 个是这样）。
 
 ## 1.5.1
 
