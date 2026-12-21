@@ -122,7 +122,6 @@ TASK_ENTRYPOINTS = {
             'client check INPUT --check-api',
             'client check INPUT --check-types',
             *CLIENT_ASSEMBLY_CLI,
-            'client webui --out DIR',
         ],
         'mcp': ['api_lookup', 'client_check', 'simulate'],
     },

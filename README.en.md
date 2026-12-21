@@ -103,10 +103,6 @@ Documentation is in Chinese.
 - Thanks to Ayaya_Miliastra_Editor for laying the groundwork for the node graph toolchain. [Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
 - Thanks to miliastra-beyond-simulator for offline simulation and interface preview. [miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
 
-**Client interface**
-
-- Thanks to genshin-ugc-webui for the Lua library that builds interfaces from HTML and CSS. [genshin-ugc-webui](https://github.com/zmy15/genshin-ugc-webui)
-
 **Platform material and assets**
 
 - Thanks to Miliastra-knowledge for organizing platform material. [Miliastra-knowledge](https://github.com/1475505/Miliastra-knowledge)

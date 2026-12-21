@@ -1,5 +1,5 @@
 """Upstream tools bundled unchanged: GIL script export and graph layout, composite interface
-shapes, the 2D image and sound index, the Lua webui library and picture-to-block scenes."""
+shapes, the 2D image and sound index, and picture-to-block scenes."""
 import hashlib
 import json
 import math
@@ -9,7 +9,6 @@ from pathlib import Path
 
 from authoring_io import PLUGIN, read_json
 from level_authoring import export_scripts, graph_layout, register_script
-from miliastra.client.webui import install
 from miliastra.native.scene import read_gia
 from miliastra.native.ui_gia import normalize
 import resource_catalogue
@@ -17,7 +16,6 @@ import resource_catalogue
 VENDORED = {
     'qianxing-pintu-algorithm': 'MIT',
     'miliastra-2d-lua-skill': 'MIT',
-    'genshin-ugc-webui': 'MIT',
     'genshin-miliastra-mcp-models': 'MIT',
     'miliastra-crazyworld': 'GPL-3.0',
 }
@@ -48,7 +46,6 @@ class VendoredFilesTests(unittest.TestCase):
     def test_unbundled_upstream_parts_stay_out(self):
         pintu = PLUGIN / 'vendor' / 'qianxing-pintu-algorithm'
         self.assertEqual({p.suffix for p in pintu.iterdir()} - {'', '.json', '.py'}, set())
-        self.assertFalse((PLUGIN / 'vendor' / 'genshin-ugc-webui' / 'install.py').exists())
 
 
 class LevelScriptTests(unittest.TestCase):
@@ -125,22 +122,6 @@ class TwoDIndexTests(unittest.TestCase):
         described = [r for r in sounds if r.get('description')]
         self.assertGreater(len(described), 1000)
         self.assertEqual({r['description_basis'] for r in described}, {'ai_generated_listening_note'})
-
-
-class WebuiTests(unittest.TestCase):
-    def test_install_copies_library_sample_and_readme(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / 'webui'
-            install(out, name='ui_page.lua')
-            names = {p.name for p in out.iterdir()}
-            self.assertIn('ui_page.lua', names)
-            self.assertIn('README-webui.md', names)
-            self.assertIn('webui.lua', names)
-            self.assertEqual(read_json(out / 'manifest.json')['kind'], 'webui-library')
-            with self.assertRaises(Exception):
-                install(out)
-        with self.assertRaises(ValueError):
-            install(Path(tempfile.gettempdir()) / 'never-written', name='webui_x.lua')
 
 
 class PixelArtTests(unittest.TestCase):

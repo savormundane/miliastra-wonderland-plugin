@@ -99,10 +99,6 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 - 感谢 Ayaya_Miliastra_Editor 为节点图工具链提供了基础。[Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
 - 感谢 miliastra-beyond-simulator 提供离线模拟和界面预览。[miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
 
-**客户端界面**
-
-- 感谢 genshin-ugc-webui 提供用 HTML 和 CSS 写界面的 Lua 库。[genshin-ugc-webui](https://github.com/zmy15/genshin-ugc-webui)
-
 **平台资料与素材**
 
 - 感谢 Miliastra-knowledge 整理平台资料。[Miliastra-knowledge](https://github.com/1475505/Miliastra-knowledge)

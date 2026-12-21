@@ -16,6 +16,7 @@
 - 新增 `scene unpack`：从关卡 GIL 或元件 GIA 读回元件的零件清单，改完再用 `scene model` 生成。[用法](references/editor/native-scene.md#读回现成的元件再改)
 - `produce` 可以接收一份游戏描述：场景、物件的触发区和规则、玩家变量、信号和界面写在一起，按名字互相引用，一次出一个能玩的 GIL。加分、销毁、显隐、传送、结算这类常见规则不用手写节点图，界面文字随信号更新。编辑器导入和游戏内运行尚待验证。[用法](references/workflows/game.md)
 - 新建关卡和玩法修改（触发器、玩家变量等）可在同一次 `produce` 里完成，场景物件、元件和玩家模板按名字引用，不用先出关卡再读回 ID。[用法](references/workflows/produce.md#按名称连接制作阶段)
+- 移除 `client webui`。整关游戏的界面改由游戏描述生成，自己写界面时用客户端 Lua 和控件模板。
 
 ## 1.5.1
 
@@ -28,7 +29,7 @@
 - `assets ui-gia` 新增圆角矩形、胶囊和多边形三种组合图形，自动拆成基础控件；修正基础图形中斜线旋转方向相反的问题。[用法](references/assets/image-to-primitives.md#界面素材组-gia)
 - 资源搜索新增界面图片（`--type image`，1,543 张）；音效补上中文描述，共 1,997 个可按描述搜索。描述由 AI 听写，只作搜索线索。[用法](references/platform/resource-catalogue.md#查询音效特效和界面图片)
 - 新增 `level scripts` 把关卡里嵌入的 Lua 脚本逐个导出成文件，`level graphs` 列出节点图和节点坐标。[用法](references/gil/gil-tooling.md)
-- 新增 `client webui`：输出一套用 HTML/CSS 写界面的 Lua 库和示例页面，复制到关卡脚本目录即可使用。[用法](references/editor/lua/client-assembly.md#htmlcss-风格界面库)
+- 新增 `client webui`：输出一套用 HTML/CSS 写界面的 Lua 库和示例页面，复制到关卡脚本目录即可使用。
 - 新增 `scene pixel-art`：把图片转成彩色方块拼的墙面或地面，输出静态布景 GIA。编辑器导入和游戏内效果尚待验证。[用法](references/editor/native-scene.md#图片转像素方块)
 - Beyond 预览更新到上游最新版：Lua 改用官方 Lua 5.3.6 的 WebAssembly 构建并支持 64 位整数；服务端模拟补上自定义变量、局内存档、多人信号和镜像中心；修正遮罩羽化与反转、径向填充、文本视窗排字和 GIA 嵌套控件与图片类型的读写。随包不再需要 fengari 及其三个依赖。
 - 原生审计认得 7.3「发起攻击」新增的第 9 个入参「能力单元所属实体」，官方 7.3 关卡「据点防卫•奇术阵线」不再被误报问题。
