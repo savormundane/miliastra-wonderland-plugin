@@ -64,7 +64,8 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 | `schema` | 是 | 固定为 `miliastra-game/v1`。 |
 | `name` | 是 | 关卡名，同时写进场景。 |
 | `scene` | 是 | 场景布局，内联对象或布局文件路径。 |
-| `players` | 否 | 玩家变量和挂在玩家模板上的节点图。 |
+| `spawn` | 否 | 玩家出生的位置 `position_m` 和朝向 `rotation_deg`，省略时在原点。 |
+| `players` | 否 | 玩家变量、倒计时和挂在玩家模板上的节点图。 |
 | `behaviors` | 否 | 元件或物件的触发区、规则和节点图。 |
 | `logic` | 否 | 挂在关卡实体上的服务端节点图，一个或多个文件。 |
 | `signals` | 否 | 服务端发给玩家客户端的信号。 |
@@ -102,6 +103,7 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 | `notify` | `{"notify": "score_changed"}` | 向这名玩家发送信号。实体字段填这名玩家，其余字段取同名的玩家整数变量。 |
 | `destroy` | `{"destroy": "self"}` | 销毁自己或指定 `key` 的物件。 |
 | `hide`、`show` | `{"hide": "gate"}` | 关闭或打开自己或指定物件的模型显示和原生碰撞。 |
+| `trigger_off` | `{"trigger_off": "self"}` | 关掉自己或指定物件的触发区，之后谁进入都不再触发，适合只能踩一次的机关。 |
 | `teleport` | `{"teleport": [0, 2, 0], "rotation_deg": [0, 90, 0]}` | 把这名玩家传送到指定位置和朝向。 |
 | `finish` | `{"finish": "win"}` | 设置这名玩家的结算状态为胜利（`win`）或失败（`lose`），再结算关卡。 |
 | `if` | `{"if": {"var": "score", ">=": 10}, "then": [...], "else": [...]}` | 按玩家整数变量与整数比较，比较符为 `==`、`>`、`>=`、`<`、`<=`。 |
@@ -112,13 +114,15 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 
 `players.variables` 每项给 `name`、`type`（`integer`、`boolean`、`float`、`string`）和可选的 `default`，写在玩家模板上。`players.logic` 挂在玩家模板上的节点图每名玩家各运行一份。
 
+`players.timer` 给每名玩家一个倒计时：`name`、`seconds` 和 `on_end`。玩家进场时开始计时，结束时对这名玩家执行 `on_end` 里的[规则动作](#规则动作)，常用来按分数判胜负。插件把它写成玩家模板上的全局计时器，并生成一张挂在玩家模板上的节点图。
+
 `signals` 每项给 `name` 和有序的 `fields`（`name`、`type`），类型见[复杂类型协议](protocol-v2.md)。`to` 指定接收方：一个 `entity` 类型的字段名，或省略表示发给信号来源。`policy` 默认 `snapshot`，可改为 `ordered`。制作时生成原生信号声明，客户端收到的参数依次为三个信封值和声明的字段。
 
 ## 界面
 
 `ui` 二选一：
 
-- `labels` 每项是一段文字：`name`、`text`、`size`（宽、高像素），可选 `anchor`（`center`、`top`、`bottom`、`left`、`right` 及四角，如 `top-left`）、`offset_px`、`font_size`。`on` 指定一个信号后，`text` 中的 `{字段名}` 随信号更新，开局显示同名玩家变量的初始值；`cases` 按字段的比较依次匹配，命中时显示对应文字。没写的外观沿用编辑器默认值。插件生成 `source/ui/screen.lua` 和所需的文字模板。
+- `labels` 每项是一段文字：`name`、`text`、`size`（宽、高像素），可选 `anchor`（`center`、`top`、`bottom`、`left`、`right` 及四角，如 `top-left`）、`offset_px`、`font_size`。`on` 指定一个信号后，`text` 中的 `{字段名}` 随信号更新，开局显示同名玩家变量的初始值；`cases` 按字段的比较依次匹配，命中时显示对应文字。`countdown` 写秒数时，`text` 中的 `{left}` 显示剩余秒数，在玩家画面上从界面打开起计时，与服务端倒计时可能差几分之一秒。没写的外观沿用编辑器默认值。插件生成 `source/ui/screen.lua` 和所需的文字模板。
 - `script` 指向自己的 Lua，配合 `templates` 和 `templates_as` 声明控件模板，写法见[原生结构生成](../gil/native-authoring.md#lua按名称使用模板)。
 
 超限模式关卡的界面由客户端 Lua 承载。生成的关卡没有原生 HUD 控件库，`native_hud` 不用于这类关卡。

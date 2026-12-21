@@ -124,7 +124,37 @@ class RuleTests(unittest.TestCase):
             self.rule([{'finish': 'draw'}])
 
 
+class TimerAndSpawnTests(ExpandTests):
+    def test_spawn_and_countdown_become_native_operations_and_a_player_graph(self):
+        value = game(spawn={'position_m': [-9, 0.1, -9]},
+                     players={'variables': [{'name': 'score', 'type': 'integer'}],
+                              'timer': {'name': '倒计时', 'seconds': 60,
+                                        'on_end': [{'if': {'var': 'score', '>=': 2}, 'then': [{'finish': 'win'}],
+                                                    'else': [{'finish': 'lose'}]}]}})
+        job, source = self.expand(value)
+        ops = {op['op']: op for op in read_json(source / 'native.json')['operations']}
+        self.assertEqual(ops['set_scene_point']['position_m'], [-9, 0.1, -9])
+        self.assertEqual(ops['add_native_global_timer'],
+                         {'op': 'add_native_global_timer', 'name': '倒计时', 'seconds': 60, 'countdown': True,
+                          'section': 4, 'entity_id': {'ref': 'template:player'}})
+        code = (source / 'logic' / 'rules' / 'player-timer.py').read_text(encoding='utf-8')
+        self.assertIn('启动全局计时器(self.game, 目标实体=self.owner_entity, 计时器名称="倒计时")', code)
+        self.assertIn('结算状态="失败"', code)
+        mounts = read_json(source / 'graphs.json')['mounts']
+        self.assertIn({'graph_name': '倒计时结束规则', 'section': 4, 'entity_id': {'ref': 'template:player'}}, mounts)
+
+    def test_trigger_off_closes_the_objects_own_trigger(self):
+        code, _ = enter_rule('g', '规则', [{'trigger_off': 'self'}], variables={}, signals={}, objects=set(), label='x')
+        self.assertIn('激活关闭碰撞触发器(self.game, 目标实体=self.owner_entity, 触发器序号=1, 是否激活=False)', code)
+
+
 class ScreenTests(unittest.TestCase):
+    def test_countdown_label_counts_on_the_screen(self):
+        code, _ = screen_script([{'name': '时间', 'text': '剩余 {left} 秒', 'size': [300, 60], 'countdown': 60}], {}, {})
+        self.assertIn('labels["时间"].text = "剩余 " .. 60 .. " 秒"', code)
+        self.assertIn('function OnUpdate(deltaTime)', code)
+        self.assertIn('math.ceil(60 - elapsed)', code)
+
     def test_labels_follow_signal_fields(self):
         code, templates = screen_script([
             {'name': '进度', 'text': '金币 {score}', 'size': [300, 60], 'anchor': 'top-left', 'offset_px': [20, -20],

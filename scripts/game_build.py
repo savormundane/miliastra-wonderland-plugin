@@ -32,6 +32,16 @@ SCHEMA = 'miliastra-game/v1'
 VERSION, MODE = '7.2', 'beyond'
 # A fresh level carries nothing to protect, so the stages may write every section they own.
 NATIVE_FIELDS = [4, 5, 6, 7, 9, 11, 12, 15, 16, 27]
+
+
+def spawn_point() -> int:
+    """The one preset point a generated level has, which its spawn refers to (platform LEVEL_SETTINGS)."""
+    import platform_schema
+
+    for field in platform_schema.LEVEL_SETTINGS:
+        if field[0] == 5:  # preset points
+            return next(row[2] for row in field[2][0][2] if row[0] == 1)
+    raise ValueError('生成的关卡没有出生预设点')
 GRAPH_FIELDS = [4, 5, 6, 10, 11, 35]
 VARIABLE_TYPES = ('integer', 'boolean', 'float', 'string')
 SIGNAL_TYPES = ('integer', 'number', 'boolean', 'string', 'vector3', 'guid', 'entity', 'prefab_id', 'config_id')
@@ -74,7 +84,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     base = path.parent
     game = read_json(path)
     original = json.loads(json.dumps(game))
-    schema(game, ('schema', 'name', 'scene', 'players', 'behaviors', 'logic', 'signals', 'ui'), ('schema', 'name', 'scene'))
+    schema(game, ('schema', 'name', 'scene', 'spawn', 'players', 'behaviors', 'logic', 'signals', 'ui'), ('schema', 'name', 'scene'))
     if not isinstance(game['name'], str) or not game['name'].strip():
         raise ValueError('游戏描述需要 name')
     out = Path(source_dir)
@@ -172,7 +182,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
 
     # Players: variables live on the player template; logic mounted there runs once per player.
     players = game.get('players', {})
-    schema(players, ('variables', 'logic'), (), 'players')
+    schema(players, ('variables', 'logic', 'timer'), (), 'players')
     variables = players.get('variables', [])
     if variables:
         for item in variables:
@@ -185,6 +195,16 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                                           'default': v.get('default', defaults[v['type']])} for v in variables]})
     if 'logic' in players:
         mount(players['logic'], 'players', 4, 'template:player')
+
+    if 'spawn' in game:
+        spawn = game['spawn']
+        schema(spawn, ('position_m', 'rotation_deg'), ('position_m',), 'spawn')
+        operations.append({'op': 'set_scene_point', 'point_id': spawn_point(), **spawn})
+    timer = players.get('timer')
+    if timer is not None:
+        schema(timer, ('name', 'seconds', 'on_end'), ('name', 'seconds', 'on_end'), 'players.timer')
+        operations.append({'op': 'add_native_global_timer', 'name': timer['name'], 'seconds': timer['seconds'],
+                           'countdown': True, 'section': 4, 'entity_id': {'ref': 'template:player'}})
 
     # Behaviours: what one element (every placement of it) or one placed object does.
     rules: list[tuple[str, int, str, Any, str]] = []
@@ -220,8 +240,8 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
             raise ValueError(f'{label} 至少要有 trigger、logic 或 on_enter')
 
     # Rules become ordinary Graph Code files under source/logic/rules, mounted like hand-written logic.
-    if rules:
-        from game_rules import SEQUENCE, enter_rule
+    if rules or timer is not None:
+        from game_rules import SEQUENCE, enter_rule, timer_rule
 
         declared = {v['name']: v['type'] for v in variables}
         signal_rows = {row['name']: row for row in game.get('signals', []) if isinstance(row, dict)}
@@ -238,6 +258,18 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
             graph_names[relative] = _graph_name(out / relative)
             graphs.append({'source': relative, 'scope': 'server'})
             mounts.append({'graph_name': graph_names[relative], 'section': section, 'entity_id': {'ref': ref}})
+        if timer is not None:
+            code, uses = timer_rule(f"game_timer_{hashlib.sha256(timer['name'].encode('utf-8')).hexdigest()[:8]}",
+                                    f"{timer['name']}结束规则", timer['name'], timer['on_end'], variables=declared,
+                                    signals=signal_rows, objects={k for k in object_keys if k},
+                                    label='players.timer.on_end')
+            sequence |= uses
+            relative = 'logic/rules/player-timer.py'
+            (out / relative).parent.mkdir(parents=True, exist_ok=True)
+            (out / relative).write_text(code, encoding='utf-8')
+            graph_names[relative] = _graph_name(out / relative)
+            graphs.append({'source': relative, 'scope': 'server'})
+            mounts.append({'graph_name': graph_names[relative], 'section': 4, 'entity_id': {'ref': 'template:player'}})
         if sequence:
             if SEQUENCE in declared:
                 raise ValueError(f'玩家变量名 {SEQUENCE} 由规则使用，请换个名字')

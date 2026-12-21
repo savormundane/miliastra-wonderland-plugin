@@ -114,6 +114,9 @@ class Writer:
             flag = 'True' if kind == 'show' else 'False'
             self.emit(depth, f'激活关闭模型显示(self.game, 目标实体={target}, 是否激活={flag})')
             self.emit(depth, f'激活关闭原生碰撞(self.game, 目标实体={target}, 是否激活={flag})')
+        elif kind == 'trigger_off':
+            target = self.target(value, depth, label)
+            self.emit(depth, f'激活关闭碰撞触发器(self.game, 目标实体={target}, 触发器序号=1, 是否激活=False)')
         elif kind == 'teleport':
             rotation = _vec(action.get('rotation_deg', [0, 0, 0]), label + '.rotation_deg')
             self.emit(depth, f'传送玩家(self.game, 玩家实体=玩家, 目标位置={_vec(value, label)}, 目标旋转={rotation})')
@@ -150,8 +153,33 @@ class Writer:
                          + ', '.join(arguments) + ')')
 
 
-ACTIONS = {'add', 'set', 'notify', 'destroy', 'hide', 'show', 'teleport', 'finish', 'if'}
+ACTIONS = {'add', 'set', 'notify', 'destroy', 'hide', 'show', 'trigger_off', 'teleport', 'finish', 'if'}
 ACTION_OPTIONS = {'add': ('by',), 'set': ('to',), 'teleport': ('rotation_deg',), 'if': ('then', 'else')}
+
+
+def _graph(graph_id: str, graph_name: str, handlers: list[str]) -> str:
+    head = ['"""', f'graph_id: {graph_id}', f'graph_name: {graph_name}', 'graph_type: server',
+            'description: 由游戏描述的规则生成，可直接改写', '"""',
+            'from app.runtime.engine.graph_prelude_server import *', '', '', 'class Rule:',
+            '    def __init__(self, game, owner_entity):', '        self.game = game',
+            '        self.owner_entity = owner_entity', '']
+    tail = ['', '    def register_handlers(self):', '        return', '']
+    return '\n'.join(head + handlers + tail)
+
+
+def timer_rule(graph_id: str, graph_name: str, timer: str, actions: Any, *, variables: dict[str, str],
+               signals: dict[str, dict[str, Any]], objects: set[str], label: str) -> tuple[str, bool]:
+    """Graph Code on the player template: start the countdown when the player appears, act when it ends."""
+    writer = Writer(dict(variables, **{SEQUENCE: 'integer'}), signals, objects)
+    writer.actions(actions, 2, label)
+    name = json.dumps(timer, ensure_ascii=False)
+    handlers = ['    def on_实体创建时(self, 事件源实体, 事件源GUID):',
+                f'        启动全局计时器(self.game, 目标实体=self.owner_entity, 计时器名称={name})', '',
+                '    def on_全局计时器触发时(self, 事件源实体, 事件源GUID, 计时器名称):',
+                '        玩家 = self.owner_entity',
+                f'        if 计时器名称 == {name}:',
+                *['    ' + line for line in writer.lines]]
+    return _graph(graph_id, graph_name, handlers), writer.uses_sequence
 
 
 def enter_rule(graph_id: str, graph_name: str, actions: Any, *, variables: dict[str, str],
@@ -185,7 +213,7 @@ ANCHORS = {
     'center': (0.5, 0.5), 'top': (0.5, 1), 'bottom': (0.5, 0), 'left': (0, 0.5), 'right': (1, 0.5),
     'top-left': (0, 1), 'top-right': (1, 1), 'bottom-left': (0, 0), 'bottom-right': (1, 0),
 }
-LABEL_KEYS = ('name', 'text', 'size', 'anchor', 'offset_px', 'font_size', 'on', 'cases')
+LABEL_KEYS = ('name', 'text', 'size', 'anchor', 'offset_px', 'font_size', 'on', 'cases', 'countdown')
 CASE_COMPARE = {'==': '==', '>': '>', '>=': '>=', '<': '<', '<=': '<='}
 
 
@@ -211,7 +239,10 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
     """Lua for text labels that show signal values. Returns the script and the control templates it uses."""
     if not isinstance(labels, list) or not labels:
         raise RuleError('ui.labels 须是非空列表')
-    templates, lines, handlers, names = [], [], {}, set()
+    import math
+    import re
+
+    templates, lines, handlers, names, counters = [], [], {}, set(), []
     lines += ['local labels = {}', '', 'local function place(template, name, ax, ay, x, y, w, h)',
               '    local control = assert(game.InstantiateClientUIControl(template, script.object))',
               '    control.name = name', '    control:SetAnchorMin(ax, ay)', '    control:SetAnchorMax(ax, ay)',
@@ -245,6 +276,15 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
                 raise RuleError(f'{where}：font_size 须是 1–200 的整数')
             lines.append(f"    labels[{key}].adaptiveFontSize = false")
             lines.append(f"    labels[{key}].fontSize = {label['font_size']}")
+        if 'countdown' in label:
+            seconds = label['countdown']
+            if type(seconds) not in (int, float) or not 0 < seconds <= 86400 or 'on' in label or 'cases' in label:
+                raise RuleError(f'{where}：countdown 写倒计时秒数，不和 on、cases 同用')
+            if set(re.findall(r'\{([^{}]+)\}', label['text'])) - {'left'}:
+                raise RuleError(f'{where}：倒计时文字只能用 {{left}}（剩余秒数）')
+            counters.append((key, seconds, label['text']))
+            lines.append(f"    labels[{key}].text = {_lua_text(label['text'], ['left'], 'values', where).replace('tostring(values["left"])', str(math.ceil(seconds)))}")
+            continue
         signal_name = label.get('on')
         if signal_name is None:
             if '{' in label['text'] or 'cases' in label:
@@ -284,7 +324,16 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
         unpack = ', '.join(f'[{json.dumps(f, ensure_ascii=False)}] = params[{3 + n}]' for n, f in enumerate(fields, 1))
         lines += [f'    script:RegisterServerSignalHandler({key}, function(_, params)',
                   f'        local values = {{{unpack}}}', *body, '    end)']
-    lines += ['end', '', 'function OnDestroy()']
+    lines += ['end', '']
+    if counters:
+        # Counted on the player's screen from the moment it opens; the server keeps its own timer.
+        lines.insert(0, 'local elapsed = 0')
+        lines += ['function OnUpdate(deltaTime)', '    elapsed = elapsed + deltaTime']
+        for key, seconds, text in counters:
+            lines += [f'    do', f'        local values = {{["left"] = math.max(0, math.ceil({seconds} - elapsed))}}',
+                      f"        labels[{key}].text = {_lua_text(text, ['left'], 'values', 'countdown')}", '    end']
+        lines += ['end', '']
+    lines += ['function OnDestroy()']
     lines += [f'    script:UnregisterServerSignalHandler({json.dumps(s, ensure_ascii=False)})' for s in handlers]
     lines += ['end', '']
     return '\n'.join(lines), templates

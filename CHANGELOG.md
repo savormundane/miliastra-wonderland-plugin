@@ -16,6 +16,7 @@
 - 新增 `scene unpack`：从关卡 GIL 或元件 GIA 读回元件的零件清单，改完再用 `scene model` 生成。[用法](references/editor/native-scene.md#读回现成的元件再改)
 - `produce` 可以接收一份游戏描述：场景、物件的触发区和规则、玩家变量、信号和界面写在一起，按名字互相引用，一次出一个能玩的 GIL。加分、销毁、显隐、传送、结算这类常见规则不用手写节点图，界面文字随信号更新。编辑器导入和游戏内运行尚待验证。[用法](references/workflows/game.md)
 - 新建关卡和玩法修改（触发器、玩家变量等）可在同一次 `produce` 里完成，场景物件、元件和玩家模板按名字引用，不用先出关卡再读回 ID。[用法](references/workflows/produce.md#按名称连接制作阶段)
+- 游戏描述可设出生点（`spawn`）、每名玩家的倒计时（`players.timer`，结束时按规则判胜负）和画面倒计时文字；规则新增 `trigger_off`，机关可以只触发一次。[用法](references/workflows/game.md)
 - 游戏导入编辑器并改过以后，改游戏描述再用 `miliastra-game-update/v1` 任务交给 `produce`，只把描述的改动写进现在的关卡：移动或新增物件、改规则、改界面文字、加玩家变量等，编辑器里的其他修改保留。[用法](references/workflows/game.md#生成后接着改)
 - 移除 `client webui`。整关游戏的界面改由游戏描述生成，自己写界面时用客户端 Lua 和控件模板。
 
