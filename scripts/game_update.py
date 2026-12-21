@@ -474,15 +474,15 @@ def from_job(path: str | Path, out: str | Path) -> dict[str, Any]:
 def main(argv=None):
     import argparse
 
-    parser = argparse.ArgumentParser(description='Build or update a level from a game description')
+    parser = argparse.ArgumentParser(description='游戏描述：出整关、读回已有关卡、把改动写回关卡')
     sub = parser.add_subparsers(dest='operation', required=True)
-    build = sub.add_parser('build', help='Produce a complete level from a game description')
+    build = sub.add_parser('build', help='按游戏描述出一个完整关卡')
     build.add_argument('description')
     build.add_argument('--out', required=True)
-    change = sub.add_parser('update', help='Write the changes of a new description into an existing level')
+    change = sub.add_parser('update', help='把新描述相对上次的改动写进现有关卡')
     change.add_argument('description')
-    change.add_argument('--from', dest='previous', required=True, help='Output directory of the previous build')
-    change.add_argument('--base', help='The level as it is now, e.g. re-exported from the editor (default: the previous level)')
+    change.add_argument('--from', dest='previous', required=True, help='上次 build 或 read 的输出目录')
+    change.add_argument('--base', help='现在的关卡，例如从编辑器重新导出的 GIL（默认用上次的关卡）')
     change.add_argument('--out', required=True)
     reading = sub.add_parser('read', help='把已有关卡读回成游戏描述，之后用 update 写回改动')
     reading.add_argument('level', help='关卡 GIL，编辑器导出的或其他工具做的都可以')

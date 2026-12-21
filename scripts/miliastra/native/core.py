@@ -1611,7 +1611,7 @@ def _findings(report):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description='原生改动：查看、对比、生成计划、写入和审计')
     s = p.add_subparsers(dest='op', required=True)
     for name in ('inspect', 'audit'):
         a = s.add_parser(name)

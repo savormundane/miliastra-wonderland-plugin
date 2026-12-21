@@ -318,7 +318,7 @@ class EntityTransformTests(unittest.TestCase):
             self.assertEqual(listed['catalogue_listed_templates'], [20002217])
             configuration['objects'][0]['template_id'] = 29999999
             write_json(layout, configuration)
-            with self.assertRaisesRegex(ValueError, 'Unknown native model template'):
+            with self.assertRaisesRegex(ValueError, '不认识的官方模型编号'):
                 build_scene(layout, outputs / 'rejected')
             self.assertFalse((outputs / 'rejected').exists())
 

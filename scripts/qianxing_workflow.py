@@ -118,13 +118,13 @@ def check(plan_path,report_path=None):
  production=check_production_report(report_path) if report_path else None
  return {'schema':1,'domain':DOMAIN,'kind':kind,'plan_integrity_verified':True,'requirements_traced':len(wanted),'declared_complete_steps':completed,'pending_steps':[s for s,v in seen.items() if v=='pending'],'blocked_steps':blocked,'evidence_hashes_verified':proofs,'production_evidence':production,'gameplay_semantics_verified':False,'evidence_claims_independently_observed':False,'resolved_owners':owners}
 def main(argv=None):
- p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='op',required=True)
+ p=argparse.ArgumentParser(description='选择开发流程、核对制作证据');sub=p.add_subparsers(dest='op',required=True)
  g=sub.add_parser('guide');g.add_argument('--kind',choices=list(PHASES),default='feature')
  c = sub.add_parser('check')
  c.add_argument('plan')
  c.add_argument(
      '--report', metavar='FILE',
-     help='Check artifact hashes and stage evidence in a production manifest or report',
+     help='核对制作清单或报告里的文件校验值和各阶段证据',
  )
  test=sub.add_parser('playtest');test.add_argument('--device',choices=['pc','mobile','both'],default='both');test.add_argument('--multiplayer',action='store_true');test.add_argument('--persistence',action='store_true');test.add_argument('--report')
  a=p.parse_args(argv)

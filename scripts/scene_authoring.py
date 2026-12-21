@@ -29,9 +29,9 @@ def scene_spec(path, *, allow_whitebox=False):
         environment(spec['environment'])
     catalogues = spec.get('catalogues', [])
     if not isinstance(catalogues, list) or any(not isinstance(p, str) or not p for p in catalogues):
-        raise ValueError('Scene catalogues must be paths relative to the scene specification')
+        raise ValueError('场景目录须是相对布局文件的路径')
     if (spec['version'], spec['mode']) != (VERSION, MODE):
-        raise ValueError('Static scene build supports platform 7.2 in beyond mode')
+        raise ValueError('静态场景只支持 7.2 超限模式')
     inputs = {str(path): sha(raw)}
     if 'builder' in spec:
         builder = resolve(path.parent, spec['builder'])
@@ -50,7 +50,7 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
     offset = vector(spec.get('offset_m', [0, 0, 0]), 'Scene offset')
     objects = spec['objects']
     if not isinstance(objects, list) or not 1 <= len(objects) <= OBJECT_ID_END - OBJECT_ID_START + 1:
-        raise ValueError('Provide a nonempty scene that fits the ordinary object ID range')
+        raise ValueError('场景不能为空，物件数量不能超出普通物件 ID 范围')
 
     layout = {}
     instances = {} if instances is None else instances
@@ -61,9 +61,9 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
                    ('key', 'name', 'model', 'position_m'))
             key = obj['key']
             if not isinstance(key, str) or not key.strip() or key in layout or key in instances:
-                raise ValueError('Scene layout keys must be unique nonempty strings')
+                raise ValueError('布局里物件的 key 须是不重复的非空字符串')
             if obj['model'] not in element_keys:
-                raise ValueError('Scene object refers to an element missing from models: ' + repr(obj['model']))
+                raise ValueError('物件引用的元件在 models 里不存在：' + repr(obj['model']))
             position = vector([p + d for p, d in zip(vector(obj['position_m'], 'Position for ' + key), offset)],
                               'World position for ' + key)
             instances[key] = {'key': key, 'name': obj['name'], 'model': obj['model'], 'position_m': position,
@@ -80,20 +80,20 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
             from miliastra.native.model_gia import model_id
             obj = {**obj, 'template_id': model_id({'shape': obj['shape']}, str(obj['key']))}
         if 'template_id' not in obj:
-            raise ValueError('Scene object needs template_id or shape: ' + str(obj['key']))
+            raise ValueError('物件需要 template_id 或 shape：' + str(obj['key']))
         key, name, template = obj['key'], obj['name'], obj['template_id']
         if not isinstance(key, str) or not key.strip() or key in layout or key in instances:
-            raise ValueError('Scene layout keys must be unique nonempty strings')
+            raise ValueError('布局里物件的 key 须是不重复的非空字符串')
         if not isinstance(name, str) or not name.strip() or '\0' in name:
-            raise ValueError('Scene object name must be nonempty')
+            raise ValueError('物件名不能为空')
         model = models.get(template) if type(template) is int else None
         if model is None:
-            raise ValueError('Unknown native model template: ' + repr(template))
+            raise ValueError('不认识的官方模型编号：' + repr(template))
         listed = model.get('selection') == 'catalogue_listed'
         if not draft and model.get('selection') != 'native_verified' and not listed:
-            raise ValueError('Native static record evidence required for model ' + str(template))
+            raise ValueError('这个模型没有原生静态记录样本：' + str(template))
         if model['mode'] not in (MODE, 'both') and not ((draft or listed) and model['mode'] is None):
-            raise ValueError('Model mode does not match the scene target: ' + str(template))
+            raise ValueError('模型的模式和场景目标不一致：' + str(template))
         position = vector(obj['position_m'], 'Position for ' + key)
         position = vector([p + d for p, d in zip(position, offset)], 'World position for ' + key)
         rotation = vector(obj.get('rotation_deg', [0, 0, 0]), 'Rotation for ' + key)
@@ -101,7 +101,7 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
             dims = model['dimensions']
             measured = model.get('dimensions_verified') or model.get('dimensions_evidence') == 'third_party_catalogue'
             if 'scale' in obj or dims is None or not measured or min(dims) <= 0:
-                raise ValueError('size_m requires positive model dimensions bound to the native sample and no scale: ' + key)
+                raise ValueError('用 size_m 时模型须有样本里的正尺寸，且不能同时写 scale：' + key)
             size = vector(obj['size_m'], 'Size for ' + key, positive=True)
             scale = vector([value / basis for value, basis in zip(size, dims)], 'Scale for ' + key, positive=True)
         else:
@@ -116,7 +116,7 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
             layout[key]['colour'] = colour
         if 'solid' in obj:
             if type(obj['solid']) is not bool:
-                raise ValueError('solid must be true or false: ' + key)
+                raise ValueError('solid 须是 true 或 false：' + key)
             layout[key]['solid'] = obj['solid']
     # A motion is written onto the element itself, so every placement of one element moves the same way.
     motions = {}
@@ -158,7 +158,7 @@ def build(path, out):
     ordered, models = static_layout(path, spec, inputs, elements=elements, instances=instances)
     coplanar_fixed = spec.pop('_coplanar_fixed', 0) + sum(e.get('coplanar_fixed', 0) for e in (elements or {}).values())
     if not ordered and not instances:
-        raise ValueError('Provide a nonempty scene')
+        raise ValueError('场景不能为空')
     with output_directory(out) as stage:
         expected = [record for _, record in ordered]
         actual = []
@@ -167,7 +167,7 @@ def build(path, out):
             gia.write_bytes(static_gia(expected))
             actual = read_gia(gia.read_bytes(), static_only=True)
             if actual != expected:
-                raise ValueError('Static GIA readback differs from the scene layout')
+                raise ValueError('静态 GIA 回读和场景布局不一致')
         if elements:
             from miliastra.native.model_gia import comparable, decode, encode
             model_gia = stage / 'model.gia'
@@ -247,7 +247,7 @@ def sampled_catalogue(source, reference_directory, version, mode):
     for obj in static_objects(blob):
         records.setdefault(obj['template_id'], obj)
     if not records:
-        raise ValueError('The export contains no ordinary static object with a platform template ID')
+        raise ValueError('导出里没有带官方模板编号的普通静态物件')
     reference_directory = Path(reference_directory).resolve()
     path = (Path(os.path.relpath(source, reference_directory)).as_posix()
             if source.drive == reference_directory.drive else source.as_posix())
@@ -298,13 +298,13 @@ def inspect(path, terrain_id=None):
     result = {'schema': 1, 'input_sha256': sha(data), 'editor': 'not_checked', 'host': 'not_checked'}
     if header[3] == 3:
         if terrain_id is not None:
-            raise ValueError('Terrain inspection requires a GIL')
+            raise ValueError('查看地形需要 GIL')
         scene = build_scene(data)
         return {**result, 'format': 'gia', 'objects': read_gia(data),
                 'spatial_objects': [row for row in scene['objects'] if row['kind'] == 'gia_resource'],
                 'spatial_unresolved': scene['unresolved']}
     if header[1:4] != (1, 806, 2):
-        raise ValueError('Scene inspection requires a calibrated GIL or GIA')
+        raise ValueError('查看场景需要已校准格式的 GIL 或 GIA')
     records = vals(fields(unique(root, 5, default=b'')), 1)
     objects = [obj for raw in records if (obj := ordinary_object(raw))]
     interactive = []
@@ -329,7 +329,7 @@ def inspect(path, terrain_id=None):
     if terrain_id is not None:
         settings['terrains'] = [item for item in settings['terrains'] if item['terrain_id'] == terrain_id]
         if len(settings['terrains']) != 1:
-            raise ValueError('Terrain selector must match exactly once')
+            raise ValueError('地形编号须恰好对应一块地形')
     else:
         for item in settings['terrains']:
             item['cell_count'] = len(item.pop('cells'))
@@ -346,12 +346,12 @@ def preview(path, template_id, out):
 
     report = inspect(path)
     if report['format'] != 'gil':
-        raise ValueError('Whitebox preview requires a GIL template')
+        raise ValueError('白盒预览需要 GIL 里的元件')
     parts = [part for part in report['decorations']
              if part['section'] == 4 and part['owner_id'] == template_id
              and part['model_id'] in WHITEBOX and min(part['scale']) > 0]
     if not parts:
-        raise ValueError('Template has no supported whitebox decorations')
+        raise ValueError('这个元件没有支持的白盒零件')
     with output_directory(out) as stage:
         for name, axes in (('top', (0, 2)), ('side', (0, 1))):
             image = Image.new('RGB', (640, 480), '#20252E')
@@ -388,14 +388,14 @@ def export_whitebox(path, template_id, out):
     source=Path(path).resolve()
     raw=source.read_bytes()
     header,root=container(raw)
-    if header[1:4]!=GIL_HEADER:raise ValueError('Whitebox export requires a calibrated GIL')
+    if header[1:4]!=GIL_HEADER:raise ValueError('白盒导出需要已校准格式的 GIL')
     template=select_record(unique(root,4,default=b''),1,template_id,'Whitebox template')
     template_info=read_templates(root).get(template_id)
     if template_info is None or get(template,2,0)!=10005018:
-        raise ValueError('Select a whitebox composition with the empty-model base')
+        raise ValueError('请选以空模型为主体的白盒元件')
     transform=template_info['transform']
     if transform['scale']!=[1,1,1] or any(transform['position_m']+transform['rotation_deg']):
-        raise ValueError('Whitebox export requires an identity transform on the empty-model base')
+        raise ValueError('白盒导出要求空模型主体没有位移、旋转和缩放')
     _,ids=decoration_links(template,4)
     section=unique(root,27,default=b'')
     parts,dependencies=[],[]
@@ -403,14 +403,14 @@ def export_whitebox(path, template_id, out):
         part=select_record(section,1,ident,'Whitebox decoration')
         detail=describe_decoration(part)
         if detail['model_id'] not in WHITEBOX or detail['owner_id']!=template_id:
-            raise ValueError('Whitebox export requires all parts to be calibrated native shapes attached to this template')
+            raise ValueError('白盒导出要求所有零件都是挂在这个元件上的白盒形状')
         geometry=get(typed_record(part,5,1),11)
         colour=get(typed_record(part,5,22) or b'',32)
         if colour is None or get(colour,3,0) is None or min(detail['scale'])<=0:
-            raise ValueError('Whitebox part requires a native ARGB colour and positive scale')
+            raise ValueError('白盒零件需要颜色和正的缩放')
         parts.append((detail['model_id'],geometry,colour))
         dependencies.append({'resource_id':9+len(parts),**detail})
-    if not parts:raise ValueError('Select a template with at least one whitebox part')
+    if not parts:raise ValueError('请选至少有一个白盒零件的元件')
     name=template_info['name']
     artifact=primitive_group_gia(name,parts)
     _,units=container(artifact)
@@ -419,11 +419,11 @@ def export_whitebox(path, template_id, out):
     links=[loc(link) for link in vals(fields(group),2)]
     actual={loc(get(unit,1)):get(get(unit,21),1) for unit in related}
     if links!=list(actual) or len(links)!=len(parts) or get(group,3)!=name.encode('utf-8'):
-        raise ValueError('Generated whitebox GIA dependency closure differs')
+        raise ValueError('生成的白盒 GIA 依赖不完整')
     for link,(model,pose,colour) in zip(links,parts):
         body=actual[link]
         if (get(body,2,0),get(typed_record(body,5,1),11),get(typed_record(body,5,22),32))!=(model,pose,colour):
-            raise ValueError('Generated whitebox part readback differs')
+            raise ValueError('生成的白盒零件回读不一致')
     with output_directory(out) as stage:
         (stage/'whitebox.gia').write_bytes(artifact)
         write_json(stage/'whitebox-resources.json',{'template_id':template_id,'parts':dependencies})
@@ -662,7 +662,7 @@ def model(path, out):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='场景：布局、白盒元件建模、像素画和预览')
     commands = parser.add_subparsers(dest='operation', required=True)
     build_command = commands.add_parser('build')
     build_command.add_argument('spec')

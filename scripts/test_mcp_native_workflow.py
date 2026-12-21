@@ -661,7 +661,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 write_json(logs, {"schema": 1, "logs": ["session.jsonl"], "bindings": []})
                 invalid = await self.call(client, "logs_diagnose", {"spec": logs.name}, "failed")
                 self.assertEqual(invalid["diagnostics"][0]["code"], "mcp.invalid_input")
-                self.assertIn("Expected schema 2", invalid["error"])
+                self.assertIn("schema 须是 2", invalid["error"])
                 self.assertNotIn("Traceback", invalid["error"])
 
         asyncio.run(run())

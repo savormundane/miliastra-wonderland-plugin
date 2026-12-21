@@ -541,7 +541,7 @@ def main(argv=None):
     if args and args[0] in ('info','text','layouts'):
         from assets_text import main as legacy
         return legacy(args)
-    p=argparse.ArgumentParser(prog='qianxing.py assets',description=__doc__)
+    p=argparse.ArgumentParser(prog='qianxing.py assets',description='素材：预览、生成、拟合、检查和导入')
     s=p.add_subparsers(dest='op',required=True)
     for name, description in (('generate','Write selected asset data'),('preview','Compare settings before generation')):
         c=s.add_parser(name,help=description)

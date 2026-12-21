@@ -409,7 +409,7 @@ def create(spec_path,out):
  return {**report,'output':str(out)}
 
 def main(argv=None):
- p=argparse.ArgumentParser(description=__doc__);s=p.add_subparsers(dest='op',required=True)
+ p=argparse.ArgumentParser(description='新建关卡、绑定客户端脚本、读取节点图布局');s=p.add_subparsers(dest='op',required=True)
  c=s.add_parser('create');c.add_argument('spec');c.add_argument('--out',required=True)
  i=s.add_parser('inspect');i.add_argument('input')
  x=s.add_parser('scripts');x.add_argument('input');x.add_argument('--out',required=True)

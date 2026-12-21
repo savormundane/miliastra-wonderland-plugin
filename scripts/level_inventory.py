@@ -206,7 +206,7 @@ def inspect_file(path):
             'diagnostics':diagnostics,'editor_expanded_nodes':None,'host_validated':False}
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('input');p.add_argument('--out')
+    p=argparse.ArgumentParser(description='只读：列出 GIL、GIA 的结构');p.add_argument('input');p.add_argument('--out')
     a=p.parse_args();src=Path(a.input)
     paths=sorted(src.glob('*.gil'))+sorted(src.glob('*.gia')) if src.is_dir() else [src]
     reports=[]

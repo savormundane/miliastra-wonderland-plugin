@@ -72,7 +72,7 @@ def convert(source, output, **options):
 def main(argv=None):
     for stream in (sys.stdout,sys.stderr):
         if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8')
-    p=argparse.ArgumentParser(description=__doc__);s=p.add_subparsers(dest='op',required=True)
+    p=argparse.ArgumentParser(description='把文字排成素材');s=p.add_subparsers(dest='op',required=True)
     for name in ('info','layouts'):
         c=s.add_parser(name);c.add_argument('source')
     c=s.add_parser('text');c.add_argument('source');c.add_argument('--out',required=True)

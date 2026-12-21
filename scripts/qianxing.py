@@ -91,7 +91,7 @@ def command_parser():
     p=argparse.ArgumentParser(description='千星奇域插件命令行');sub=p.add_subparsers(dest='command',required=True)
     plan=sub.add_parser('plan');plan.add_argument('--kind',choices=TASK_ENTRYPOINTS,default='game');plan.add_argument('--interface',choices=['lua','html','native','none'],default='lua');plan.add_argument('--multiplayer',action='store_true');plan.add_argument('--format',choices=['gia','gil','both','source'],default='gil')
     plan.add_argument('--task-mode',choices=['feature','fix','ui','assets','delivery'])
-    plan.add_argument('--target-domain', choices=['editor','graph','client','gil','assets'], help='Object domain for shared diagnosis')
+    plan.add_argument('--target-domain', choices=['editor','graph','client','gil','assets'], help='共享诊断的对象范围')
     find=sub.add_parser('nodes');find.add_argument('query',nargs='?',default='');find.add_argument('--scope',choices=['all','client','server'],default='all');find.add_argument('--limit',type=int,default=20)
     view=sub.add_parser('inspect');view.add_argument('input');view.add_argument('--out')
     make=sub.add_parser('build');make.add_argument('spec',help='节点图 .py 或构建配置 JSON');make.add_argument('--out',required=True)
@@ -106,7 +106,7 @@ def command_parser():
     capability=sub.add_parser('capabilities');capability.add_argument('--evidence')
     capability.add_argument(
         '--tests-root', type=Path, metavar='TEST_DIR',
-        help='Development test directory used to verify --evidence',
+        help='核对 --evidence 用的开发测试目录',
     )
     capability.add_argument('--platform');capability.add_argument('--mode',choices=['classic','beyond'])
     return p, sub.choices

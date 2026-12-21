@@ -379,7 +379,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest='operation', required=True)
     q = sub.add_parser('api')
     q.add_argument(
-        'symbol', metavar='QUERY', help='Formal symbol, English fragment, or Chinese purpose'
+        'symbol', metavar='QUERY', help='正式名称、英文片段或中文用途'
     )
     q.add_argument('--version', help='要制作的关卡面向的平台版本')
     sub.add_parser('sources')

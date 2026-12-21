@@ -20,13 +20,12 @@ from authoring_io import read_json, resolve
 
 def schema(value: Any, allowed: tuple, required: tuple = (), label: str = '游戏描述') -> None:
     """Name the section and the exact keys, so whoever writes the description can fix it in one go."""
-    if not isinstance(value, dict):
-        raise ValueError(f'{label} 须是对象')
-    unknown = sorted(set(value) - set(allowed) - {'schema'})
-    missing = sorted(set(required) - set(value))
-    if unknown or missing:
-        parts = ([f"不认识的字段 {'、'.join(unknown)}"] if unknown else []) + ([f"缺少 {'、'.join(missing)}"] if missing else [])
-        raise ValueError(f"{label}：{'；'.join(parts)}。可写的字段：{'、'.join(a for a in allowed if a != 'schema')}")
+    from authoring_io import field_problems
+
+    shown = {k: v for k, v in value.items() if k != 'schema'} if isinstance(value, dict) else value
+    problem = field_problems(shown, tuple(a for a in allowed if a != 'schema'), tuple(r for r in required if r != 'schema'))
+    if problem:
+        raise ValueError(f'{label}：{problem}')
 
 SCHEMA = 'miliastra-game/v1'
 VERSION, MODE = '7.2', 'beyond'

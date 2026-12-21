@@ -332,12 +332,12 @@ def start_project(starter, out, *, destination=None, game=None, spec=None, sha25
 
 def positive(v):
     if type(v) not in (int, float) or not math.isfinite(v) or v <= 0:
-        raise ValueError('Expected finite positive value')
+        raise ValueError('须是有限的正数')
 
 
 def input_path(value, base):
     if not isinstance(value, str) or not value:
-        raise ValueError('Expected input path')
+        raise ValueError('须是输入文件路径')
     p = (base / value).resolve()
     return p
 
@@ -345,7 +345,7 @@ def input_path(value, base):
 def animation(spec, base):
     keys(spec, ('frames', 'max_controls'), ('frames',))
     if not isinstance(spec['frames'], list) or not spec['frames']:
-        raise ValueError('Animation requires frames')
+        raise ValueError('动画需要 frames')
     frames = []
     target = None
     maximum = 0
@@ -359,21 +359,21 @@ def animation(spec, base):
             or len(anchor) != 2
             or any(type(v) not in (int, float) or not math.isfinite(v) for v in anchor)
         ):
-            raise ValueError('Invalid anchor')
+            raise ValueError('anchor 写法不对')
         path = input_path(frame['asset'], base)
         asset = load(path)
         if asset.get('schema') != 1 or asset.get('generator') not in ASSET_GENERATORS:
-            raise ValueError('Expected native asset.json')
+            raise ValueError('须是原生素材的 asset.json')
         size = asset.get('grid_size')
         if (
             not isinstance(size, list)
             or len(size) != 2
             or any(type(v) != int or v < 1 for v in size)
         ):
-            raise ValueError('Invalid frame grid')
+            raise ValueError('帧网格写法不对')
         current = asset.get('target')
         if current not in ('rectangles', 'text') or target not in (None, current):
-            raise ValueError('Mixed animation formats')
+            raise ValueError('同一动画里混用了不同格式')
         target = current
         data = asset['data']
         if target == 'rectangles':
@@ -385,17 +385,17 @@ def animation(spec, base):
                 or any(type(v) != int or not 0 <= v <= 255 for v in c)
                 for c in palette
             ):
-                raise ValueError('Invalid frame palette')
+                raise ValueError('帧调色板写法不对')
             items = data['rects']
             if not isinstance(items, list):
-                raise ValueError('rects must be a list')
+                raise ValueError('rects 须是列表')
             for item in items:
                 if (
                     not isinstance(item, list)
                     or len(item) != 5
                     or any(type(v) != int for v in item)
                 ):
-                    raise ValueError('Invalid rectangle')
+                    raise ValueError('矩形写法不对')
                 x, y, w, h, c = item
                 if (
                     min(x, y) < 0
@@ -404,12 +404,12 @@ def animation(spec, base):
                     or y + h > size[1]
                     or not 1 <= c <= len(palette)
                 ):
-                    raise ValueError('Rectangle outside frame or palette')
+                    raise ValueError('矩形超出了帧范围或调色板')
         else:
             keys(data, ('tiles',), ('tiles',))
             items = data['tiles']
             if not isinstance(items, list):
-                raise ValueError('tiles must be a list')
+                raise ValueError('tiles 须是列表')
             for item in items:
                 if (
                     not isinstance(item, dict)
@@ -420,11 +420,11 @@ def animation(spec, base):
                     )
                     or min(item['width'], item['height'], item['font_size']) <= 0
                 ):
-                    raise ValueError('Invalid text tile')
+                    raise ValueError('文字块写法不对')
         if not isinstance(items, list) or (
             type(asset.get('controls')) != int or asset.get('controls') != len(items)
         ):
-            raise ValueError('Invalid frame control count')
+            raise ValueError('帧的控件数量不对')
         maximum = max(maximum, len(items))
         sources[str(path)] = sha(path.read_bytes())
         frames.append(
@@ -437,7 +437,7 @@ def animation(spec, base):
             or spec['max_controls'] < 1
             or maximum > spec['max_controls']
         ):
-            raise ValueError('Animation pool exceeds budget')
+            raise ValueError('动画控件池超出预算')
     return {
         'schema': 1,
         'target': target,
@@ -502,9 +502,9 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
         ('schema',),
     )
     if type(job['schema']) != int or job['schema'] != 1 or len(job) == 1:
-        raise ValueError('No production stages')
+        raise ValueError('制作配置里没有任何阶段')
     if 'protocol_native' in job and (type(job['protocol_native']) != bool or 'protocol' not in job):
-        raise ValueError('protocol_native requires boolean and protocol')
+        raise ValueError('protocol_native 须是 true 或 false，并且要有 protocol')
     out = Path(out).resolve()
     if out.exists():
         raise ValueError(
@@ -542,7 +542,7 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
             keys(job['client'], ('source',), ('source',))
             client = read(job['client']['source'])
             if not client:
-                raise ValueError('Empty client source')
+                raise ValueError('客户端源码是空的')
             client.decode('utf-8-sig')
             (stage / 'client.lua').write_bytes(client)
             stages.append('client_source')
@@ -570,7 +570,7 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
             from miliastra.assets.pipeline import generate
 
             if not isinstance(job['assets'], list):
-                raise ValueError('assets must be a list')
+                raise ValueError('assets 须是列表')
             for item in job['assets']:
                 keys(item, ('name', 'source', 'options'), ('name', 'source'))
                 name = item['name']
@@ -579,7 +579,7 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
                     or not re.fullmatch(r'[A-Za-z0-9_-]+', name)
                     or name in generated_assets
                 ):
-                    raise ValueError('Invalid/duplicate asset name')
+                    raise ValueError('素材名写法不对或重复')
                 src = inputs.track(input_path(item['source'], base), 'assets')
                 destination = stage / 'assets' / name
                 asset = generate(src, destination, **item.get('options', {}))
@@ -612,7 +612,7 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
                 if isinstance(name, str) and name.startswith('@asset:'):
                     key = name[7:]
                     if key not in generated_assets:
-                        raise ValueError('Unknown generated asset: ' + key)
+                        raise ValueError('没有这个生成素材：' + key)
                     frame['asset'] = str(generated_assets[key])
             v = animation(animation_spec, base)
             inputs.merge(
@@ -711,12 +711,12 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
             g = job['gil']
             keys(g, ('base', 'use_graph_output', 'mapping', 'source'), ('mapping',))
             if not isinstance(g['mapping'], str) or not g['mapping']:
-                raise ValueError('Missing Lua mapping')
+                raise ValueError('缺少 Lua 映射名')
             if 'use_graph_output' in g and type(g['use_graph_output']) != bool:
-                raise ValueError('Invalid graph output selection')
+                raise ValueError('节点图输出选择写法不对')
             if g.get('use_graph_output'):
                 if 'base' in g or 'graphs' not in job:
-                    raise ValueError('Ambiguous or missing graph GIL input')
+                    raise ValueError('节点图的 GIL 输入缺失或不唯一')
                 raw = (stage / 'graphs/level.gil').read_bytes()
             else:
                 if 'base' in g:
@@ -759,7 +759,7 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
                     continue
                 ok, error = check(f.read_text(encoding='utf-8-sig'))
                 if not ok:
-                    raise ValueError('Lua syntax: ' + str(f.relative_to(stage)) + ': ' + str(error))
+                    raise ValueError('Lua 语法错误：' + str(f.relative_to(stage)) + ': ' + str(error))
                 checked.append(f.relative_to(stage).as_posix())
             state('client_syntax', 'passed', files=checked)
         inputs.verify()

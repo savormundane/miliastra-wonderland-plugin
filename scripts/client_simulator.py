@@ -123,7 +123,7 @@ def run(source,scenario,bindings=None,mapping='main.lua',timeout=10):
  return {**response['result'],'isolated_process':True,'timeout_seconds':timeout}
 
 def legacy_main(argv):
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('source');p.add_argument('--scenario',required=True);p.add_argument('--level');p.add_argument('--mapping',default='main.lua');p.add_argument('--out');p.add_argument('--timeout',type=float,default=10);a=p.parse_args(argv)
+ p=argparse.ArgumentParser(description='客户端模拟：启动检查、界面预览、场景回放');p.add_argument('source');p.add_argument('--scenario',required=True);p.add_argument('--level');p.add_argument('--mapping',default='main.lua');p.add_argument('--out');p.add_argument('--timeout',type=float,default=10);a=p.parse_args(argv)
  if a.out and Path(a.out).exists():raise ValueError('模拟报告已存在，请指定新文件')
  scene=json.loads(Path(a.scenario).read_text(encoding='utf-8-sig'))
  if scene.get('schema')==2:
@@ -208,16 +208,16 @@ def main(argv=None):
  if args and args[0] not in ('-h','--help') and (
      args[0] not in commands or any(a=='--scenario' or a.startswith('--scenario=') for a in args[1:])):
   return legacy_main(args)
- parser=argparse.ArgumentParser(prog='qianxing.py simulate',description=__doc__,
+ parser=argparse.ArgumentParser(prog='qianxing.py simulate',description='客户端模拟：启动检查、界面预览、场景回放',
                                 epilog='Legacy: simulate SOURCE --scenario SCENE [--mapping NAME] [--out REPORT]')
  sub=parser.add_subparsers(dest='operation',required=True)
- check=sub.add_parser('check',help='Execute a single script through modeled startup')
+ check=sub.add_parser('check',help='按模拟的启动流程运行单个脚本')
  check.add_argument('input');check.add_argument('--mapping');check.add_argument('--timeout',type=float,default=10)
- joint=sub.add_parser('run',help='Validate a schema 2 client and native graph scenario')
+ joint=sub.add_parser('run',help='检查 schema 2 的客户端和原生节点图场景')
  joint.add_argument('input');joint.add_argument('--out');joint.add_argument('--timeout',type=float,default=10)
- replay=sub.add_parser('replay',help='Rerun the exact scene and inputs from a failure report')
+ replay=sub.add_parser('replay',help='按失败报告里的场景和输入原样重跑')
  replay.add_argument('input');replay.add_argument('--out');replay.add_argument('--timeout',type=float,default=10)
- preview=sub.add_parser('preview',help='Render a Beyond scene, optionally with assertions')
+ preview=sub.add_parser('preview',help='渲染超限模式场景，可带断言')
  preview.add_argument('input');preview.add_argument('--out',required=True);preview.add_argument('--backend')
  play=sub.add_parser('play',help='打开单人界面软件试玩窗口，用鼠标操作实际挂载的 Lua')
  play.add_argument('input',help='界面预览配置的 JSON 路径')

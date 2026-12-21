@@ -154,7 +154,7 @@ def generate(path, output):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog='qianxing.py assets batch', description=__doc__)
+    parser = argparse.ArgumentParser(prog='qianxing.py assets batch', description='批量处理素材')
     commands = parser.add_subparsers(dest='operation', required=True)
     for name, command in (('preview', preview), ('generate', generate)):
         entry = commands.add_parser(name)

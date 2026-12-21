@@ -74,7 +74,7 @@ def produce(
         ('schema',),
     )
     if len(job) == 1:
-        raise ValueError('No production stages')
+        raise ValueError('制作配置里没有任何阶段')
     evidence = {} if evidence is None else evidence
     inputs = ProductionInputs({str(path): job_digest})
     component_map = None
@@ -130,14 +130,14 @@ def produce(
         any(k in job for k in ('level', 'native', 'graphs', 'gil', 'storage'))
         and not environment['node']
     ):
-        raise ValueError('Node is required for native production')
+        raise ValueError('原生制作需要 Node.js')
     if 'graphs' in job or 'storage' in job:
         if not environment['python_supported'] or not environment['ayaya']:
-            raise ValueError('Bundled backend requires supported Python and Ayaya sources')
+            raise ValueError('随包后端需要受支持的 Python 和 Ayaya 源码')
     if 'experiment' in job and not environment['lua53']:
-        raise ValueError('lupa.lua53 is required for the declared experiment')
+        raise ValueError('配置里的实验需要 lupa.lua53')
     if job.get('assets') and not environment['pillow']:
-        raise ValueError('Pillow is required for asset generation')
+        raise ValueError('生成素材需要 Pillow')
     platform_report = None
     platform_configuration = None
     client_contract = None
@@ -150,9 +150,9 @@ def produce(
         scene_job = job['scene']
         schema(scene_job, ('spec', 'whitebox', 'into_level'))
         if type(scene_job.get('into_level', True)) is not bool:
-            raise ValueError('scene.into_level must be true or false')
+            raise ValueError('scene.into_level 须是 true 或 false')
         if not scene_job:
-            raise ValueError('Scene stage requires a layout or whitebox export')
+            raise ValueError('scene 阶段需要布局或白盒导出')
         if 'spec' in scene_job:
             scene_path = track(resolve(base, scene_job['spec']))
             scene_models = read_json(scene_path).get('models')
@@ -196,9 +196,9 @@ def produce(
         for name in PARSER_FILES:
             track(PARSER / name)
         if not environment['node']:
-            raise ValueError('Node is required for client API checks')
+            raise ValueError('客户端接口检查需要 Node.js')
     if resource_check is not None and resource_check['check_client'] and client_contract is None:
-        raise ValueError('Resource client cross-check requires client_check contract')
+        raise ValueError('客户端资源交叉检查需要 client_check 约定')
     if 'project' in job:
         schema(job['project'], ('spec',), ('spec',))
         track(resolve(base, job['project']['spec']))
@@ -252,16 +252,16 @@ def produce(
         native = job['native']
         schema(native, ('base', 'spec', 'plan', 'after_graphs'), ())
         if ('spec' in native) == ('plan' in native):
-            raise ValueError('Choose native spec or plan')
+            raise ValueError('native 阶段写 spec 或 plan，二选一')
         if 'base' in native:
             track(resolve(base, native['base']))
         elif 'level' not in job or 'plan' in native:
             # Without an existing baseline the spec edits the level this run creates.
-            raise ValueError('native.base is required unless a level stage creates the baseline (spec only)')
+            raise ValueError('native 阶段需要 base，除非 level 阶段先生成关卡（只适用于 spec）')
         np = track(resolve(base, native.get('spec', native.get('plan'))))
         patch = read_json(np)
         if patch.get('schema') != 2:
-            raise ValueError('Native patch/plan requires schema 2')
+            raise ValueError('原生改动配置或计划须是 schema 2')
         if 'plan' in native:
             for item in patch['inputs'].values():
                 track(resolve(np.parent, item['source']))
@@ -270,19 +270,19 @@ def produce(
                 for field in operation_sources(op):
                     if field == 'source' and op[field] == '@scene':
                         if scene_path is None or op['op'] != 'place_static_scene':
-                            raise ValueError('@scene requires a scene stage and place_static_scene')
+                            raise ValueError('@scene 需要 scene 阶段和 place_static_scene 操作')
                     elif field == 'source' and isinstance(op[field], str) and op[field].startswith('@asset:'):
                         if op['op'] != 'bind_client_lua' or 'fit_catalog' in op:
-                            raise ValueError('@asset: requires bind_client_lua and a generated fit catalogue')
+                            raise ValueError('@asset: 需要 bind_client_lua 和拟合生成的素材目录')
                     else:
                         track(resolve(np.parent, op[field]))
         if 'after_graphs' in native:
             if 'graphs' not in job and 'storage' not in job:
-                raise ValueError('native.after_graphs requires compiled graphs')
+                raise ValueError('native.after_graphs 需要先编译节点图')
             fp = track(resolve(base, native['after_graphs']))
             final_patch = (fp, read_json(fp))
             if final_patch[1].get('base_sha256') != '@level':
-                raise ValueError('native.after_graphs must bind its baseline to @level')
+                raise ValueError('native.after_graphs 的基底须是 @level')
             for op in final_patch[1]['operations']:
                 for field in operation_sources(op):
                     track(resolve(fp.parent, op[field]))
@@ -293,12 +293,12 @@ def produce(
         schema(storage, ('spec', 'base', 'transport', 'host_section'), ('spec',))
         mode = storage.get('transport', 'client')
         if mode not in ('client', 'server'):
-            raise ValueError('Storage transport must be client or server')
+            raise ValueError('存档传输须是 client 或 server')
         storage_server = mode == 'server'
         if type(storage.get('host_section', 5)) is not int or storage.get(
             'host_section', 5
         ) not in (4, 5):
-            raise ValueError('Storage host section must be template 4 or instance 5')
+            raise ValueError('存档宿主的段须是 4（元件）或 5（实体）')
         if storage_server and storage.get('host_section') != 4:
             raise ValueError(
                 'Server storage mounts one copy per player. Use host_section: 4 and a player template ID'
@@ -317,16 +317,16 @@ def produce(
         validate_protocol(job['protocol'])
         if client_contract is not None:
             if 'protocol' in client_contract and client_contract['protocol'] != job['protocol']:
-                raise ValueError('Client protocol contract differs from production protocol')
+                raise ValueError('客户端协议和制作配置里的协议不一致')
             client_contract = {**client_contract, 'protocol': job['protocol']}
     if 'graphs' in job:
         schema(job['graphs'], ('spec', 'include_sources'), ('spec',))
         if type(job['graphs'].get('include_sources', False)) is not bool:
-            raise ValueError('include_sources must be boolean')
+            raise ValueError('include_sources 须是 true 或 false')
         gp = track(resolve(base, job['graphs']['spec']))
         graph = read_json(gp)
         if graph.get('schema') not in (1, 2):
-            raise ValueError('Unknown graph schema')
+            raise ValueError('不认识的节点图配置版本')
         for item in graph['graphs']:
             track(resolve(gp.parent, item['source']))
         if graph.get('base_gil'):
@@ -347,9 +347,9 @@ def produce(
         sp = track(resolve(base, job['simulation']['spec']))
         scene = read_json(sp)
         if scene.get('schema') != 2:
-            raise ValueError('Joint production simulation requires schema 2')
+            raise ValueError('联合模拟须是 schema 2')
         if scene['clients'] and not environment['lua53']:
-            raise ValueError('lupa.lua53 is required for declared Lua simulations')
+            raise ValueError('配置里的 Lua 模拟需要 lupa.lua53')
         for item in scene['clients'] + ([scene['server']] if scene.get('server') else []):
             if item['source'] != '@level':
                 track(resolve(sp.parent, item['source']))
@@ -357,7 +357,7 @@ def produce(
         ep = track(resolve(base, job['experiment']['spec']))
         experiment = read_json(ep)
         if experiment.get('schema') != 2:
-            raise ValueError('Unknown experiment schema')
+            raise ValueError('不认识的实验配置版本')
         track(resolve(ep.parent, experiment['source']))
     if not environment['lua53']:
         from level_authoring import script_records
@@ -373,7 +373,7 @@ def produce(
             or ('storage' in job and not storage_server)
             or any(k in job for k in ('client', 'assets', 'animation', 'protocol'))
         ):
-            raise ValueError('lupa.lua53 is required for final Lua compilation')
+            raise ValueError('最终 Lua 编译需要 lupa.lua53')
     for p in (PLUGIN / 'scripts').glob('*'):
         if p.is_file():
             track(p)
@@ -446,7 +446,7 @@ def produce(
             elif set(c) == {'source'}:
                 legacy['client'] = {'source': str(track(resolve(base, c['source'])))}
             else:
-                raise ValueError('client selects source or assembly')
+                raise ValueError('client 写 source 或 assembly，二选一')
         if 'storage' in job:
             from miliastra.storage import build, attach
 
@@ -465,7 +465,7 @@ def produce(
                     or not re.fullmatch(r'[A-Za-z0-9_-]+', item['name'])
                     or item['name'] in asset_names
                 ):
-                    raise ValueError('Unique safe asset names required')
+                    raise ValueError('素材名须唯一，且只用字母、数字、下划线或短横线')
                 asset_names.add(item['name'])
                 if item.get('kind') == 'fit':
                     schema(
@@ -475,7 +475,7 @@ def produce(
                     )
                     require_target = item.get('require_target', False)
                     if type(require_target) is not bool:
-                        raise ValueError('require_target must be boolean')
+                        raise ValueError('require_target 须是 true 或 false')
                     from miliastra.assets.fit import build
 
                     result = build(
@@ -657,7 +657,7 @@ def produce(
                                                        elements_in_level=len(elements_placed))
         if 'native' in job:
             if raw is not None and 'base' in job['native']:
-                raise ValueError('Choose level generation or explicit native baseline')
+                raise ValueError('level 生成和 native 基底只能选一个')
             from miliastra.native.core import apply
 
             p = track(resolve(base, job['native']['base'])) if 'base' in job['native'] else None
@@ -694,7 +694,7 @@ def produce(
                         if field == 'source' and op[field] == '@scene':
                             if scene_path is None or op['op'] != 'place_static_scene':
                                 raise ValueError(
-                                    '@scene requires a scene stage and place_static_scene'
+                                    '@scene 需要 scene 阶段和 place_static_scene 操作'
                                 )
                             op[field] = str((stage / 'scene/scene.gia').resolve())
                         else:
@@ -717,7 +717,7 @@ def produce(
             from miliastra.native.ui import layout
 
             if raw is None:
-                raise ValueError('UI stage requires generated level or native baseline')
+                raise ValueError('ui 阶段需要生成的关卡或 native 基底')
             bound = (
                 {**ui_spec, 'base_sha256': sha(raw)}
                 if ui_spec.get('base_sha256') == '@level'
@@ -735,7 +735,7 @@ def produce(
                 if raw is None:
                     raw = requested
             if raw is None and storage_server:
-                raise ValueError('Server storage requires a native baseline')
+                raise ValueError('服务端存档需要 native 基底')
             storage_host = storage_spec.get('host_entity_id')
             if storage_server:
                 from miliastra.native.core import get
@@ -748,7 +748,7 @@ def produce(
                     'Server storage player template',
                 )
                 if get(player, 2, 0) != 1000000:
-                    raise ValueError('Server storage host must be a player template')
+                    raise ValueError('服务端存档的宿主须是玩家模板')
             if raw is not None:
                 raw = attach(raw, storage_spec)
                 active_stage = 'storage'
@@ -762,10 +762,10 @@ def produce(
                     if kinds == {1, 3, 4, 7}:
                         candidates.append(get(e, 1, 0))
                 if len(candidates) != 1:
-                    raise ValueError('Generated controller calibration is ambiguous')
+                    raise ValueError('生成的控制器定位不唯一')
                 storage_host = candidates[0]
             if raw is not None and storage_host is None:
-                raise ValueError('Existing storage baseline requires host_entity_id')
+                raise ValueError('已有存档基底需要 host_entity_id')
         if raw is not None:
             (stage / 'base.gil').write_bytes(raw)
         graph_spec = None
@@ -927,7 +927,7 @@ def produce(
             state('production')
         if (stage / 'level.gil').exists():
             if 'client' in job and 'gil' not in job:
-                raise ValueError('Embedding a client stage requires an explicit gil.mapping')
+                raise ValueError('把客户端写进关卡需要明确写 gil.mapping')
             if job.get('protocol_native') and job.get('protocol', {}).get('schema') == 2:
                 from miliastra.client.signal_binding import bind_replies
 
@@ -972,7 +972,7 @@ def produce(
 
                 graphs = [g for g in model(raw)['graphs'] if g['name'] == s['name']]
                 if len(graphs) != 1:
-                    raise ValueError('Generated storage graph missing')
+                    raise ValueError('没有找到生成的存档节点图')
                 section = job['storage'].get('host_section', 5)
                 patch = {
                     'schema': 2,
@@ -1033,7 +1033,7 @@ def produce(
                 final_ui = (stage / 'level.gil').read_bytes()
                 compared, ui_report = layout(final_ui, {**ui_spec, 'base_sha256': sha(final_ui)})
                 if compared != final_ui:
-                    raise ValueError('Final native UI differs from declared layout')
+                    raise ValueError('最终的原生界面和配置的布局不一致')
                 write_json(stage / 'ui-report.json', ui_report)
                 evidence['native_ui'].update(
                     report='ui-report.json',
@@ -1056,7 +1056,7 @@ def produce(
                     .decode('utf-8-sig')
                 )
                 if code != expected:
-                    raise ValueError('Final embedded Lua differs from selected client source')
+                    raise ValueError('关卡里的 Lua 和所选客户端源码不一致')
                 (stage / 'client.lua').write_text(code, encoding='utf-8', newline='\n')
                 if (stage / 'source-map.json').exists():
                     source_map = read_json(stage / 'source-map.json')
@@ -1069,7 +1069,7 @@ def produce(
             from platform_native import check as check_platform_native
 
             if not (stage / 'level.gil').exists():
-                raise ValueError('Platform native bindings require final GIL')
+                raise ValueError('平台原生绑定需要最终的 GIL')
             native_platform = check_platform_native(
                 (stage / 'level.gil').read_bytes(), platform_configuration
             )
@@ -1097,7 +1097,7 @@ def produce(
             if 'project' in job and final is not None:
                 project_spec = read_json(resolve(base, job['project']['spec']))
                 if sum(a.get('source') == '@level' for a in project_spec.get('artifacts', [])) != 1:
-                    raise ValueError('Project checks require exactly one @level final artifact')
+                    raise ValueError('工程检查需要恰好一个 @level 最终关卡')
             project_report = (
                 inspect_project(resolve(base, job['project']['spec']), final)
                 if 'project' in job
@@ -1130,9 +1130,9 @@ def produce(
                 else track(resolve(base, whitebox['source']))
             )
             if not whitebox_source.is_file():
-                raise ValueError('Whitebox export requires a final GIL at @level or a source file')
+                raise ValueError('白盒导出需要 @level 的最终 GIL 或源文件')
             if isinstance(whitebox['template_id'], dict) and whitebox['source'] != '@level':
-                raise ValueError('A whitebox template binding requires source @level')
+                raise ValueError('白盒元件绑定需要 source 为 @level')
             template_id = bindings.reference(
                 whitebox['template_id'], ('template',), phase='whitebox', field='template_id'
             )
@@ -1153,7 +1153,7 @@ def produce(
         )
         if client_contract is not None:
             if not api_target.exists():
-                raise ValueError('API contract requires final GIL or client Lua')
+                raise ValueError('接口约定检查需要最终 GIL 或客户端 Lua')
             write_json(stage / 'client-api-contract.json', client_contract)
         if (stage / 'level.gil').exists():
             source_map = (
@@ -1228,7 +1228,7 @@ def produce(
             'scope': 'contract_bound_final_client',
         }
         if client_status in ('failed', 'not_checked'):
-            raise ValueError('Final Lua check failed: ' + canonical(client_report))
+            raise ValueError('最终 Lua 检查没有通过：' + canonical(client_report))
         if resource_check is not None and resource_check['check_client']:
             from resource_catalogue import check_client as check_client_resources
 
@@ -1237,7 +1237,7 @@ def produce(
             references = check_client_resources(target_report, resource_check)
             write_json(stage / 'client-resource-report.json', references)
             if references['status'] != 'passed':
-                raise ValueError('Final client resource check incomplete: ' + canonical(references))
+                raise ValueError('最终客户端资源检查没有完成：' + canonical(references))
             state('client_resource_references')
             evidence['client_resource_references'].update(
                 scope=references['scope'],
@@ -1345,7 +1345,7 @@ def produce(
             write_json(stage / 'experiment.json', r)
             if not r['passed']:
                 evidence['experiment'] = {'status': 'failed', 'observations': r}
-                raise ValueError('Experiment contains failures; see production evidence')
+                raise ValueError('实验有失败项，详见制作证据')
             state('experiment')
             evidence['experiment']['layer'] = 'simulation'
         if 'beyond' in job:

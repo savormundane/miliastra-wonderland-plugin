@@ -714,7 +714,7 @@ def build(
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description='把图片拟合成界面图元')
     p.add_argument('source')
     p.add_argument('--spec', required=True)
     p.add_argument('--out', required=True)

@@ -366,14 +366,14 @@ def run_convert(source, out, mode):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog='qianxing.py assets', description=__doc__)
+    parser = argparse.ArgumentParser(prog='qianxing.py assets', description='界面 GIA：图片组和模式转换')
     sub = parser.add_subparsers(dest='op', required=True)
-    group = sub.add_parser('ui-gia', help='Write an interface image-group GIA from shapes')
+    group = sub.add_parser('ui-gia', help='用形状写界面图片组 GIA')
     group.add_argument('source', help='基础图形 JSON 或界面图形 JSON')
     group.add_argument('--out', required=True)
     group.add_argument('--name')
     group.add_argument('--mode', choices=MODES, default='beyond')
-    convert = sub.add_parser('gia-mode', help='Convert a GIA between classic and beyond mode')
+    convert = sub.add_parser('gia-mode', help='在经典模式和超限模式之间转换 GIA')
     convert.add_argument('source')
     convert.add_argument('--to', dest='mode', choices=MODES, required=True)
     convert.add_argument('--out', required=True)
