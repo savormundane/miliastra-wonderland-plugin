@@ -21,7 +21,7 @@ def scene_spec(path, *, allow_whitebox=False):
         schema(spec, ('schema', 'kind', 'version', 'mode', 'groups'),
                ('kind', 'version', 'mode', 'groups'), version=1)
     else:
-        schema(spec, ('schema', 'version', 'mode', 'catalogues', 'offset_m', 'objects', 'models', 'builder'),
+        schema(spec, ('schema', 'name', 'version', 'mode', 'catalogues', 'offset_m', 'objects', 'models', 'builder'),
                ('version', 'mode') + (() if 'builder' in spec else ('objects',)), version=1)
     catalogues = spec.get('catalogues', [])
     if not isinstance(catalogues, list) or any(not isinstance(p, str) or not p for p in catalogues):
@@ -53,7 +53,8 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
     element_keys = set(elements or ())
     for obj in objects:
         if 'model' in obj:
-            schema(obj, ('key', 'name', 'model', 'position_m', 'rotation_deg'), ('key', 'name', 'model', 'position_m'))
+            schema(obj, ('key', 'name', 'model', 'position_m', 'rotation_deg', 'motion'),
+                   ('key', 'name', 'model', 'position_m'))
             key = obj['key']
             if not isinstance(key, str) or not key.strip() or key in layout or key in instances:
                 raise ValueError('Scene layout keys must be unique nonempty strings')
@@ -63,6 +64,10 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
                               'World position for ' + key)
             instances[key] = {'key': key, 'name': obj['name'], 'model': obj['model'], 'position_m': position,
                               'rotation_deg': vector(obj.get('rotation_deg', [0, 0, 0]), 'Rotation for ' + key)}
+            if 'motion' in obj:
+                from miliastra.native.motion import mover
+                mover(obj['motion'], obj['name'], key + '.motion')
+                instances[key]['motion'] = obj['motion']
             continue
         schema(obj, ('key', 'name', 'template_id', 'shape', 'position_m', 'rotation_deg', 'scale', 'size_m',
                      'color', 'opacity', 'blend', 'solid'),
@@ -109,6 +114,14 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
             if type(obj['solid']) is not bool:
                 raise ValueError('solid must be true or false: ' + key)
             layout[key]['solid'] = obj['solid']
+    # A motion is written onto the element itself, so every placement of one element moves the same way.
+    motions = {}
+    for item in instances.values():
+        motions.setdefault(item['model'], set()).add(json.dumps(item.get('motion'), sort_keys=True))
+    mixed = sorted(model for model, kinds in motions.items() if len(kinds) > 1)
+    if mixed:
+        raise ValueError('同一个元件的摆放要么都不动，要么动法相同；要让它们动得不一样，把元件复制一份换个 key：'
+                         + '、'.join(mixed))
     # Faces flush with each other flicker in the game; move the later one out a few millimetres.
     from miliastra.native.coplanar import separate
     # The editor's default ground is a plane at height 0, so floors laid exactly at 0 flicker against it too.
@@ -163,6 +176,9 @@ def build(path, out):
         sizes = {ident: model['dimensions'] for ident, model in models.items() if model.get('dimensions')}
         sizes.update({ident: shape for ident, shape in _listed_sizes().items() if isinstance(shape, dict)})
         drawn = list(expected)
+        moving = [{'parts': elements[item['model']]['parts'], 'position_m': item['position_m'],
+                   'rotation_deg': item['rotation_deg'], 'motion': item['motion']}
+                  for item in instances.values() if 'motion' in item]
         for item in instances.values():
             for part in elements[item['model']]['parts']:
                 turned = _rotate(part['position_m'], item['rotation_deg'])
@@ -170,8 +186,16 @@ def build(path, out):
                               'rotation_deg': compose(item['rotation_deg'], part['rotation_deg'])})
         render(triangles(drawn, sizes), stage / 'preview.png', views=SCENE_VIEWS)
         from model_web import write_html
-        write_html(drawn, stage / 'preview.html', title=spec.get('name') or '场景', sizes=sizes,
-                   meta=[f'{len(expected)} 个物件' + (f'，{len(instances)} 个元件实例' if instances else '')])
+        still = list(expected)
+        for item in instances.values():
+            if 'motion' not in item:
+                for part in elements[item['model']]['parts']:
+                    turned = _rotate(part['position_m'], item['rotation_deg'])
+                    still.append({**part, 'position_m': [a + b for a, b in zip(turned, item['position_m'])],
+                                  'rotation_deg': compose(item['rotation_deg'], part['rotation_deg'])})
+        write_html(still, stage / 'preview.html', title=spec.get('name') or '场景', sizes=sizes, moving=moving,
+                   meta=[f'{len(expected)} 个物件' + (f'，{len(instances)} 个元件实例' if instances else '')
+                         + (f'，{len(moving)} 个在动' if moving else '')])
         write_json(stage / 'scene-resources.json', {
             'schema': 1, 'version': spec['version'], 'mode': spec['mode'],
             'identity_scope': 'output_gia',

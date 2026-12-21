@@ -599,6 +599,16 @@ def produce(
                              'position_m': i['position_m'], 'rotation_deg': i['rotation_deg']}
                             for i in instances]}, base)
                         model_of = {i['key']: i['model'] for i in instances}
+                        # Motion lives on the element template, so every placement of that element moves alike.
+                        moving = {i['model']: i for i in instances if 'motion' in i}
+                        if moving:
+                            from miliastra.native.motion import mover
+                            from miliastra.native.scene_edits import add_native_movers
+                            for element, item in moving.items():
+                                raw, _ = add_native_movers(raw, {
+                                    'op': 'add_native_movers', 'section': 4, 'entity_id': elements_placed[element],
+                                    'version': '7.2', 'mode': 'beyond',
+                                    'motions': [mover(item['motion'], item['name'], item['key'] + '.motion')]})
                         placed += [{'key': m['key'], 'entity_id': m['entity_id'], 'name': m['name'],
                                     'element': model_of[m['key']]} for m in made['instances']]
                 write_json(stage / 'scene/level-placement.json',

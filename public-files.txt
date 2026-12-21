@@ -301,6 +301,7 @@ scripts/miliastra/native/ids.py
 scripts/miliastra/native/lint.py
 scripts/miliastra/native/model.py
 scripts/miliastra/native/model_gia.py
+scripts/miliastra/native/motion.py
 scripts/miliastra/native/ports.py
 scripts/miliastra/native/prefabs.py
 scripts/miliastra/native/prototype.py

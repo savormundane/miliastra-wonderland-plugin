@@ -40,8 +40,8 @@ def _linear(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def glb(parts, sizes=None):
-    """GLB bytes with one mesh per colour; positions in metres, game X and Y kept, Z mirrored."""
+def _primitives(parts, sizes, binary, views, accessors, materials):
+    """Primitives (one per colour) for the parts, appended to the shared buffers."""
     with _smooth_meshes():
         tris = model_preview.triangles(parts, sizes)
     groups = {}
@@ -53,21 +53,36 @@ def glb(parts, sizes=None):
         if sum(x * x for x in cross) < 1e-24:
             continue  # degenerate
         groups.setdefault(tuple(rgb), []).extend((*a, *b, *c))
-    # No normals: the viewer shades each face flat, which also halves the page.
-    binary = bytearray()
-    views, accessors, meshes, materials, nodes = [], [], [], [], []
-    for index, (rgb, positions) in enumerate(sorted(groups.items())):
-        count = len(positions) // 3
+    primitives = []
+    for rgb, positions in sorted(groups.items()):
         views.append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': len(positions) * 4, 'target': 34962})
         binary += struct.pack(f'<{len(positions)}f', *positions)
-        accessors.append({'bufferView': index, 'componentType': 5126, 'count': count, 'type': 'VEC3',
-                          'min': [min(positions[i::3]) for i in range(3)],
+        accessors.append({'bufferView': len(views) - 1, 'componentType': 5126, 'count': len(positions) // 3,
+                          'type': 'VEC3', 'min': [min(positions[i::3]) for i in range(3)],
                           'max': [max(positions[i::3]) for i in range(3)]})
+        # No normals: the viewer shades each face flat, which also halves the page.
         materials.append({'pbrMetallicRoughness': {'baseColorFactor': [*(_linear(c) for c in rgb), 1.0],
                                                    'metallicFactor': 0.0, 'roughnessFactor': 0.78},
                           'doubleSided': True})
-        meshes.append({'primitives': [{'attributes': {'POSITION': index}, 'material': index}]})
-        nodes.append({'mesh': index})
+        primitives.append({'attributes': {'POSITION': len(accessors) - 1}, 'material': len(materials) - 1})
+    return primitives
+
+
+def glb(parts, sizes=None, moving=()):
+    """GLB bytes: the still parts as one node, and one node per moving group named move:N, placed at
+    the group's pivot with its parts in local coordinates. Game X and Y are kept and Z mirrored."""
+    binary = bytearray()
+    views, accessors, materials, meshes, nodes = [], [], [], [], []
+    for name, group, translation in [('still', parts, None)] + [
+            (f'move:{i}', m['parts'], m['position_m']) for i, m in enumerate(moving)]:
+        primitives = _primitives(group, sizes, binary, views, accessors, materials)
+        if not primitives:
+            continue
+        meshes.append({'primitives': primitives})
+        node = {'name': name, 'mesh': len(meshes) - 1}
+        if translation is not None:
+            node['translation'] = [translation[0], translation[1], -translation[2]]
+        nodes.append(node)
     document = {'asset': {'version': '2.0', 'generator': 'miliastra-wonderland-plugin model_web'},
                 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes,
                 'materials': materials, 'accessors': accessors, 'bufferViews': views,
@@ -79,14 +94,23 @@ def glb(parts, sizes=None):
     return struct.pack('<III', 0x46546C67, 2, 12 + len(body)) + body
 
 
-def write_html(parts, path, *, title, meta=(), sizes=None):
-    """Write a self-contained viewer page for the parts; `meta` lines show in the corner panel."""
+def write_html(parts, path, *, title, meta=(), sizes=None, moving=()):
+    """Write a self-contained viewer page for the parts; `meta` lines show in the corner panel.
+
+    `moving` lists groups that play their motion in the page: each has `parts` (local to the pivot),
+    `position_m`, `rotation_deg` and `motion` (see miliastra.native.motion)."""
+    from miliastra.native.motion import waypoints
     runtime = (RUNTIME / 'viewer.min.js').read_text(encoding='utf-8')
     licence = (RUNTIME / 'LICENSE').read_text(encoding='utf-8').replace('*/', '* /')
-    data = base64.b64encode(glb(parts, sizes)).decode('ascii')
+    data = base64.b64encode(glb(parts, sizes, moving)).decode('ascii')
+    plays = []
+    for i, group in enumerate(moving):
+        steps, loop = waypoints(group['motion'])
+        plays.append({'node': f'move:{i}', 'rotation': group['rotation_deg'], 'steps': steps, 'loop': loop})
     page = (PAGE.replace('__VIEWER_LICENSE__', licence).replace('__VIEWER_JS__', runtime)
             .replace('__TITLE__', escape(title))
             .replace('__META_HTML__', '<br/>'.join(escape(line) for line in meta))
+            .replace('__MOTIONS__', json.dumps(plays, separators=(',', ':')))
             .replace('__GLB_BASE64__', data))
     Path(path).write_text(page, encoding='utf-8', newline='\n')
     return len(page.encode('utf-8'))
@@ -132,6 +156,7 @@ PAGE = r"""<!DOCTYPE html>
     <button id="btn-light">光照：白天</button>
     <button id="btn-grid">网格：关</button>
     <button id="btn-spin">自动旋转：关</button>
+    <button id="btn-play" hidden>动作：播放中</button>
   </div>
   <div id="status">正在加载 3D 模型…</div>
 </div>
@@ -233,8 +258,62 @@ window.addEventListener('keydown', e => {
   if (keys[e.key]) setView(keys[e.key]);
 });
 
+// Moving groups replay the same path waypoints that are written into the level: offsets from the start
+// position and rotations from the start rotation (game Euler, z then x then y), each reached in its seconds.
+const MOTIONS = __MOTIONS__;
+const players = [];
+let playing = true, clock = 0, last = performance.now();
+const RAD = Math.PI / 180;
+function gameQuaternion(sample, r) {  // the game frame mirrored on Z: x and y angles flip
+  const e = sample.rotation.clone();
+  e.set(-r[0] * RAD, -r[1] * RAD, r[2] * RAD, 'YXZ');
+  return sample.quaternion.clone().setFromEuler(e);
+}
+function pose(play, t) {
+  const pts = [{ position_m: [0, 0, 0], rotation_deg: [0, 0, 0] }, ...play.steps];
+  const total = play.steps.reduce((a, s) => a + s.seconds, 0);
+  let k = t;
+  if (play.loop === 'once') k = Math.min(t, total);
+  else if (play.loop === 'restart') k = t % total;
+  else { k = t % (2 * total); if (k > total) k = 2 * total - k; }
+  for (let i = 1; i < pts.length; i++) {
+    const d = play.steps[i - 1].seconds;
+    if (k <= d || i === pts.length - 1) {
+      const f = Math.max(0, Math.min(1, k / d));
+      const mix = key => pts[i - 1][key].map((v, j) => v + (pts[i][key][j] - v) * f);
+      return [mix('position_m'), mix('rotation_deg')];
+    }
+    k -= d;
+  }
+}
+function animateMotions(dt) {
+  if (!playing) return;
+  clock += dt;
+  for (const p of players) {
+    const [offset, turn] = pose(p.play, clock);
+    p.node.position.set(p.base.x + offset[0], p.base.y + offset[1], p.base.z - offset[2]);
+    p.node.quaternion.copy(p.start).multiply(gameQuaternion(p.node, turn));
+  }
+}
+
 function loaded(gltf) {
   const root = gltf.scene;
+  for (const play of MOTIONS) {
+    const node = root.getObjectByName(play.node);
+    if (!node) continue;
+    const start = gameQuaternion(node, play.rotation);
+    node.quaternion.copy(start);
+    players.push({ node, play, start, base: node.position.clone() });
+  }
+  if (players.length) {
+    const b = document.getElementById('btn-play');
+    b.hidden = false;
+    b.addEventListener('click', () => {
+      playing = !playing;
+      b.textContent = playing ? '动作：播放中' : '动作：暂停';
+      b.classList.toggle('active', !playing);
+    });
+  }
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(root);
   const box = new THREE.Box3().setFromObject(root);
@@ -267,7 +346,11 @@ window.addEventListener('resize', () => {
   camera.aspect = wrap.clientWidth / wrap.clientHeight; camera.updateProjectionMatrix();
   renderer.setSize(wrap.clientWidth, wrap.clientHeight);
 });
-(function frame() { requestAnimationFrame(frame); controls.update(); renderer.render(scene, camera); })();
+(function frame(now) {
+  requestAnimationFrame(frame);
+  if (now !== undefined) { animateMotions(Math.min(0.1, (now - last) / 1000)); last = now; }
+  controls.update(); renderer.render(scene, camera);
+})();
 </script>
 </body>
 </html>

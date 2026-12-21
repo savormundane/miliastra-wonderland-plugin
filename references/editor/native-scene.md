@@ -177,6 +177,19 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 普通物件按编辑器保存静态布景时的组件写入摆放区，元件写入元件库并附带零件，实例的零件另存为实例装饰物。`scene/level-placement.json` 列出写入的实体 ID 和元件模板 ID，最终 GIL 仍经过原生审计。只要单独的 GIA 时，在 `scene` 中写 `"into_level": false`。`level.json` 的 `templates` 可以为空列表，需要界面时再声明控件模板。
 
+### 让元件动起来
+
+元件实例可加 `motion`，写进关卡时在元件上挂一个开局就启动的路径运动器。四种写法：
+
+| 写法 | 效果 | 参数 |
+| --- | --- | --- |
+| `{"spin": {"axis": "z", "seconds": 8}}` | 绕自身轴匀速转一圈 | `axis`（`x`、`y`、`z`）、`seconds`（转一圈的秒数）、可选 `reverse` |
+| `{"swing": {"axis": "x", "angle_deg": 30, "seconds": 4}}` | 来回摆动 | `angle_deg`（单侧最大角度，0–170）、`seconds`（一个来回） |
+| `{"move": {"offset_m": [0, 2, 0], "seconds": 6}}` | 来回平移，比如升降门 | `offset_m`（离开起点的位移）、`seconds`（一个来回） |
+| `{"path": {"waypoints": [...], "loop": "restart"}}` | 自定路线 | 1–20 个路点，每个给相对起点的 `position_m`、`rotation_deg` 和到达用的 `seconds`；`loop` 为 `once`、`bounce` 或 `restart` |
+
+转动围绕元件的原点，建模时把转轴放在原点上。运动器挂在元件上，同一个元件的所有摆放要么都不动，要么动法相同；需要不同动法时，把元件复制一份换个 key。网页预览 `preview.html` 按同样的路点播放动作，可以暂停。路点的旋转在游戏里按元件自身轴向叠加还是按世界轴向叠加尚未在编辑器核对，带初始旋转的元件导入后先看一遍动作。
+
 ## 修改已有 GIL
 
 先用 `scene inspect LEVEL.gil` 查看场景、触发器和关卡配置，或用 `project inspect LEVEL.gil --scope scene` 查询原生物件、自定义元件实例与已知挂载。为 `native plan` 编写 schema 2 补丁，填入原始 GIL 的 `base_sha256` 和表中所需的 `allowed_top_level_fields`。审阅计划后，用 `native apply --plan` 写出新的 GIL。步骤和保护范围见[原生修改](../gil/native-changes.md)。

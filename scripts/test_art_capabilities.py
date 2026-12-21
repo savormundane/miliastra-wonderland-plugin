@@ -250,7 +250,7 @@ class WebPreviewTests(unittest.TestCase):
         size, kind = struct.unpack_from('<II', data, 12)
         self.assertEqual(kind, 0x4E4F534A)
         document = json.loads(data[20:20 + size])
-        self.assertEqual(len(document['meshes']), 2)
+        self.assertEqual(sum(len(m['primitives']) for m in document['meshes']), 2)
         boxes = sorted((a['min'], a['max']) for a in document['accessors'])
         # The red box sits at game z = +2, so the glTF copy sits at z = -2.
         red = [b for b in boxes if b[0][0] < 0][0]
@@ -267,6 +267,57 @@ class WebPreviewTests(unittest.TestCase):
             self.assertIn('长凳', page)
             self.assertIn('MiliastraViewer', page)
             self.assertNotIn('__GLB_BASE64__', page)
+
+
+class MotionTests(unittest.TestCase):
+    def test_motions_become_path_waypoints(self):
+        from miliastra.native.motion import mover, waypoints
+        steps, loop = waypoints({'spin': {'axis': 'z', 'seconds': 8}})
+        self.assertEqual(loop, 'restart')
+        self.assertEqual([s['rotation_deg'][2] for s in steps], [90, 180, 270, 360])
+        self.assertEqual(sum(s['seconds'] for s in steps), 8)
+        steps, _ = waypoints({'swing': {'axis': 'x', 'angle_deg': 30, 'seconds': 4}})
+        self.assertEqual([s['rotation_deg'][0] for s in steps], [30, 0, -30, 0])
+        steps, _ = waypoints({'move': {'offset_m': [0, 2, 0], 'seconds': 6}})
+        self.assertEqual([s['position_m'] for s in steps], [[0, 2, 0], [0, 0, 0]])
+        self.assertEqual(mover({'spin': {'axis': 'y', 'seconds': 4}}, '转台')['active'], True)
+        for bad in ({'spin': {'axis': 'w', 'seconds': 4}}, {'fly': {}}, {'spin': {'axis': 'y', 'seconds': 0}},
+                    {'spin': {'axis': 'y', 'seconds': 4}, 'move': {'offset_m': [0, 1, 0], 'seconds': 2}}):
+            with self.assertRaises(ValueError):
+                waypoints(bad)
+
+    def test_moving_elements_get_a_mover_in_the_level(self):
+        from production_core import produce
+        from miliastra.native.scene import typed_record
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fan = {'key': 'fan', 'name': '风扇', 'parts': [
+                {'name': '叶', 'shape': 'cube', 'position_m': [0, 0, 0], 'scale': [2, 0.2, 0.05], 'color': '#DDDDDD'}]}
+            write_json(root / 'models.json', {'schema': 1, 'elements': [fan, {'key': 'bench', 'name': '长凳', 'parts': BENCH['parts']}]})
+            objects = [
+                {'key': 'ground', 'name': '地面', 'shape': 'cube', 'position_m': [0, -0.25, 0], 'scale': [6, 0.5, 6]},
+                {'key': 'fan-1', 'name': '风扇', 'model': 'fan', 'position_m': [0, 2, 0],
+                 'motion': {'spin': {'axis': 'z', 'seconds': 4}}},
+                {'key': 'bench-1', 'name': '长凳', 'model': 'bench', 'position_m': [2, 0, 0]}]
+            write_json(root / 'scene.json', {'schema': 1, 'name': '风扇', 'version': '7.2', 'mode': 'beyond',
+                                             'models': 'models.json', 'objects': objects})
+            write_json(root / 'level.json', {'schema': 'qianxing-level-spec/v1', 'id': 'fan', 'templates': []})
+            write_json(root / 'job.json', {'schema': 2, 'level': {'spec': 'level.json'}, 'scene': {'spec': 'scene.json'}})
+            produce(root / 'job.json', root / 'out')
+            elements = read_json(root / 'out/scene/level-placement.json')['elements']
+            _, level = container((root / 'out/level.gil').read_bytes())
+            templates = {fields(raw)[0][2]: raw for raw in vals(fields(unique(level, 4)), 1)}
+            self.assertIsNotNone(typed_record(templates[elements['fan']], 8, 4))
+            self.assertIsNone(typed_record(templates[elements['bench']], 8, 4))
+            page = (root / 'out/scene/preview.html').read_text(encoding='utf-8')
+            self.assertIn('"node":"move:0"', page)
+            # Two placements of one element cannot move differently.
+            objects.append({'key': 'fan-2', 'name': '风扇', 'model': 'fan', 'position_m': [3, 2, 0]})
+            write_json(root / 'scene.json', {'schema': 1, 'version': '7.2', 'mode': 'beyond',
+                                             'models': 'models.json', 'objects': objects})
+            from scene_authoring import build
+            with self.assertRaisesRegex(ValueError, '同一个元件'):
+                build(root / 'scene.json', root / 'again')
 
 
 class InterfacePreviewTests(unittest.TestCase):
