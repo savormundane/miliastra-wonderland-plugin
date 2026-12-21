@@ -310,10 +310,15 @@ class EntityTransformTests(unittest.TestCase):
             self.assertEqual(sha_file(build_output / 'scene.gia'), delivered['files']['scene.gia'])
             self.assertEqual(sample.read_bytes(), data)
 
+            # A model from the bundled object catalogue builds, and stays marked as listed, not natively sampled.
             configuration['objects'][0]['template_id'] = 20002217
             write_json(layout, configuration)
             self.assertEqual(preview(layout, outputs / 'candidate')['pending_native_evidence'], ['terrace'])
-            with self.assertRaisesRegex(ValueError, 'Native static record evidence required'):
+            listed = build_scene(layout, outputs / 'listed')
+            self.assertEqual(listed['catalogue_listed_templates'], [20002217])
+            configuration['objects'][0]['template_id'] = 29999999
+            write_json(layout, configuration)
+            with self.assertRaisesRegex(ValueError, '不认识的官方模型编号'):
                 build_scene(layout, outputs / 'rejected')
             self.assertFalse((outputs / 'rejected').exists())
 

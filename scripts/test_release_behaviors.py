@@ -1,5 +1,7 @@
 """Small neutral fitting and portable checks shared by candidate preparation and CI."""
 
+from contextlib import redirect_stdout
+import io
 import json
 import math
 import os
@@ -21,39 +23,6 @@ from delivery_verify import verify
 
 
 class ReleaseBehaviorTests(unittest.TestCase):
-    def test_editable_source_read_and_revision_preserve_the_selected_canvas_and_mount(self):
-        from authoring_io import sha_file
-        from production_core import inspect_client_project, start_project
-
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            project = root / 'editable'
-            start_project('board', project)
-            spec = project / 'job.json'
-            play = read_json(project / 'play.json')
-            play['gil']['canvas'] = 'mobile-16-9'
-            play['scripts'][0]['path'] = 'my-scene/my-script'
-            write_json(project / 'play.json', play)
-            saved = inspect_client_project(spec)
-            args = saved['revision_arguments']
-            self.assertEqual(saved['template_alias'], 'BOARD_TEMPLATES')
-            self.assertEqual(saved['game']['canvas'], 'mobile-16-9')
-            self.assertNotIn('game', inspect_client_project(spec, args['expected_files'], summary=True))
-            next_project = root / 'next'
-            start_project(out=next_project, game={'lua': saved['game']['lua'] + '\n-- edit\n'}, **args)
-            self.assertEqual((next_project / 'play.json').read_bytes(), (project / 'play.json').read_bytes())
-            self.assertEqual(sha_file(next_project / 'level.json'), args['expected_files']['level.json'])
-            (project / 'board.lua').write_bytes(b'-- changed after inspection')
-            with self.assertRaisesRegex(ValueError, 'board.lua'):
-                inspect_client_project(spec, args['expected_files'])
-            with patch('miliastra.mcp.workspace.linked', side_effect=lambda path: path.name == 'board.lua'):
-                with self.assertRaisesRegex(ValueError, '链接'):
-                    inspect_client_project(spec)
-            play['scripts'][0]['source'] = '../external.lua'
-            write_json(project / 'play.json', play)
-            with self.assertRaisesRegex(ValueError, '最终 GIL'):
-                inspect_client_project(spec)
-
     def test_reviewed_client_prototype_reuses_recipe_and_binds_the_target_replay(self):
         from authoring_io import sha_file
         from level_authoring import compile_spec, inspect_bindings, set_section, vi
@@ -67,7 +36,7 @@ class ReleaseBehaviorTests(unittest.TestCase):
                 path.mkdir()
             lua = work / 'counter.lua'
             lua.write_text('function OnStart() print("counter") end\n', encoding='utf-8')
-            layout = {'schema': 'qianxing-level-spec/v1', 'id': 'counter', 'root_script': lua.name,
+            layout = {'schema': 'miliastra-level-spec/v1', 'id': 'counter', 'root_script': lua.name,
                       'scripts': [{'name': lua.name, 'source': lua.name, 'templates_as': 'Labels'}],
                       'templates': [{'kind': 'text', 'name': 'Value'}]}
             original, bindings = compile_spec(layout, work)
@@ -155,9 +124,16 @@ class ReleaseBehaviorTests(unittest.TestCase):
         from beyond_gil import convert
         from level_authoring import bind_script, compile_spec, inspect_bindings
 
-        sample = PLUGIN / 'samples/creator-demos/board'
-        data, _ = compile_spec(read_json(sample / 'level.json'), sample)
-        config = {**read_json(sample / 'play.json')['gil'], 'sha256': sha(data)}
+        from game_build import expand, write_play
+
+        with tempfile.TemporaryDirectory() as temporary:
+            source, level = Path(temporary) / 'source', Path(temporary) / 'level'
+            expand(PLUGIN / 'samples/creator-demos/board/game.json', source)
+            data, _ = compile_spec(read_json(source / 'level.json'), source)
+            level.mkdir()
+            (level / 'level.gil').write_bytes(data)
+            write_play(source, level)
+            config = read_json(level / 'play.json')['gil']
         converted = convert(data, config)
         bindings = inspect_bindings(data)
         expected = {row['name']: row['instantiation_index'] for row in bindings['templates']
@@ -503,10 +479,16 @@ class TimerFixture:
             batch.generate(root / 'review/report.json', root / 'built')
             with Image.open(root / 'built/badge/preview.png') as result:
                 self.assertEqual(result.tobytes(), image.tobytes())
+            # The same preview/generate entries take a multi-asset list.
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(pipeline.main(['preview', str(spec), '--out', str(root / 'cli-review')]), 0)
+                self.assertEqual(pipeline.main(['generate', '--from-preview', str(root / 'cli-review/report.json'),
+                                                '--out', str(root / 'cli-built')]), 0)
+            self.assertTrue((root / 'cli-built/data.json').exists())
 
     def test_adaptive_rectangles_score_the_pixels_delivered_in_lua(self):
         from PIL import ImageChops, ImageStat
-        from lupa import LuaRuntime
+        from lua_host import lua_execute
         from miliastra.assets.pipeline import generate, preview
 
         source = PLUGIN / 'samples/creator-demos/png/checkpoint-marker.png'
@@ -519,7 +501,7 @@ class TimerFixture:
             self.assertLess(row['error'], rows['grid-25']['error'] / 2)
             self.assertLessEqual(row['controls'], 20)
             generate(source, root / 'chosen', from_preview=root / 'trial/report.json', candidate=row['name'])
-            lua = LuaRuntime().execute((root / 'chosen/data.lua').read_text(encoding='utf-8'))
+            lua = lua_execute((root / 'chosen/data.lua').read_text(encoding='utf-8'))
             rebuilt = Image.new('RGBA', (lua.w, lua.h))
             for index in range(1, lua.maxRects + 1):
                 x, y, w, h, color = [lua.rects[index][i] for i in range(1, 6)]
@@ -559,7 +541,7 @@ class TimerFixture:
 
     def test_contour_budget_replays_disjoint_lua_rectangles_at_the_scored_size(self):
         from PIL import ImageChops, ImageStat
-        from lupa import LuaRuntime
+        from lua_host import lua_execute
         from miliastra.assets.pipeline import generate, preview
 
         source = PLUGIN / 'samples/creator-demos/png/kingfisher.png'
@@ -575,7 +557,7 @@ class TimerFixture:
             review_path = root / 'review/report.json'
             for candidate in ('adaptive-rects', 'contour-rects'):
                 generate(source, root / candidate, from_preview=review_path, candidate=candidate)
-            lua = LuaRuntime().execute((root / 'contour-rects/data.lua').read_text(encoding='utf-8'))
+            lua = lua_execute((root / 'contour-rects/data.lua').read_text(encoding='utf-8'))
             self.assertEqual(lua.maxRects, fitted['controls'])
             rendered = Image.new('RGBA', (lua.w, lua.h))
             for i in range(1, lua.maxRects + 1):
@@ -804,7 +786,6 @@ class StaticDefinitionGraph:
                         self.assertFalse(rejected.exists())
                         path.write_bytes(original_sources[path])
 
-    @unittest.skipUnless(find_spec('lupa') and find_spec('lupa.lua53'), 'Lua compile check requires lupa.lua53')
     def test_gil_bound_fit_creates_reviewed_mount(self):
         from joint_simulator import script_from_gil
         from level_authoring import compile_spec
@@ -819,7 +800,7 @@ class StaticDefinitionGraph:
             existing = 'function OnStart() end\n'
             (root / 'existing.lua').write_bytes(existing.encode('utf-8'))
             raw, initial = compile_spec({
-                'schema': 'qianxing-level-spec/v1', 'id': 'existing', 'map_size': [2, 2],
+                'schema': 'miliastra-level-spec/v1', 'id': 'existing', 'map_size': [2, 2],
                 'root_script': 'existing.lua',
                 'scripts': [{'name': 'existing.lua', 'source': 'existing.lua'}],
                 'templates': [{'name': 'MarkerRect', 'kind': 'image', 'size': [24, 24]},
@@ -900,10 +881,8 @@ class StaticDefinitionGraph:
             with self.assertRaisesRegex(ValueError, 'plan input digest changed'):
                 apply_plan(raw, sealed, root)
 
-    @unittest.skipUnless(find_spec('lupa') and find_spec('lupa.lua53'), 'checkpoint sample requires lupa.lua53')
     def test_checkpoint_marker_sample_mounts_and_reuses_rectangles(self):
-        from lupa.lua53 import LuaError, LuaRuntime
-
+        from lua_host import LuaHost, LuaHostError
         from joint_simulator import script_from_gil
         from miliastra.assets.pipeline import generate
         from miliastra.client.assembly import assemble
@@ -932,7 +911,7 @@ class StaticDefinitionGraph:
             self.assertEqual(source, assembled.encode('utf-8'))
             spec_path = root / 'level.json'
             spec = {
-                'schema': 'qianxing-level-spec/v1', 'id': 'checkpoint-marker',
+                'schema': 'miliastra-level-spec/v1', 'id': 'checkpoint-marker',
                 'map_size': [2, 2],
                 'templates': [{'name': 'MarkerRect', 'kind': 'image', 'size': [24, 24]},
                               {'name': 'WrongKind', 'kind': 'container', 'size': [24, 24]}],
@@ -946,16 +925,21 @@ class StaticDefinitionGraph:
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 return json.loads(result.stdout)
 
+            def new_level(out):
+                write_json(root / (out + '.json'), {'schema': 2, 'level': {'spec': spec_path.name}})
+                command('produce', root / (out + '.json'), '--out', root / out)
+                return root / out / 'level.gil', read_json(root / out / 'client-bindings.json')
+
             write_json(spec_path, spec)
-            seed = command('level', 'create', spec_path, '--out', root / 'templates.gil')
-            index = seed['template_indices']['MarkerRect']
+            _, seed = new_level('templates')
+            indices = {row['name']: row['template_guid'] for row in seed['templates']}
+            index = indices['MarkerRect']
             configured = f'local RECT_TEMPLATE_INDEX = {index}'
             code = assembled.replace(unconfigured, configured, 1)
             (root / mapping).write_text(code, encoding='utf-8', newline='\n')
             write_json(spec_path, {**spec, 'root_script': mapping,
                                    'scripts': [{'name': mapping, 'source': mapping}]})
-            level = root / 'checkpoint-marker.gil'
-            command('level', 'create', spec_path, '--out', level)
+            level, _ = new_level('checkpoint-marker')
             embedded, bindings = script_from_gil(level.read_bytes(), mapping)
             self.assertEqual(embedded, code)
             self.assertEqual(bindings['diagnostics'], [])
@@ -970,66 +954,59 @@ class StaticDefinitionGraph:
             self.assertEqual(startup['live_controls'], 12)
             self.assertIn('检查点已创建 11 个矩形。', startup['logs'])
 
-            model_source = (PLUGIN / 'scripts/client_simulator.lua').read_text(encoding='utf-8')
+            templates = {row['template_guid']: {'name': row['name'], 'kind': row['kind']}
+                         for row in bindings['templates']}
 
             def loaded_model(script):
-                lua = LuaRuntime(unpack_returned_tuples=True, register_eval=False, register_builtins=False)
-                model = lua.execute(model_source)
-                templates = {row['template_guid']: lua.table(name=row['name'], kind=row['kind'])
-                             for row in bindings['templates']}
-                model.setup(lua.table(), lua.table(width=1600, height=900, mapping=mapping, scriptId=script_id,
-                                                    templates=lua.table_from(templates)))
-                model.load(script)
-                return model
+                return LuaHost(script, mapping=mapping, templates=templates)
 
-            model = loaded_model(embedded)
-            model.boot()
-            children = model.root.GetChildren(model.root)
-            self.assertEqual(len(children), 11)
-            tiles = [children[i] for i in range(1, len(children) + 1)]
-            asset = json.loads((sample / 'generated/asset.json').read_text(encoding='utf-8'))['data']
-            raster = Image.new('RGBA', (144, 144))
-            for tile, (x, y, w, h, color_index) in zip(tiles, asset['rects'], strict=True):
-                self.assertTrue(tile.active and tile.visible)
-                self.assertEqual(tile.prefabIndex, index)
-                cx, cy = tile.GetAnchoredPosition(tile)
-                width, height = tile.GetSizeDelta(tile)
-                box = (72 + cx - width / 2, 72 - cy - height / 2,
-                       72 + cx + width / 2, 72 - cy + height / 2)
-                self.assertEqual(box, (24 * x, 24 * y, 24 * (x + w), 24 * (y + h)))
-                color = tuple(tile.imageColor[channel] for channel in 'rgba')
-                self.assertEqual(color, tuple(asset['palette'][color_index - 1]))
-                raster.paste(color, tuple(map(int, box)))
-            with Image.open(sample / 'preview-grid-25.png') as preview:
-                self.assertEqual(raster.tobytes(), preview.convert('RGBA').tobytes())
+            tiles_query = ("local out={} for _,c in ipairs(script.object:GetChildren()) do "
+                           "local x,y=c:GetAnchoredPosition() local w,h=c:GetSizeDelta() "
+                           "out[#out+1]={id=c.id,alive=c.alive,active=c.active,visible=c.visible,prefab=c.prefabIndex,"
+                           "x=x,y=y,w=w,h=h,color=c.imageColor} end return out")
+            with loaded_model(embedded) as model:
+                # Children list front to back, so the newest tile comes first; read them in creation order.
+                tiles = sorted(model.evaluate(tiles_query), key=lambda tile: tile['id'])
+                self.assertEqual(len(tiles), 11)
+                asset = json.loads((sample / 'generated/asset.json').read_text(encoding='utf-8'))['data']
+                raster = Image.new('RGBA', (144, 144))
+                for tile, (x, y, w, h, color_index) in zip(tiles, asset['rects'], strict=True):
+                    self.assertTrue(tile['active'] and tile['visible'])
+                    self.assertEqual(tile['prefab'], index)
+                    box = (72 + tile['x'] - tile['w'] / 2, 72 - tile['y'] - tile['h'] / 2,
+                           72 + tile['x'] + tile['w'] / 2, 72 - tile['y'] + tile['h'] / 2)
+                    self.assertEqual(box, (24 * x, 24 * y, 24 * (x + w), 24 * (y + h)))
+                    packed = tile['color']  # the host packs colours as AARRGGBB
+                    color = ((packed >> 16) & 255, (packed >> 8) & 255, packed & 255, (packed >> 24) & 255)
+                    self.assertEqual(color, tuple(asset['palette'][color_index - 1]))
+                    raster.paste(color, tuple(map(int, box)))
+                with Image.open(sample / 'preview-grid-25.png') as preview:
+                    self.assertEqual(raster.tobytes(), preview.convert('RGBA').tobytes())
 
-            ids = [tile.id for tile in tiles]
-            for _ in range(2):
-                model.requestLifecycle('OnDisable')
-                self.assertTrue(all(not tile.visible and tile.active for tile in tiles))
-                model.requestLifecycle('OnEnable')
-                visible = model.root.GetChildren(model.root)
-                self.assertEqual([visible[i].id for i in range(1, len(visible) + 1)], ids)
-                self.assertTrue(all(tile.visible for tile in tiles))
-            model.requestLifecycle('OnDestroy')
-            self.assertTrue(all(not tile.alive for tile in tiles))
-            self.assertEqual(len(model.root.GetChildren(model.root)), 0)
+                ids = [tile['id'] for tile in model.evaluate(tiles_query)]
+                for _ in range(2):
+                    model.lifecycle('OnDisable')
+                    self.assertTrue(all(not tile['visible'] and tile['active'] for tile in model.evaluate(tiles_query)))
+                    model.lifecycle('OnEnable')
+                    visible = model.evaluate(tiles_query)
+                    self.assertEqual([tile['id'] for tile in visible], ids)
+                    self.assertTrue(all(tile['visible'] for tile in visible))
+                model.lifecycle('OnDestroy')
+                self.assertEqual(model.state()['live_controls'], 1)  # only the script's own root is left
 
             oversize = root / 'oversize'
             generate(sample / 'checkpoint-marker.png', oversize)
             oversized_data = (oversize / 'data.lua').read_text(encoding='utf-8').rstrip()
             for script, error in (
                 (assembled, '填入 RECT_TEMPLATE_INDEX'),
-                (assembled.replace(unconfigured, 'local RECT_TEMPLATE_INDEX = 1', 1), '模板索引不存在'),
+                (assembled.replace(unconfigured, 'local RECT_TEMPLATE_INDEX = 1', 1), '无法实例化 MarkerRect'),
                 (assembled.replace(unconfigured,
-                                   f"local RECT_TEMPLATE_INDEX = {seed['template_indices']['WrongKind']}", 1),
+                                   f"local RECT_TEMPLATE_INDEX = {indices['WrongKind']}", 1),
                  'imageColor'),
                 (embedded.replace(stock_data, oversized_data, 1), '超过示例预算'),
             ):
-                rejected = loaded_model(script)
-                with self.assertRaisesRegex(LuaError, error):
-                    rejected.boot()
-                self.assertEqual(len(rejected.root.GetChildren(rejected.root)), 0)
+                with self.assertRaisesRegex(LuaHostError, error):
+                    loaded_model(script)
 
     def test_fit_dimensions_before_decode(self):
         with tempfile.TemporaryDirectory(prefix='ugc fit ') as temporary:
@@ -1062,10 +1039,11 @@ class StaticDefinitionGraph:
                         with self.assertRaisesRegex(ValueError, r'over-limit\.png: 513x512 exceeds 262144'):
                             build(source, spec, output)
                         self.assertFalse(output.exists())
-            with self.assertRaisesRegex(ValueError, 'Fit schema 1 or 2'):
+            with self.assertRaisesRegex(ValueError, '拟合配置须是 schema 2'):
                 parameters({'schema': 3})
+            with self.assertRaisesRegex(ValueError, 'schema 1 配置已停用.*--initial'):
+                parameters({'schema': 1})
 
-    @unittest.skipUnless(find_spec('lupa') and find_spec('lupa.lua53'), 'full production requires lupa.lua53')
     def test_production_rejects_oversized_layer_without_output(self):
         from production_core import produce
 
@@ -1151,9 +1129,8 @@ class StaticDefinitionGraph:
         self.assertGreater(one['history'][-1][1], 0)
         self.assertTrue(all(cost <= 6 for _, cost in one['history']))
 
-    @unittest.skipUnless(find_spec('lupa') and find_spec('lupa.lua53'), 'needs Lua 5.3')
     def test_geimg_motion_uses_existing_controls_and_source_coordinates(self):
-        from lupa.lua53 import LuaRuntime
+        from lua_host import LuaHost
         from miliastra.assets.fit_geimg import rasterize
         from miliastra.assets.fit_mount import layer_motion
 
@@ -1200,32 +1177,33 @@ class StaticDefinitionGraph:
             write_json(small, {**spec, 'max_total_controls':8})
             with self.assertRaisesRegex(ValueError, '预算'):
                 build(sample / 'layers.json', small, Path(temp) / 'small')
-            lua = LuaRuntime(unpack_returned_tuples=True)
-            model = lua.execute((PLUGIN / 'scripts/client_simulator.lua').read_text(encoding='utf-8'))
-            templates = lua.table_from({1073744001: lua.table(name='Tile', kind='image'),
-                                        1073744002: lua.table(name='Layer', kind='container')})
-            enums = lua.table(ImageSource=lua.table(StaticReference='StaticReference'))
-            model.setup(enums, lua.table(width=1600, height=900, templates=templates))
-            model.load((output / 'mounted.lua').read_text(encoding='utf-8'))
-            model.boot()
-            tiles = model.root.GetChildren(model.root)
-            controls = [tiles[i] for i in range(1, len(tiles) + 1)]
-            self.assertEqual(len(controls), 6)
-            group = controls[-1]
-            children = group.GetChildren(group)
-            self.assertEqual(len(children), 3)
-            images = controls[:-1] + [children[i] for i in range(1, len(children)+1)]
-            origin = [(tile.id, tile.GetAnchoredPosition(tile)) for tile in images]
-            model.tick(0.25)
-            model.requestLifecycle('OnDisable')
-            model.tick(3)
-            model.requestLifecycle('OnEnable')
-            model.tick(0.25)
-            self.assertEqual(group.GetAnchoredPosition(group), (-12,-8))
-            self.assertEqual([(tile.id, tile.GetAnchoredPosition(tile)) for tile in images], origin)
-            model.tick(0.5)
-            self.assertEqual(group.GetAnchoredPosition(group), (0,0))
-            self.assertEqual([(tile.id, tile.GetAnchoredPosition(tile)) for tile in images], origin)
+            templates = {1073744001: {'name': 'Tile', 'kind': 'image'}, 1073744002: {'name': 'Layer', 'kind': 'container'}}
+            layout = ("local out={} local function add(c,top) local x,y=c:GetAnchoredPosition() "
+                      "out[#out+1]={id=c.id,group=c.prefabIndex==1073744002,top=top,x=x,y=y,children=#c:GetChildren()} end "
+                      "for _,c in ipairs(script.object:GetChildren()) do add(c,true) "
+                      "for _,k in ipairs(c:GetChildren()) do add(k,false) end end return out")
+
+            def positions(rows):
+                return sorted((row['id'], row['x'], row['y']) for row in rows if not row['group'])
+
+            with LuaHost((output / 'mounted.lua').read_text(encoding='utf-8'), templates=templates) as model:
+                rows = model.evaluate(layout)
+                self.assertEqual(sum(row['top'] for row in rows), 6)
+                group, = [row for row in rows if row['group']]
+                self.assertEqual(group['children'], 3)
+                origin = positions(rows)
+                model.tick(0.25)
+                model.lifecycle('OnDisable')
+                model.tick(3)
+                model.lifecycle('OnEnable')
+                model.tick(0.25)
+                rows = model.evaluate(layout)
+                self.assertEqual([(row['x'], row['y']) for row in rows if row['group']], [(-12, -8)])
+                self.assertEqual(positions(rows), origin)
+                model.tick(0.5)
+                rows = model.evaluate(layout)
+                self.assertEqual([(row['x'], row['y']) for row in rows if row['group']], [(0, 0)])
+                self.assertEqual(positions(rows), origin)
             del spec['motion']['container_template_index']
             del spec['mount']['circle_image_id']
             alternate = Path(temp) / 'rectangles'
@@ -1233,15 +1211,14 @@ class StaticDefinitionGraph:
             result = build(sample / 'layers.json', small, alternate)
             static, moving = (row['controls'] for row in result['layers'])
             self.assertEqual(result['mount']['controls'], static + moving)
-            model.setup(lua.table(), lua.table(width=1600, height=900, templates=templates))
-            model.load((alternate / 'mounted.lua').read_text(encoding='utf-8'))
-            model.boot()
-            children = model.root.GetChildren(model.root)
-            self.assertEqual(len(children), static + moving)
-            tile = children[static + 1]
-            x, y = tile.GetAnchoredPosition(tile)
-            model.tick(0.5)
-            self.assertEqual(tile.GetAnchoredPosition(tile), (x-12,y-8))
+            with LuaHost((alternate / 'mounted.lua').read_text(encoding='utf-8'), templates=templates) as model:
+                # Children list front to back, so read them in creation order.
+                rows = sorted(model.evaluate(layout), key=lambda row: row['id'])
+                self.assertEqual(len(rows), static + moving)
+                tile = rows[static]
+                model.tick(0.5)
+                moved, = [row for row in model.evaluate(layout) if row['id'] == tile['id']]
+                self.assertEqual((moved['x'], moved['y']), (tile['x'] - 12, tile['y'] - 8))
 
     def test_capabilities_checks_evidence_against_the_requested_test_directory(self):
         with tempfile.TemporaryDirectory(prefix='miliastra evidence ') as temporary:
@@ -1323,8 +1300,7 @@ class StaticDefinitionGraph:
                 with self.assertRaises(ValueError):
                     verify(root, portable=True)
 
-    @unittest.skipUnless(find_spec('lupa') and find_spec('lupa.lua53'), 'full production requires lupa.lua53')
-    def test_workflow_checks_legacy_and_current_production_reports(self):
+    def test_workflow_checks_production_reports_and_refuses_schema_1_jobs(self):
         from production_core import produce
         from qianxing_workflow import check
 
@@ -1342,7 +1318,10 @@ class StaticDefinitionGraph:
                 }],
             })
             (root / 'source.lua').write_text('return 1\n', encoding='utf-8')
-            for schema, artifact in ((1, 'client.lua'), (2, 'build/client.lua')):
+            write_json(job, {'schema': 1, 'client': {'source': 'source.lua'}})
+            with self.assertRaisesRegex(ValueError, '顶层 schema 1 制作配置已停用'):
+                produce(job, root / 'output-1')
+            for schema, artifact in ((2, 'build/client.lua'),):
                 with self.subTest(schema=schema):
                     write_json(job, {'schema': schema, 'client': {'source': 'source.lua'}})
                     output = root / f'output-{schema}'

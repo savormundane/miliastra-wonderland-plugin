@@ -57,7 +57,7 @@ apply --plan先核对计划和所有来源内容，再执行现有补丁，核�
 
 ## 局部编辑
 
-先用 `project inspect` 确认模板或实例身份和变量名称，用 `native inspect` 确认计时器节点位置。将基底 SHA-256 和相应字段加入 PATCH，再使用上面的 plan/apply 命令。下列两项可独立使用。
+先用 `project inspect` 确认模板或实例身份和变量名称，用 `inspect` 确认计时器节点位置。将基底 SHA-256 和相应字段加入 PATCH，再使用上面的 plan/apply 命令。下列两项可独立使用。
 
 | operation | allowed_top_level_fields | 参数与回读 |
 | --- | --- | --- |

@@ -160,6 +160,7 @@ def preview_draft(path, out):
         details = {'scope': 'axis_aligned_whitebox_pivot_geometry', 'pivot_groups': groups}
     else:
         layout, models = static_layout(path, spec, inputs, draft=True)
+        spec.pop('_coplanar_fixed', None)
         pending = []
         for key, obj in layout:
             selection = models[obj['template_id']]['selection']

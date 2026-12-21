@@ -1,0 +1,36 @@
+--- a/geometrize/geometrize/shape/shapefactory.cpp
++++ b/geometrize/geometrize/shape/shapefactory.cpp
+@@ -1,6 +1,8 @@
+ #include "shapefactory.h"
+ 
+ #include <cassert>
++#include <algorithm>
++#include <cmath>
+ #include <cstdint>
+ #include <memory>
+ 
+@@ -53,8 +55,22 @@
+             break;
+         }
+         case geometrize::ShapeTypes::ROTATED_ELLIPSE: {
+-            s->setup = [xMin, yMin, xMax, yMax](geometrize::Shape& s) { return geometrize::setup(static_cast<geometrize::RotatedEllipse&>(s), xMin, yMin, xMax, yMax); };
+-            s->mutate = [xMin, yMin, xMax, yMax](geometrize::Shape& s) { geometrize::mutate(static_cast<geometrize::RotatedEllipse&>(s), xMin, yMin, xMax, yMax); };
++            auto keepInside = [xMin, yMin, xMax, yMax](geometrize::Shape& s) {
++                auto& e = static_cast<geometrize::RotatedEllipse&>(s);
++                if (xMax - xMin <= 0.5f || yMax - yMin <= 0.5f) { return; }
++                e.m_x = std::clamp(e.m_x, float(xMin) + 0.25f, float(xMax) - 0.25f);
++                e.m_y = std::clamp(e.m_y, float(yMin) + 0.25f, float(yMax) - 0.25f);
++                const float angle = e.m_angle * 0.01745329251994329577f;
++                const float c = std::cos(angle), sn = std::sin(angle);
++                const float dx = std::hypot(e.m_rx * c, e.m_ry * sn);
++                const float dy = std::hypot(e.m_rx * sn, e.m_ry * c);
++                if (dx <= 1e-6f || dy <= 1e-6f) { return; }
++                const float k = std::min({1.0f, (e.m_x - xMin - 0.02f) / dx, (xMax - e.m_x - 0.02f) / dx,
++                                               (e.m_y - yMin - 0.02f) / dy, (yMax - e.m_y - 0.02f) / dy});
++                if (k > 0.0f) { e.m_rx *= k; e.m_ry *= k; }
++            };
++            s->setup = [xMin, yMin, xMax, yMax, keepInside](geometrize::Shape& s) { geometrize::setup(static_cast<geometrize::RotatedEllipse&>(s), xMin, yMin, xMax, yMax); keepInside(s); };
++            s->mutate = [xMin, yMin, xMax, yMax, keepInside](geometrize::Shape& s) { geometrize::mutate(static_cast<geometrize::RotatedEllipse&>(s), xMin, yMin, xMax, yMax); keepInside(s); };
+             s->rasterize = [xMin, yMin, xMax, yMax](const geometrize::Shape& s) { return geometrize::rasterize(static_cast<const geometrize::RotatedEllipse&>(s), xMin, yMin, xMax, yMax); };
+             break;
+         }

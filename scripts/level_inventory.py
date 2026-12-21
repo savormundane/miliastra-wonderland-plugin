@@ -91,6 +91,31 @@ def graph_records(data):
     return graph_records_from_container(*container(data))
 
 
+def canonical(blob, depth=0):
+    """Message bytes with fields in number order (repeated fields keep their order), for comparing two
+    encodings of the same content. Length-delimited values that parse as messages are normalized too."""
+    try:
+        rows=fields(blob)
+    except ValueError:
+        return blob
+    if not rows or depth>40:return blob
+    out=[]
+    for n,w,v,raw in sorted(rows,key=lambda row:row[0]):
+        if w==2 and v:
+            inner=canonical(v,depth+1)
+            out.append(raw[:len(raw)-len(v)]+inner if len(inner)==len(v) else raw)
+        else:
+            out.append(raw)
+    return b''.join(out)
+
+
+def graph_canonical_digests(data):
+    """Order-insensitive digest of every ordinary graph body, by graph ID."""
+    header,root=container(data)
+    return {graph_summary(raw)['id']:hashlib.sha256(canonical(raw)).hexdigest()
+            for kind,raw in graph_records_from_container(header,root) if kind=='ordinary'}
+
+
 def graph_records_from_container(header, root):
     """Read ordinary and composite bodies without treating dependencies as roots."""
     records = []
@@ -181,14 +206,14 @@ def inspect_file(path):
             'diagnostics':diagnostics,'editor_expanded_nodes':None,'host_validated':False}
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('input');p.add_argument('--out')
+    p=argparse.ArgumentParser(description='只读：列出 GIL、GIA 的结构');p.add_argument('input');p.add_argument('--out')
     a=p.parse_args();src=Path(a.input)
     paths=sorted(src.glob('*.gil'))+sorted(src.glob('*.gia')) if src.is_dir() else [src]
     reports=[]
     for path in paths:
         try:reports.append(inspect_file(path))
         except (ValueError,OSError) as exc:reports.append({'file':str(path.resolve()),'error':str(exc)})
-    output={'schema':'qianxing-inspect/v2','files':reports} if src.is_dir() else {'schema':'qianxing-inspect/v2',**reports[0]}
+    output={'schema':'miliastra-inspect/v2','files':reports} if src.is_dir() else {'schema':'miliastra-inspect/v2',**reports[0]}
     if a.out:
         with Path(a.out).open('x',encoding='utf-8') as f:json.dump(output,f,ensure_ascii=False,indent=2)
     print(json.dumps(output,ensure_ascii=False,indent=2))

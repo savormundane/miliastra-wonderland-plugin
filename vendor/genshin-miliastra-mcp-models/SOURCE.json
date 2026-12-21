@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "genshin-miliastra-mcp",
+  "version": "7047075",
+  "source": "https://github.com/8itlab/genshin-miliastra-mcp/tree/70470757d6fcb319c5afec13b178c87f2d8d54b3",
+  "license": "MIT",
+  "notes": "asset-catalog.json 的基础目录来自 hang-ZYM/qianxing-format-docs（CC BY 4.0），8itlab 补充了 7.1 国服编辑器观察；游戏素材权利归米哈游。",
+  "files": {
+    "LICENSE": {
+      "sha256": "b926533422d874117ca32f991c3164d589e0cd3e14a9c878e761eb6e6c913ee5",
+      "git_blob_sha1": "b584a0d76a16c8a302aecdd9dae08b67b9aa85e6",
+      "upstream_path": "LICENSE"
+    },
+    "asset-catalog.json": {
+      "sha256": "bdb8dbe75ecb726fc255bf3591f872ea33c2268beef8117b39641976027814ab",
+      "git_blob_sha1": "10193ffaf633c5955828c292f685589f5fc69248",
+      "upstream_path": "src/scene/asset-catalog.json"
+    }
+  }
+}

@@ -4,14 +4,14 @@ import asyncio
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from lupa.lua53 import LuaRuntime
-
+from lua_host import compile_errors, lua_execute
 from miliastra.client import luals
 from miliastra.client.check import check
 from miliastra.mcp.bridge import Bridge
@@ -53,7 +53,7 @@ class WrapLongLinesTest(unittest.TestCase):
         self.assertEqual(text.replace('\n', ''), code.replace('\n', ''))
         self.assertLess(max(len(line) for line in text.split('\n')), luals.LINE_LIMIT)
         self.assertEqual(text.split('\n')[:2], code.split('\n')[:2])
-        LuaRuntime().compile(text)
+        self.assertEqual(compile_errors([text]), [None])
         # Every new line maps back to the original line and column.
         lines = code.split('\n')
         for number, piece in enumerate(text.split('\n')):
@@ -126,7 +126,8 @@ class ReportTest(unittest.TestCase):
             script = Path(folder) / 'test.lua'
             script.write_bytes(self.CODE)
             (Path(home) / '.vscode/extensions').mkdir(parents=True)
-            env = {'HOME': home, 'USERPROFILE': home, 'PATH': folder}
+            # Node runs the Lua compiler; the language server must still not be found on PATH.
+            env = {'HOME': home, 'USERPROFILE': home, 'PATH': folder + os.pathsep + str(Path(shutil.which('node')).parent)}
             for configured, reason in (('', 'not_found'), (str(script.with_suffix('.missing')), 'env_invalid')):
                 with self.subTest(reason=reason), patch('os.environ', {**os.environ, **env, luals.ENV: configured}):
                     report = asyncio.run(Bridge(folder, folder).call('client_check', {

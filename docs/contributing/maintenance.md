@@ -53,7 +53,7 @@ python -B scripts/prepare_beyond_revision.py studio/play/session.js --reason "�
 | 每周定时运行 | Python 3.12 完整回归和节点图便携重建 |
 | 正式发布 | 在 Windows Python 3.12 上用 npm 的 DSH `latest` 验收候选包。通过后才创建标签并发布 |
 
-改动组件定义或接口时，Windows 任务同时检查组件、组合、接口、模板提取、Starter Kit 和组件库升级，并通过 MCP 查询组件目录。若同一批改动已选中整个 MCP 测试模块，目录查询只执行一次。
+改动组件定义或接口时，Windows 任务同时检查组件、组合、接口和游戏描述里的组件装配，并通过 MCP 查询组件目录。若同一批改动已选中整个 MCP 测试模块，目录查询只执行一次。
 
 如需复现 npm 清单问题，可运行 `python -B scripts/prepare_release.py --check-npm`。它从当前 Git 提交读取输入，忽略工作区中尚未提交的修改。此命令不生成发行 ZIP、不上传工件，也不启动 DSH。
 

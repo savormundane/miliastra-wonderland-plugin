@@ -701,7 +701,7 @@ class ChineseLookupTests(unittest.TestCase):
                     output = root / 'result'
                     if provenance != valid:
                         self.assertEqual(check_resources(uses)['status'], 'not_checked')
-                        with self.assertRaisesRegex(ValueError, 'bound to the native sample'):
+                        with self.assertRaisesRegex(ValueError, '样本里的正尺寸'):
                             build_scene(layout, output)
                         self.assertFalse(output.exists())
                     else:

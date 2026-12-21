@@ -1,0 +1,217 @@
+# 用一份游戏描述做出完整关卡
+
+创作者要的是打开就能玩的关卡时，把场景、物件行为、规则、玩家变量、信号和界面写进同一份游戏描述，交给 `produce`，一次得到一个 GIL。各部分按名字互相引用，不写数字 ID。插件在创建对象之后再把名字解析成实际 ID。
+
+```text
+python scripts/qianxing.py produce game.json --out NEW_DIRECTORY --summary
+```
+
+MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只改已有关卡或需要逐阶段控制时，仍按[组合制作](produce.md)编写各阶段配置。
+
+## 一个完整例子
+
+收集场上 10 枚金币后终点门打开，走到终点获胜，屏幕上方显示收集进度。
+
+```json
+{
+  "schema": "miliastra-game/v1",
+  "name": "金币收集",
+  "scene": {
+    "models": "models.json",
+    "objects": [
+      {"key": "ground", "name": "草地", "shape": "cube", "position_m": [0, -0.25, 0], "scale": [30, 0.5, 30], "color": "#7FA65A"},
+      {"key": "coin0", "name": "金币", "model": "coin", "position_m": [8, 0, 0]},
+      {"key": "gate", "name": "终点门", "shape": "cube", "position_m": [0, 1.5, 12], "scale": [4, 3, 0.4], "color": "#8A5A3C"},
+      {"key": "goal", "name": "终点", "shape": "cube", "position_m": [0, 0.05, 14], "scale": [4, 0.1, 2], "color": "#E8D47A"}
+    ]
+  },
+  "players": {"variables": [{"name": "score", "type": "integer"}]},
+  "behaviors": [
+    {
+      "element": "coin",
+      "trigger": {"size_m": [1.5, 2, 1.5], "offset_m": [0, 1, 0]},
+      "on_enter": [
+        {"add": "score"},
+        {"notify": "score_changed"},
+        {"destroy": "self"},
+        {"if": {"var": "score", ">=": 10}, "then": [{"hide": "gate"}]}
+      ]
+    },
+    {
+      "object": "goal",
+      "trigger": {"size_m": [4, 2, 2], "offset_m": [0, 1, 0]},
+      "on_enter": [{"if": {"var": "score", ">=": 10}, "then": [{"finish": "win"}]}]
+    }
+  ],
+  "signals": [
+    {"name": "score_changed", "to": "viewer", "fields": [{"name": "viewer", "type": "entity"}, {"name": "score", "type": "integer"}]}
+  ],
+  "ui": {
+    "labels": [
+      {"name": "进度", "text": "金币 {score} / 10", "size": [360, 80], "anchor": "top", "offset_px": [0, -20],
+       "font_size": 40, "on": "score_changed", "cases": [{"field": "score", ">=": 10, "text": "门开了，去终点"}]}
+    ]
+  }
+}
+```
+
+`models.json` 用[白盒元件](../editor/native-scene.md#用白盒零件建模)的格式定义 `coin`。例子只列出一枚金币，实际可以摆任意多个，同一元件的所有摆放共用它的触发区和规则。
+
+## 顶层字段
+
+| 字段 | 必填 | 内容 |
+| --- | --- | --- |
+| `schema` | 是 | 固定为 `miliastra-game/v1`。 |
+| `name` | 是 | 关卡名，同时写进场景。 |
+| `scene` | 否 | 场景布局，内联对象或布局文件路径。只在屏幕上玩的游戏（例如棋盘）可以省略。 |
+| `spawn` | 否 | 玩家出生的位置 `position_m` 和朝向 `rotation_deg`，省略时在原点。 |
+| `players` | 否 | 玩家变量、倒计时和挂在玩家模板上的节点图。 |
+| `behaviors` | 否 | 元件或物件的触发区、规则和节点图。 |
+| `logic` | 否 | 挂在关卡实体上的服务端节点图，一个或多个文件。 |
+| `signals` | 否 | 服务端发给玩家客户端的信号。 |
+| `ui` | 否 | 客户端界面：随信号更新的文字，或自己的 Lua。 |
+
+## 场景
+
+`scene` 沿用[原生 3D 场景](../editor/native-scene.md)的布局格式：`objects`、`models`（元件配置文件、内联配置或建模脚本）、`environment`、`builder`。`version` 和 `mode` 由游戏描述填写，目前为 7.2 超限模式。
+
+物件的 `key` 和元件的 `key` 是其他部分引用它们的名字，在各自范围内唯一。
+
+## 物件行为
+
+`behaviors` 的每一项选定一个目标：
+
+- `element` 选元件。行为写在元件上，场上所有摆放一起生效，适合金币、陷阱、弹板这类成批出现的东西。
+- `object` 选一个普通物件（白盒形状或官方模型）。编辑器里的静态布景不能挂触发器和节点图，制作时把这个物件单独做成一个只有一个零件的元件，放在原位，行为写在这个元件上。共用元件的某一次摆放不能单独挂行为；需要时给它单独做一个元件。
+
+每项可以有：
+
+| 字段 | 内容 |
+| --- | --- |
+| `trigger` | 盒形碰撞触发区，`size_m` 为三轴尺寸，`offset_m` 为相对元件原点的偏移。匹配进入的角色。 |
+| `on_enter` | 角色进入触发区时依次执行的[规则动作](#规则动作)，需要同时写 `trigger`。 |
+| `logic` | 手写的服务端 Graph Code 文件，一个或多个，挂在目标上。 |
+
+## 规则动作
+
+`on_enter` 里的动作作用于进入者所属的玩家。每条规则生成一张普通的服务端节点图，写在交付目录的 `source/logic/rules/` 下，可以打开阅读，也可以复制出来改成手写逻辑。
+
+| 动作 | 写法 | 作用 |
+| --- | --- | --- |
+| `add` | `{"add": "score", "by": 1}` | 玩家整数变量加上 `by`，省略时加 1。 |
+| `set` | `{"set": "lives", "to": 3}` | 玩家整数变量设为 `to`。 |
+| `notify` | `{"notify": "score_changed"}` | 向这名玩家发送信号。实体字段填这名玩家，其余字段取同名的玩家整数变量。 |
+| `destroy` | `{"destroy": "self"}` | 销毁自己或指定 `key` 的物件。 |
+| `hide`、`show` | `{"hide": "gate"}` | 关闭或打开自己或指定物件的模型显示和原生碰撞。 |
+| `trigger_off` | `{"trigger_off": "self"}` | 关掉自己或指定物件的触发区，之后谁进入都不再触发，适合只能踩一次的机关。 |
+| `teleport` | `{"teleport": [0, 2, 0], "rotation_deg": [0, 90, 0]}` | 把这名玩家传送到指定位置和朝向。 |
+| `finish` | `{"finish": "win"}` | 设置这名玩家的结算状态为胜利（`win`）或失败（`lose`），再结算关卡。 |
+| `if` | `{"if": {"var": "score", ">=": 10}, "then": [...], "else": [...]}` | 按玩家整数变量与整数比较，比较符为 `==`、`>`、`>=`、`<`、`<=`。 |
+
+动作按写的顺序执行，变量在每次比较时重新读取。用到 `notify` 时，插件给玩家模板加一个名为 `信号序号` 的整数变量，保证快照信号的序号递增；这个名字不能再作他用。
+
+## 玩家变量和信号
+
+`players.variables` 每项给 `name`、`type`（`integer`、`boolean`、`float`、`string`）和可选的 `default`，写在玩家模板上。`players.logic` 挂在玩家模板上的节点图每名玩家各运行一份。
+
+`players.timer` 给每名玩家一个倒计时：`name`、`seconds` 和 `on_end`。玩家进场时开始计时，结束时对这名玩家执行 `on_end` 里的[规则动作](#规则动作)，常用来按分数判胜负。插件把它写成玩家模板上的全局计时器，并生成一张挂在玩家模板上的节点图。
+
+`signals` 每项给 `name` 和有序的 `fields`（`name`、`type`），类型见[复杂类型协议](protocol-v2.md)。`to` 指定接收方：一个 `entity` 类型的字段名，或省略表示发给信号来源。`policy` 默认 `snapshot`，可改为 `ordered`。制作时生成原生信号声明，客户端收到的参数依次为三个信封值和声明的字段。
+
+## 界面
+
+`ui` 二选一：
+
+- `labels` 每项是一段文字：`name`、`text`、`size`（宽、高像素），可选 `anchor`（`center`、`top`、`bottom`、`left`、`right` 及四角，如 `top-left`）、`offset_px`、`font_size`。`on` 指定一个信号后，`text` 中的 `{字段名}` 随信号更新，开局显示同名玩家变量的初始值；`cases` 按字段的比较依次匹配，命中时显示对应文字。`countdown` 写秒数时，`text` 中的 `{left}` 显示剩余秒数，在玩家画面上从界面打开起计时，与服务端倒计时可能差几分之一秒。没写的外观沿用编辑器默认值。插件生成 `source/ui/screen.lua` 和所需的文字模板。
+- `script` 指向自己的 Lua，配合 `templates` 和 `templates_as` 声明控件模板，写法见[原生结构生成](../gil/native-authoring.md#lua按名称使用模板)。
+
+写 `script` 时还可以加：
+
+| 字段 | 内容 |
+| --- | --- |
+| `components` | 可复用的界面行为。每个实例各有状态和参数，脚本里用 `COMPONENTS.实例名` 调用，写法见[玩法组件](gameplay-components.md)。 |
+| `wiring` | 组件的入口依赖和动作报告。 |
+| `case` | 一段点击和断言。每次 `produce` 和 `game update` 都在生成的关卡上跑一遍，不通过就不交付。 |
+| `regressions` | 命名的回归用例，跟着 `case` 逐条运行，都要通过。 |
+| `render_checks` | 画面检查：某一帧某个控件应在的位置和尺寸，跟着 `case` 运行。 |
+
+`case`、`regressions` 和 `render_checks` 用界面预览运行，需要 Windows x64。
+
+超限模式关卡的界面由客户端 Lua 承载。生成的关卡没有原生 HUD 控件库，`native_hud` 不用于这类关卡。
+
+## 交付目录
+
+| 位置 | 内容 |
+| --- | --- |
+| `source/game.json` | 本次的游戏描述，文件路径已改为指向 `source/` 里的副本，单独拿出来也能重新生成。接着改游戏时改这一份。 |
+| `source/` 其余文件 | 展开后的各阶段配置、生成的规则图和界面脚本，以及复制进来的模型、节点图和 Lua。 |
+| `level/level.gil` | 完整关卡。 |
+| `level/scene/preview.html` | 可在浏览器中转动缩放的 3D 场景预览。 |
+| `level/production-report.json` | 各阶段的检查结果。 |
+| `level/play.json` | 写了界面时生成，交给 `simulate play` 试玩、`simulate review` 复盘。 |
+
+## 生成后接着改
+
+创作者说「把门加宽」「金币改成一个加 2 分」时，改上次交付里的 `source/game.json`，再按下面两种情况制作：
+
+- **关卡还没在编辑器里改过：** 把改好的描述直接交给 `produce`，重新生成整关。
+- **已经导入编辑器并改过：** 把编辑器重新导出的关卡作为基底，只把描述的改动写进去，编辑器里做过的其他修改保留。
+
+```json
+{"schema": "miliastra-game-update/v1", "description": "game.json", "previous": "上次的输出目录", "base": "编辑器导出的关卡.gil"}
+```
+
+把这份任务交给 `produce`，或在终端执行：
+
+```text
+python scripts/qianxing.py game update game.json --from 上次的输出目录 --base 编辑器导出的关卡.gil --out NEW_DIRECTORY
+```
+
+省略 `base` 时写进上次生成的关卡。插件用上次的 `level/bindings.json` 找回每个名字对应的对象；某个对象在编辑器里删除了，涉及它的改动会被拒绝。能写进现有关卡的改动：
+
+| 改动 | 写法 |
+| --- | --- |
+| 移动、旋转普通物件，或改它的缩放 | 改物件的 `position_m`、`rotation_deg`、`scale`。 |
+| 移动、旋转元件的摆放 | 改摆放的 `position_m`、`rotation_deg`。 |
+| 新增普通物件或已有元件的摆放 | 在 `objects` 里加新的 `key`。 |
+| 新增玩家变量、改变量初始值 | 改 `players.variables`。 |
+| 给没有触发区的元件加触发区 | 在它的 `behaviors` 项加 `trigger`。 |
+| 改规则或手写逻辑、给元件新加规则 | 改 `on_enter` 或逻辑文件。节点图在原位替换，图 ID 和挂载不变。 |
+| 改界面文字 | 改 `labels` 的文字、位置、字号或 `cases`，文字条数不变。 |
+| 改界面脚本、组件参数或试玩用例 | 改 `script` 指向的 Lua、`components`、`case`、`regressions` 或 `render_checks`，控件模板不变。复盘页导出的参数修改和新用例用 `--review` 写回描述。 |
+
+删除物件或元件、改元件零件、改物件外观、给普通物件新加行为、改触发区大小、改信号、增减界面文字条数、改地形、改出生点和改玩家倒计时，需要重新生成整关。遇到这些改动时插件列出全部原因，不写出结果。
+
+## 改已有关卡
+
+编辑器里做的关卡、别人的关卡或其他工具生成的关卡，先读回成一份游戏描述，再按上一节的方式写回改动：
+
+```text
+python scripts/qianxing.py game read 关卡.gil --out 读回目录
+python scripts/qianxing.py game update 改好的描述.json --from 读回目录 --out NEW_DIRECTORY
+```
+
+也可以把 `{"schema": "miliastra-game-read/v1", "level": "关卡.gil"}` 交给 `produce`。读回目录和生成游戏的交付目录结构相同：`source/game.json` 是读回的描述，`level/` 里是关卡副本和名字到对象的对应表，`README.md` 列出关卡里描述不涉及的内容。
+
+读回的描述用 `existing` 列出关卡里已有的内容，名字取自编辑器里的名称，重名时加序号：
+
+| 字段 | 内容 |
+| --- | --- |
+| `existing.elements` | 已有元件。`static` 表示静态物件或没有节点图组件，不能挂行为；`trigger` 表示元件已有触发区，给它写规则时直接用这个触发区，`behaviors` 里不写 `trigger`。 |
+| `existing.objects` | 已有物件，`element` 是它摆的哪个已有元件，`official` 是官方物件编号，另有位置、朝向和缩放。`locked` 表示位置不能从描述里改。 |
+| `existing.graphs` | 关卡里已有的节点图名。新规则的图名会避开它们，手写逻辑的 `graph_name` 不能和它们重名。 |
+
+玩家模板上已有的整数、布尔、浮点数和字符串变量读进 `players.variables`。
+
+读回的关卡可以这样改：
+
+- 改 `existing.objects` 里物件的位置、朝向和缩放。
+- 在 `scene.objects` 里放新物件，或用 `model` 摆放已有元件。
+- 加玩家变量、改已有变量的初始值。
+- 给已有元件挂触发区和规则（`behaviors` 写 `element`），给关卡实体挂逻辑。规则可以隐藏、销毁、传送 `existing.objects` 里的物件。
+
+关卡里已有的节点图、信号、界面和其他内容，写回时保持原样。删除已有内容、给单个已有物件挂行为、加信号和界面需要在编辑器里做。关卡里原本就有的引用问题不会阻止写入，但写入后不能多出新的问题。
+
+## 范围与检查
+
+制作覆盖场景写入、触发区和变量写入、节点图编译与挂载、信号声明、界面脚本检查和最终原生审计，均为离线证据。`simulate check level/level.gil --mapping screen.lua` 可检查界面启动。关卡能否在编辑器中导入、触发区和规则在游戏中是否按预期运行、界面显示效果，需要导入编辑器试玩确认。

@@ -36,7 +36,6 @@ def build(path,out):
 def main(argv=None):
     p=argparse.ArgumentParser();s=p.add_subparsers(dest='op',required=True);a=s.add_parser('assemble');a.add_argument('spec');a.add_argument('--out',required=True)
     a=s.add_parser('locate');a.add_argument('mapping');a.add_argument('line',type=int);a.add_argument('--gil');a.add_argument('--script-mapping')
-    w=s.add_parser('webui');w.add_argument('--out',required=True);w.add_argument('--no-sample',action='store_true');w.add_argument('--name',default='main.lua')
     a=s.add_parser('check')
     a.add_argument('input')
     a.add_argument('--mapping')
@@ -47,9 +46,6 @@ def main(argv=None):
     a.add_argument('--out')
     a=p.parse_args(argv)
     if a.op=='assemble':result=build(a.spec,a.out)
-    elif a.op=='webui':
-        from miliastra.client.webui import install
-        result=install(a.out,sample=not a.no_sample,name=a.name)
     elif a.op=='check':
         from miliastra.client.check import inspect
         result=inspect(a.input, mapping=a.mapping, check_api=a.check_api, check_types=a.check_types,

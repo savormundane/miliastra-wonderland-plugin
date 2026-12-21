@@ -155,7 +155,7 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
         job = json.loads(spec_bytes.decode('utf-8-sig'))
     if gia_only and (not isinstance(job, dict) or type(job.get('schema')) is not int
                      or job['schema'] != SCHEMA or job.get('formats', ['gia']) != ['gia']):
-        raise ValueError('graph_build 接受节点图 .py 或 schema 1 构建配置，输出格式为 ["gia"]。写入 GIL 请先审阅修改计划。')
+        raise ValueError('编译节点图接受节点图 .py 或 schema 1 构建配置，只输出 GIA（formats 为 ["gia"]）。要写进 GIL，把同一份配置交给 produce 的 graphs.spec。')
     if job.get('schema')==2:
         from miliastra.native.build import build as build_native
         return build_native(spec_path,out_dir)
@@ -380,10 +380,17 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
                 found=[g for g in inv['composite_graphs']if g['id']==old['id']]
                 if len(found)!=1 or found[0]['sha256']!=old['sha256']:raise ValueError('Existing composite graph changed unexpectedly')
             preserved_graphs=0
+            canonical_before=canonical_after=None
             for old in original_inventory['graphs']:
                 if old['name'] in names:raise ValueError('Existing graph replacement requires the dedicated sample-based patch workflow: '+old['name'])
                 candidates=[g for g in inv['graphs'] if g['id']==old['id']]
-                if len(candidates)!=1 or candidates[0]['sha256']!=old['sha256']:raise ValueError('Existing graph body changed unexpectedly: '+old['name'])
+                if len(candidates)!=1:raise ValueError('Existing graph body changed unexpectedly: '+old['name'])
+                if candidates[0]['sha256']!=old['sha256']:
+                    # The writer may emit an untouched graph's fields in another order; the content must match.
+                    if canonical_before is None:
+                        from level_inventory import graph_canonical_digests
+                        canonical_before=graph_canonical_digests(baseline.read_bytes());canonical_after=graph_canonical_digests(newgil.read_bytes())
+                    if canonical_before.get(old['id'])!=canonical_after.get(old['id']):raise ValueError('Existing graph body changed unexpectedly: '+old['name'])
                 preserved_graphs+=1
             for name in names:
                 found=[g for g in inv['graphs'] if g['name']==name]

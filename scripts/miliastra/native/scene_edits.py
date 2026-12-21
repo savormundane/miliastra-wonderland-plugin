@@ -98,7 +98,7 @@ def append_library_entries(library, kind, code, identities, *, create=False):
 
 def rename_transform_object(raw, name, changes, property_field=5, component_field=6):
     if not isinstance(name, str) or not name.strip() or '\0' in name:
-        raise ValueError('Placed object name must be nonempty')
+        raise ValueError('摆放的物件名不能为空')
     label = typed_record(raw, property_field, 1, strict=True)
     body = patch_fields(get(label, 11), {1: (2, name.encode('utf-8'))})
     raw = replace_message(raw, property_field, label, patch_fields(label, {11: (2, body)}))
@@ -113,7 +113,7 @@ def duplicate_entities(data, op):
     schema(op, ('op', 'copies'), ('op', 'copies'))
     copies = op['copies']
     if not isinstance(copies, list) or not copies:
-        raise ValueError('Provide a nonempty list of placed entity copies')
+        raise ValueError('复制列表不能为空')
     _, root = container(data)
     section = singular(root, 5)
     library = singular(root, 6)
@@ -134,7 +134,7 @@ def duplicate_entities(data, op):
         schema(copy, ('key', 'source_entity_id', 'name', *TRS), ('key', 'source_entity_id', 'name'))
         key, source, name = copy['key'], copy['source_entity_id'], copy['name']
         if not isinstance(key, str) or not key.strip() or key in keys:
-            raise ValueError('Copy keys must be unique nonempty strings')
+            raise ValueError('复制的 key 须是不重复的非空字符串')
         keys.add(key)
         if not is_object_id(source) or source not in records or members[source] != 1:
             raise ValueError('Source must be an ordinary placed object listed exactly once: ' + str(source))
@@ -153,7 +153,7 @@ def duplicate_entities(data, op):
             raise ValueError('Placed object contains an embedded reference to its own ID: ' + str(source))
         assigned = next(available, None)
         if assigned is None:
-            raise ValueError('Ordinary object ID range exhausted')
+            raise ValueError('普通物件 ID 已用完')
         clone = rename_transform_object(original, name, copy)
         clone = patch_fields(clone, {1: (0, assigned)})
         additions.append(msg(1, clone))
@@ -165,15 +165,80 @@ def duplicate_entities(data, op):
     return output, {'copies': result}
 
 
+def placed_record(ident, obj):
+    """A placed static scenery object with the component set the editor saves for one.
+
+    Mirrors the static scenery records of official tutorial saves (for example
+    建成我的第一个奇域): the same properties, components and trailer, with this
+    object's identity, model, name, transform and optional colour and collision.
+    """
+    from miliastra.native.model_gia import appearance, collision
+
+    vec = lambda v, skip: b''.join(flt(axis, value) for axis, value in enumerate(v, 1) if not (skip and value == 0))
+    transform = (msg(1, vec(obj['position_m'], True)) + msg(2, vec(obj['rotation_deg'], True))
+                 + msg(3, vec(obj['scale'], False)) + integer(501, 0xffffffff))
+    props = (
+        integer(1, 1) + msg(11, text(1, obj['name']) + integer(2, 1)),
+        integer(1, 13) + msg(22), integer(1, 14) + msg(23, msg(1, text(3, '能力单元'))),
+        integer(1, 38) + msg(48, flt(1, 1.0)), integer(1, 40) + msg(50),
+        integer(1, 61) + msg(65), integer(1, 62) + msg(66), integer(1, 19) + msg(28), integer(1, 52) + msg(62),
+    )
+    comps = [
+        integer(1, 1) + msg(11, transform), integer(1, 2) + msg(12), integer(1, 3) + msg(13),
+        integer(1, 4) + msg(14, integer(1, 1)), collision(obj.get('solid', True)), integer(1, 6) + msg(16),
+        integer(1, 7) + msg(17, flt(1, 10.0) + flt(2, 1.0) + flt(3, 500.0) + integer(5, 1)
+                           + msg(6, integer(2, 10200002)) + b''.join(flt(n, 0.1) for n in range(8, 16))),
+        integer(1, 8) + msg(18, integer(1, 1) + integer(501, 1)),
+        integer(1, 11) + msg(21, msg(1, text(1, 'GI_RootNode') + msg(2) + msg(3) + text(502, '中心原点')
+                                     + integer(504, 1) + text(505, 'RootNode'))),
+        integer(1, 12) + msg(22, integer(501, 1)), integer(1, 17) + msg(27), integer(1, 19) + msg(29, integer(1, 1)),
+    ]
+    if obj.get('colour') is not None:
+        comps.append(appearance(obj['colour']))
+    return (integer(1, ident) + msg(2, integer(1, obj['template_id']) + integer(2, 1))
+            + b''.join(msg(5, p) for p in props) + b''.join(msg(6, c) for c in comps)
+            + msg(7, integer(1, 1) + integer(2, 1) + msg(11)) + integer(8, obj['template_id']))
+
+
+def place_generated_objects(data, objects):
+    """Add static scenery to a GIL without copying an existing instance; returns (data, placed)."""
+    _, root = container(data)
+    section = singular(root, 5)
+    library = singular(root, 6)
+    if section is None or library is None:
+        raise ValueError('Calibrated placed-object section and library required')
+    available = next_object_ids(data, root)
+    records, placed = [], []
+    for obj in objects:
+        ident = next(available, None)
+        if ident is None:
+            raise ValueError('普通物件 ID 已用完')
+        record = placed_record(ident, obj)
+        detail = ordinary_object(record)
+        if detail is None or detail['template_id'] != obj['template_id'] or detail['name'] != obj['name']:
+            raise ValueError('Generated placed object does not read back: ' + obj['name'])
+        records.append(msg(1, record))
+        placed.append({'key': obj.get('key', str(obj.get('record_id', ident))), 'entity_id': ident,
+                       'template_id': obj['template_id'], 'name': obj['name']})
+    library = append_library_entries(library, 3, 200, [item['entity_id'] for item in placed])
+    return set_section(set_section(data, 5, section + b''.join(records)), 6, library), placed
+
+
 def place_static_scene(data, op, base):
     schema(op, ('op', 'source', 'version', 'mode', 'prototypes', 'offset_m'),
-           ('op', 'source', 'version', 'mode', 'prototypes'))
+           ('op', 'source', 'version', 'mode'))
     from scene_authoring import MODE, VERSION
     if (op['version'], op['mode']) != (VERSION, MODE):
-        raise ValueError('Static GIA placement supports platform 7.2 in beyond mode')
+        raise ValueError('放置静态 GIA 只支持 7.2 超限模式')
     assets = read_gia(resolve(base, op['source']).read_bytes(), static_only=True)
     if not assets:
         raise ValueError('Static scene GIA has no objects')
+    offset = vector(op.get('offset_m', [0, 0, 0]), 'Scene offset')
+    if 'prototypes' not in op:
+        # No instance to copy from: write each object with the editor's component set.
+        moved = [dict(item, position_m=[v + d for v, d in zip(item['position_m'], offset)]) for item in assets]
+        output, placed = place_generated_objects(data, moved)
+        return output, {'copies': placed, 'generated': True}
     mapping = op['prototypes']
     required = {str(obj['template_id']) for obj in assets}
     if not isinstance(mapping, dict) or mapping.keys() != required or not all(is_object_id(i) for i in mapping.values()):
@@ -199,13 +264,13 @@ def arrangement_objects(spec):
 
     schema(spec, ('schema', 'version', 'mode', 'offset_m', 'objects', 'arrays'), ('version', 'mode'), version=1)
     if (spec['version'], spec['mode']) != (VERSION, MODE):
-        raise ValueError('Instance arrangements support platform 7.2 in beyond mode')
+        raise ValueError('摆放实例只支持 7.2 超限模式')
     objects, arrays = spec.get('objects', []), spec.get('arrays', [])
     if not isinstance(objects, list) or not isinstance(arrays, list):
-        raise ValueError('Arrangement objects and arrays must be lists')
+        raise ValueError('摆放的 objects 和 arrays 须是列表')
     limit = OBJECT_ID_END - OBJECT_ID_START + 1
     if len(objects) > limit:
-        raise ValueError('Arrangement exceeds the ordinary object ID range')
+        raise ValueError('摆放数量超出了普通物件 ID 范围')
     offset = vector(spec.get('offset_m', [0, 0, 0]), 'Arrangement offset')
     rows = list(objects)
     for array in arrays:
@@ -213,9 +278,9 @@ def arrangement_objects(spec):
         schema(array, (*required, 'rotation_deg', 'scale'), required)
         prefix, count = array['key_prefix'], array['count']
         if not isinstance(prefix, str) or not prefix.strip() or '\0' in prefix:
-            raise ValueError('Array key_prefix must be a nonempty string')
+            raise ValueError('阵列的 key_prefix 须是非空字符串')
         if type(count) is not int or not 0 <= count <= limit - len(rows):
-            raise ValueError('Array count must be nonnegative and fit the ordinary object ID range')
+            raise ValueError('阵列数量不能为负，也不能超出普通物件 ID 范围')
         start = vector(array['start_m'], f'Array {prefix} start')
         step = vector(array['step_m'], f'Array {prefix} step')
         common = {name: array[name] for name in ('source_entity_id', 'rotation_deg', 'scale') if name in array}
@@ -228,7 +293,7 @@ def arrangement_objects(spec):
         schema(row, ('key', 'source_entity_id', 'name', *TRS), ('key', 'source_entity_id'))
         key, source = row['key'], row['source_entity_id']
         if not isinstance(key, str) or not key.strip() or '\0' in key or key in layout:
-            raise ValueError('Arrangement keys must be unique nonempty strings: ' + repr(key))
+            raise ValueError('摆放的 key 须是不重复的非空字符串: ' + repr(key))
         if not is_object_id(source):
             raise ValueError(f'Arrangement prototype for {key} must be an ordinary placed entity ID')
         name = row.get('name', key)
@@ -256,7 +321,7 @@ def arrange_instances(data, op, base, *, baseline):
             raise ValueError('Previous arrangement bindings must map distinct entity keys to distinct placed instances')
         previous = {name.removeprefix('entity:'): ident for name, ident in bindings.ids.items()}
     if not layout and not previous:
-        raise ValueError('Provide an arrangement with objects, arrays, or previous bindings')
+        raise ValueError('摆放需要 objects、arrays 或上次的绑定')
 
     _, root = container(data)
     section = singular(root, 5, default=b'')
@@ -311,7 +376,7 @@ def arrange_instances(data, op, base, *, baseline):
 def set_object_transform(data, op):
     schema(op, ('op', 'section', 'entity_id', *TRS), ('op', 'section', 'entity_id'))
     if op['section'] != 5 or not any(key in op for key in TRS):
-        raise ValueError('Select a placed static object in section 5 and give a transform change')
+        raise ValueError('请选段 5 里摆放的静态物件，并写要改的位置、朝向或缩放')
     _, root = container(data)
     section = unique(root, 5, default=b'')
     target = select_record(section, 1, op['entity_id'], 'Placed object')
@@ -338,11 +403,11 @@ def patch_entity_transform(target, changes):
 def set_entity_transform(data, op):
     schema(op, ('op', 'section', 'entity_id', *TRS), ('op', 'section', 'entity_id'))
     if type(op['section']) is not int or op['section'] != 5 or not is_object_id(op['entity_id']):
-        raise ValueError('Select a calibrated placed entity in section 5')
+        raise ValueError('请选段 5 里摆放的物件')
     changes = {n: vector(op[name], name, positive=name == 'scale')
                for n, name in enumerate(TRS, 1) if name in op}
     if not changes:
-        raise ValueError('Specify at least one position_m, rotation_deg, or scale')
+        raise ValueError('至少写 position_m、rotation_deg、scale 中的一个')
     header, root = container(data)
     if header[1:4] != GIL_HEADER:
         raise ValueError('Entity transform edits require a calibrated GIL container')
@@ -353,7 +418,7 @@ def set_entity_transform(data, op):
     templates = read_templates(root)
     before = placed_details(target, templates)
     if not before['transform_editable']:
-        raise ValueError('Entity transform layout or scale is outside the calibrated write scope')
+        raise ValueError('这个物件的位置记录格式或缩放超出了能安全写入的范围')
     newer = patch_entity_transform(target, changes)
     result = data if target == newer else set_section(data, 5, replace_message(section, 1, target, newer))
     _, observed_root = container(result)
@@ -367,7 +432,7 @@ def set_entity_transform(data, op):
 
 def colour_value(colour):
     if not isinstance(colour, str) or not re.fullmatch('#[a-fA-F0-9]{6}', colour):
-        raise ValueError('Colour must be #RRGGBB')
+        raise ValueError('颜色须写成 #RRGGBB')
     return int(colour[1:], 16)
 
 
@@ -408,7 +473,7 @@ def set_decoration(data, op):
            ('op', 'section', 'entity_id', 'decoration_id'))
     sec = op['section']
     if sec not in (4, 5) or not any(key in op for key in (*TRS, 'color_rgb')):
-        raise ValueError('Select a template or placed object and provide a part change')
+        raise ValueError('请选一个元件或摆放的物件，并写要改的零件')
     _, root = container(data)
     owner = select_record(unique(root, sec, default=b''), 1, op['entity_id'], 'Decoration owner')
     decoration_type = 1 if sec == 4 else 2
@@ -449,7 +514,7 @@ def append_decorations(data, op):
     templates = unique(root, 4, default=b'')
     owner = select_record(templates, 1, op['entity_id'], 'Decoration template')
     if get(owner, 2, 0) not in (*WHITEBOX, 10005018) or typed_record(owner, 7, 3) is None:
-        raise ValueError('An existing dynamic whitebox or empty-model template is required')
+        raise ValueError('需要已有的动态白盒元件或空模型元件')
     rows = unique(root, 27)
     prop, ids = decoration_links(owner, 4)
     if rows is None or prop is None:
@@ -473,10 +538,10 @@ def append_decorations(data, op):
         schema(part, ('shape_id', 'name', *TRS, 'color_rgb', 'solid'), ('shape_id', 'name', 'position_m'))
         shape, name = part['shape_id'], part['name']
         if type(shape) is not int or shape not in WHITEBOX or not isinstance(name, str) or not name.strip() or '\0' in name:
-            raise ValueError('Use a calibrated whitebox shape ID and a nonempty part name')
+            raise ValueError('零件须用白盒形状，并写非空的零件名')
         solid = part.get('solid', True)
         if type(solid) is not bool:
-            raise ValueError('Decoration solid must be boolean')
+            raise ValueError('零件的 solid 须是 true 或 false')
         vectors = [vector(part.get(key, default), key, positive=key == 'scale')
                    for key, default in zip(TRS, ([0, 0, 0], [0, 0, 0], [1, 1, 1]))]
         tr = b''.join(msg(number, encode_vector(value)) for number, value in enumerate(vectors, 1))
@@ -520,20 +585,20 @@ def dynamic_object(data, op):
     if (not OBJECT_ID_START <= ident <= OBJECT_ID_END or label is None
             or get(get(label, 11, default=b''), 2, 0, 0) != 0
             or typed_record(target, 6, 3) is None):
-        raise ValueError('Existing dynamic ordinary object with a graph component required')
+        raise ValueError('需要已有的、带节点图组件的普通动态物件')
     return section, target
 
 
 def dynamic_target(data, op):
     number = op.get('section', 5)
     if type(number) is not int or number not in (4,5):
-        raise ValueError('Dynamic object section must be 4 (template) or 5 (instance)')
+        raise ValueError('动态物件的段须是 4（元件）或 5（实体）')
     _, root = container(data)
     if number == 4:
         section = unique(root,4,default=b'')
         target = select_record(section,1,op['entity_id'],'Ordinary object template')
         if op['entity_id'] not in read_templates(root) or get(target,9,0,0) or typed_record(target,7,3) is None:
-            raise ValueError('Select an ordinary dynamic object template with a graph component')
+            raise ValueError('请选有节点图组件的普通动态元件')
         inherited = b''
     else:
         section,target = dynamic_object(data,op)
@@ -581,11 +646,11 @@ def add_box_trigger(data, op):
     number,section,target,inherited = dynamic_target(data,op)
     carrier = 8 if number==4 else 7
     if typed_record(target,carrier,5) is not None or typed_record(inherited,8,5) is not None:
-        raise ValueError('Target already has a local or inherited trigger')
+        raise ValueError('这个对象已经有触发区（自己的或从元件继承的）')
     size = vector(op['size_m'], 'Trigger size', positive=True)
     offset = vector(op.get('offset_m', [0, 0, 0]), 'Trigger offset')
     if max(size) > 500:
-        raise ValueError('Calibrated trigger box dimensions must be at most 500 metres')
+        raise ValueError('触发区每边不能超过 500 米')
     trigger = box_trigger_record(1, offset, size)
     config = msg(carrier, integer(1, 5) + integer(2, 1) + msg(15, msg(1, trigger)))
     rows = fields(target)
@@ -607,17 +672,17 @@ def add_native_movers(data, op):
     from scene_authoring import MODE, VERSION
     schema(op, ('op','section','entity_id','version','mode','motions','follow'), ('entity_id','version','mode'))
     if (op['version'],op['mode'])!=(VERSION,MODE):
-        raise ValueError('Mover creation requires 7.2 beyond')
+        raise ValueError('添加运动器需要 7.2 超限模式')
     section_id,section,target,inherited = dynamic_target(data,op)
     field = 8 if section_id==4 else 7
     motions = op.get('motions',[])
     follow = op.get('follow',False)
     if not isinstance(motions,list) or type(follow) is not bool or not (motions or follow):
-        raise ValueError('Declare motions or attach a follow component')
+        raise ValueError('请写运动，或挂跟随组件')
     if follow and motions:
-        raise ValueError('Author a follow component or a basic mover list on this target')
+        raise ValueError('请给这个对象写跟随组件或基础运动器列表')
     if any(typed_record(target,field,k) is not None or typed_record(inherited,8,k) is not None for k in (4,9)):
-        raise ValueError('Target already has a local or inherited mover component')
+        raise ValueError('这个对象已经有运动器（自己的或从元件继承的）')
     loops = {'once':1000,'bounce':1001,'restart':1002}
     baseline = msg(502,integer(2,1000)+msg(502))
     rotation_body = (msg(1,encode_vector([1,0,1]))+msg(2)+integer(3,5501)+flt(4,1)
@@ -630,30 +695,30 @@ def add_native_movers(data, op):
         label = name_value(item['name'])
         active = item.get('active',False)
         if type(active) is not bool or label in names:
-            raise ValueError('Mover names must be unique and active must be boolean')
+            raise ValueError('运动器名不能重复，active 须是 true 或 false')
         names.add(label)
         if 'waypoints'in item:
             steps,loop = item['waypoints'],item.get('loop','once')
             if not isinstance(steps,list) or not 1<=len(steps)<=20 or loop not in loops or 'displacement_m'in item or 'seconds'in item:
-                raise ValueError('Path mover requires 1–20 waypoints and loop once, bounce or restart')
+                raise ValueError('路径运动需要 1 到 20 个路径点，loop 写 once、bounce 或 restart')
             path = integer(2,loops[loop])
             for step in steps:
                 schema(step, ('position_m','rotation_deg','seconds'), ('seconds',))
                 position = vector(step.get('position_m',[0,0,0]),'Path waypoint offset')
                 rotation = vector(step.get('rotation_deg',[0,0,0]),'Path waypoint rotation')
                 seconds = number(step['seconds'],'Path travel time')
-                if not 0<seconds<=600:raise ValueError('Path travel time must be in (0, 600]')
+                if not 0<seconds<=600:raise ValueError('路径运动时长须大于 0、不超过 600 秒')
                 path += msg(501,msg(2,encode_vector(position))+msg(3,encode_vector(rotation))+flt(4,seconds)
                             +integer(5,900)+msg(7)+msg(8))
             body = integer(1,2)+msg(13)+msg(502,path+msg(502))
             kind = 'path'
         else:
             if not {'seconds','displacement_m'}.issubset(item) or 'loop'in item:
-                raise ValueError('Linear motion requires seconds and displacement_m')
+                raise ValueError('直线运动需要 seconds 和 displacement_m')
             seconds = number(item['seconds'],'Linear motion seconds')
             offset = vector(item['displacement_m'],'Linear motion displacement')
             if not 0<seconds<=600 or not any(offset):
-                raise ValueError('Linear motion requires nonzero displacement and 0 < seconds <= 600')
+                raise ValueError('直线运动需要非零位移，seconds 在 0 到 600 之间')
             velocity = vector([v/seconds for v in offset],'Linear motion velocity')
             body = msg(11,flt(1,seconds)+msg(2,encode_vector(velocity))+msg(501,encode_vector(offset)))+baseline
             kind = 'linear'
@@ -708,7 +773,7 @@ def set_linear_motion(data, op):
     section, target = dynamic_object(data, op)
     component = typed_record(target, 7, 4)
     if component is None:
-        raise ValueError('An existing basic motion component is required')
+        raise ValueError('需要已有的基础运动组件')
     configs = get(component, 14, default=b'')
     motions = [(field, raw) for field, wire, raw, _ in fields(configs) if field in (1, 3) and wire == 2]
     if type(op['motion_id']) is not int or op['motion_id'] < 1:
@@ -731,7 +796,7 @@ def set_linear_motion(data, op):
     seconds = vector([op['seconds'], 0, 0], 'Motion seconds')[0]
     displacement = vector(op['displacement_m'], 'Motion displacement')
     if not 0 < seconds <= 600 or not any(displacement):
-        raise ValueError('Linear motion requires nonzero displacement and 0 < seconds <= 600')
+        raise ValueError('直线运动需要非零位移，seconds 在 0 到 600 之间')
     velocity = vector([value / seconds for value in displacement], 'Motion velocity')
     updated = patch_vectors(body, {2: velocity, 501: displacement})
     updated = patch_fields(updated, {1: (5, seconds)})

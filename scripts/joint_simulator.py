@@ -1,39 +1,24 @@
 """Independent Lua clients coupled to final native graphs through a deterministic queue."""
 from copy import deepcopy
 from pathlib import Path
-import hashlib,json,re,heapq,subprocess,sys,os
-from authoring_io import PLUGIN, DiagnosticError, canonical, read_json, resolve, schema, sha, sha_file
+import json,re,heapq,subprocess,sys,os
+from authoring_io import DiagnosticError, canonical, read_json, resolve, schema, sha, sha_file
 from miliastra.native.core import get
 from level_inventory import container,fields,vals
 
 class Client:
-    def __init__(self,source,bindings=None,mapping='main.lua',canvas=(1600,900),params=None,variables=None):
-        from lupa.lua53 import LuaRuntime
-        self.lua=LuaRuntime(unpack_returned_tuples=True,register_eval=False,register_builtins=False,max_memory=64*1024*1024)
-        self.h=self.lua.execute((PLUGIN/'scripts/client_simulator.lua').read_text(encoding='utf-8'));self.limit=self.lua.eval('function()debug.sethook(function()error("instruction budget")end,"",2000000)end')
-        from knowledge import client_enum_symbols
-        enums=client_enum_symbols()
+    """One client script in the shared Lua runtime, with signal packets normalized for transport."""
+    def __init__(self,source,bindings=None,mapping='main.lua',canvas=(1600,900),params=None,variables=None,timeout=30):
+        from lua_host import LuaHost
         templates={t['template_guid']:{'name':t['name'],'kind':t.get('kind','container')}for t in(bindings or{}).get('templates',[])}
-        self.h.setup(self.to_lua(enums),self.to_lua({'width':canvas[0],'height':canvas[1],'mapping':mapping,'scriptId':0x40000001,'templates':templates,'params':params or{},'variables':variables or{}}))
-        self.call(self.h.load,source);self.call(self.h.boot)
-    def to_lua(self,v):
-        if isinstance(v,dict):return self.lua.table_from({k:self.to_lua(x)for k,x in v.items()})
-        if isinstance(v,list):return self.lua.table_from([self.to_lua(x)for x in v])
-        return v
-    def plain(self,v):
-        if hasattr(v,'items'):
-            keys=list(v.keys())
-            if keys and all(type(k)==int for k in keys)and sorted(keys)==list(range(1,len(keys)+1)):return[self.plain(v[i])for i in range(1,len(keys)+1)]
-            return{str(k):self.plain(x)for k,x in v.items()}
-        return v
-    def call(self,f,*args):self.limit();return f(*args)
+        self.host=LuaHost(source,mapping=mapping,canvas=tuple(canvas),templates=templates,params=params,variables=variables,timeout=timeout)
     def packets(self):
-        out=[self.plain(self.h.sentSignals[i])for i in range(1,len(self.h.sentSignals)+1)];self.h.sentSignals=self.lua.table()
+        out=self.host.packets()
         for packet in out:
-            if isinstance(packet['params'],list):
-                for i,kind in enumerate(packet['types']):
-                    if kind.endswith('List')and packet['params'][i]=={}:packet['params'][i]=[]
+            for i,kind in enumerate(packet['types']):
+                if kind.endswith('List')and packet['params'][i]=={}:packet['params'][i]=[]
         return out
+    def close(self):self.host.close()
 
 def script_from_gil(raw,mapping,*,bindings=None):
     from level_authoring import inspect_bindings
@@ -91,11 +76,19 @@ def load_scenario(path, *, replay=False):
 
 
 def execute(spec,base,trace=None,*,expected_inputs=None):
+    clients={}
+    try:
+        return _execute(spec,base,trace,expected_inputs,clients)
+    finally:
+        for client in clients.values():client.close()
+
+
+def _execute(spec,base,trace,expected_inputs,clients):
     schema(spec,('schema','clients','server','steps','faults','assertions','observations','clock','expected_pending_packets'),('clients','steps'))
     expected_pending=spec.get('expected_pending_packets',0)
     if type(expected_pending) is not int or expected_pending<0:
         raise ValueError('expected_pending_packets must be a nonnegative integer')
-    clients={};variable_bindings={};variable_syncs=[];inputs={};serial=0;queue=[];clock=0;occurrences={};journal=[]
+    variable_bindings={};variable_syncs=[];inputs={};serial=0;queue=[];clock=0;occurrences={};journal=[]
     def check_digest(path, digest):
         if expected_inputs is not None and expected_inputs.get(str(path)) != digest:
             raise DiagnosticError('simulation.replay_input_changed', 'Replay input digest differs', phase='input',
@@ -208,7 +201,7 @@ def execute(spec,base,trace=None,*,expected_inputs=None):
                 for p in server.request(name,params,source):enqueue('server',p['target'],p['name'],p['params'])
             else:
                 if target not in clients:raise ValueError('Unknown signal target')
-                c=clients[target];c.call(c.h.receive,name,c.to_lua(params))
+                clients[target].host.receive(name,params)
             for index in applied:fault_counts[index]['delivered']+=1
             collect()
     def observe(item,expected=False):
@@ -227,7 +220,7 @@ def execute(spec,base,trace=None,*,expected_inputs=None):
             if item['path']=='position_m':return server.position_m(ident)
             raise ValueError('Unknown native observation path')
         client=clients[item['client']]
-        return client.plain(client.h.value(item['path']))
+        return client.host.value(item['path'])
     values={};observation_steps=[];route_events=[]
     if trace is not None:
         trace.update(observations=values, observation_steps=observation_steps)
@@ -249,7 +242,7 @@ def execute(spec,base,trace=None,*,expected_inputs=None):
                 next_time=max(clock,min(deadlines));elapsed=next_time-clock;clock=next_time
                 # At a shared boundary: client tick, native timers, then FIFO
                 # transport. This is a declared deterministic model convention.
-                for c in clients.values():c.call(c.h.tick,elapsed)
+                for c in clients.values():c.host.tick(elapsed)
                 if server is not None:
                     for p in server.tick(elapsed):enqueue('server',p['target'],p['name'],p['params'])
                 collect();drain()
@@ -272,7 +265,7 @@ def execute(spec,base,trace=None,*,expected_inputs=None):
             for selection in selections:
                 if selection['entity']in server.removed_entities:raise ValueError('Variable synchronization entity removed')
                 rows.append({**selection,'value':server.variable(selection['entity'],selection['name'])})
-            c=clients[step['client']];c.call(c.h.syncVariables,c.to_lua(rows),step['notify'])
+            clients[step['client']].host.sync_variables(rows,step['notify'])
             variable_syncs.append({'client':step['client'],'time':clock,'notify':step['notify'],'variables':selections})
         elif op in('entity_created','entity_removed'):
             schema(step,('op','entity'),('op','entity'))
@@ -299,11 +292,9 @@ def execute(spec,base,trace=None,*,expected_inputs=None):
         else:
             c=clients[step['client']]
             if op=='invoke':
-                fn=c.h.value(step['name'])
-                if fn is None:raise ValueError('Missing callable')
-                c.call(fn,*[c.to_lua(x)for x in step.get('args',[])])
-            elif op in('cursor','key'):c.call(c.h.fire,c.h.value(step['control']),'Cursor'if op=='cursor'else'Key',step['event'],c.to_lua(step.get('data',{})))
-            elif op=='lifecycle':c.call(c.h.requestLifecycle,step['name'])
+                c.host.invoke(step['name'],step.get('args',[]))
+            elif op in('cursor','key'):c.host.fire(step['control'],'Cursor'if op=='cursor'else'Key',step['event'],step.get('data',{}))
+            elif op=='lifecycle':c.host.lifecycle(step['name'])
             else:raise ValueError('Unknown joint operation')
         collect();drain()
     assertions=spec.get('assertions',[])

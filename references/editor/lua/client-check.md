@@ -15,7 +15,7 @@ python scripts/qianxing.py client check level.gil --source-map source-map.json
 
 Lua输入检查该文件；GIL默认检查所有脚本映射，包括未挂载或没有另存为Lua文件的映射。`--mapping`为完整映射名，只检查选定脚本，报告scope=selected_mapping，不能代替完整产物检查。映射不存在、不唯一、GIL客户端关联异常或未知扩展名直接拒绝。报告路径必须尚不存在，不覆盖原始输入或已有报告。
 
-返回status与每份正文的原始字节摘要、解码文本摘要、编译器版本和诊断。语法错误返回failed和非零退出码；没有脚本的GIL返回not_applicable，不能称为脚本编译通过。空Lua正文是合法的空程序，仍实际编译。有脚本且缺少 `lupa.lua53` 时，检查失败。不会安装依赖或更改全局环境。
+返回status与每份正文的原始字节摘要、解码文本摘要、编译器版本和诊断。语法错误返回failed和非零退出码；没有脚本的GIL返回not_applicable，不能称为脚本编译通过。空Lua正文是合法的空程序，仍实际编译。编译用随包的 Lua 5.3.6 运行时，需要 Node 22；找不到 Node 时检查失败。不会安装依赖或更改全局环境。
 
 GIL 脚本正文使用已校准的字节字段 5。字段缺省时按空正文编译。出现字段类型错误、重复正文或无效 UTF-8 时拒绝检查。
 

@@ -594,41 +594,9 @@ def inspect_summary(report):
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser();commands=parser.add_subparsers(dest='operation',required=True)
-    commands.add_parser('components', help='列出内置玩法组件、参数和行为方法')
-    kits = commands.add_parser('kits', help='列出 Starter Kit，或按类型与版本导出独立模板')
-    kits.add_argument('type', nargs='?', help='模板标识和版本，例如 progress@1')
-    kits.add_argument('--out', help='将选中的完整模板写入新 JSON 文件')
-    library = commands.add_parser('library', help='在指定本地目录查找 Starter Kit 与组合，不运行模板代码')
-    library.add_argument('directory')
-    library.add_argument('--query', default='', help='按标题、类型、成员、参数、动作或用例检索')
-    library.add_argument('--out', help='另存本地目录索引与离线浏览页的新目录')
-    comparison = commands.add_parser('compare', help='比较两份 Starter Kit 的声明、入口和用例')
-    comparison.add_argument('before')
-    comparison.add_argument('other')
-    upgrade = commands.add_parser('upgrade', help='核对创建时模板和新版本，预览工程升级冲突')
-    upgrade.add_argument('input', help='要升级的可编辑工程 job.json')
-    method = upgrade.add_mutually_exclusive_group(required=True)
-    method.add_argument('--before', help='创建此工程时使用的模板文件，与 --other 一起使用')
-    method.add_argument('--from-plan', help='读取本地升级预览，重新核对两版模板和源工程的摘要')
-    upgrade.add_argument('--other', help='同类型的新版模板文件')
-    upgrade.add_argument('--save-plan', help='将预览另存为新的 JSON 文件，供 --from-plan 使用')
-    upgrade.add_argument('--out', help='明确提供时才在新目录生成升级后的工程')
-    kit = commands.add_parser('kit', help='从组件工程生成离线选择页，或按清单试制并保存 Starter Kit')
-    kit.add_argument('input', help='原工程的 job.json')
-    kit.add_argument('--selection', help='选择页导出的清单 JSON。省略时只生成选择页和初始清单')
-    kit.add_argument('--out', required=True, help='新目录')
-    assemble = commands.add_parser('assemble', help='从组件工程的手写源码另存一版，重新生成 compiled.lua')
-    assemble.add_argument('input', help='当前源码目录下的 job.json')
-    assemble.add_argument('--out', required=True, help='新工程目录')
-    starter = commands.add_parser('start', help='根据玩法描述创建或另存可编辑工程')
-    starter.add_argument('starter', choices=('custom', 'board', 'components', 'kit'))
-    selection = starter.add_mutually_exclusive_group()
-    selection.add_argument('--kit', help='内置 Starter Kit 的类型与版本')
-    selection.add_argument('--kit-file', help='独立模板 JSON 文件')
-    starter.add_argument('--game', help='玩法输入 JSON，修订时只需提供改变的字段')
-    starter.add_argument('--from-project', help='project start 或 project inspect --scope source 输出的 JSON 收据')
-    starter.add_argument('--out', required=True)
+    parser=argparse.ArgumentParser(description='查关卡里的对象和引用；列出游戏描述 ui.components 可用的组件')
+    commands=parser.add_subparsers(dest='operation',required=True)
+    commands.add_parser('components', help='列出游戏描述 ui.components 可用的组件、参数和方法')
     for name in('inspect','check','consumers','search'):
         command=commands.add_parser(name);command.add_argument('input')
         if name == 'search':
@@ -638,9 +606,7 @@ def main(argv=None):
             command.add_argument('--limit', type=int, default=20)
             command.add_argument('--out')
         if name in ('inspect','consumers'):
-            if name == 'inspect':
-                command.add_argument('--composition', help='在 --scope source 下提取指定版本的组合，--out 仅保存可复用定义')
-            command.add_argument('--scope', choices=['scene','gameplay','source'] if name == 'inspect' else ['scene','gameplay'])
+            command.add_argument('--scope', choices=['scene','gameplay'])
             command.add_argument('--summary',action='store_true')
             command.add_argument('--out')
             choice=command.add_mutually_exclusive_group(required=name=='consumers')
@@ -651,90 +617,7 @@ def main(argv=None):
         from miliastra.client.components import library_summary
         print(json.dumps(library_summary(), ensure_ascii=False, indent=2))
         return 0
-    if args.operation in ('library', 'compare', 'upgrade'):
-        from miliastra.client.library import compare_kits, discover, upgrade_project, write_catalog
-        if args.operation == 'library':
-            result = discover(args.directory, args.query)
-            if args.out:
-                result['catalog'] = write_catalog(result, args.out)
-        elif args.operation == 'compare':
-            result = compare_kits(args.before, args.other)
-        elif args.from_plan:
-            from authoring_io import read_json
-            if args.other or args.save_plan or not args.out:
-                parser.error('--from-plan 只与源工程和新目录 --out 一起使用')
-            preview = read_json(args.from_plan)
-            pinned = preview.get('start_arguments') if isinstance(preview, dict) else None
-            if (not isinstance(pinned, dict) or preview.get('ready') is not True or preview.get('scope') != 'upgrade'
-                    or not isinstance(pinned.get('expected_files'), dict)
-                    or not all(isinstance(pinned.get(k), str) and pinned[k]
-                               for k in ('before', 'other', 'before_sha256', 'other_sha256', 'sha256'))):
-                parser.error('请选择没有冲突且包含源文件与两份模板摘要的升级预览')
-            result = upgrade_project(args.input, pinned['before'], pinned['other'], out=args.out,
-                                     expected_files=pinned['expected_files'], checksum=pinned['sha256'],
-                                     before_sha256=pinned['before_sha256'], other_sha256=pinned['other_sha256'])
-        else:
-            if not args.other or (args.save_plan and args.out):
-                parser.error('请指定 --before 和 --other。预览时用 --save-plan，生成新工程时用 --out')
-            result = upgrade_project(args.input, args.before, args.other, out=args.out)
-            if args.save_plan:
-                with Path(args.save_plan).open('x', encoding='utf-8') as stream:
-                    json.dump(result, stream, ensure_ascii=False, indent=2)
-                    stream.write('\n')
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 0
-    if args.operation == 'kits':
-        from miliastra.client.starter_kits import kit_definition, kit_summary
-        if args.out and not args.type:
-            parser.error('导出模板请指定类型和版本')
-        result = kit_definition(args.type) if args.type else kit_summary()
-        body = json.dumps(result, ensure_ascii=False, indent=2)
-        if args.out:
-            with Path(args.out).open('x', encoding='utf-8') as stream:
-                stream.write(body + '\n')
-        print(body)
-        return 0
-    if args.operation == 'kit':
-        from authoring_io import read_json
-        from miliastra.client.kit_authoring import project_kit
-        selection = read_json(args.selection) if args.selection else None
-        if args.selection and not isinstance(selection, dict):
-            parser.error('请选择有效的模板提取清单')
-        print(json.dumps(project_kit(args.input, args.out, selection=selection), ensure_ascii=False, indent=2))
-        return 0
-    if args.operation == 'assemble':
-        from production_core import start_project
-        result = start_project('components', args.out, from_source=args.input)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 0
-    if args.operation == 'start':
-        from authoring_io import read_json
-        from production_core import start_project
-        revision = {}
-        if args.from_project:
-            receipt = read_json(args.from_project)
-            revision = receipt.get('revision_arguments', {})
-            if not isinstance(revision, dict) or revision.get('starter') != args.starter or set(revision) != {'starter','spec','sha256','expected_files'}:
-                parser.error('请选择同类型起步工程的完整 project start 收据')
-            revision = {k: v for k, v in revision.items() if k != 'starter'}
-        game = read_json(args.game) if args.game else {}
-        if args.kit is not None or args.kit_file is not None:
-            if args.starter != 'kit' or not isinstance(game, dict) or 'kit' in game:
-                parser.error('仅 project start kit 支持选择模板，请只指定一次')
-            game['kit'] = read_json(args.kit_file) if args.kit_file is not None else args.kit
-        print(json.dumps(start_project(args.starter, args.out, game=game,
-                                       **revision), ensure_ascii=False, indent=2))
-        return 0
-    source_view = getattr(args, 'scope', None) == 'source'
-    if getattr(args, 'composition', None) is not None and not source_view:
-        parser.error('提取组合需要 --scope source')
-    if source_view:
-        from production_core import inspect_client_project
-        if any(getattr(args, k, None) is not None for k in ('key','name','id','kind')) or args.transitive:
-            parser.error('读取可编辑工程时不使用对象筛选参数')
-        result = inspect_client_project(Path(args.input), summary=args.summary, composition=args.composition)
-    else:
-        result=inspect(args.input,scope=getattr(args,'scope',None),include_defaults=True)
+    result=inspect(args.input,scope=getattr(args,'scope',None),include_defaults=True)
     selector = {k:getattr(args,k) for k in ('key','kind','name','id') if getattr(args,k,None) is not None}
     if args.operation == 'search':
         result = search(result,args.query,args.kind,args.limit)
@@ -744,9 +627,8 @@ def main(argv=None):
         parser.error('--transitive requires a selector')
     if output := getattr(args,'out',None):
         with Path(output).open('x',encoding='utf-8') as stream:
-            json.dump(result['recipe'] if getattr(args, 'composition', None) else result,
-                      stream,ensure_ascii=False,indent=2)
-    if getattr(args,'summary',False) and not source_view:
+            json.dump(result,stream,ensure_ascii=False,indent=2)
+    if getattr(args,'summary',False):
         result=inspect_summary(result)
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 0 if result['status']=='passed'else 2

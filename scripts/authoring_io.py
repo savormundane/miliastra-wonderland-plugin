@@ -128,20 +128,35 @@ def write_json(path: str | Path, value: Any) -> None:
     Path(path).write_text(canonical(value) + '\n', encoding='utf-8')
 
 
+def field_problems(value: object, allowed: Collection[str], required: Collection[str] = ()) -> str | None:
+    """Name the unknown and missing keys, so whoever wrote the object can fix it in one go."""
+    if not isinstance(value, dict):
+        return '须是 JSON 对象'
+    unknown = sorted(set(value) - set(allowed))
+    missing = sorted(set(required) - set(value))
+    if not unknown and not missing:
+        return None
+    parts = ([f"不认识的字段 {'、'.join(unknown)}"] if unknown else []) + ([f"缺少 {'、'.join(missing)}"] if missing else [])
+    return '；'.join(parts) + f"。可写的字段：{'、'.join(allowed)}"
+
+
 def require_fields(
     value: object, allowed: Collection[str], required: Collection[str] = (),
 ) -> None:
-    if not isinstance(value, dict) or set(value) - set(allowed) or set(required) - set(value):
-        raise ValueError('Unknown or missing specification fields')
+    problem = field_problems(value, allowed, required)
+    if problem:
+        raise ValueError('配置' + problem)
 
 
 def schema(
     value: object, allowed: Collection[str], required: Collection[str] = (), version: int = 2
 ) -> None:
-    if not isinstance(value, dict) or set(value) - set(allowed) or set(required) - set(value):
-        raise ValueError('Unknown/missing fields: ' + str(allowed))
+    problem = field_problems(value, allowed, required)
+    if problem:
+        name = value.get('op') if isinstance(value, dict) and isinstance(value.get('op'), str) else None
+        raise ValueError((f'操作 {name}：' if name else '配置') + problem)
     if 'schema' in allowed and (type(value.get('schema')) != int or value['schema'] != version):
-        raise ValueError('Expected schema ' + str(version))
+        raise ValueError(f"schema 须是 {version}（现在是 {value.get('schema')!r}）")
 
 
 def resolve(base: str | Path, path: str | Path) -> Path:

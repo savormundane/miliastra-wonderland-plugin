@@ -6,8 +6,8 @@ from authoring_io import input_failure,DiagnosticError,PLUGIN,sha_file,schema,re
 from miliastra.mcp.workspace import data_directory, mounted_path, workspace as project_context
 
 OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'api_lookup':('symbol',),'nodes_lookup':(),'resources_lookup':('version',),'diagnose':('spec',),
-            'native_inspect':('input',),'native_audit':('input',),
-            'project_start':('output',),'project_kit':('input','output'),'project_inspect':('input',),'client_check':('input',),'graph_check':('input',),'graph_build':('spec','output'),
+            'level_inspect':('input',),'native_audit':('input',),
+            'project_inspect':('input',),'client_check':('input',),'graph_check':('input',),'graph_build':('spec','output'),
             'native_diff':('input','other'), 'scene_preview':('input','output'), 'asset_preview':('input','output'),
             'scene_catalogue':('input','version','mode','output'),
             'scene_build':('spec','sha256','output'), 'asset_fit':('input','spec','output'),
@@ -18,11 +18,9 @@ OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'a
             'logs_diagnose':('spec',),'verify':('input','sha256'),
             'produce':('spec','sha256','output'),'native_apply':('input','sha256','plan','plan_sha256','output')}
 
-KIT_FILES = ('before', 'before_sha256', 'other', 'other_sha256')
 READ_FILE_OPERATIONS={
-    'project_kit':('sha256','selection','spec','spec_sha256'),
-    'native_inspect':('sha256',),'native_audit':('sha256',),
-    'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit','expected_files','composition',*KIT_FILES),
+    'level_inspect':('sha256','terrain_id'),'native_audit':('sha256',),
+    'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit'),
     'native_diff':('sha256','other_sha256','allowed_top_level_fields'),
     'client_check':('sha256','contract','contract_sha256','mapping','check_api','check_types','source_map','source_map_sha256'),
     'diagnose':('sha256',), 'logs_diagnose':('sha256',),
@@ -34,7 +32,7 @@ READ_FILE_OPERATIONS={
     'asset_preview':('sha256','max_controls','step','display','alpha_min','control_context','target','max_bytes'),
     'asset_fit':('sha256','spec_sha256','resume','resume_sha256','initial','initial_sha256','steps','preview'),
 }
-OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,'project_start':('starter','game','spec','sha256','expected_files',*KIT_FILES),
+OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,
                  'api_lookup':('version',),'native_plan':('patch','spec','spec_sha256','summary'),'produce':('summary',),
                  'simulate':('preview','mapping','recording','recording_sha256','compare'), 'asset_generate':('template_index','preview'),
                  'nodes_lookup':('query','scope','limit'),'verify':('rebuild','portable','trusted_inputs_sha256','artifacts_only')}
@@ -98,26 +96,6 @@ async def finish_worker(process):
         cleanup.result()
 
 
-def compact_instances(instances):
-    """Drop what the assistant can recover elsewhere: definition digests stay in job.json and play.json,
-    and a definition default equal to the effective default adds nothing. Offline pages read the files."""
-    def trim(row):
-        row = {key: value for key, value in row.items() if key != 'definition_sha256'}
-        if isinstance(row.get('parameters'), dict):
-            row['parameters'] = {
-                name: {key: value for key, value in rule.items()
-                       if not (key == 'definition_default' and type(value) is type(rule.get('default'))
-                               and value == rule.get('default'))}
-                if isinstance(rule, dict) else rule
-                for name, rule in row['parameters'].items()
-            }
-        if isinstance(row.get('members'), dict):
-            row['members'] = {name: trim(member) if isinstance(member, dict) else member
-                              for name, member in row['members'].items()}
-        return row
-    return {name: trim(row) if isinstance(row, dict) else row for name, row in instances.items()}
-
-
 class Bridge:
     def __init__(self,project=None,output_root=None):
         self.timeouts = {
@@ -150,7 +128,7 @@ class Bridge:
         return resolved
 
     async def call(self,operation,arguments,progress=None,*,roots=()):
-        build=operation in ('produce','project_kit','native_apply','asset_fit','graph_build') or operation=='verify' and arguments.get('rebuild')
+        build=operation in ('produce','native_apply','asset_fit','graph_build') or operation=='verify' and arguments.get('rebuild')
         if operation == 'client_check' and arguments.get('check_types'):
             build = True  # LuaLS can take longer than the ordinary request timeout.
         kind = 'build' if build else 'ordinary'
@@ -204,22 +182,6 @@ class Bridge:
             raise DiagnosticError(problem.get('code', code), message, phase=operation,
                                   context=context, detail=detail, **fields)
         if 'summary' in args and type(args['summary']) is not bool:raise ValueError('summary must be a boolean')
-        if operation == 'project_kit':
-            if 'spec' in args and 'selection' in args:
-                raise ValueError('请只提供一份清单，选择 selection 对象或 spec 文件。')
-            if 'spec_sha256' in args and 'spec' not in args:
-                raise ValueError('清单校验值需要对应的 spec 文件。')
-        if operation == 'project_start':
-            args.setdefault('starter', 'custom')
-            version = set(args) & {'spec', 'sha256', 'expected_files'}
-            if set(args) & set(KIT_FILES) and (args['starter'] != 'components' or 'game' in args
-                    or len(version) != 3 or not set(KIT_FILES) <= args.keys()):
-                raise ValueError('升级需要升级预检的完整 start_arguments 和新输出目录。')
-            if args['starter'] == 'kit' and version:
-                if version != {'spec', 'sha256'}:
-                    raise ValueError('使用已保存模板时请提供 kit.json 路径和 SHA-256。')
-            elif version and len(version) != 3:
-                raise ValueError('续改时请传入完整的 revision_arguments。')
         if operation=='native_plan':
             supplied=set(args)&{'patch','spec','spec_sha256'}
             if supplied not in ({'patch'}, {'spec','spec_sha256'}):
@@ -230,31 +192,6 @@ class Bridge:
             if 'selector' not in args or type(args['transitive']) is not bool:
                 raise ValueError('transitive requires a selector and a boolean value')
         if operation == 'project_inspect':
-            scope = args.get('scope')
-            if scope == 'library':
-                if args.keys() - {'input', 'scope', 'query', 'summary'}:
-                    raise ValueError('本地库检索只需要目录和可选的检索词。')
-                if not isinstance(args['input'], str) or not args['input']:
-                    raise ValueError('请指定本地模板目录。')
-                root = Path(os.path.abspath(project / args['input']))
-                owners = [r for r in (project, output_root) if r]
-                if root not in owners and mounted_path(root, owners, detail='Linked library refused') is None:
-                    raise outside_allowed_roots(root, output=False)
-                args['input'] = str(root)
-            elif scope in ('kit', 'upgrade'):
-                if ('other' not in args or ('before' in args) != (scope == 'upgrade') or
-                        set(args) & {'selector','query','transitive','limit','kind','composition'} or
-                        scope == 'kit' and set(args) & {'expected_files', 'before_sha256'}):
-                    raise ValueError('模板对照需要 input 和 other，工程升级预检另需指定原模板 before。')
-            elif set(args) & set(KIT_FILES):
-                raise ValueError('模板文件对照仅用于 scope=kit 或 upgrade。')
-            elif scope == 'source':
-                if set(args) & {'selector','query','transitive','limit','kind'}:
-                    raise ValueError('读取可编辑工程时可选择 summary，不使用对象筛选参数。')
-                if 'expected_files' in args and not isinstance(args['expected_files'], dict):
-                    raise ValueError('expected_files 需要所有工程文件名及对应的 SHA-256。')
-            elif 'expected_files' in args or 'composition' in args:
-                raise ValueError('工程文件校验值和组合提取仅用于 scope=source。')
             if 'query' in args and ('selector' in args or args.get('summary')):
                 raise ValueError('Project search cannot be combined with a selector or summary')
             if 'query' not in args and ('limit' in args or 'kind' in args):
@@ -282,14 +219,12 @@ class Bridge:
             if type(limit) is not int or not 1<=limit<=100:
                 raise ValueError('Resource lookup limit must be from 1 to 100')
         digest_fields=(('catalogue','catalogue_sha256'),('input','sha256'),
-                       ('spec','spec_sha256' if operation in ('native_plan','asset_fit','project_kit') else 'sha256'),
+                       ('spec','spec_sha256' if operation in ('native_plan','asset_fit') else 'sha256'),
                        ('resume','resume_sha256'),('initial','initial_sha256'),('other','other_sha256'),
                        ('plan','plan_sha256'),('report','report_sha256'),('contract','contract_sha256'),('job','job_sha256'),
                        ('bindings','bindings_sha256'),('before','before_sha256'),('source_map','source_map_sha256'),
                        ('recording','recording_sha256'))
         for field,digest_field in digest_fields:
-            if operation == 'project_inspect' and args.get('scope') == 'library' and field == 'input':
-                continue
             if field not in args:
                 if field in ('job','bindings','resume','initial','source_map') and digest_field in args:raise ValueError(field+' path required')
                 continue
@@ -359,7 +294,7 @@ class Bridge:
                 try:
                     from portable_trust import child_environment
                     env={**child_environment(),'PYTHONDONTWRITEBYTECODE':'1'}
-                    if operation in ('produce', 'project_kit') or (operation in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
+                    if operation == 'produce' or (operation in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
                         env.update({
                             name: value for name, value in os.environ.items()
                             if name.upper() in ('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY')
@@ -437,15 +372,15 @@ class Bridge:
                 manifest = delivery / 'manifest.json'
                 if operation == 'produce':
                     # Portable deliveries can list thousands of files. Keep the handoff compact.
-                    output_hashes = {'production-report.json': sha_file(delivery / 'production-report.json')}
-                    if manifest.is_file():
-                        output_hashes['manifest.json'] = sha_file(manifest)
-                    if (delivery / 'play.json').is_file():
-                        output_hashes['play.json'] = sha_file(delivery / 'play.json')
-                elif operation == 'project_start':
-                    output_hashes = result['editable_files']
-                elif operation == 'project_kit':
-                    output_hashes = result['files']
+                    # A game description delivers its level under level/ beside the expanded source/.
+                    level = 'level/' if (delivery / 'level').is_dir() and (delivery / 'source').is_dir() else ''
+                    report_name = level + next((name for name in ('update-report.json', 'read-report.json')
+                                                if (delivery / level / name).is_file()), 'production-report.json')
+                    output_hashes = {report_name: sha_file(delivery / report_name)}
+                    if (delivery / level / 'manifest.json').is_file():
+                        output_hashes[level + 'manifest.json'] = sha_file(delivery / level / 'manifest.json')
+                    if (delivery / level / 'play.json').is_file():
+                        output_hashes[level + 'play.json'] = sha_file(delivery / level / 'play.json')
                 elif operation == 'asset_preview':
                     output_hashes = {
                         'report.json': sha_file(delivery / 'report.json'),
@@ -461,13 +396,12 @@ class Bridge:
                         'input': args['input'], 'sha256': input_hashes['input'],
                         'plan': str(destination / 'plan.json'), 'plan_sha256': output_hashes['plan.json'],
                     }
-                if operation=='produce' and 'output_directory' in result:result['output_directory']=str(destination)
-                if operation in ('produce', 'native_apply') and 'play.json' in output_hashes:
+                if operation=='produce' and 'output_directory' in result:result['output_directory']=str(destination/'level' if any(k.startswith('level/') for k in output_hashes) else destination)
+                play = next((name for name in output_hashes if name in ('play.json', 'level/play.json')), None)
+                if operation in ('produce', 'native_apply') and play:
                     result['play_arguments'] = {
-                        'spec': str(destination / 'play.json'), 'sha256': output_hashes['play.json'], 'preview': True,
+                        'spec': str(destination / play), 'sha256': output_hashes[play], 'preview': True,
                     }
-            if operation in ('project_start', 'project_inspect') and isinstance(result.get('instances'), dict):
-                result['instances'] = compact_instances(result['instances'])
             response={'schema':2,'operation':operation,'status':status,
                       'result':result,'output':str(destination)if destination else None}
             if status == 'failed':

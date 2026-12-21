@@ -34,11 +34,9 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | Beyond 原生资源、预览和失败诊断 | `& $miliastraPython -B scripts/test_beyond_native.py -v` |
 | 桌面输入记录、重放和 MCP 版本对照 | `& $miliastraPython -B scripts/test_playtest.py -v` |
 | 玩法实例、参数覆盖与恢复、同局对照和接入计划 | `& $miliastraPython -B scripts/test_components.py -v` |
-| 组合实例、跨工程提取、成员覆盖、控件绑定和复盘归因 | `& $miliastraPython -B scripts/test_compositions.py -v` |
-| 模板选择、独立工程、手改重建、回归失败拦截与同局复盘 | `& $miliastraPython -B scripts/test_starter_kits.py -v` |
-| 从已有工程选择内容、模板保存前试制和跨目录重建 | `& $miliastraPython -B scripts/test_kit_authoring.py -v` |
-| 接口与接线、规则判定、参数预期、纯逻辑行为和中断现场 | `& $miliastraPython -B scripts/test_interfaces.py -v` |
-| 本地组件库、版本比较、保留局部修改的升级和冲突拦截 | `& $miliastraPython -B scripts/test_library.py -v` |
+| 组合实例、成员覆盖、控件绑定和复盘归因 | `& $miliastraPython -B scripts/test_compositions.py -v` |
+| 游戏描述：出整关、组件装配、复盘导出写回、读回与写回已有关卡 | `& $miliastraPython -B scripts/test_game_build.py -v` |
+| 接口与接线、动作报告、判定用例和参数预期 | `& $miliastraPython -B scripts/test_interfaces.py -v` |
 | 中文 API 检索、资料与节点查询 | `& $miliastraPython -B scripts/test_chinese_lookup.py -v` |
 | 物件变换与字段保护 | `& $miliastraPython -B scripts/test_native_entity_transform.py -v` |
 | 发行工件选择与 npm 发布 | `python -B -m unittest discover -s .github -bv`（离线测试，不上传） |
@@ -50,7 +48,7 @@ MCP 流程测试覆盖[公开样例](../../samples/creator-demos/gil/README.md)�
 
 ## 文档维护
 
-扩展玩法制作时，参看[玩法组件与 Starter Kit 的设计边界](gameplay-components.md)。已实现的录制、版本绑定与观察范围见[试玩记录与复盘](../../references/workflows/playtest-recording.md)。
+扩展玩法制作时，参看[玩法组件的设计边界](gameplay-components.md)。已实现的录制、版本绑定与观察范围见[试玩记录与复盘](../../references/workflows/playtest-recording.md)。
 
 | 信息 | 维护位置 |
 | --- | --- |
@@ -67,7 +65,7 @@ MCP 流程测试覆盖[公开样例](../../samples/creator-demos/gil/README.md)�
 
 | 从 V1.2.0 起列为弃用的入口 | 计划移除 | 现有配置如何处理 |
 | --- | --- | --- |
-| `produce` 顶层 schema 1 任务 | V2.0.0 | 按 schema 2 改写任务并核对 GIL 映射和交付校验值。 [制作指南](../../references/workflows/produce.md) |
-| `assets fit` 的 schema 1 配置和续跑 | V2.0.0 | 使用 schema 2 参数，可通过 `--initial` 导入旧检查点中的图元。 [拟合指南](../../references/assets/asset-fit.md) |
+| `produce` 顶层 schema 1 任务 | 已移除，见 CHANGELOG | 按 schema 2 改写任务并核对 GIL 映射和交付校验值。 [制作指南](../../references/workflows/produce.md) |
+| `assets fit` 的 schema 1 配置和续跑 | 已移除，见 CHANGELOG | 使用 schema 2 参数，可通过 `--initial` 导入旧检查点中的图元。 [拟合指南](../../references/assets/asset-fit.md) |
 
-两种旧入口当前仍可执行。schema 2 的制作流程复用资源、图编译和 Lua 写回阶段。调整旧入口前使用原配置与公开样例复测。
+两种旧入口已停用，执行时报错并说明如何改写。schema 2 的制作流程仍在内部复用资源、图编译和 Lua 写回阶段。

@@ -196,17 +196,17 @@ def check(source, bindings_path=None, job_path=None):
     return report
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog='qianxing.py graph',description=__doc__)
+    parser = argparse.ArgumentParser(prog='qianxing.py graph',description='编译前检查一份 Graph Code 节点图')
     sub = parser.add_subparsers(dest='operation',required=True)
     action=sub.add_parser('check',help='检查单个节点图或复合节点定义')
     action.add_argument('source')
-    action.add_argument('--bindings',help='Use the typed names from a bindings.json file')
+    action.add_argument('--bindings',help='使用 bindings.json 里的名字')
     action.add_argument('--job',help='读取图构建配置或制作任务中的工程声明')
-    bind=sub.add_parser('bind',help='Bind typed names to exact GIL object keys')
+    bind=sub.add_parser('bind',help='把名字绑定到 GIL 里确切的对象')
     bind.add_argument('baseline')
-    bind.add_argument('--spec',help='JSON map from typed names to project object keys')
-    bind.add_argument('--from',dest='old_gil',help='Rebase names from this prior GIL')
-    bind.add_argument('--bindings',help='Schema 2 bindings for --from')
+    bind.add_argument('--spec',help='名字到工程对象键的 JSON 对照')
+    bind.add_argument('--from',dest='old_gil',help='从这份旧 GIL 迁移名字')
+    bind.add_argument('--bindings',help='--from 对应的 schema 2 绑定文件')
     bind.add_argument('--out',required=True)
     args = parser.parse_args(argv)
     if args.operation=='bind':

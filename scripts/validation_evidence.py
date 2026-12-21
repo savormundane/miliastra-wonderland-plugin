@@ -113,7 +113,7 @@ def backend_inventory():
         for d in importlib.metadata.distributions()
         if d.metadata['Name']
     }
-    for name in ('lupa', 'PIL', 'mcp'):
+    for name in ('PIL', 'mcp'):
         spec = importlib.util.find_spec(name)
         if spec is None or not spec.submodule_search_locations:
             result[name] = {'available': False}
@@ -129,7 +129,7 @@ def backend_inventory():
     override = os.environ.get('MILIASTRA_WONDERLAND_LUA_TEST_PATH')
     if override:
         result['test_path_packages'] = {}
-        for name in ('lupa', 'PIL'):
+        for name in ('PIL',):
             spec = importlib.machinery.PathFinder.find_spec(name, [override])
             result['test_path_packages'][name] = (
                 inventory(Path(next(iter(spec.submodule_search_locations))))

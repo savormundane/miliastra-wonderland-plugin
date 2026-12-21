@@ -176,6 +176,14 @@ def production_continuation(report, request):
         # Editable starters may live in a separately bound output directory.
         project = spec.parent
     output = Path(request['destination'])
+    if report.get('kind') in ('miliastra-game-update', 'miliastra-game-read') or 'game' in report:
+        # A game description's level sits under level/; the expanded, editable description under source/.
+        level = output / 'level' / 'level.gil'
+        return {'spec': str(spec), 'project_root': str(project),
+                'level': {'path': str(level), 'sha256': report.get('level_sha256') or
+                          report.get('files', report.get('files_sha256', {})).get('level.gil')},
+                'description': str(output / 'source' / 'game.json'),
+                'note': '改游戏时编辑 description 那份游戏描述；已导入编辑器又改过的关卡，用 miliastra-game-update/v1 任务把改动写进现在的关卡'}
     inputs = report.get('inputs', report.get('source_sha256', {}))
     files = report.get('files', report.get('files_sha256', {}))
     bundled_example = spec.parent != PLUGIN and spec.parent.is_relative_to(PLUGIN)
@@ -196,10 +204,6 @@ def production_continuation(report, request):
     }
     if 'level.gil' in files:
         continuation['level'] = {'path': str(output / 'level.gil'), 'sha256': files['level.gil']}
-    if 'production-report.json' in files:
-        from production_core import project_revision_arguments
-        if revision := project_revision_arguments(spec, inputs):
-            continuation['revision_arguments'] = revision
     if 'beyond/preview.png' in files:
         preview = report['evidence']['external_software_preview']
         continuation['preview'] = {
@@ -232,7 +236,7 @@ def main():
     read_only_files = set()
     if op == 'asset_preview' and (font := _comparison_font_path()):
         read_only_files.add(font.resolve())
-    production = op == 'produce' or (op == 'project_kit' and ('selection' in args or 'spec' in args))
+    production = op == 'produce'
     if production or (op == 'verify' and args.get('rebuild')):
         # Portable production and rebuild fingerprint the executables selected by this worker.
         read_only_files.add(Path(sys.executable).resolve())
@@ -280,24 +284,6 @@ def main():
         elif op == 'capabilities':
             from capabilities import capabilities_summary
             result = capabilities_summary()
-        elif op == 'project_kit':
-            from miliastra.client.kit_authoring import project_kit
-            selection = read_json(args['spec']) if 'spec' in args else args.get('selection')
-            if production and not isinstance(selection, dict):
-                raise ValueError('请选择有效的模板提取清单。')
-            result = project_kit(args['input'], args['output'], selection=selection,
-                                 checksum=request['inputs'][args['input']], destination=request['destination'])
-        elif op == 'project_start' and 'before' in args:
-            from miliastra.client.library import upgrade_project
-            result = upgrade_project(args['spec'], args['before'], args['other'], out=args['output'],
-                                     destination=request['destination'], checksum=args['sha256'],
-                                     expected_files=args['expected_files'], before_sha256=args['before_sha256'],
-                                     other_sha256=args['other_sha256'])
-        elif op == 'project_start':
-            from production_core import start_project
-            result = start_project(args['starter'], args['output'], destination=request['destination'],
-                                   game=args.get('game'), spec=args.get('spec'), sha256=args.get('sha256'),
-                                   expected_files=args.get('expected_files'))
         elif op=='api_lookup':
             from knowledge import api
             result=api(**args)
@@ -326,27 +312,11 @@ def main():
                             gia=sorted(item['path'] for item in report['graph_artifacts']),
                             graph_artifacts=report['graph_artifacts'], report='build-report.json',
                             **{key: report[key] for key in ('official_node_references', 'timer_sequences', 'composite_source_checks') if key in report})
-        elif op == 'project_inspect' and args.get('scope') in ('library', 'kit', 'upgrade'):
-            from miliastra.client.library import compare_kits, discover, upgrade_project
-            bound = request['inputs']
-            if args['scope'] == 'library':
-                result = discover(args['input'], args.get('query', ''))
-            elif args['scope'] == 'kit':
-                result = compare_kits(args['input'], args['other'], before_sha256=bound[args['input']],
-                                      other_sha256=bound[args['other']])
-            else:
-                result = upgrade_project(args['input'], args['before'], args['other'], checksum=bound[args['input']],
-                                         expected_files=args.get('expected_files'), before_sha256=bound[args['before']],
-                                         other_sha256=bound[args['other']])
-        elif op in('native_inspect','native_audit','project_inspect'):
+        elif op in('level_inspect','native_audit','project_inspect'):
             path=Path(args['input'])
             if op=='project_inspect':
                 from project_index import build,consumers,inspect,inspect_summary,search
-                if args.get('scope') == 'source':
-                    from production_core import inspect_client_project
-                    result = inspect_client_project(path, args.get('expected_files'), summary=args.get('summary', False),
-                                                    checksum=request['inputs'][str(path)], composition=args.get('composition'))
-                elif path.suffix.lower()=='.json' or 'scope'in args:
+                if path.suffix.lower()=='.json' or 'scope'in args:
                     result=inspect(path,scope=args.get('scope'),include_defaults=True)
                 else:
                     result=build(path.read_bytes(),include_defaults=True)
@@ -355,10 +325,14 @@ def main():
                     result=search(result,args['query'],args.get('kind'),args.get('limit',20))
                 elif 'selector' in args:
                     result=consumers(result,args['selector'],args.get('transitive',False))
-                if args.get('summary') and args.get('scope') != 'source':result=inspect_summary(result)
+                if args.get('summary'):result=inspect_summary(result)
             else:
-                from miliastra.native import core as native_core
-                result=(native_core.inspect if op=='native_inspect'else native_core.audit)(path.read_bytes())
+                if op=='level_inspect':
+                    from level_report import report
+                    result=report(path, args.get('terrain_id'))
+                else:
+                    from miliastra.native import core as native_core
+                    result=native_core.audit(path.read_bytes())
         elif op=='client_check':
             from miliastra.client.check import inspect
             result = inspect(

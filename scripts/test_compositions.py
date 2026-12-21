@@ -1,15 +1,11 @@
 """Composition factories and parameter provenance independent of any game or scene."""
 from copy import deepcopy
-from pathlib import Path
-import tempfile
 import unittest
 
-from lupa.lua53 import LuaRuntime
-
-from authoring_io import read_json, sha
+from lua_host import lua_execute
+from authoring_io import sha
 from miliastra.client.component_review import compare_instances, verify_map
-from miliastra.client.components import compile_components, revise
-from production_core import inspect_client_project, start_project
+from miliastra.client.components import compile_components, composition_recipe, revise
 
 
 def composition():
@@ -44,7 +40,7 @@ def combined_blueprint():
 
 def execute(spec):
     script, _ = compile_components(spec, b'return COMPONENTS')
-    return LuaRuntime().execute(script)
+    return lua_execute(script)
 
 
 def mapping(spec):
@@ -102,8 +98,7 @@ class CompositionTests(unittest.TestCase):
 
     def test_invalid_links_do_not_write_an_output(self):
         game = combined_blueprint()
-        with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp)/'new'
+        if True:
             for field, invalid in [('type', 'pair@1'), ('type', 'counter@3'),
                                    ('parameters', {'step': 'absent'}), ('parameters', {'unknown': 'amount'}),
                                    ('defaults', {'step': 2}), ('controls', {'input': 'switch'}),
@@ -111,8 +106,7 @@ class CompositionTests(unittest.TestCase):
                 bad = deepcopy(game)
                 bad['components']['compositions']['pair@1']['members']['meter'][field] = invalid
                 with self.subTest(invalid=invalid), self.assertRaises(ValueError):
-                    start_project('components', target, game=bad)
-                self.assertFalse(target.exists())
+                    execute(revise(None, bad))
             for edit in [{'bind': {'press': 'oneValue'}}, {'bind': {'missing': 'extra'}},
                          {'bind': {'press': 'btn'}, 'unbind': ['press']}, {'unbind': ['press']},
                          {'members': {'meter': {'set': {'step': 0}}}},
@@ -145,29 +139,14 @@ class CompositionTests(unittest.TestCase):
         self.assertEqual(compare()['targets'], [])
         self.assertEqual(compare()['outside'], ['two/gate', 'two/meter'])
 
-    def test_source_revision_and_map_are_bound(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            start = start_project('components', root/'first', game=combined_blueprint())
-            args = start['revision_arguments']
-            view = inspect_client_project(args['spec'], args['expected_files'])
-            self.assertEqual(view['game']['components'], combined_blueprint()['components'])
-            change = {'base_script_sha256': args['expected_files']['compiled.lua'], 'edits': {'two': {
-                'bind': {'state': 'status'}, 'members': {'meter': {'set': {'step': 4}}}}}}
-            new = start_project(out=root/'second', game=change, **args)
-            self.assertEqual(new['parameter_changes'], [])
-            self.assertEqual(new['member_changes'][0]['instance'], 'two/meter')
-            self.assertEqual(new['binding_changes'][0]['after'], 'status')
-            with self.assertRaises(ValueError):
-                start_project(out=root/'wrong', game=change, **new['revision_arguments'])
-            self.assertFalse((root/'wrong').exists())
-            spec = read_json(root/'second/job.json')['components']
-            config = mapping(spec)['component_map']
-            code = compile_components(spec, b'')[0].decode()
-            self.assertEqual(len(verify_map(config, '1'*64, code)), 8)
-            config['instances']['two']['members']['gate']['controls']['value'] = 'oneValue'
-            with self.assertRaises(ValueError):
-                verify_map(config, '1'*64, code)
+    def test_component_map_is_bound_to_the_generated_script(self):
+        spec = revise(None, combined_blueprint())
+        config = mapping(spec)['component_map']
+        code = compile_components(spec, b'')[0].decode()
+        self.assertEqual(len(verify_map(config, '1'*64, code)), 8)
+        config['instances']['two']['members']['gate']['controls']['value'] = 'oneValue'
+        with self.assertRaises(ValueError):
+            verify_map(config, '1'*64, code)
 
     def test_extraction_drops_project_bindings_and_unrelated_definitions(self):
         game = combined_blueprint()
@@ -177,18 +156,16 @@ class CompositionTests(unittest.TestCase):
         spec['compositions']['pair@1']['members']['extra'] = {'type': 'local@2'}
         spec['defaults'] = {'pair@1': {'amount': 4}}
         spec['instances']['two']['overrides'] = {'amount': 6}
-        with tempfile.TemporaryDirectory() as tmp:
-            receipt = start_project('components', Path(tmp)/'first', game=game)
-            job = receipt['revision_arguments']['spec']
-            recipe = inspect_client_project(job, composition='pair@1')['recipe']
-            self.assertEqual(recipe, {'compositions': spec['compositions'],
-                                      'definitions': {'local@2': spec['definitions']['local@2']}})
-            other = revise(None, {'components': {**recipe, 'instances': {'fresh': {'type': 'pair@1'}}}})
-            item = execute(other).fresh
-            self.assertEqual((item.advance(), item.members.extra.value), (1, 42))
-            self.assertEqual(item.members.meter.controls.value, 'fresh/readout')
-            with self.assertRaises(ValueError):
-                inspect_client_project(job, composition='pair@2')
+        built = revise(None, game)
+        recipe = composition_recipe(built, 'pair@1')
+        self.assertEqual(recipe, {'compositions': spec['compositions'],
+                                  'definitions': {'local@2': spec['definitions']['local@2']}})
+        other = revise(None, {'components': {**recipe, 'instances': {'fresh': {'type': 'pair@1'}}}})
+        item = execute(other).fresh
+        self.assertEqual((item.advance(), item.members.extra.value), (1, 42))
+        self.assertEqual(item.members.meter.controls.value, 'fresh/readout')
+        with self.assertRaises(ValueError):
+            composition_recipe(built, 'pair@2')
 
 
 if __name__ == '__main__':

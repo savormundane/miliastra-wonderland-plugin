@@ -5,7 +5,8 @@ import argparse,hashlib,json,math,re,struct
 from level_inventory import GIL_HEADER,calibrated_container,fields,vals,unique,container
 import platform_schema as platform
 
-SCHEMA='qianxing-level-spec/v1'
+SCHEMA='miliastra-level-spec/v1'
+SCHEMAS=(SCHEMA,'qianxing-level-spec/v1')  # the earlier name still reads
 KINDS={'container':4,'text':5,'image':6,'area':7}
 CLIENT_KIND_COMPONENTS={(68,91):'container',(64,84):'text',(74,97):'image',(65,85):'area',(70,93):'button'}
 def vi(v):
@@ -103,20 +104,54 @@ def export_scripts(path,out):
     if file.lower() in used:file='script-%d-%s'%(sid,file)
     used.add(file.lower());(stage/file).write_bytes(body)
     rows.append({'id':sid,'name':name,'display_name':unique(ef,2,default=b'').decode('utf-8',errors='replace'),'file':file,'bytes':len(body),'sha256':hashlib.sha256(body).hexdigest()})
-  (stage/'scripts.json').write_text(json.dumps({'schema':'qianxing-level-scripts/v1','input':str(src),'input_sha256':sha_file(src),'scripts':rows},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+  (stage/'scripts.json').write_text(json.dumps({'schema':'miliastra-level-scripts/v1','input':str(src),'input_sha256':sha_file(src),'scripts':rows},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
  if sha_file(src)!=hashlib.sha256(data).hexdigest():raise ValueError('输入在导出期间被改动：'+str(src))
  return {'output':str(Path(out).resolve()),'count':len(rows),'scripts':rows}
 
+def _layer(data,base):
+ """One protobuf layer with absolute content offsets: (number, wire, value, body, content_offset)."""
+ out=[];at=0
+ while at<len(data):
+  tag,at=_varint(data,at);number,wire=tag>>3,tag&7;start=at
+  if wire==0:
+   value,at=_varint(data,at);out.append((number,wire,value,None,base+start))
+  elif wire==1:out.append((number,wire,None,data[at:at+8],base+start));at+=8
+  elif wire==2:
+   length,at=_varint(data,at);out.append((number,wire,None,data[at:at+length],base+at));at+=length
+  elif wire==5:out.append((number,wire,None,data[at:at+4],base+start));at+=4
+  else:raise ValueError('Unsupported wire type %d at %d'%(wire,base+at))
+ return out
+
+def _varint(data,at):
+ value=shift=0
+ while True:
+  byte=data[at];at+=1;value|=(byte&0x7f)<<shift
+  if byte<0x80:return value,at
+  shift+=7
+
 def graph_layout(path):
- """Node graph ids, names and node canvas coordinates, read with the vendored miliastra-gil-toolkit parser."""
- import importlib.util
- spec=importlib.util.spec_from_file_location('miliastra_vendored_gil_toolkit',Path(__file__).resolve().parents[1]/'vendor'/'miliastra-gil-toolkit'/'gil.py')
- gil=importlib.util.module_from_spec(spec);spec.loader.exec_module(gil)
- data=Path(path).read_bytes();container(data);_,top=gil.top_fields(data)
+ """Node graph ids, names and node canvas coordinates: field 10/1/1 graphs, nodes in field 3."""
+ data=Path(path).read_bytes();container(data)
  graphs=[]
- for g in gil.scan_graphs(top):
-  s=gil.graph_summary(g);graphs.append({'id':s['id'],'name':s['name'],'offset':s['offset'],'node_count':len(s['nodes']),'nodes':s['nodes']})
- return {'schema':'qianxing-graph-layout/v1','input':str(Path(path).resolve()),'graph_count':len(graphs),'graphs':graphs}
+ for library in (f for f in _layer(data[20:20+struct.unpack('>I',data[16:20])[0]],20) if f[:2]==(10,2)):
+  for group in (f for f in _layer(library[3],library[4]) if f[:2]==(1,2)):
+   for graph in (f for f in _layer(group[3],group[4]) if f[:2]==(1,2)):
+    rows=_layer(graph[3],graph[4]);name='';gid=None;nodes=[]
+    for number,wire,value,body,offset in rows:
+     if (number,wire)==(2,2):name=body.decode('utf-8','replace')
+     if (number,wire)==(1,2):
+      gid=([v for n,w,v,_,_ in _layer(body,offset) if (n,w)==(5,0)] or [gid])[-1]
+    for number,wire,value,body,offset in rows:
+     if (number,wire)!=(3,2):continue
+     index=x=y=node=None
+     for n,w,v,raw,at in _layer(body,offset):
+      if (n,w)==(1,0):index=v
+      if (n,w)==(2,2):node=([z for k,kw,z,_,_ in _layer(raw,at) if (k,kw)==(5,0)] or [node])[-1]
+      if (n,w)==(5,5):x=struct.unpack('<f',raw)[0]
+      if (n,w)==(6,5):y=struct.unpack('<f',raw)[0]
+     nodes.append({'nodeIndex':index,'nodeId':node,'x':x,'y':y})
+    graphs.append({'id':gid,'name':name,'offset':graph[4],'node_count':len(nodes),'nodes':nodes})
+ return {'schema':'miliastra-graph-layout/v1','input':str(Path(path).resolve()),'graph_count':len(graphs),'graphs':graphs}
 
 def replace_lua(data: bytes, mapping: str, code: bytes) -> bytes:
     """Replace one script body while preserving all other container fields."""
@@ -209,7 +244,7 @@ def inspect_bindings(data):
     for ref in vals(group,1):
      sid=unique(fields(ref),1,0);bindings.append({'control_guid':gid,'control_name':names[gid],'script_guid':sid,'mapping_found':sid in script_ids})
      if sid not in script_ids:diagnostics.append('控件引用不存在的脚本映射：'+str(sid))
- return {'schema':'qianxing-client-bindings/v1','scripts':scripts,'controls':[{'guid':g,'name':names[g],'parent':unique(fs,504,0)} for g,fs in known.items()],'templates':templates,'script_bindings':bindings,'diagnostics':diagnostics,'editor_import_tested':False,'host_tested':False}
+ return {'schema':'miliastra-client-bindings/v1','scripts':scripts,'controls':[{'guid':g,'name':names[g],'parent':unique(fs,504,0)} for g,fs in known.items()],'templates':templates,'script_bindings':bindings,'diagnostics':diagnostics,'editor_import_tested':False,'host_tested':False}
 
 def register_script(data,name,code,display_name=None,script_id=None):
  if not isinstance(name,str) or not name.endswith('.lua') or not name.strip():raise ValueError('脚本映射名须为完整文件名，例如 main.lua')
@@ -300,7 +335,7 @@ def with_template_alias(code,alias,indices):
  return prefix+code
 
 def compile_spec(spec,base):
- if not isinstance(spec,dict) or set(spec)-{'schema','id','scripts','root_script','templates','map_size'} or spec.get('schema')!=SCHEMA:raise ValueError('需要qianxing-level-spec/v1，存在未知或缺失字段')
+ if not isinstance(spec,dict) or set(spec)-{'schema','id','scripts','root_script','templates','map_size'} or spec.get('schema') not in SCHEMAS:raise ValueError('需要miliastra-level-spec/v1，存在未知或缺失字段')
  data=initial_level(spec.get('id','qianxing_level'),spec.get('map_size',[20,20]));sources={};script_ids={};script_sources={};aliases={}
  scripts=spec.get('scripts',[])
  if not isinstance(scripts,list):raise ValueError('scripts须为列表')
@@ -312,7 +347,7 @@ def compile_spec(spec,base):
  name=spec.get('root_script')
  if name is not None and name not in script_ids:raise ValueError('root_script未在scripts中注册：'+str(name))
  templates=spec.get('templates',[])
- if not isinstance(templates,list) or not templates:raise ValueError('至少声明一个控件模板')
+ if not isinstance(templates,list):raise ValueError('templates须为控件模板列表，可为空')
  names=set();records=[];registry=[];indices={};next_id=0x40001000
  def alloc():
   nonlocal next_id
@@ -364,28 +399,15 @@ def compile_spec(spec,base):
  report.update(generator='miliastra-wonderland-native-authoring',whole_game_template_used=False,source_sha256=sources,sha256=hashlib.sha256(data).hexdigest(),structural_generation=True,playable_level_verified=False)
  return data,report
 
-def create(spec_path,out):
- p=Path(spec_path).resolve();data,report=compile_spec(json.loads(p.read_text(encoding='utf-8-sig')),p.parent)
- out=Path(out).resolve()
- if out.suffix.lower()!='.gil':raise ValueError('输出扩展名须为.gil')
- if out.exists():raise ValueError('输出已存在，请选择新文件：'+str(out))
- out.parent.mkdir(parents=True,exist_ok=True)
- with out.open('xb') as f:f.write(data)
- return {**report,'output':str(out)}
-
 def main(argv=None):
- p=argparse.ArgumentParser(description=__doc__);s=p.add_subparsers(dest='op',required=True)
- c=s.add_parser('create');c.add_argument('spec');c.add_argument('--out',required=True)
- i=s.add_parser('inspect');i.add_argument('input')
+ p=argparse.ArgumentParser(description='绑定客户端脚本、导出脚本、读取节点图布局；新建关卡用 produce 的 level 阶段，查看绑定用 inspect');s=p.add_subparsers(dest='op',required=True)
  x=s.add_parser('scripts');x.add_argument('input');x.add_argument('--out',required=True)
  g=s.add_parser('graphs');g.add_argument('input')
  b=s.add_parser('bind');b.add_argument('input');b.add_argument('--control',type=int,required=True);b.add_argument('--script',required=True);b.add_argument('--mapping',required=True);b.add_argument('--out',required=True)
  a=p.parse_args(argv)
- if a.op=='create':return create(a.spec,a.out)
  if a.op=='scripts':return export_scripts(a.input,a.out)
  if a.op=='graphs':return graph_layout(a.input)
  data=Path(a.input).read_bytes()
- if a.op=='inspect':return inspect_bindings(data)
  target=Path(a.out).resolve()
  if target.exists() or target==Path(a.input).resolve():raise ValueError('不覆盖原文件或现有输出，请选择新文件')
  data,sid=register_script(data,a.mapping,Path(a.script).read_bytes());data=bind_script(data,a.control,sid)

@@ -14,13 +14,13 @@ from PIL import Image
 from miliastra.assets.core import harden, compile_image
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='把像素图转成客户端 Lua 绘制')
     parser.add_argument('source', type=Path)
-    parser.add_argument('--out', required=True, type=Path, help='New output directory')
+    parser.add_argument('--out', required=True, type=Path, help='新的输出目录')
     parser.add_argument('--step', type=int, default=1)
     parser.add_argument('--colors', type=int, default=96)
     parser.add_argument('--alpha-min', type=int, default=128)
-    parser.add_argument('--max-rects', type=int, help='Fail rather than silently degrade')
+    parser.add_argument('--max-rects', type=int, help='做不到时直接报错，不降级')
     args = parser.parse_args()
     if args.step < 1 or not 1 <= args.colors <= 256 or not 1 <= args.alpha_min <= 255:
         parser.error('step>=1, colors in 1..256, alpha-min in 1..255 required')

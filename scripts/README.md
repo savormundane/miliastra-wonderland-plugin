@@ -27,19 +27,16 @@ python scripts/qianxing.py mcp schema native_plan
 | --- | --- |
 | GIL 和 GIA 的读取、审计与修改 | [`miliastra/native/`](miliastra/native)：校准过的原生模型、修改计划与另存（`changes.py`）、交叉引用和上限审计（`lint.py`）。只读清点见 [`level_inventory.py`](level_inventory.py)，按结构化输入生成见 [`level_authoring.py`](level_authoring.py)。 |
 | 节点图 | [`node_build.py`](node_build.py) 隔离编译，[`graph_validation.py`](graph_validation.py) 接 Ayaya 的严格解析和校验，[`ayaya_bridge.py`](ayaya_bridge.py) 是随包 Ayaya 的离线入口，[`gia_backend_adapter.py`](gia_backend_adapter.py) 负责 schema 2 的 GIA 导出。端口合同在 [`node_contracts.py`](node_contracts.py) 和 `node-contracts.json`。 |
-| 客户端 Lua | [`miliastra/client/`](miliastra/client)：装配、静态检查、API 目录和信号绑定。[`client_ast.cjs`](client_ast.cjs) 用 luaparse 取语法树，[`client_simulator.py`](client_simulator.py) 在 Lua 5.3 里运行明确的客户端 API 子集。 |
+| 客户端 Lua | [`miliastra/client/`](miliastra/client)：装配、静态检查、API 目录和信号绑定。[`client_ast.cjs`](client_ast.cjs) 用 luaparse 取语法树，[`lua_host.py`](lua_host.py) 和 [`lua_host.mjs`](lua_host.mjs) 在随包的官方 Lua 5.3.6（WASM）和 Beyond 宿主接口里运行客户端脚本，[`client_simulator.py`](client_simulator.py) 用它做启动检查。 |
 | 界面素材 | [`miliastra/assets/`](miliastra/assets)：图片转图元、整图预算拟合（`fit*.py`）、彩色文本行和素材检查。 |
-| 制作与存档 | [`miliastra/production.py`](miliastra/production.py) 执行 schema 2 制作并做最终审计，[`production_core.py`](production_core.py) 组合各阶段并按 schema 分发。存档槽位和成就在 [`miliastra/storage.py`](miliastra/storage.py)，信号协议在 [`protocol_codegen.py`](protocol_codegen.py)。 |
+| 制作与存档 | [`miliastra/production/`](miliastra/production/__init__.py) 执行 schema 2 制作并做最终审计，按准备、客户端与素材、场景、原生改动、逻辑、检查和交付分成几个模块，[`production_core.py`](production_core.py) 组合各阶段并按 schema 分发。存档槽位和成就在 [`miliastra/storage.py`](miliastra/storage.py)，信号协议在 [`protocol_codegen.py`](protocol_codegen.py)。 |
 | 资料与资源查询 | [`knowledge.py`](knowledge.py) 按来源查询资料，[`platform_profiles.py`](platform_profiles.py) 按版本选择文档，[`resource_catalogue.py`](resource_catalogue.py) 管资源元数据。来源清单在 `platform-sources.json` 和 `knowledge-sources.json`。 |
 | 工程索引与诊断 | [`project_index.py`](project_index.py)、[`project_diagnosis.py`](project_diagnosis.py) 和 [`log_diagnostics.py`](log_diagnostics.py)，都只读。 |
 | 静态布景 | [`scene_authoring.py`](scene_authoring.py) 选模型并导出静态布景，[`scene_preview.py`](scene_preview.py) 画俯视图和侧视图。 |
 | 模拟与预览 | [`joint_simulator.py`](joint_simulator.py) 联合模拟 Lua 客户端和节点图，[`experiments.py`](experiments.py) 跑带种子的对照实验。[`beyond_backend.py`](beyond_backend.py) 和 [`beyond_worker.mjs`](beyond_worker.mjs) 驱动 Beyond 预览，[`preview_player.py`](preview_player.py) 打开本地试玩窗口。 |
 | 试玩记录 | [`playtest_session.mjs`](playtest_session.mjs) 记录和重放时间步，[`playtest_session.py`](playtest_session.py) 校验版本、汇总差异并生成[离线复盘页](playtest_review.html)。 |
-| [玩法组件](../references/workflows/gameplay-components.md) | [`components.py`](miliastra/client/components.py) 校验基础行为与组合，解析成员参数和绑定，装配 Lua 或提取可移植定义。[`component_review.py`](miliastra/client/component_review.py) 核对成品映射和各成员的控件变化。 |
-| [Starter Kit](../references/workflows/gameplay-components.md#starter-kit) | [`starter_catalog.py`](miliastra/client/starter_catalog.py) 保存模板内容。[`starter_kits.py`](miliastra/client/starter_kits.py) 选择组合并展开普通组件工程。[`regressions.py`](miliastra/client/regressions.py) 按当前实例解析回归用例中的控件角色。 |
-| [模板创作](../references/workflows/gameplay-components.md#从现有工程提取模板) | [`kit_creator.html`](miliastra/client/kit_creator.html) 离线选择组合、参数、绑定和用例。[`kit_authoring.py`](miliastra/client/kit_authoring.py) 校验源工程、提取定义、从新目录试制并另存模板。 |
+| [玩法组件](../references/workflows/gameplay-components.md) | [`components.py`](miliastra/client/components.py) 校验基础行为与组合，解析成员参数和绑定，装配 Lua 或提取可移植定义。[`regressions.py`](miliastra/client/regressions.py) 按当前实例解析回归用例中的控件角色。[`component_review.py`](miliastra/client/component_review.py) 核对成品映射和各成员的控件变化。 |
 | [行为接口与规则观察](../references/workflows/gameplay-components.md#声明入口依赖与行为接口) | [`interfaces.py`](miliastra/client/interfaces.py) 校验动作、接线和来源，生成可选的 Lua 报告函数。[`observations.py`](miliastra/client/observations.py) 解析判定、状态和原因。 |
-| [本地组件库](../references/workflows/gameplay-components.md#浏览本地库与升级) | [`library.py`](miliastra/client/library.py) 负责本地发现、比较和升级预检。[`library.html`](miliastra/client/library.html) 只显示导出的元数据。 |
 | 便携交付 | [`portable_delivery.py`](portable_delivery.py) 封闭输入并隔离重建，[`portable_trust.py`](portable_trust.py) 只做数据校验，[`delivery_verify.py`](delivery_verify.py) 负责来源与产物核对。 |
 | 验证证据 | [`evidence_report.py`](evidence_report.py) 统一证据格式，人工记录不会抬高其他层级。用例覆盖登记在 [`validation_evidence.py`](validation_evidence.py) 和 `validation-contract.json`。 |
 

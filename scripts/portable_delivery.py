@@ -169,7 +169,7 @@ def execute(bundle,out,trusted_inputs_sha256=None):
             env['MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'] = str(native_root)
         read_roots=[str(work),str(out.parent),str(scratch),str(Path(sys.base_prefix).resolve()),str(Path(sys.prefix).resolve())]
         package_paths=[]
-        for name in('lupa','PIL'):
+        for name in('PIL',):
             spec=importlib.util.find_spec(name)
             if spec and spec.submodule_search_locations:
                 read_roots.extend(spec.submodule_search_locations)

@@ -3,7 +3,7 @@
 用 `qianxing.py native` 检查 GIL/GIA 或对关卡执行局部修改。原生读写使用包内节点类型定义，读取原件并写出新文件。从 Graph Code 生成节点图时，可用插件的 `build` schema 2 配置执行编译、写回和回读。 [原生读写实现](../../scripts/miliastra/native) · [图构建流程](../graph-code/node-graph-workflow.md)
 
 ```text
-python scripts/qianxing.py native inspect CURRENT.gil
+python scripts/qianxing.py inspect CURRENT.gil
 python scripts/qianxing.py native audit CURRENT.gil
 python scripts/qianxing.py native apply CURRENT.gil --spec PATCH.json --out NEW.gil
 ```

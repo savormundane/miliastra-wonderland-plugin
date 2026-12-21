@@ -41,8 +41,8 @@ python scripts/qianxing.py assets generate --from-preview NEW_PREVIEW/report.jso
 ## 多素材共用控件预算
 
 ```text
-python scripts/qianxing.py assets batch preview BATCH.json --out REVIEW
-python scripts/qianxing.py assets batch generate REVIEW/report.json --out GENERATED
+python scripts/qianxing.py assets preview BATCH.json --out REVIEW
+python scripts/qianxing.py assets generate --from-preview REVIEW/report.json --out GENERATED
 ```
 
 ```json
@@ -56,7 +56,7 @@ python scripts/qianxing.py assets batch generate REVIEW/report.json --out GENERA
 }
 ```
 
-每项可指定 `display`、`min_grid`、`max_error` 和生成选项 `options`。预览先为每项选择满足约束且控件最少的候选，再比较每增加一个控件能让加权误差降低多少，据此分配剩余预算。预算不足时查看 `minimum_controls`。找不到可用候选时，按报告中的素材键调整输入或约束。
+`assets preview` 读到带 `assets` 列表的清单时按多素材处理，参数写在清单里；`assets generate` 读到多素材试算报告时不需要 `--candidate`。每项可指定 `display`、`min_grid`、`max_error` 和生成选项 `options`。预览先为每项选择满足约束且控件最少的候选，再比较每增加一个控件能让加权误差降低多少，据此分配剩余预算。预算不足时查看 `minimum_controls`。找不到可用候选时，按报告中的素材键调整输入或约束。
 
 生成时核对源摘要、实际控件数和参考图摘要。`catalog.json` 给出各项资源，`data.json` 汇集 Lua 可用的数据。已有试算报告也可通过 MCP `produce` 生成，在配置的 `assets` 中加 `{"name":"hud","kind":"batch","source":"REVIEW/report.json"}`。已有 GIL 的 Lua 脚本可通过 [`append_client_ui`](../gil/native-authoring.md#追加客户端界面模块) 使用这份数据。
 
@@ -113,7 +113,7 @@ python scripts/qianxing.py assets ui-gia SHAPES.json --out NEW_DIRECTORY [--name
 
 另有三种组合图形，由 [qianxing-pintu-algorithm](https://github.com/333zzz33364/qianxing-pintu-algorithm) 的几何算法拆成上面的基础控件：`rounded_rect`（圆角矩形，`size` 加 `radius`，半径不超过短边一半）拆成两个矩形和四个圆；`capsule`（胶囊，`size` 写外框宽高）拆成一个矩形和两个圆；`polygon`（简单多边形，`points` 写 3–128 个 `[x, y]` 或 `{"x", "y"}`，凹凸均可，不支持孔洞和自交）按最少控件数剖分成等腰三角形。圆角矩形和胶囊的部件互相重叠，只接受不透明颜色；多边形的三角片互不重叠，可以半透明，但拼缝处在游戏内可能露出细线。拆出的控件计入 1,000 个上限。
 
-单个界面控件组最多 1,000 个控件，超出时拒绝输出，需拆成多份。`--mode` 缺省为超限模式，`classic` 输出经典模式。清单记录控件数和生成器来源。编辑器导入和游戏内效果尚未验证，Beyond 目前也无法读取这类 GIA，导入后需在编辑器核对位置、颜色和层级。
+两种输入都附带 `preview.png` 软件预览，文本框用本机的中文字体绘制。单个界面控件组最多 1,000 个控件，超出时拒绝输出，需拆成多份。`--mode` 缺省为超限模式，`classic` 输出经典模式。清单记录控件数和生成器来源。编辑器导入和游戏内效果尚未验证，Beyond 目前也无法读取这类 GIA，导入后需在编辑器核对位置、颜色和层级。
 
 ## 接入与兼容
 

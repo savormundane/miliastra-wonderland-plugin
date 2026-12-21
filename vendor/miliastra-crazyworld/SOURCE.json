@@ -1,0 +1,665 @@
+{
+  "schema": 1,
+  "name": "miliastra-crazyworld-3d-modeling",
+  "version": "98f0f77",
+  "source": "https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling/tree/98f0f7709376951dde9bfc4ba67ee86de717d7b6",
+  "license": "GPL-3.0",
+  "notes": "疯狂世界的建模技能：建模方法、设计指南、实测尺寸和不依赖 Blender 的 scene_builder。README、测试和大部分展示图没有随包；插件用 scene model build.py 调用它，Blender 只是可选的渲染和编辑。",
+  "files": {
+    "LICENSE": {
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "git_blob_sha1": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+      "upstream_path": "LICENSE"
+    },
+    "SKILL.md": {
+      "sha256": "24d593359901d6d37346f0bb306c180458eb6bd1e177588c3669579a3e6036fb",
+      "git_blob_sha1": "f19dac170b7761d17f65c5e237d39fc562d2af6c",
+      "upstream_path": "SKILL.md"
+    },
+    "assets/gallery/entry.webp": {
+      "sha256": "f147411262880e3d10f60b2071b6ec991078588cb80076c2aafcc1c5248cea3d",
+      "git_blob_sha1": "72ad4ccb85ab24858c226958827a70dfd6d60a99",
+      "upstream_path": "assets/gallery/entry.webp"
+    },
+    "assets/kits/stair_gallery.png": {
+      "sha256": "61375fe34558bc8acfd805c405214495c0cd65d723dc841ee474e17e7bc1184c",
+      "git_blob_sha1": "406f26dce840235dd4af654018ad5c45f6cb90e3",
+      "upstream_path": "assets/kits/stair_gallery.png"
+    },
+    "assets/kits/terrace.png": {
+      "sha256": "02e69e857274f237a3c724732158dfd8c92081097503b8658e0ad972657da0b1",
+      "git_blob_sha1": "499c6e597a1b1f4dd70726fb075e4c93614a2f67",
+      "upstream_path": "assets/kits/terrace.png"
+    },
+    "assets/kits/wall_corner.png": {
+      "sha256": "626ab607bd332c4ed731aae0abbb3ac4f5eec9ca7885f29d2deacdc108f903bb",
+      "git_blob_sha1": "38e5be64588c92e8990f025aa62e95e0a382fd52",
+      "upstream_path": "assets/kits/wall_corner.png"
+    },
+    "assets/road-bend/before-after.jpg": {
+      "sha256": "cf3f85b1ae1bb2d0ca765d2c2d2b54b37ed68037c9e72afe455fa21607cf1de0",
+      "git_blob_sha1": "9b7c3daffc6a2b395c845676658285ef7bd71fae",
+      "upstream_path": "assets/road-bend/before-after.jpg"
+    },
+    "assets/room-entry/room-entry.jpg": {
+      "sha256": "2620302364c6238fac826fcdc98d6b5f4e8d41e5b3556c271792279358a0a837",
+      "git_blob_sha1": "8daa22902bc03b268a3b0dd10809a78eedfdf72d",
+      "upstream_path": "assets/room-entry/room-entry.jpg"
+    },
+    "assets/route-review/porch-opening.svg": {
+      "sha256": "d411a6cde177e071b0309c3385d37c6a2317a1b952ece6aaf0b9996cdfa4c276",
+      "git_blob_sha1": "5eb6ea0a56de5a54f2f4961542aa34463eaea7d0",
+      "upstream_path": "assets/route-review/porch-opening.svg"
+    },
+    "assets/skyfin/design.svg": {
+      "sha256": "7bf166d0d7f54724617b9f593f17aaa3385a6d9bcaaa0bdd96ac2e15c343d99a",
+      "git_blob_sha1": "ae50b401c91b5a61372d16e20e1c25d37b8cd884",
+      "upstream_path": "assets/skyfin/design.svg"
+    },
+    "assets/skyfin/exploded.jpg": {
+      "sha256": "86bd69ba15d3bc273a902a53a142054c7d653c62076dca1110fc9e75c8af09c4",
+      "git_blob_sha1": "3e3e98c16dd2a6c9e0dd0a9eb12363b7218ec442",
+      "upstream_path": "assets/skyfin/exploded.jpg"
+    },
+    "assets/skyfin/stages.jpg": {
+      "sha256": "f9b74d5e234983444bae6b54c7b51ade514516f40dfd390fe8396c9d30681c08",
+      "git_blob_sha1": "fbafcf7eb81537e11acbe29cb3c15d344cc3e6c0",
+      "upstream_path": "assets/skyfin/stages.jpg"
+    },
+    "assets/valley-loop/route-overview.jpg": {
+      "sha256": "60a01389c086ed00a0dd1af04725ed10824ba252c5e5b7b0b9421e8549a5bc52",
+      "git_blob_sha1": "071865154393e40f3554ec2b230d81c71e321130",
+      "upstream_path": "assets/valley-loop/route-overview.jpg"
+    },
+    "data/measured_bounds_seed.json": {
+      "sha256": "a692a25db2808898bb6e3f6ff4108a33e5e30bac5e14876b76da458b069e64ad",
+      "git_blob_sha1": "ec4d9fc04574c3e2f87edd4dc2f3c73165f759f0",
+      "upstream_path": "data/measured_bounds_seed.json"
+    },
+    "examples/gallery/build.py": {
+      "sha256": "ffdfb99f613669e5d004876212ea14edf3c161573cfce10794a2634ab495f8cf",
+      "git_blob_sha1": "5bf666392d9e84afb7e689df42a68c6b9a7592fc",
+      "upstream_path": "examples/gallery/build.py"
+    },
+    "examples/kits/assemblies.py": {
+      "sha256": "ed507daf3acbe78ed83c0ebddb70fad4565c5989bd1d2efe0c1cb34b26af1673",
+      "git_blob_sha1": "e1dd2b7080d4613f0c6d48e58ceaf00bf957d118",
+      "upstream_path": "examples/kits/assemblies.py"
+    },
+    "examples/kits/bounds.json": {
+      "sha256": "8d3a1be89c72220691005d90739f1d13789936767f9600bb8c5a45ff6c388a11",
+      "git_blob_sha1": "a7b160105acb83e44ee25cd18d3b7b3fe92bb5b7",
+      "upstream_path": "examples/kits/bounds.json"
+    },
+    "examples/kits/render_kits.py": {
+      "sha256": "63ecdca171f35121096c54e5a0570ca67ab04634090d2350371e274e1e960825",
+      "git_blob_sha1": "13c15a8829d03830dcb88479e6609de75ff97afe",
+      "upstream_path": "examples/kits/render_kits.py"
+    },
+    "examples/native-corner/build.py": {
+      "sha256": "5312905ba54e306801a4c25609b2e2e739db4f41eccc8b46842d60176e7aa715",
+      "git_blob_sha1": "66395dbf092a1e55aff2e90272f4084708a53f20",
+      "upstream_path": "examples/native-corner/build.py"
+    },
+    "examples/no-install/bench.json": {
+      "sha256": "2c3a216c0c33fb3a1e8dad0c8be7c22a055319ba8e1fe36b4c1ab7444c68d0a9",
+      "git_blob_sha1": "73863c9abdee87565817f766af0256ca422d0c94",
+      "upstream_path": "examples/no-install/bench.json"
+    },
+    "examples/road-bend/build.py": {
+      "sha256": "f76a313561527e0e826528cfff1b5af77949916089685c81ec12651ffb2fd942",
+      "git_blob_sha1": "b787ab14bd408da53121ff821864a1c26292c407",
+      "upstream_path": "examples/road-bend/build.py"
+    },
+    "examples/road-bend/check.py": {
+      "sha256": "49a4142443fa0a9464612423cfb92e51b332396a3b19a2242157c16a894e7ffd",
+      "git_blob_sha1": "d572c6abfc34a17cb940e6115ca590aafa51059a",
+      "upstream_path": "examples/road-bend/check.py"
+    },
+    "examples/road-bend/plate.py": {
+      "sha256": "1e44838d529d4dae1bbcc208a452416ec224b8a4ce0ff5d20c308607c502aecf",
+      "git_blob_sha1": "26175ba0405b5fd349937e8f5a4a500a07161954",
+      "upstream_path": "examples/road-bend/plate.py"
+    },
+    "examples/room-entry/build.py": {
+      "sha256": "33b000c9fe709c044295000bfa27de93239c2d9a23f36f61fc4b18d57764b03c",
+      "git_blob_sha1": "750e2cec4cd65b6b5cbf21ba8ddb00c07eeebcc9",
+      "upstream_path": "examples/room-entry/build.py"
+    },
+    "examples/room-entry/plate.py": {
+      "sha256": "94fd8ef607f64e57bf8dddfc47f16ea4a195673abc55aa18bf17ae3e98d1e331",
+      "git_blob_sha1": "580409cfedeed400c81a419c5f42519237930123",
+      "upstream_path": "examples/room-entry/plate.py"
+    },
+    "examples/skyfin/build.py": {
+      "sha256": "edafedf424db1964536c27da6a3e632c15e3b9415fdb3d1f89b0cc82baa73033",
+      "git_blob_sha1": "5846b2380960b39d007025e40b3eb965ae42984a",
+      "upstream_path": "examples/skyfin/build.py"
+    },
+    "examples/skyfin/check_clearance.py": {
+      "sha256": "e30de9d94b34ab49d1a3d74a2ab9a5b118f4397a1c114524e42498292ff67475",
+      "git_blob_sha1": "15faf2904e241728922609240f3e08b8a74f5d75",
+      "upstream_path": "examples/skyfin/check_clearance.py"
+    },
+    "examples/skyfin/plates.py": {
+      "sha256": "7c96e6b7098f49291e06d78a4912d30b6a036406f2fa7b23dccf8d1146b28e30",
+      "git_blob_sha1": "54b8adc7141c15d215301f32ef1d75ae23444ed5",
+      "upstream_path": "examples/skyfin/plates.py"
+    },
+    "examples/valley-loop/build.py": {
+      "sha256": "f57b2b5e9a319300ba7a21e5f6ef9d05bdbf9bb18807aaa9f29d9a2048ab4784",
+      "git_blob_sha1": "4ef97bf18c4fc2e995f62ffa5d5dfa1f912edfac",
+      "upstream_path": "examples/valley-loop/build.py"
+    },
+    "examples/valley-loop/check.py": {
+      "sha256": "22fdd5562bf2231a52705f48abfd2ef65477d9f8def11937eae587c4512b5f1d",
+      "git_blob_sha1": "8c0ca4712fbcde83b3fd4db021ee1ec4c56da39e",
+      "upstream_path": "examples/valley-loop/check.py"
+    },
+    "licenses/geometrize-lib-MIT.txt": {
+      "sha256": "abc1d05ee6893b3e978cf5d3397dd4fd594170e63f6ea2454b0573a0f139d9ff",
+      "git_blob_sha1": "331ddf4947822cc35ce5a94389bec91e365465e1",
+      "upstream_path": "licenses/geometrize-lib-MIT.txt"
+    },
+    "licenses/geometrize-lib-example-MIT.txt": {
+      "sha256": "e344b589fb5533becb5c1eb75206386d8e3cc1433e21cdb3ef55fac1e1b1fb88",
+      "git_blob_sha1": "ba71d209301cb3485a1e69d3f0ae034559ef472f",
+      "upstream_path": "licenses/geometrize-lib-example-MIT.txt"
+    },
+    "references/2d-primitive-art.md": {
+      "sha256": "5daede4ea156167bf8dc9f09e734ce61af684ec8488531c93fe592114dd5491d",
+      "git_blob_sha1": "e399e8afee072e03e2cdfcc845b33a626685bb5d",
+      "upstream_path": "references/2d-primitive-art.md"
+    },
+    "references/art-comparisons.md": {
+      "sha256": "c97cec076a84e4cedf46b63e791258c2fa5c0e907dc910dd66896b532ba6f848",
+      "git_blob_sha1": "a1e2ab2b0f428998f3998205d82559ba37f5d93d",
+      "upstream_path": "references/art-comparisons.md"
+    },
+    "references/backend-compatibility.md": {
+      "sha256": "4742354aa371eb13c4084be6342a7cb83c9c0189f449b90f1583e9972733c324",
+      "git_blob_sha1": "de34cbcec96ee498e8ec717ee0244710c41ddc92",
+      "upstream_path": "references/backend-compatibility.md"
+    },
+    "references/blender-editor.md": {
+      "sha256": "885141d96a5bd0de28297f558469d30552585cb5423e8c925402cd4b89784e66",
+      "git_blob_sha1": "32888949cdcedd43ea459e755e5518028b840246",
+      "upstream_path": "references/blender-editor.md"
+    },
+    "references/building-art-cases.md": {
+      "sha256": "2324054076505c0958f6441eab9f0bb3238b660c30f6d2f0a23dd282b8a8ee0d",
+      "git_blob_sha1": "ee281817640debfb1a273e1a9f6f7db118593803",
+      "upstream_path": "references/building-art-cases.md"
+    },
+    "references/building-art-color-study.webp": {
+      "sha256": "1c0ebf23d05e131961661847c9b0ada3b93cbf1abe8e46096f83d6c4aedf548d",
+      "git_blob_sha1": "4ccf8055376e0c7ec3cad12fde216e3f488b0d2a",
+      "upstream_path": "references/building-art-color-study.webp"
+    },
+    "references/building-art-direction.md": {
+      "sha256": "336e77651f5405e17eb44f90214b594f9c938eaed432efa0bb0c0685b974aefc",
+      "git_blob_sha1": "ecaf3a0e693f0c5788ad5914096566bbe7226aea",
+      "upstream_path": "references/building-art-direction.md"
+    },
+    "references/decoration-review.md": {
+      "sha256": "b47b09edff06bfc0795c92f358680a7ef8e17da0bbb24dec910e294e6577aba1",
+      "git_blob_sha1": "f87df061f3ad9ec228e90b6b68efbaba919b453d",
+      "upstream_path": "references/decoration-review.md"
+    },
+    "references/dressing-repetition.md": {
+      "sha256": "5294c345b0d75ddb5898fd1944e0ba19452e71990daf62612f6dd13cd4bde38d",
+      "git_blob_sha1": "6b90436e2361a7a7f0972e26117fb53dc56ea58f",
+      "upstream_path": "references/dressing-repetition.md"
+    },
+    "references/folded-painting.md": {
+      "sha256": "d61a92e2bfb4bdb17b1c37994f8b754d4476632eacddd3633a6a50e2da2864c2",
+      "git_blob_sha1": "61aef47f46b50f339eb978f1d5d5e984d5b13b6c",
+      "upstream_path": "references/folded-painting.md"
+    },
+    "references/gameplay-and-interior-guide.md": {
+      "sha256": "34f2fe3ba2e1f59c8d33b50de9409fcd769d748a83ae59017fead1412c20ad87",
+      "git_blob_sha1": "76b571bcb0cf09cfd56e2cff08af529f84596ebb",
+      "upstream_path": "references/gameplay-and-interior-guide.md"
+    },
+    "references/geometry-and-visual-qa.md": {
+      "sha256": "4bdcb7e9a9206e3dc06c8e809f111c1324f08e734d2eeff6099add878d853232",
+      "git_blob_sha1": "54ce92c169c745c2595d1352ed31c5dd34b71ff2",
+      "upstream_path": "references/geometry-and-visual-qa.md"
+    },
+    "references/getting-started.md": {
+      "sha256": "d4957d5bd6f6e3427d35efd25710151700cd7d9e61b7a8ddde0ffb4482384cb9",
+      "git_blob_sha1": "8a38b4d0c27b6eb1edde4694359a03e7239c9e51",
+      "upstream_path": "references/getting-started.md"
+    },
+    "references/gil-editing.md": {
+      "sha256": "c5639f29ef395e064d278d8428ccf6f24989ce80573d8bdf0471f103f880fbc5",
+      "git_blob_sha1": "bf2e25ecdde60e9e0743a78a293f55495c4d34a4",
+      "upstream_path": "references/gil-editing.md"
+    },
+    "references/gil-mcp.md": {
+      "sha256": "ca3afd51e1fc7cee946fb5c5edcd1c281952403a9095e95ed76ae9e6873248a7",
+      "git_blob_sha1": "5e544a436ac15877e2a020bb0d2ecf2750aaa799",
+      "upstream_path": "references/gil-mcp.md"
+    },
+    "references/gil-opengil.md": {
+      "sha256": "3929eb50cd9007fcf0e6d7bdd468304d5b852d9d1adb7bd59139db13c62f4226",
+      "git_blob_sha1": "a29bdd2de66aaca3a8ab7dcd430bc80dddccf08b",
+      "upstream_path": "references/gil-opengil.md"
+    },
+    "references/hero-props.md": {
+      "sha256": "e9f65aee7d870ef297227863103fdabc8fdeb92dcd4a6d52b52542ae3d4d9db5",
+      "git_blob_sha1": "04daca25fb83263d5d9662554842a93395b3c41b",
+      "upstream_path": "references/hero-props.md"
+    },
+    "references/interior-art-direction.md": {
+      "sha256": "a7d6af6c5c06e16d8609e955860de1739beae719302a5cd720f17662f37658ae",
+      "git_blob_sha1": "01bc2b46c0574cbf07d59d1f52e446ad4bcf629d",
+      "upstream_path": "references/interior-art-direction.md"
+    },
+    "references/lighting-and-atmosphere.md": {
+      "sha256": "49f895986a73611ac60863dab84c1b92161af5fc5d449604d0698b0a738a4721",
+      "git_blob_sha1": "f849ace4dd161aa140c589309121cc672e3f47b9",
+      "upstream_path": "references/lighting-and-atmosphere.md"
+    },
+    "references/macro-worldbuilding-guide.md": {
+      "sha256": "2e33540676e926090e23602afb7d214fc8f9a1e016c2f09c0877e7d2dd05c7c6",
+      "git_blob_sha1": "b0d07cc36712c2de5316882e207431df38dba1ea",
+      "upstream_path": "references/macro-worldbuilding-guide.md"
+    },
+    "references/modeling-cases.md": {
+      "sha256": "4c09f88a392e2147d5bb8b9762a632344a5e7f26960400e888f06d9e18d057e7",
+      "git_blob_sha1": "7804741f9dd73ba020dfa0133471a53190560394",
+      "upstream_path": "references/modeling-cases.md"
+    },
+    "references/planting.md": {
+      "sha256": "55f66b5310d78ac0fa064658aca0cb32f2b036c78257e6854ee1fabdb4cfb097",
+      "git_blob_sha1": "ba123005cdb63732957465d4567388eaa03c87fd",
+      "upstream_path": "references/planting.md"
+    },
+    "references/prefab-assemblies.md": {
+      "sha256": "1cf845dba0d9e601bde39f062ba85f6eabc7693f0deea6fec5f31c57f7d25a8e",
+      "git_blob_sha1": "a178870656e6d970a13d15201a577ecce8fef53e",
+      "upstream_path": "references/prefab-assemblies.md"
+    },
+    "references/prefab-cheatsheet.md": {
+      "sha256": "d1fc4a85728cca7f1ea1bb7dbb6e8b2d9ba1841f9a2f90ff3122f7142e7d7aa5",
+      "git_blob_sha1": "2dd315a93046037d33e90bc1d60126f3b37f6e27",
+      "upstream_path": "references/prefab-cheatsheet.md"
+    },
+    "references/primitive-building-and-dressing.md": {
+      "sha256": "926fedcf446b3e093cbf875a193da943aaf4605f5289245d19f05205f8bf28ce",
+      "git_blob_sha1": "8055df7ffc62e63aab2dcbc96a1c0ea4268b64b0",
+      "upstream_path": "references/primitive-building-and-dressing.md"
+    },
+    "references/primitive-scene-prompts.md": {
+      "sha256": "05709afa15e3e65d600815e6058401c5a2de9990d28ab309bf7b32384c7a851f",
+      "git_blob_sha1": "0f58aa06dbe8d7e6519cd9b95d15677629e4565e",
+      "upstream_path": "references/primitive-scene-prompts.md"
+    },
+    "references/region-style-guides.md": {
+      "sha256": "038bf181ff20c4146f5537990a8d7a4ca10bbe45cb22c69e686cd994103314c4",
+      "git_blob_sha1": "25116a39e9f26c047554a7639ee6367120a6201e",
+      "upstream_path": "references/region-style-guides.md"
+    },
+    "references/road-bend-example.md": {
+      "sha256": "e79f13784db3545eb0c03aa2fe5f9216c6bb36608c1178a84366d8dbac610a5e",
+      "git_blob_sha1": "d916451eb4f155f5c919b67300d0e9aa2de0bf7c",
+      "upstream_path": "references/road-bend-example.md"
+    },
+    "references/roads-and-terrain.md": {
+      "sha256": "8b70e074e9cdd457ccd922cd651ba51124d9d36ff7c3bb04f127dce3696e3eec",
+      "git_blob_sha1": "0755dc3f95edf0b8593121e5a735b729d0691fe5",
+      "upstream_path": "references/roads-and-terrain.md"
+    },
+    "references/room-entry-example.md": {
+      "sha256": "0b748c605dbcd4a87bc7b8a7a5d1b92f5ff8b208b4b78f722907266a68ddbd6e",
+      "git_blob_sha1": "d46eaf8471100672677b64a7815cb1559d95719c",
+      "upstream_path": "references/room-entry-example.md"
+    },
+    "references/routes-and-capabilities.md": {
+      "sha256": "75b1503f35f7332955983815f187de9b0708dd9a74b66e36f4b62336ca23d033",
+      "git_blob_sha1": "8b14a79cfd941cde41c26ee6370b40238f9fbecf",
+      "upstream_path": "references/routes-and-capabilities.md"
+    },
+    "references/scene-craftsmanship.md": {
+      "sha256": "06e6a317740a133d625327fcab421c70ff8e5025594395ae054a03ece212f83b",
+      "git_blob_sha1": "e448949a71d0884362db14ca8b0202c06a50d069",
+      "upstream_path": "references/scene-craftsmanship.md"
+    },
+    "references/scenic-composition.md": {
+      "sha256": "2a03846aabaeda529b4d2bc2bb9cb718ecec75972245c4bd4108a4ec22bad246",
+      "git_blob_sha1": "1e6c767de0816d3158a80b59ebd08be3aebb2661",
+      "upstream_path": "references/scenic-composition.md"
+    },
+    "references/scenic-prefab-recipes.md": {
+      "sha256": "008cfd6790d46babcade373674269dd8264985fbc2c68e36d25e3f343d9bccbf",
+      "git_blob_sha1": "ef88e065687c2e002bc122a8b02b225aaff1777e",
+      "upstream_path": "references/scenic-prefab-recipes.md"
+    },
+    "references/shape-language.md": {
+      "sha256": "682a9c4945093f070afa3031e555951e0e4acbfb32f1df2d1e1347122ebcae06",
+      "git_blob_sha1": "7c5a16669f2876655bde82ef1f3f22c910761fd3",
+      "upstream_path": "references/shape-language.md"
+    },
+    "references/valley-loop-example.md": {
+      "sha256": "8972794c5eabc11642c8c5506bbdaae6d507b07861e2685183bf691f4a1e69c9",
+      "git_blob_sha1": "3027e954015cc647af3f8ecb12cff2112997cf8b",
+      "upstream_path": "references/valley-loop-example.md"
+    },
+    "references/visibility.md": {
+      "sha256": "9271bfc43b84071393672ed05a7ab6ff6aff1f56266ffa915a500322b70c33e6",
+      "git_blob_sha1": "f941655acf0407336542a2e4eb0314070b1c3c15",
+      "upstream_path": "references/visibility.md"
+    },
+    "scripts/assembly_repetition.py": {
+      "sha256": "698569ccb7ce307b70b38c62dc7c9e5e55c47057860f972e157ed5e4e660364a",
+      "git_blob_sha1": "b49078599be2779469bacfc65ebd4b05d1851ad2",
+      "upstream_path": "scripts/assembly_repetition.py"
+    },
+    "scripts/audit_scene.py": {
+      "sha256": "19b62a885d4b1cca1e09fea53713cebc1adb1bcb08d8c8802578cd6f3795f8f7",
+      "git_blob_sha1": "d18d9472a988175e835a858ddc5dc51c26cc170a",
+      "upstream_path": "scripts/audit_scene.py"
+    },
+    "scripts/bl_eval.py": {
+      "sha256": "3a5b7543d79accac23fac0629b46358875f97d49edc77e9d462f32cf9012f50b",
+      "git_blob_sha1": "48a34e1adaf499a01f6d044c1532279c814c71c0",
+      "upstream_path": "scripts/bl_eval.py"
+    },
+    "scripts/blender_editor.py": {
+      "sha256": "35bf79698aa2d1667c33c05de302d4c3078f9aa6b4e10723c2a420d028c79cc8",
+      "git_blob_sha1": "d302f26984ef0211818430b3380db2fc9efdb431",
+      "upstream_path": "scripts/blender_editor.py"
+    },
+    "scripts/blender_editor_color.py": {
+      "sha256": "853a523cd708ecf158e7f6eebec39753dfd61a5a656c3a99f7d3ce29dadbc8f3",
+      "git_blob_sha1": "df29ab2de0d093e4c6b89d389c51403394ac51eb",
+      "upstream_path": "scripts/blender_editor_color.py"
+    },
+    "scripts/blender_editor_drag.py": {
+      "sha256": "fe42ddb37ebb3755467adb0d48ded59bb32c2f8ff104545c1c691a98edf4c001",
+      "git_blob_sha1": "866fa1cd62aef93b2d20741ac0f8943722d8f156",
+      "upstream_path": "scripts/blender_editor_drag.py"
+    },
+    "scripts/blender_editor_gil.py": {
+      "sha256": "70f7ab825932be00bdf27720aa8888b7c4cc33d7d6bcea05a03722da55b56625",
+      "git_blob_sha1": "0eb97c30ddd4d545061307762e3221bf81bb94d0",
+      "upstream_path": "scripts/blender_editor_gil.py"
+    },
+    "scripts/blender_editor_thumbs.py": {
+      "sha256": "3eae232beb9d8cb99a132d5c01d43bd6b086fb2b45d6dcb7cef192a5022f8db6",
+      "git_blob_sha1": "a0ae06213b6904769dc12c828ad9dd1d8bb0a9f7",
+      "upstream_path": "scripts/blender_editor_thumbs.py"
+    },
+    "scripts/build_folded_painting.py": {
+      "sha256": "b6689ac0bb7abd3f4d59713333c194f672f5590e56bcbcb4fdeae9c938e68a49",
+      "git_blob_sha1": "faf8d4ec6702b14c4e92d06adbffefbed79d9910",
+      "upstream_path": "scripts/build_folded_painting.py"
+    },
+    "scripts/check_dressing.py": {
+      "sha256": "1dde8cf30db9f38fcfb6d94adb3aa3ac2ccb81a7e7c4537efd09458d48be0d78",
+      "git_blob_sha1": "dd8f59f4a9f8c68b9663e157d3d919d6ec6c7532",
+      "upstream_path": "scripts/check_dressing.py"
+    },
+    "scripts/check_landmark.py": {
+      "sha256": "663f0eaa14ad5d0e02508e8811ed23ead3f4b53188feea9eeaa504c729a1f6a9",
+      "git_blob_sha1": "a3b30ea4dde2866dc95d2c507d62a2d65eb0c3cb",
+      "upstream_path": "scripts/check_landmark.py"
+    },
+    "scripts/check_visibility.py": {
+      "sha256": "ced41ce86a170c89b0343617989c5925cdf3ef2a44ac1204234dc8597619b0e4",
+      "git_blob_sha1": "8d775ac84bcbca61b2cd2d44f2067e6d598d9874",
+      "upstream_path": "scripts/check_visibility.py"
+    },
+    "scripts/compare_vistas.py": {
+      "sha256": "0269e52ed2f47bc7a0c5c16692a2cf37f5cc8602d74e067d21abf53e8ba106ef",
+      "git_blob_sha1": "7c700ccd6a3d7c4e0e8ad1e5dc56a3bf285df0b0",
+      "upstream_path": "scripts/compare_vistas.py"
+    },
+    "scripts/contact_sheet.py": {
+      "sha256": "49dd0a20b9a64235fed0c76d2d807ecfebf5752eacaf1f74032621926ac000e8",
+      "git_blob_sha1": "6520101cec077e3785cd4f287d1418030607ea44",
+      "upstream_path": "scripts/contact_sheet.py"
+    },
+    "scripts/doctor.py": {
+      "sha256": "a3d716cfd5457c4ff2d01921bdd5fce1968fcdf09c2462c6874c6ce7ec4b2f41",
+      "git_blob_sha1": "eb9d18251e75e5af971076685fea7ae438723d18",
+      "upstream_path": "scripts/doctor.py"
+    },
+    "scripts/edit_gil.py": {
+      "sha256": "c6e0aef2a25d06d2ace041d77b24bddcdd2b9a4edac89a8c18c3ffe741f6495a",
+      "git_blob_sha1": "f7e20fa0e91d5b816684639fef2038301559adf3",
+      "upstream_path": "scripts/edit_gil.py"
+    },
+    "scripts/export_gia.py": {
+      "sha256": "4b046cbd09fcb8fbf176c57de7ddca1dd66e33bc9b3a920df2f97415d7fec311",
+      "git_blob_sha1": "33caed5a9182dcae3c6a42a3608e4dc57896a5e2",
+      "upstream_path": "scripts/export_gia.py"
+    },
+    "scripts/export_webgl_preview.py": {
+      "sha256": "719ed3f700d4a41690a243fb96fc2a125a6442f514c8b4e135af0decaea84bca",
+      "git_blob_sha1": "d516c9eb02c4f76012870ff9939af319930396c0",
+      "upstream_path": "scripts/export_webgl_preview.py"
+    },
+    "scripts/fit_painting_ellipses.cpp": {
+      "sha256": "8f2d4aec8171e868bd84c5d9d8fa8346b44ec102ba97c714d9e1b0204f006595",
+      "git_blob_sha1": "69968ae26f874c09eca8e6ebd1fe71dd93e7a690",
+      "upstream_path": "scripts/fit_painting_ellipses.cpp"
+    },
+    "scripts/fit_painting_ellipses.py": {
+      "sha256": "6b1046f3e501ac03aaae42123f961ae2f8a1ead7c8e90c2fc6abfebee95603cd",
+      "git_blob_sha1": "cd7dea95af43caa5f6f56fb4520dd0b96a4b8bc5",
+      "upstream_path": "scripts/fit_painting_ellipses.py"
+    },
+    "scripts/geometric_art.py": {
+      "sha256": "71629a173e9eb05f38b92bb66f4d438515e6e7d2a32ac205eef3df5887af794d",
+      "git_blob_sha1": "0a3fe0b1b3b8ced363aa7d82c078486c989299c5",
+      "upstream_path": "scripts/geometric_art.py"
+    },
+    "scripts/geometrize-bounded.patch": {
+      "sha256": "faaef1a5f27a848925b25a0f0976d7cbce48aa0459fc552a406f30cf843ef83c",
+      "git_blob_sha1": "9336cbf69a1d2bc49a3329d0813e02f33476dd82",
+      "upstream_path": "scripts/geometrize-bounded.patch"
+    },
+    "scripts/geometrize-example-alpha.patch": {
+      "sha256": "aac18895acfce7099bd6a8d3607228e1aa9b1652f20f83dcec4e2c0f89017795",
+      "git_blob_sha1": "4a21647dffe2514f1450ce8f8816a249850c3f3a",
+      "upstream_path": "scripts/geometrize-example-alpha.patch"
+    },
+    "scripts/gil_mcp.mjs": {
+      "sha256": "5d6fc4dc9404f95daa9d31944a0a902811fa772a0b2fa0b75960d5fdd512f563",
+      "git_blob_sha1": "6c040b102a2c8480caa7283cbf0a7fec8b5cf2ad",
+      "upstream_path": "scripts/gil_mcp.mjs"
+    },
+    "scripts/gil_opengil.py": {
+      "sha256": "4d455b89181099d753a75bbb8db2227cad1df3663b6e63f40b647a6b38cc423d",
+      "git_blob_sha1": "02e4debcdb90329b1015c6c66360ab4ffedf9a1a",
+      "upstream_path": "scripts/gil_opengil.py"
+    },
+    "scripts/gil_tools.py": {
+      "sha256": "380f62ae6fdad7eb91f86756f11693f983a1e83d7781cbb1987f33d544dd11c4",
+      "git_blob_sha1": "bc2032739725521bb4e9b7231c1b8aa46c0d177f",
+      "upstream_path": "scripts/gil_tools.py"
+    },
+    "scripts/native_appearance.py": {
+      "sha256": "4d9ac699cf003bc779c7b4423b9bdb5637108bbe460d27193ae8c53af776127d",
+      "git_blob_sha1": "8a5275f33f2e4afdb50378006c2e3b3b97141709",
+      "upstream_path": "scripts/native_appearance.py"
+    },
+    "scripts/offline_asset_preview.py": {
+      "sha256": "a61b066cb68911d66624b2a698d61dd03e7bd617ecaf341a7dd9cf58ba880c1e",
+      "git_blob_sha1": "b4f1b7cf65bfca94aaab98372365b0aa55411904",
+      "upstream_path": "scripts/offline_asset_preview.py"
+    },
+    "scripts/offline_gia/LICENSE-GPL-3.0.txt": {
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "git_blob_sha1": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+      "upstream_path": "scripts/offline_gia/LICENSE-GPL-3.0.txt"
+    },
+    "scripts/offline_gia/grouped_export.py": {
+      "sha256": "fa911c17b393391ef7a91bf95c905bc4081be12cb32d0d063a4db63d72a5271d",
+      "git_blob_sha1": "9dc08e7e313e3e849725e606247aa7ffdc375220",
+      "upstream_path": "scripts/offline_gia/grouped_export.py"
+    },
+    "scripts/offline_gia/offline_blend_extract.py": {
+      "sha256": "24e28a9d5cf9d6bad4e4ef9f2ce1e2591dcf9e34b387e33d4db9521991cb957f",
+      "git_blob_sha1": "ed2472278010e056dbf78d585924d7fa8220922c",
+      "upstream_path": "scripts/offline_gia/offline_blend_extract.py"
+    },
+    "scripts/offline_gia/prefab_id.py": {
+      "sha256": "7b895d075dc4284420248881ab08c4462517f2855a6a9fe7b6a9f6174411c957",
+      "git_blob_sha1": "7198cc553d1af5b80d7d40d8369ce4b7932a38f1",
+      "upstream_path": "scripts/offline_gia/prefab_id.py"
+    },
+    "scripts/offline_gia/preserving_export.py": {
+      "sha256": "2abeec461e779983a1fcb73a3cf948a734fbe56107bdf13f10cea756e2ce91f4",
+      "git_blob_sha1": "ee0fd6860a370e0f0ee8f47ea2e571a06dde6667",
+      "upstream_path": "scripts/offline_gia/preserving_export.py"
+    },
+    "scripts/offline_gia/preview_identity.py": {
+      "sha256": "83db00a2438c8d9c3c7e1d4ab5dbde6c36c57844609c3ce1c1f127b9f318fec3",
+      "git_blob_sha1": "df01c464ea2b05c7fd4088e42e04e88337e4edcd",
+      "upstream_path": "scripts/offline_gia/preview_identity.py"
+    },
+    "scripts/offline_gia/static_export.py": {
+      "sha256": "4257bf76b1d0d68702e78f74019ee848142bb6db74c3872bc43e91b399e4abce",
+      "git_blob_sha1": "5b865e702f89f5a155ddb94dfe4c1fac3e46446c",
+      "upstream_path": "scripts/offline_gia/static_export.py"
+    },
+    "scripts/offline_gia/test_static_export.py": {
+      "sha256": "26b36ee23c3c36e23b4a35ecfd208e2e1ee76d0cde5807aba94ffdc8b765ba9c",
+      "git_blob_sha1": "1a1d046db2fada826ff6f4655a441fb23f31ec4b",
+      "upstream_path": "scripts/offline_gia/test_static_export.py"
+    },
+    "scripts/offline_gia/vendor_sources/vendor/format_support/Template/decoration_template.gia": {
+      "sha256": "9a2516ec1de7135c147dd44a339c405f665148315863e2ae10d7f65d0d583b42",
+      "git_blob_sha1": "0fe62fff795d3219fb9bf86b04977d5579a05516",
+      "upstream_path": "scripts/offline_gia/vendor_sources/vendor/format_support/Template/decoration_template.gia"
+    },
+    "scripts/offline_gia/vendor_sources/vendor/format_support/Template/entity_template.gia": {
+      "sha256": "0f16b5f34764888810ea002b5eaf4efa3be4f446308a7d6ff39e5bb4fcc6baa1",
+      "git_blob_sha1": "a29e8b7ee4f8d37539ea91477b43e75c7011f5e8",
+      "upstream_path": "scripts/offline_gia/vendor_sources/vendor/format_support/Template/entity_template.gia"
+    },
+    "scripts/offline_gia/vendor_sources/vendor/format_support/format_core/__init__.py": {
+      "sha256": "d7068e32ded7077c780e8e6e5da7c3075315b9e9489f71fcd445e85789e2aca7",
+      "git_blob_sha1": "d9bd1ac0ff0c6a439a6f68ab963bb9c57fb5d691",
+      "upstream_path": "scripts/offline_gia/vendor_sources/vendor/format_support/format_core/__init__.py"
+    },
+    "scripts/offline_gia/vendor_sources/vendor/format_support/format_core/export/__init__.py": {
+      "sha256": "d7068e32ded7077c780e8e6e5da7c3075315b9e9489f71fcd445e85789e2aca7",
+      "git_blob_sha1": "d9bd1ac0ff0c6a439a6f68ab963bb9c57fb5d691",
+      "upstream_path": "scripts/offline_gia/vendor_sources/vendor/format_support/format_core/export/__init__.py"
+    },
+    "scripts/offline_gia/vendor_sources/vendor/format_support/format_core/export/decoration.py": {
+      "sha256": "cc43a4f9910bf4abe47fb8f3c7f28b9716c2fbf2dff8949156d61f2483823901",
+      "git_blob_sha1": "fcbbcffccb474686018837f85d0028c6e9cec1f0",
+      "upstream_path": "scripts/offline_gia/vendor_sources/vendor/format_support/format_core/export/decoration.py"
+    },
+    "scripts/offline_gia/vendor_sources/vendor/format_support/format_core/protobuf/__init__.py": {
+      "sha256": "d7068e32ded7077c780e8e6e5da7c3075315b9e9489f71fcd445e85789e2aca7",
+      "git_blob_sha1": "d9bd1ac0ff0c6a439a6f68ab963bb9c57fb5d691",
+      "upstream_path": "scripts/offline_gia/vendor_sources/vendor/format_support/format_core/protobuf/__init__.py"
+    },
+    "scripts/offline_gia/vendor_sources/vendor/format_support/format_core/protobuf/wire.py": {
+      "sha256": "f2a4cff4648be7bf71a73acdce3275411d26ef87f97540604c8fb067b5fc2e65",
+      "git_blob_sha1": "ff23602f71c84a32e379dc3d910e3f6a481f0c87",
+      "upstream_path": "scripts/offline_gia/vendor_sources/vendor/format_support/format_core/protobuf/wire.py"
+    },
+    "scripts/offline_gia/使用说明.md": {
+      "sha256": "85adf2cff14146d27762bb7fea67900614337ac7066a278f6cdee5ecbb920f4d",
+      "git_blob_sha1": "e561d8bd24cb632750a277b65751ccb8edee8ac0",
+      "upstream_path": "scripts/offline_gia/使用说明.md"
+    },
+    "scripts/offline_gia/示例场景.request": {
+      "sha256": "a55bfe38b53063743af788e4c1fb90277a8317640164f63b2317378971256f18",
+      "git_blob_sha1": "479325d543c3cd8b026d2b068b74affaaa482c08",
+      "upstream_path": "scripts/offline_gia/示例场景.request"
+    },
+    "scripts/offline_gia/离线导出.py": {
+      "sha256": "124382fa2fdc6aafd717de79a6ed8e4d20bd7ed2aee51dbff07678f09aa44323",
+      "git_blob_sha1": "f32b0d7cc38e2990f154705a41875d4be548ab11",
+      "upstream_path": "scripts/offline_gia/离线导出.py"
+    },
+    "scripts/output_paths.py": {
+      "sha256": "97f3b34cbb75202ea79b8a6a032892d4e66fc6f31db1d7a6d8a4bbdf2af2027c",
+      "git_blob_sha1": "392d5b352f86e20a4b3d2ff157a38b10105e3b99",
+      "upstream_path": "scripts/output_paths.py"
+    },
+    "scripts/planting.py": {
+      "sha256": "331294e224df1c05d9a0cb9b34f6134da1d906f5e68a3c22bd57aeef70a81625",
+      "git_blob_sha1": "54873fdbd8d9f0f463512c1586cd1560a60addb4",
+      "upstream_path": "scripts/planting.py"
+    },
+    "scripts/prefab_bounds.py": {
+      "sha256": "d32187dde3a1d07a0778ee199c90ab8364d5a77e124fcb292dfce7a10d196c36",
+      "git_blob_sha1": "09df2a3b2c22f2c2f7ef2ac631b9cea84cc483f5",
+      "upstream_path": "scripts/prefab_bounds.py"
+    },
+    "scripts/prefab_shape.py": {
+      "sha256": "5eed76f101894d9283b0418378249dbf4a8818a203d6cb7f87ca2fc3e78bac8b",
+      "git_blob_sha1": "58ef139d663c12cb87d3aef578de1f9e5636faa3",
+      "upstream_path": "scripts/prefab_shape.py"
+    },
+    "scripts/prepare_painting_cutout.py": {
+      "sha256": "127eb0b5c4c35248b1bbecd2a901fcfdaa04b14ec232253209691daa1be5e4a7",
+      "git_blob_sha1": "487214403bb7193da3ff805cba47e6ab95f5a6c0",
+      "upstream_path": "scripts/prepare_painting_cutout.py"
+    },
+    "scripts/probe_rotation.py": {
+      "sha256": "c7c7cdd5c50232f380031c82d2ba0d40277b6b03ac62adbc73dba59e12b63a6d",
+      "git_blob_sha1": "d9260f8d47c761dfb601a152e637e1afc21d87d6",
+      "upstream_path": "scripts/probe_rotation.py"
+    },
+    "scripts/render_preview.py": {
+      "sha256": "a51814ff9152232def0c819fc23cfc7f74ae23fc51926a8430136c67a284ebdd",
+      "git_blob_sha1": "b757c59d89eb62c83e39b52e1bb437470e09cae0",
+      "upstream_path": "scripts/render_preview.py"
+    },
+    "scripts/review_views.py": {
+      "sha256": "63926c15e533652f401f756f44d2e151c9218c4ebd3dfb8c452fb5f426611c63",
+      "git_blob_sha1": "ce09599c97a113503222d40e39de644b413e4fe5",
+      "upstream_path": "scripts/review_views.py"
+    },
+    "scripts/scene_builder.py": {
+      "sha256": "2622888b9ea0ad1dc162870b91e87b91bf07c93cce94181406ca91b0fd7d1e9b",
+      "git_blob_sha1": "b458e577a724160c1d3615d177be903b3063f652",
+      "upstream_path": "scripts/scene_builder.py"
+    },
+    "scripts/search_prefabs.py": {
+      "sha256": "979fd3e2f956d25cb8cddd172758442f82323d905922692794ce9af03c4047f0",
+      "git_blob_sha1": "fc3dc3d65abd7e3f264d223a6d71adef692a0967",
+      "upstream_path": "scripts/search_prefabs.py"
+    },
+    "scripts/smoke_test.py": {
+      "sha256": "b79a8728bf19129e54a702f547b89493a82887d2c94d21dd794da82fc310e16f",
+      "git_blob_sha1": "14bc23d7fa66901601f7f0a3ac68f52c74ae1c7f",
+      "upstream_path": "scripts/smoke_test.py"
+    },
+    "scripts/vendor/three-preview/LICENSE": {
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454",
+      "git_blob_sha1": "d33709fbf00f10b928bae20baf72a5c6da92d03a",
+      "upstream_path": "scripts/vendor/three-preview/LICENSE"
+    },
+    "scripts/vendor/three-preview/README.md": {
+      "sha256": "515d5d65f236e577032e62c1c8f649b0ffb65b0940aa965d9d74e3da401dab09",
+      "git_blob_sha1": "df7967471670e654f12626c5d205f125a12b5312",
+      "upstream_path": "scripts/vendor/three-preview/README.md"
+    },
+    "scripts/vendor/three-preview/entry.js": {
+      "sha256": "19401473c52621d22a2ed739d5ec2c5f58e13cca28d66f69dc378fd16a79cae7",
+      "git_blob_sha1": "5e769121fe5f6e24486e777c829924d42ab08e41",
+      "upstream_path": "scripts/vendor/three-preview/entry.js"
+    },
+    "scripts/vendor/three-preview/viewer.min.js": {
+      "sha256": "a7de0f5fc27bc7231888acf78f1c4d50fd144d04b7b42829db50b30b408eb330",
+      "git_blob_sha1": "391445823cb6ce13aeae90da4a39d5a9148a052a",
+      "upstream_path": "scripts/vendor/three-preview/viewer.min.js"
+    },
+    "scripts/voxel_art.py": {
+      "sha256": "a092a1c95b60a3fefd06c7dc8f4029a7f65bfcc25bc1d2f59f63a3881430b82d",
+      "git_blob_sha1": "246f5052ede60170e113e07aaa1249dfd76d7043",
+      "upstream_path": "scripts/voxel_art.py"
+    }
+  }
+}

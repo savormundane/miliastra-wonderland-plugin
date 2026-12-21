@@ -30,7 +30,7 @@ python scripts/qianxing.py mcp call request.json --project PATH_TO_PROJECT --out
 ```
 
 ```json
-{"schema":2,"operation":"native_inspect","arguments":{"input":"level.gil","sha256":"填写实际文件的 SHA-256 校验值"}}
+{"schema":2,"operation":"level_inspect","arguments":{"input":"level.gil","sha256":"填写实际文件的 SHA-256 校验值"}}
 ```
 
 CLI 和 MCP 共用同一套任务调度逻辑。结果包含 `schema`、`operation`、`status`、`result` 和 `output`。参数错误由 SDK 返回。执行失败时，工具会返回结构化的结果和诊断信息，CLI 则以非零退出码退出。产物报告记录检查范围和结果。
@@ -39,7 +39,7 @@ CLI 和 MCP 共用同一套任务调度逻辑。结果包含 `schema`、`operati
 
 输入可以使用相对工程根目录的路径，或工程根、输出根内的绝对路径。Windows 路径比较会统一同一文件夹的长短名称。`output` 指向输出根内尚不存在的目录，其父目录须存在。工具可创建按工程生成的默认输出根。若目录经过 Windows 目录联接或符号链接，请改用文件夹的实际位置。 [工程与输出根目录](runtime-environment.md#连接-mcp-或切换工程)
 
-通过 MCP Roots 同时授权多个工程时，先调用 `doctor`。在 `result.project_context.output_roots` 中按工程目录找到对应的输出根，给 `project_start.output` 填写该根下新目录的绝对路径。续改时沿用上一步返回的输入文件绝对路径。若多个工程共用输出根，新建时请只打开目标工程或显式绑定工程目录。
+通过 MCP Roots 同时授权多个工程时，先调用 `doctor`。在 `result.project_context.output_roots` 中按工程目录找到对应的输出根，给 `produce` 的 `output` 填写该根下新目录的绝对路径。续改时沿用上一步返回的输入文件绝对路径。若多个工程共用输出根，新建时请只打开目标工程或显式绑定工程目录。
 
 MCP 从 2026-07-28 协议版本起将 Roots 标为弃用。接入不提供 Roots 的客户端时，从客户端配置或 `runtime.json` 绑定目录。 [MCP SDK 弃用说明](https://py.sdk.modelcontextprotocol.io/deprecated/)
 
@@ -63,37 +63,17 @@ MCP 从 2026-07-28 协议版本起将 Roots 标为弃用。接入不提供 Roots
 
 结果包含第一处差异、首次按下目标变化、标记数和当前关键帧。可用的原图和重放图随结果返回，相同画面只返回一张。打开输出目录的 `review.html` 可逐步查看两版。MCP 复盘无需打开桌面窗口，`passed` 只代表软件重放完成。
 
-### 组件工程
+### 玩法组件
 
-需要复用行为时，`capabilities` 的 `component_library` 列出内置类型和参数。用 `project_start(starter="components")` 创建[组件工程](../references/workflows/gameplay-components.md)。`project_inspect(scope="source", summary=true)` 返回每个实例的有效值、默认值和来源。使用 `revision_arguments` 另存时，将复盘页导出的 JSON 对象作为 `game` 传入。`simulate` 对照时返回 `component_scope`，列出改过参数的实例、观察到变化的实例及[判断依据](../references/workflows/playtest-recording.md#检查实例的修改范围)。
+需要复用行为时，`capabilities` 的 `component_library` 列出内置类型和参数。[玩法组件](../references/workflows/gameplay-components.md)写在游戏描述的 `ui.components` 里，交给 `produce`。交付目录的 `source/ui/component-map.json` 给出每个实例的有效值、默认值和来源。改参数时改描述；复盘页导出的修改文件写进 `miliastra-game-update/v1` 任务的 `review`，交给 `produce`。`simulate` 对照时返回 `component_scope`，列出改过参数的实例、观察到变化的实例及[判断依据](../references/workflows/playtest-recording.md#检查实例的修改范围)。`parameter_changes`、`member_changes` 和 `binding_changes` 分别列出实例、成员和控件绑定的变动。
 
-复用[组合](../references/workflows/gameplay-components.md#组合与成员)时，先用 `project_inspect(scope="source", summary=true)` 查看 `composition_types`。选定版本后，改传 `composition` 并省略 `summary`，把返回的 `recipe` 与新工程的 `instances` 合成 `game.components`。修订可在 `edits` 中按实例提供 `set`、`reset`、`members`、`bind` 和 `unbind`。`parameter_changes`、`member_changes` 和 `binding_changes` 分别列出实例、成员和控件绑定的变动。
-
-从 `project_inspect(scope="source")` 读取 `kit` 和 `wiring`。`required`、`optional`、`undeclared` 和 `links` 描述手写入口的依赖。制作核对 `evidence.wiring.startup`。在启用 `wiring.trace` 的工程，`simulate` 重放返回 `original_rules`、`rules`、`rule_difference_count` 和 `visual_difference_count`，分别核对动作、拒绝和可见变化。`component_scope.linked` 是声明过的联动路径，`outside` 包含路径之外的变化。
+`ui.wiring` 的 `required`、`optional`、`undeclared` 和 `links` 描述手写入口的依赖。制作核对 `evidence.wiring.startup`。在启用 `wiring.trace` 的游戏，`simulate` 重放返回 `original_rules`、`rules`、`rule_difference_count` 和 `visual_difference_count`，分别核对动作、拒绝和可见变化。`component_scope.linked` 是声明过的联动路径，`outside` 包含路径之外的变化。
 
 ### 制作检查与回归用例
 
 `produce(summary=true)` 的 `checks.wiring` 给出未声明实例、连接数量、动作观察开关、启动控件检查和产物摘要。`checks.regressions` 列出每条用例的执行数量和状态。`simulate` 传入 `play_arguments` 可再跑一次，传入 `recording` 和对应摘要时还会重放实际输入。此时 `status` 表示重放是否完成，`result.regressions.status` 单独说明当前版本的回归结果。原始输入、手写断言、千星导入和实机验证分别记录。
 
-追加[标记生成的用例](../references/workflows/playtest-recording.md#从标记追加用例)时，以对应版本的 `revision_arguments` 续改，将下载文件中的 `base_script_sha256` 和 `additional_regressions` 一起作为 `game`，用新的 `output` 另存。预期由创作者确认。若仅有 `incident.json`，先检查中断原因，不能用它重放或推断通过。
-
-### Starter Kit
-
-从空目录创建时，`capabilities` 的 `starter_kits` 列出模板版本、组合、默认值及用例。调用 `project_start(starter="kit", output="v1", game={"kit":"confirm@1","defaults":{"track@1":{"goal":7}},"edits":{"Track":{"bind":{"advance":"Tap"}}}})`。也可传入完整的 [Starter Kit 对象](../references/workflows/gameplay-components.md#starter-kit)。收据中的 `kit` 记录原模板摘要及需在千星核对的事项。以后用 `revision_arguments` 里的 `components` 独立修改。
-
-把已有工程保存成模板时，先调用 `project_kit(input="v1/job.json", output="draft")`，生成[离线选择页](../references/workflows/gameplay-components.md#从现有工程提取模板)并返回 `selection` 和用例依赖。在已授权目录保存页面导出的清单后，调用 `project_kit(input="v1/job.json", spec="choice.json", output="library")`。也可以用 `selection` 直接提交完整的清单对象。`sha256` 对应原工程的 `job.json`，`spec_sha256` 对应清单。保留清单中的 `expected_files` 以核对同一版五份源文件。
-
-保存会执行可信的手写 Lua 和所选回归用例。通过后，用返回的 `start_arguments` 加上新的 `output` 调用 `project_start`。若另存了模板文件，可用 `starter="kit"`、`spec` 和模板文件的 `sha256` 新建。工程后续修改沿用 `revision_arguments`，无需再次读取模板。
-
-### 本地组件库与升级
-
-`project_inspect(input="kits", scope="library", query="容量")` 只读检索已授权目录中的模板和组合。可省略 `query`。先看 `conflicts` 和 `problems`，核对所需文件的 `file_sha256`。选择模板后，可以使用其 `start_arguments` 创建新工程。`verification=metadata_only` 表示没有运行模板代码。
-
-| 目的 | 调用与核对项 |
-| --- | --- |
-| 对照两个版本 | `project_inspect(scope="kit", input="kits/v1/kit.json", other="kits/v2/kit.json")`。用 `sha256`、`other_sha256` 核对两份文件，查看 `changes` 和 `metadata_changes`。 |
-| 预览保留本地修改的升级 | `project_inspect(scope="upgrade", input="v1/job.json", before="kits/v1/kit.json", other="kits/v2/kit.json")`。可提供 `expected_files`、`sha256`、`before_sha256` 和 `other_sha256`。只有匹配工程来源的更高版本可以升级。 |
-| 单独生成新版 | 核对 `local_changes` 和 `proposed_changes`。若 `ready=false`，先处理 `conflicts` 或 `validation_error`。否则将完整的 `start_arguments` 和新的 `output` 交给 `project_start`，重新制作并复盘。 |
+追加[标记生成的用例](../references/workflows/playtest-recording.md#从标记追加用例)时，把下载的文件写进 `miliastra-game-update/v1` 任务的 `review`，`previous` 指向导出时所选版本的交付目录，交给 `produce`。预期由创作者确认。若仅有 `incident.json`，先检查中断原因，不能用它重放或推断通过。
 
 ## 调整客户端超时
 

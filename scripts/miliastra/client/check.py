@@ -157,15 +157,15 @@ def check(
     if contract is not None:
         report['contract_sha256'] = sha(canonical(contract).encode('utf-8'))
     if bodies:
-        from lupa.lua53 import LuaRuntime, LuaSyntaxError
+        from lua_host import compile_errors
 
-        runtime = LuaRuntime(register_eval=False, register_builtins=False)
         report['compiler'] = {
-            'implementation': 'lupa.lua53',
-            'lua_version': list(runtime.lua_version),
+            'implementation': 'qxqy-lua-runtime',
+            'lua_version': [5, 3, 6],
             'mode': 'text_compile_only',
         }
-        for body in bodies:
+        errors = compile_errors(body['code'] for body in bodies)
+        for body, error in zip(bodies, errors):
             item = {k: v for k, v in body.items() if k not in ('raw', 'code')}
             item.update(
                 status='passed',
@@ -173,10 +173,8 @@ def check(
                 text_sha256=sha(body['code'].encode('utf-8')),
                 diagnostics=[],
             )
-            try:
-                runtime.compile(body['code'], name='@qianxing-client', mode='t')
-            except LuaSyntaxError as error:
-                message = str(error)
+            if error:
+                message = error
                 match = re.search(r'qianxing-client:(\d+):', message)
                 line = int(match[1]) if match else None
                 origin = None

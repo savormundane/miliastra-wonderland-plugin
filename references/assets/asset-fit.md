@@ -58,7 +58,7 @@ schema 2 的制作配置可在 `assets` 中添加 `{"name":"icon","kind":"fit","
 
 ## Schema 2：交付预算与残差搜索
 
-新任务使用 schema 2。旧检查点可用 `--initial` 将已有图元作为 schema 2 搜索的起点。 [旧配置的退出版本](../../docs/contributing/development.md#旧配置的退出版本)
+拟合配置只接受 schema 2。旧检查点可用 `--initial` 将已有图元作为 schema 2 搜索的起点。 [旧配置的退出版本](../../docs/contributing/development.md#旧配置的退出版本)
 
 ```json
 {"schema":2,"shapes":["rect","ellipse","circle","line"],"budget":32,"max_controls":48,"max_total_controls":96,"work":4000,"seed":7,"target_error":0.001,"gia":true}
@@ -70,7 +70,7 @@ schema 2 的制作配置可在 `assets` 中添加 `{"name":"icon","kind":"fit","
 
 `primitives.json` 记录误差和成本的变化、图元数、矩形数，以及 `palette_size`、`lua_utf8_bytes`、`control_budget`、`stats` 和 `stop_reason`。`catalog.json` 记录各层配额、`total_controls` 和 `total_lua_utf8_bytes`。`target_reached=false` 表示误差未达目标，可按任务要求交付预算内的近似结果，并注明未达标。`work_done` 是候选尝试数，`stats` 分别统计候选渲染、成本计算、因超预算而拒绝的候选，以及局部调整尝试，不计初始化或从检查点恢复的重建。实际耗时只用于开发对照。
 
-schema 2 检查点绑定算法、Pillow 版本、配置、输入和初始数据，并保存随机状态、轮换位置和历史。任何一项不匹配都会拒绝恢复。旧检查点可以用 schema 1 继续恢复，也可明确指定 `--initial`，将已有结果作为新算法的起点。用 `--initial` 启动的任务可直接用新检查点 `--resume`。旧检查点仅能恢复其中保存的初始来源。
+schema 2 检查点绑定算法、Pillow 版本、配置、输入和初始数据，并保存随机状态、轮换位置和历史。任何一项不匹配都会拒绝恢复。旧检查点不能直接恢复，可明确指定 `--initial`，将已有结果作为新算法的起点。用 `--initial` 启动的任务可直接用新检查点 `--resume`。旧检查点仅能恢复其中保存的初始来源。
 
 GIA 使用已校准的矩形表达。挂载 Lua 可用显式圆形图片资源重建 GEIMG 曲线，编辑器和设备表现需在目标工程中检查。
 
