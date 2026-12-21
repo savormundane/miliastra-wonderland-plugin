@@ -320,6 +320,7 @@ scripts/miliastra/native/variables.py
 scripts/miliastra/production.py
 scripts/miliastra/storage.py
 scripts/miliastra/storage_v3.py
+scripts/model_looks.py
 scripts/model_preview.py
 scripts/model_web.py
 scripts/native-client-ports.json
@@ -370,6 +371,7 @@ scripts/runtime_text_row_layout.lua
 scripts/runtime_text_rows.lua
 scripts/runtime_ui.lua
 scripts/scene-model-candidates.json
+scripts/scene-model-looks.json
 scripts/scene_authoring.py
 scripts/scene_pixel_art.py
 scripts/scene_preview.py

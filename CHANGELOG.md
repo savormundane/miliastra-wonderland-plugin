@@ -10,7 +10,7 @@
 - `scene pixel-art` 新增 `--blocks whitebox`：用任意颜色的白盒拼画，同色相邻格合并，`--colors` 可先减色。[用法](references/editor/native-scene.md#图片转像素方块)
 - 同一平面上重叠的白盒面在建模和布景时自动错开几毫米，地板抬离默认地面，导入后不再闪烁。
 - `assets ui-gia` 的元素输入也附带预览图。以上新功能的编辑器导入已在机甲元件、庭院关卡和防闪烁上核对，其余待验证。
-- `scene model` 和 `scene build` 另出 `preview.html`：单个网页文件，断网可开，电脑和手机都能转动、缩放和切换视角，不用先导入编辑器。[用法](references/editor/native-scene.md#随包物件目录)
+- `scene model` 和 `scene build` 另出 `preview.html`：单个网页文件，断网可开，电脑和手机都能转动、缩放和切换视角，不用先导入编辑器。树、石头、花草等官方物件按编辑器实拍缩略图量出的轮廓和颜色画，没有缩略图的只画真实大小的灰色方块。[用法](references/editor/native-scene.md#随包物件目录)
 - 元件摆放可加 `motion`（`spin` 转、`swing` 摆、`move` 来回移动、`path` 自定路线），`produce` 写关卡时挂上开局启动的运动器，网页预览同步播放动作。路点旋转按自身轴还是世界轴叠加尚待编辑器核对。[用法](references/editor/native-scene.md#让元件动起来)
 - 布局可加 `environment.terrain`，按米划区域改关卡地形的高度、水面、材质、道路和斜坡，随 `produce` 一起写进关卡。时间和灯光暂不支持。[用法](references/editor/native-scene.md#地形一起写进关卡)
 - 新增 `scene unpack`：从关卡 GIL 或元件 GIA 读回元件的零件清单，改完再用 `scene model` 生成。[用法](references/editor/native-scene.md#读回现成的元件再改)

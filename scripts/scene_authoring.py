@@ -432,31 +432,30 @@ def export_whitebox(path, template_id, out):
 
 
 def _listed_sizes():
-    """Native model sizes for sketches: CrazyWorld measured bounds first, then the bundled catalogue."""
+    """Native model shapes for previews: CrazyWorld measured bounds first, then the bundled catalogue's
+    sizes; each with the look measured from its editor thumbnail where there is one."""
     from authoring_io import PLUGIN
+    from model_looks import CENTRED, looks
+
     sizes = {}
     catalogue = json.loads((PLUGIN / 'vendor/genshin-miliastra-mcp-models/asset-catalog.json').read_text(encoding='utf-8'))
+    measured = looks()
     for item in catalogue['assets']:
-        if item.get('size') and all(v > 0 for v in item['size']):
-            sizes[item['id']] = item['size']
-    names = {item['id']: item['name'] for item in catalogue['assets']}
+        size = item.get('size')
+        if size and all(v > 0 for v in size):
+            x, y, z = size
+            base = -y / 2 if item['id'] in CENTRED else 0.0
+            sizes[item['id']] = {'lo': [-x / 2, base, -z / 2], 'hi': [x / 2, base + y, z / 2]}
     seed = PLUGIN / 'vendor/miliastra-crazyworld/data/measured_bounds_seed.json'
     if seed.exists():
         for ident, box in json.loads(seed.read_text(encoding='utf-8')).items():
             # Blender Z-up bounds: x, y (depth), z (height) -> native x, y (height), z
             lo, hi = box['lo'], box['hi']
-            sizes[int(ident)] = {'lo': [lo[0], lo[2], lo[1]], 'hi': [hi[0], hi[2], hi[1]],
-                                 'kind': _stand_in_kind(names.get(int(ident), ''))}
+            sizes[int(ident)] = {'lo': [lo[0], lo[2], lo[1]], 'hi': [hi[0], hi[2], hi[1]]}
+    for ident, shape in sizes.items():
+        if ident in measured:
+            shape['look'] = measured[ident]
     return sizes
-
-
-def _stand_in_kind(name):
-    for kind, words in (('tree', ('乔木',)), ('flower', ('花丛',)), ('lotus', ('荷',)),
-                        ('grass', ('草丛', '水草')), ('shrub', ('灌木', '藤', '攀缘', '荆棘')),
-                        ('rock', ('岩石', '山石', '石堆', '碎石')), ('lamp', ('灯',))):
-        if any(w in name for w in words):
-            return kind
-    return 'box'
 
 
 def builder_spec(path):

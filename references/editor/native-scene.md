@@ -65,9 +65,9 @@ python scripts/qianxing.py resources search 围墙 --type model --version 7.2
 
 这些条目的 `selection` 为 `catalogue_listed`，`scene build` 可以直接使用，结果的 `catalogue_listed_templates` 列出用到的目录模型。尺寸为第三方记录，`dimensions_verified` 保持 `false`，`size_m` 按记录尺寸换算缩放。版本与模式未经样本核对，导入后在编辑器中确认外观、尺寸和朝向。
 
-布局中的物件也可以用 `shape` 指定白盒形状（`cube`、`sphere`、`plane`、`prism`、`pentagonal_prism`、`pyramid`、`pentagonal_pyramid`、`cylinder`、`cone`，或对应中文名），代替 `template_id`。每个物件可加 `color`（`#RRGGBB` 或 `[R,G,B]`）、`opacity`（0–100）、`blend`（`cover` 覆盖或 `multiply` 正片叠底）和 `solid`（原生碰撞开关）。颜色写在「颜色与材质」的自定义颜色组件中。构建另出 `preview.png`，用斜视、正面、侧面和俯视四张软件草图展示布局；白盒按实际形状绘制；有实测包围盒的官方模型按类别画成树、灌木、花丛、石头或灯具的示意形状，其余模型画成记录尺寸的灰色方块。
+布局中的物件也可以用 `shape` 指定白盒形状（`cube`、`sphere`、`plane`、`prism`、`pentagonal_prism`、`pyramid`、`pentagonal_pyramid`、`cylinder`、`cone`，或对应中文名），代替 `template_id`。每个物件可加 `color`（`#RRGGBB` 或 `[R,G,B]`）、`opacity`（0–100）、`blend`（`cover` 覆盖或 `multiply` 正片叠底）和 `solid`（原生碰撞开关）。颜色写在「颜色与材质」的自定义颜色组件中。构建另出 `preview.png`，用斜视、正面、侧面和俯视四张软件草图展示布局；白盒按实际形状绘制；官方模型画在它的真实尺寸里，轮廓和颜色量自编辑器实拍的缩略图（genshin-miliastra-mcp 拍摄），从下到上分八段，各段宽度和颜色取自图中，形状是近似的；没有缩略图的模型只画成真实尺寸的灰色方块，不按名字猜样子。
 
-构建和 `scene model` 还会输出 `preview.html`：单个网页文件，内嵌模型和随包的 Three.js 运行库，断网也能打开，电脑和手机浏览器都能用鼠标或手指转动、缩放和平移，并切换斜视、正面、侧面、俯视、平视五种视角和白天、阴天、傍晚、夜晚四种光照。网页里的颜色和形状与草图一致，官方模型同样画成示意形状；游戏的左手坐标在网页里按镜像换算，左右朝向与游戏一致。
+构建和 `scene model` 还会输出 `preview.html`：单个网页文件，内嵌模型和随包的 Three.js 运行库，断网也能打开，电脑和手机浏览器都能用鼠标或手指转动、缩放和平移，并切换斜视、正面、侧面、俯视、平视五种视角和白天、阴天、傍晚、夜晚四种光照。网页里的颜色和形状与草图一致，官方模型的画法相同，角落里会注明有几个只画了大小的灰色方块；游戏的左手坐标在网页里按镜像换算，左右朝向与游戏一致。
 
 ### 图片转像素方块
 

@@ -406,6 +406,38 @@ class InterfacePreviewTests(unittest.TestCase):
                 self.assertEqual(preview.convert('RGB').getpixel((100, 100)), (32, 80, 192))
 
 
+class OfficialLookTests(unittest.TestCase):
+    def test_measured_looks_cover_the_catalogue(self):
+        from model_looks import BANDS, looks
+        measured = looks()
+        self.assertGreater(len(measured), 2000)
+        tree = measured[20001200]  # a cherry tree: a thin trunk under a wider pink crown
+        self.assertEqual(len(tree), BANDS)
+        self.assertLess(tree[0][0], max(w for w, _ in tree))
+        red, green, blue = (int(tree[-2][1][i:i + 2], 16) for i in (0, 2, 4))
+        self.assertGreater(red, green)
+        self.assertGreater(blue, green)
+
+    def test_official_models_draw_their_look_or_only_their_size(self):
+        from model_preview import UNKNOWN, triangles
+        from model_web import _official_note
+        from scene_authoring import _listed_sizes
+        sizes = _listed_sizes()
+        part = lambda ident: {'template_id': ident, 'position_m': [0, 0, 0], 'rotation_deg': [0, 0, 0],
+                              'scale': [1, 1, 1]}
+        looked = {rgb for _, rgb in triangles([part(20001200)], sizes)}
+        self.assertGreater(len(looked), 3)
+        self.assertNotIn(UNKNOWN, looked)
+        self.assertNotIn('look', sizes[20001472])  # no thumbnail upstream
+        plain = triangles([part(20001472)], sizes)
+        self.assertEqual({rgb for _, rgb in plain}, {UNKNOWN})
+        ys = [p[1] for tri, _ in plain for p in tri]
+        self.assertAlmostEqual(max(ys) - min(ys), sizes[20001472]['hi'][1] - sizes[20001472]['lo'][1])
+        note = _official_note([part(20001200), part(20001472)], sizes)
+        self.assertEqual(len(note), 2)
+        self.assertIn('1 个', note[1])
+
+
 class OneRunLevelTests(unittest.TestCase):
     def test_level_scene_and_models_make_one_gil(self):
         from production_core import produce

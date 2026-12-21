@@ -45,6 +45,8 @@
 
 `native_audit` 的交叉引用提示和编辑器上限沿用 [miliastra-search](https://github.com/klee-windtrace/miliastra-search/tree/d264ea5695ae508ed67434a97e761a2f40a8099d) 的规则名称、判定方式和游戏 7.1.0 上限数值，在本插件的原生模型上重新实现，未打包其代码。miliastra-search 采用 0BSD 许可。 [上游许可](https://github.com/klee-windtrace/miliastra-search/blob/d264ea5695ae508ed67434a97e761a2f40a8099d/LICENSE) · [本插件实现](scripts/miliastra/native/lint.py)
 
+预览里官方物件的轮廓和颜色（`scripts/scene-model-looks.json`）由 `scripts/model_looks.py` 从 genshin-miliastra-mcp 在编辑器里实拍的物件缩略图量得（[上游目录](https://github.com/8itlab/genshin-miliastra-mcp/tree/70470757d6fcb319c5afec13b178c87f2d8d54b3/src/scene/thumbs)，MIT）。随包的只有每种物件八段宽度和颜色的数值，不含缩略图本身；缩略图和游戏素材的权利归米哈游。
+
 白盒元件 GIA（`scene model`）的记录结构对照了 [miliastra-3d-model-to-gia](https://github.com/Interverse/miliastra-3d-model-to-gia/tree/29932424a31e69104a109a94509f330e74866f01/reference-samples) 公开的编辑器导出样本，以及 [miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling/tree/98f0f7709376951dde9bfc4ba67ee86de717d7b6) 离线导出器的字段说明（二者均为 GPL-3.0；疯狂世界的建模技能另行随包，见上表）。自定义颜色记录和白盒形状尺寸参考 genshin-miliastra-mcp 的 `shapes.mjs` 与 `shape-render.mjs`（MIT）。插件的写入、回读和软件草图为独立实现，未随包上述代码。
 
 感谢 [genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)与 [genshin-miliastra-file-format](https://github.com/script-1024/genshin-miliastra-file-format)。本节仅表示研究参考，不声称打包了它们完整的代码或获得额外许可。

@@ -94,6 +94,19 @@ def glb(parts, sizes=None, moving=(), ground=()):
     return struct.pack('<III', 0x46546C67, 2, 12 + len(body)) + body
 
 
+def _official_note(parts, sizes):
+    """Corner-panel lines that say how official (non-whitebox) models are drawn."""
+    official = [p['template_id'] for p in parts if p['template_id'] not in model_preview.MESHES]
+    if not official:
+        return []
+    known = lambda t: isinstance(sizes.get(t), dict) and sizes[t].get('look')
+    unknown = sum(1 for t in official if not known(t))
+    lines = ['官方物件按编辑器实拍缩略图量出的轮廓和颜色绘制，形状是近似的']
+    if unknown:
+        lines.append(f'灰色方块：{unknown} 个没有实拍资料的官方物件，只画出真实大小')
+    return lines
+
+
 def write_html(parts, path, *, title, meta=(), sizes=None, moving=(), ground=()):
     """Write a self-contained viewer page for the parts; `meta` lines show in the corner panel.
 
@@ -101,6 +114,7 @@ def write_html(parts, path, *, title, meta=(), sizes=None, moving=(), ground=())
     `position_m`, `rotation_deg` and `motion` (see miliastra.native.motion). `ground` parts are drawn
     but left out of the first framing, so a wide terrain does not shrink the scene on it."""
     from miliastra.native.motion import waypoints
+    meta = list(meta) + _official_note([*parts, *(p for g in moving for p in g['parts'])], sizes or {})
     runtime = (RUNTIME / 'viewer.min.js').read_text(encoding='utf-8')
     licence = (RUNTIME / 'LICENSE').read_text(encoding='utf-8').replace('*/', '* /')
     data = base64.b64encode(glb(parts, sizes, moving, ground)).decode('ascii')

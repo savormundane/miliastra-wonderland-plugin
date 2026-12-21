@@ -3,8 +3,9 @@
 Every whitebox shape is plain geometry of known size, so a model's parts can be
 looked at from several sides before anything is imported. It is a sketch: flat
 colours with simple light, no textures; native models other than whitebox shapes
-are drawn as grey boxes of their listed size, or of one metre when no size is
-known. Rotation follows Unity: degrees about z, then x, then y. Shape sizes and
+are drawn inside their listed size as rings of the widths and colours measured from
+their editor thumbnails (model_looks); without a thumbnail, as a grey box of their
+size, or of one metre when no size is known. Rotation follows Unity: degrees about z, then x, then y. Shape sizes and
 orientation follow genshin-miliastra-mcp (MIT, src/scene/shapes.mjs and
 src/scene/shape-render.mjs), whose sizes come from the CC BY 4.0 mesh bounds of
 qianxing-format-docs.
@@ -71,9 +72,7 @@ def _rotate(p, rotation):
     return x, y, z
 
 
-STAND_IN_COLOURS = {'tree': (78, 128, 70), 'trunk': (110, 82, 58), 'shrub': (92, 140, 78),
-                    'flower': (214, 150, 170), 'grass': (126, 164, 92), 'lotus': (88, 150, 96),
-                    'rock': (150, 146, 136), 'lamp': (226, 186, 120), 'box': (150, 150, 150)}
+UNKNOWN = (150, 150, 150)
 
 
 def _fit(mesh, lo, hi):
@@ -81,23 +80,38 @@ def _fit(mesh, lo, hi):
     return [tuple(tuple(lo[i] + (q[i] + 0.5) * (hi[i] - lo[i]) for i in range(3)) for q in tri) for tri in mesh]
 
 
+def _lathe(bands, lo, hi, sides=12):
+    """Rings stacked from the foot up: each band's width (share of the box) and colour, inside lo..hi."""
+    cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
+    hx, hz, height = (hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2, hi[1] - lo[1]
+    n = len(bands)
+    widths = [w for w, _ in bands]
+    edge = [widths[0]] + [(widths[i - 1] + widths[i]) / 2 for i in range(1, n)] + [widths[-1] * 0.5]
+    ring = lambda y, r: [(cx + math.sin(k * 2 * math.pi / sides) * hx * r, y,
+                          cz + math.cos(k * 2 * math.pi / sides) * hz * r) for k in range(sides)]
+    pieces = []
+    for i, (_, colour) in enumerate(bands):
+        y0, y1 = lo[1] + height * i / n, lo[1] + height * (i + 1) / n
+        a, b = ring(y0, edge[i]), ring(y1, edge[i + 1])
+        tris = []
+        for k in range(sides):
+            j = (k + 1) % sides
+            tris += [(a[k], a[j], b[j]), (a[k], b[j], b[k])]
+            if i == 0:
+                tris.append(((cx, y0, cz), a[j], a[k]))
+            if i == n - 1:
+                tris.append(((cx, y1, cz), b[k], b[j]))
+        rgb = tuple(min(255, int(colour[c:c + 2], 16) // 6 * 6) for c in (0, 2, 4))
+        pieces.append((tris, rgb))
+    return pieces
+
+
 def _stand_in(info):
-    """Mesh and colour for a native model drawn from its measured bounds (native lo/hi and a kind)."""
-    lo, hi, kind = info['lo'], info['hi'], info.get('kind', 'box')
-    if kind == 'tree':
-        height = hi[1] - lo[1]
-        cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
-        trunk_w = max(0.25, min(hi[0] - lo[0], hi[2] - lo[2]) * 0.08)
-        trunk = _fit(MESHES[10009008], [cx - trunk_w, lo[1], cz - trunk_w], [cx + trunk_w, lo[1] + height * 0.45, cz + trunk_w])
-        crown = _fit(MESHES[10009002], [lo[0], lo[1] + height * 0.3, lo[2]], hi)
-        return trunk + crown, STAND_IN_COLOURS['tree']
-    if kind == 'lamp':
-        return _fit(MESHES[10009001], lo, hi), STAND_IN_COLOURS['lamp']
-    if kind in ('shrub', 'flower', 'grass', 'rock'):
-        return _fit(MESHES[10009002], lo, hi), STAND_IN_COLOURS[kind]
-    if kind == 'lotus':
-        return _fit(MESHES[10009008], lo, hi), STAND_IN_COLOURS[kind]
-    return _fit(MESHES[10009001], lo, hi), STAND_IN_COLOURS['box']
+    """(mesh, colour) pieces for a native model of known size (native lo/hi): its measured look, or a grey box."""
+    if info.get('look'):
+        return _lathe(info['look'], info['lo'], info['hi'])
+    # No photograph to measure: show only what is known, the size.
+    return [(_fit(MESHES[10009001], info['lo'], info['hi']), UNKNOWN)]
 
 
 def _matrix(rotation):
@@ -121,30 +135,32 @@ def triangles(parts, sizes=None):
     for part in parts:
         mesh = MESHES.get(part['template_id'])
         unit = (1.0, 1.0, 1.0)
-        rgb = None
+        pieces = None
         if mesh is None:
             info = (sizes or {}).get(part['template_id'])
             if isinstance(info, dict):
-                # Measured bounds: draw a stand-in of the model's kind inside its real box.
-                mesh, rgb = _stand_in(info)
+                # Known size: draw a stand-in (its measured look, or its kind) inside its real box.
+                pieces = _stand_in(info)
             else:
                 # Native models stand on their pivot; draw them as a box resting on it.
                 unit = tuple(info or (1.0, 1.0, 1.0))
                 mesh = [tuple((q[0], q[1] + 0.5, q[2]) for q in tri) for tri in MESHES[10009001]]
         colour = part.get('colour')
-        if colour is None:
-            rgb = rgb or (WHITE if part['template_id'] in MESHES else (150, 150, 150))
-        else:
+        if colour is not None:
             k = colour['opacity'] / 100
             base = ((colour['rgb'] >> 16) & 255, (colour['rgb'] >> 8) & 255, colour['rgb'] & 255)
-            rgb = tuple(round(w * (1 - k) + c * k) for w, c in zip(WHITE, base))
-        for tri in mesh:
-            world = []
-            for q in tri:
-                s = tuple(q[i] * unit[i] * part['scale'][i] for i in range(3))
-                r = _rotate(s, part['rotation_deg'])
-                world.append(tuple(r[i] + part['position_m'][i] for i in range(3)))
-            out.append((world, rgb))
+            tint = tuple(round(w * (1 - k) + c * k) for w, c in zip(WHITE, base))
+            pieces = [(m, tint) for m, _ in pieces] if pieces else [(mesh, tint)]
+        elif pieces is None:
+            pieces = [(mesh, WHITE if part['template_id'] in MESHES else UNKNOWN)]
+        for mesh, rgb in pieces:
+            for tri in mesh:
+                world = []
+                for q in tri:
+                    s = tuple(q[i] * unit[i] * part['scale'][i] for i in range(3))
+                    r = _rotate(s, part['rotation_deg'])
+                    world.append(tuple(r[i] + part['position_m'][i] for i in range(3)))
+                out.append((world, rgb))
     return out
 
 
