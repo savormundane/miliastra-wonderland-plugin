@@ -29,7 +29,7 @@ python scripts/qianxing.py mcp schema native_plan
 | 节点图 | [`node_build.py`](node_build.py) 隔离编译，[`graph_validation.py`](graph_validation.py) 接 Ayaya 的严格解析和校验，[`ayaya_bridge.py`](ayaya_bridge.py) 是随包 Ayaya 的离线入口，[`gia_backend_adapter.py`](gia_backend_adapter.py) 负责 schema 2 的 GIA 导出。端口合同在 [`node_contracts.py`](node_contracts.py) 和 `node-contracts.json`。 |
 | 客户端 Lua | [`miliastra/client/`](miliastra/client)：装配、静态检查、API 目录和信号绑定。[`client_ast.cjs`](client_ast.cjs) 用 luaparse 取语法树，[`client_simulator.py`](client_simulator.py) 在 Lua 5.3 里运行明确的客户端 API 子集。 |
 | 界面素材 | [`miliastra/assets/`](miliastra/assets)：图片转图元、整图预算拟合（`fit*.py`）、彩色文本行和素材检查。 |
-| 制作与存档 | [`miliastra/production.py`](miliastra/production.py) 执行 schema 2 制作并做最终审计，[`production_core.py`](production_core.py) 组合各阶段并按 schema 分发。存档槽位和成就在 [`miliastra/storage.py`](miliastra/storage.py)，信号协议在 [`protocol_codegen.py`](protocol_codegen.py)。 |
+| 制作与存档 | [`miliastra/production/`](miliastra/production/__init__.py) 执行 schema 2 制作并做最终审计，按准备、客户端与素材、场景、原生改动、逻辑、检查和交付分成几个模块，[`production_core.py`](production_core.py) 组合各阶段并按 schema 分发。存档槽位和成就在 [`miliastra/storage.py`](miliastra/storage.py)，信号协议在 [`protocol_codegen.py`](protocol_codegen.py)。 |
 | 资料与资源查询 | [`knowledge.py`](knowledge.py) 按来源查询资料，[`platform_profiles.py`](platform_profiles.py) 按版本选择文档，[`resource_catalogue.py`](resource_catalogue.py) 管资源元数据。来源清单在 `platform-sources.json` 和 `knowledge-sources.json`。 |
 | 工程索引与诊断 | [`project_index.py`](project_index.py)、[`project_diagnosis.py`](project_diagnosis.py) 和 [`log_diagnostics.py`](log_diagnostics.py)，都只读。 |
 | 静态布景 | [`scene_authoring.py`](scene_authoring.py) 选模型并导出静态布景，[`scene_preview.py`](scene_preview.py) 画俯视图和侧视图。 |

@@ -321,7 +321,14 @@ scripts/miliastra/native/ui.py
 scripts/miliastra/native/ui_gia.py
 scripts/miliastra/native/ui_preview.py
 scripts/miliastra/native/variables.py
-scripts/miliastra/production.py
+scripts/miliastra/production/__init__.py
+scripts/miliastra/production/checks.py
+scripts/miliastra/production/client.py
+scripts/miliastra/production/deliver.py
+scripts/miliastra/production/logic.py
+scripts/miliastra/production/native.py
+scripts/miliastra/production/prepare.py
+scripts/miliastra/production/scene.py
 scripts/miliastra/storage.py
 scripts/miliastra/storage_v3.py
 scripts/model_looks.py
