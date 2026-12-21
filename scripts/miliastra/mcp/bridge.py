@@ -437,11 +437,15 @@ class Bridge:
                 manifest = delivery / 'manifest.json'
                 if operation == 'produce':
                     # Portable deliveries can list thousands of files. Keep the handoff compact.
-                    output_hashes = {'production-report.json': sha_file(delivery / 'production-report.json')}
-                    if manifest.is_file():
-                        output_hashes['manifest.json'] = sha_file(manifest)
-                    if (delivery / 'play.json').is_file():
-                        output_hashes['play.json'] = sha_file(delivery / 'play.json')
+                    # A game description delivers its level under level/ beside the expanded source/.
+                    level = 'level/' if (delivery / 'level').is_dir() and (delivery / 'source').is_dir() else ''
+                    report_name = level + ('update-report.json' if (delivery / level / 'update-report.json').is_file()
+                                           else 'production-report.json')
+                    output_hashes = {report_name: sha_file(delivery / report_name)}
+                    if (delivery / level / 'manifest.json').is_file():
+                        output_hashes[level + 'manifest.json'] = sha_file(delivery / level / 'manifest.json')
+                    if (delivery / level / 'play.json').is_file():
+                        output_hashes[level + 'play.json'] = sha_file(delivery / level / 'play.json')
                 elif operation == 'project_start':
                     output_hashes = result['editable_files']
                 elif operation == 'project_kit':
@@ -461,7 +465,7 @@ class Bridge:
                         'input': args['input'], 'sha256': input_hashes['input'],
                         'plan': str(destination / 'plan.json'), 'plan_sha256': output_hashes['plan.json'],
                     }
-                if operation=='produce' and 'output_directory' in result:result['output_directory']=str(destination)
+                if operation=='produce' and 'output_directory' in result:result['output_directory']=str(destination/'level' if any(k.startswith('level/') for k in output_hashes) else destination)
                 if operation in ('produce', 'native_apply') and 'play.json' in output_hashes:
                     result['play_arguments'] = {
                         'spec': str(destination / 'play.json'), 'sha256': output_hashes['play.json'], 'preview': True,

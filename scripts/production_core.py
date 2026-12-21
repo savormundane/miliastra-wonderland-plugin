@@ -456,7 +456,11 @@ def _produce(spec_path, out, evidence, *, include_runtime=True, fallback_gil=Non
         raise ValueError('制作任务配置必须是 JSON 对象。')
     job_digest = sha(job_bytes)
     from game_build import is_game
+    from game_update import from_job, is_update
 
+    if is_update(job):
+        # A changed description written into an existing level; nothing else of the level moves.
+        return from_job(path, out)
     if is_game(job):
         # One game description: expand it, then run the staged chain on the expansion.
         from game_build import build as build_game
@@ -796,6 +800,8 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
 
 
 def produce_summary(report):
+    if report.get('kind') == 'miliastra-game-update':
+        return report
     files = report.get('files', report.get('files_sha256', {}))
     selected = ['level.gil', 'bindings.json', 'scene/scene.gia', 'whitebox/whitebox.gia', 'beyond/preview.png']
     selected.extend(name for name in files if name.startswith('fitted-assets/')
@@ -846,7 +852,7 @@ def produce(spec_path: str | Path, out: str | Path, next_output: bool = False) -
     try:
         report = _produce(spec_path, out, evidence)
         # A game build keeps its expanded configs beside the level; the delivery is OUT/level.
-        directory = out / 'level' if 'game' in report else out
+        directory = out / 'level' if 'game' in report or report.get('kind') == 'miliastra-game-update' else out
         return {**report, 'output_directory': str(directory)}
     except (ValueError, OSError, TypeError, KeyError) as exc:
         diagnostics = getattr(exc, 'diagnostics', None)

@@ -73,6 +73,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     path = Path(path).resolve()
     base = path.parent
     game = read_json(path)
+    original = json.loads(json.dumps(game))
     schema(game, ('schema', 'name', 'scene', 'players', 'behaviors', 'logic', 'signals', 'ui'), ('schema', 'name', 'scene'))
     if not isinstance(game['name'], str) or not game['name'].strip():
         raise ValueError('游戏描述需要 name')
@@ -148,8 +149,9 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         obj.update(placed, model=element)
         converted.append(element)
     if converted:
-        _write(out / 'models' / 'models.json', model_spec)
-        scene['models'] = 'models/models.json'
+        # The creator's own element file stays as it was; the extra one-part elements go beside it.
+        _write(out / 'models' / 'with-objects.json', model_spec)
+        scene['models'] = 'models/with-objects.json'
     _write(out / 'scene.json', {'schema': 1, 'name': game['name'], 'version': VERSION, 'mode': MODE, **scene})
 
     operations: list[dict[str, Any]] = []
@@ -316,7 +318,37 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         job['protocol'] = protocol
         job['protocol_native'] = True
     _write(out / 'job.json', job)
+    _write(out / 'game.json', _normalized(original, base, scene_base, copied, out))
     return job
+
+
+def _normalized(game: dict[str, Any], base: Path, scene_base: Path, copied: dict[Path, str], out: Path) -> dict[str, Any]:
+    """The description as written, with file paths pointing at the copies in source/, so it rebuilds alone."""
+    def local(value: Any, root: Path) -> Any:
+        return copied.get(resolve(root, value), value) if isinstance(value, str) else value
+
+    def logic(value: Any) -> Any:
+        return [local(v, base) for v in value] if isinstance(value, list) else local(value, base)
+
+    game = json.loads(json.dumps(game))
+    if isinstance(game['scene'], str):
+        scene_path = resolve(base, game['scene'])
+        game['scene'] = {k: v for k, v in read_json(scene_path).items() if k not in ('schema', 'version', 'mode', 'name')}
+    scene = game['scene']
+    if isinstance(scene.get('models'), str):
+        scene['models'] = local(str(resolve(scene_base, scene['models'])), base)
+    elif isinstance(scene.get('models'), dict):
+        scene['models'] = 'models/models.json'
+    if isinstance(game.get('players'), dict) and 'logic' in game['players']:
+        game['players']['logic'] = logic(game['players']['logic'])
+    for item in game.get('behaviors', []):
+        if 'logic' in item:
+            item['logic'] = logic(item['logic'])
+    if 'logic' in game:
+        game['logic'] = logic(game['logic'])
+    if isinstance(game.get('ui'), dict) and 'script' in game['ui']:
+        game['ui']['script'] = local(game['ui']['script'], base)
+    return game
 
 
 def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None = None) -> dict[str, Any]:

@@ -176,6 +176,14 @@ def production_continuation(report, request):
         # Editable starters may live in a separately bound output directory.
         project = spec.parent
     output = Path(request['destination'])
+    if report.get('kind') == 'miliastra-game-update' or 'game' in report:
+        # A game description's level sits under level/; the expanded, editable description under source/.
+        level = output / 'level' / 'level.gil'
+        return {'spec': str(spec), 'project_root': str(project),
+                'level': {'path': str(level), 'sha256': report.get('level_sha256') or
+                          report.get('files', report.get('files_sha256', {})).get('level.gil')},
+                'description': str(output / 'source' / 'game.json'),
+                'note': '改游戏时编辑 description 那份游戏描述；已导入编辑器又改过的关卡，用 miliastra-game-update/v1 任务把改动写进现在的关卡'}
     inputs = report.get('inputs', report.get('source_sha256', {}))
     files = report.get('files', report.get('files_sha256', {}))
     bundled_example = spec.parent != PLUGIN and spec.parent.is_relative_to(PLUGIN)

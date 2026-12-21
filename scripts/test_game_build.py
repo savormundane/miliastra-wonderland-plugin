@@ -167,3 +167,68 @@ class ProduceTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(__import__('capabilities').doctor()['node'], 'native production needs Node')
+class UpdateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from production_core import produce
+
+        cls.tmp = Path(tempfile.mkdtemp())
+        write_json(cls.tmp / 'models.json', COIN)
+        write_json(cls.tmp / 'game.json', game())
+        produce(cls.tmp / 'game.json', cls.tmp / 'first')
+
+    def changed(self, edit):
+        value = read_json(self.tmp / 'first' / 'source' / 'game.json')
+        edit(value)
+        path = self.tmp / f'changed-{len(list(self.tmp.iterdir()))}.json'
+        write_json(path, value)
+        # The normalized description points at copies inside the previous source/.
+        for name in ('models',):
+            target = self.tmp / name
+            if not target.exists():
+                import shutil
+                shutil.copytree(self.tmp / 'first' / 'source' / name, target)
+        return path
+
+    def test_changes_go_into_the_existing_level(self):
+        from game_update import update
+        from level_inventory import inspect_file
+        from miliastra.native.bindings import _identities
+
+        def edit(value):
+            objects = value['scene']['objects']
+            next(o for o in objects if o['key'] == 'gate')['scale'] = [6, 3, 0.4]
+            objects.append({'key': 'coin2', 'name': '金币', 'model': 'coin', 'position_m': [0, 0, 6]})
+            objects.append({'key': 'bridge', 'name': '桥', 'shape': 'cube', 'position_m': [0, 0.2, 9], 'scale': [3, 0.4, 2]})
+            value['behaviors'][0]['on_enter'][0] = {'add': 'score', 'by': 2}
+            value['ui']['labels'][0]['text'] = '分数 {score}'
+        out = self.tmp / 'second'
+        report = update(self.changed(edit), self.tmp / 'first', out)
+        self.assertEqual(report['changes'], ['新增物件 bridge、coin2', '调整物件 gate', '更新逻辑 coin-enter.py',
+                                             '更新界面脚本 screen.lua'])
+        before = (self.tmp / 'first' / 'level' / 'level.gil').read_bytes()
+        after = (out / 'level' / 'level.gil').read_bytes()
+        old = {(k, i) for _, k, i in _identities(before)}
+        new = {(k, i) for _, k, i in _identities(after)}
+        self.assertTrue(old <= new)
+        self.assertEqual(len(new - old), 2)
+        graphs = {g['name']: g['id'] for g in inspect_file(out / 'level' / 'level.gil')['graphs']}
+        first = {g['name']: g['id'] for g in inspect_file(self.tmp / 'first' / 'level' / 'level.gil')['graphs']}
+        self.assertEqual(graphs, first)  # replaced in place, same IDs
+        self.assertIn(b'\xe5\x88\x86\xe6\x95\xb0 ', after)  # '分数 ' in the new screen script
+        self.assertTrue((out / 'level' / 'scene' / 'preview.html').is_file())
+
+    def test_unsupported_changes_are_named_and_nothing_is_written(self):
+        from game_update import UpdateRefused, update
+
+        def edit(value):
+            value['scene']['objects'] = [o for o in value['scene']['objects'] if o['key'] != 'coin1']
+            value['signals'][0]['fields'].append({'name': 'lives', 'type': 'integer'})
+            value['players']['variables'].append({'name': 'lives', 'type': 'integer', 'default': 3})
+        out = self.tmp / 'refused'
+        with self.assertRaisesRegex(UpdateRefused, '删掉了物件 coin1.*改了信号'):
+            update(self.changed(edit), self.tmp / 'first', out)
+        self.assertFalse(out.exists())

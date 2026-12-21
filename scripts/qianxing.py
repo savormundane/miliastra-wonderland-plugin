@@ -28,6 +28,7 @@ DELEGATED = {
     'knowledge': ('knowledge', 'Query pinned API and documentation sources'),
     'diagnose': ('project_diagnosis', 'Run explicit read-only checks'),
     'scene': ('scene_authoring', 'Build static scenes and export native whitebox geometry'),
+    'game': ('game_update', 'Build a level from a game description, or write a changed description into a level'),
 }
 
 def command_parser():

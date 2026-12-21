@@ -127,10 +127,42 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 
 | 位置 | 内容 |
 | --- | --- |
-| `source/` | 游戏描述展开后的各阶段配置、生成的规则图和界面脚本，以及复制进来的模型、节点图和 Lua。可以直接用其中的 `job.json` 重跑 `produce`。 |
+| `source/game.json` | 本次的游戏描述，文件路径已改为指向 `source/` 里的副本，单独拿出来也能重新生成。接着改游戏时改这一份。 |
+| `source/` 其余文件 | 展开后的各阶段配置、生成的规则图和界面脚本，以及复制进来的模型、节点图和 Lua。 |
 | `level/level.gil` | 完整关卡。 |
 | `level/scene/preview.html` | 可在浏览器中转动缩放的 3D 场景预览。 |
 | `level/production-report.json` | 各阶段的检查结果。 |
+
+## 生成后接着改
+
+创作者说「把门加宽」「金币改成一个加 2 分」时，改上次交付里的 `source/game.json`，再按下面两种情况制作：
+
+- **关卡还没在编辑器里改过：** 把改好的描述直接交给 `produce`，重新生成整关。
+- **已经导入编辑器并改过：** 把编辑器重新导出的关卡作为基底，只把描述的改动写进去，编辑器里做过的其他修改保留。
+
+```json
+{"schema": "miliastra-game-update/v1", "description": "game.json", "previous": "上次的输出目录", "base": "编辑器导出的关卡.gil"}
+```
+
+把这份任务交给 `produce`，或在终端执行：
+
+```text
+python scripts/qianxing.py game update game.json --from 上次的输出目录 --base 编辑器导出的关卡.gil --out NEW_DIRECTORY
+```
+
+省略 `base` 时写进上次生成的关卡。插件用上次的 `level/bindings.json` 找回每个名字对应的对象；某个对象在编辑器里删除了，涉及它的改动会被拒绝。能写进现有关卡的改动：
+
+| 改动 | 写法 |
+| --- | --- |
+| 移动、旋转普通物件，或改它的缩放 | 改物件的 `position_m`、`rotation_deg`、`scale`。 |
+| 移动、旋转元件的摆放 | 改摆放的 `position_m`、`rotation_deg`。 |
+| 新增普通物件或已有元件的摆放 | 在 `objects` 里加新的 `key`。 |
+| 新增玩家变量、改变量初始值 | 改 `players.variables`。 |
+| 给没有触发区的元件加触发区 | 在它的 `behaviors` 项加 `trigger`。 |
+| 改规则或手写逻辑、给元件新加规则 | 改 `on_enter` 或逻辑文件。节点图在原位替换，图 ID 和挂载不变。 |
+| 改界面文字 | 改 `labels` 的文字、位置、字号或 `cases`，文字条数不变。 |
+
+删除物件或元件、改元件零件、改物件外观、给普通物件新加行为、改触发区大小、改信号、增减界面文字条数和改地形，需要重新生成整关。遇到这些改动时插件列出全部原因，不写出结果。
 
 ## 范围与检查
 

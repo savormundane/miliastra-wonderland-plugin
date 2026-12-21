@@ -232,6 +232,7 @@ scripts/evidence_report.py
 scripts/experiments.py
 scripts/game_build.py
 scripts/game_rules.py
+scripts/game_update.py
 scripts/gia_backend_adapter.py
 scripts/gil-generator.mjs
 scripts/gil-toolkit.mjs
