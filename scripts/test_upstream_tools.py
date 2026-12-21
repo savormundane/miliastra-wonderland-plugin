@@ -15,7 +15,6 @@ from miliastra.native.ui_gia import normalize
 import resource_catalogue
 
 VENDORED = {
-    'miliastra-gil-toolkit': 'MIT',
     'qianxing-pintu-algorithm': 'MIT',
     'miliastra-2d-lua-skill': 'MIT',
     'genshin-ugc-webui': 'MIT',

@@ -24,6 +24,6 @@
     python scripts/qianxing.py level scripts 输入.gil --out 新目录
     python scripts/qianxing.py level graphs 输入.gil
 
-`level scripts` 把字段 50 中的每份 Lua 正文按映射名写成单独文件，同时写 `scripts.json`，列出脚本 ID、映射名、输出文件名、字节数和 SHA-256。映射名含路径分隔符或其他不安全字符时改为 `script-<ID>.lua`，重名时加前缀区分。改完后用 `replace-lua` 按原映射名写回新文件。`level graphs` 只读，列出每张节点图的 ID、名称和节点坐标，用于比较布局或定位节点；读取逻辑来自 [miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit)，随包在 `vendor/miliastra-gil-toolkit/`。
+`level scripts` 把字段 50 中的每份 Lua 正文按映射名写成单独文件，同时写 `scripts.json`，列出脚本 ID、映射名、输出文件名、字节数和 SHA-256。映射名含路径分隔符或其他不安全字符时改为 `script-<ID>.lua`，重名时加前缀区分。改完后用 `replace-lua` 按原映射名写回新文件。`level graphs` 只读，列出每张节点图的 ID、名称和节点坐标，用于比较布局或定位节点；节点图的字段位置参考了 [miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit) 的解析脚本。
 
 [原生结构生成与脚本关联](native-authoring.md) 说明 `level create/bind/inspect`。[客户端模型与自检](../workflows/client-simulation.md) 说明 Lua 5.3 逻辑模型、画布和模板诊断，以及日志开启步骤。

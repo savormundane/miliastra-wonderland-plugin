@@ -15,7 +15,6 @@
 | miliastra-2d-lua-skill | HarukaTea，[上游](https://github.com/HarukaTea/miliastra-2d-lua-skill)，[MIT](vendor/miliastra-2d-lua-skill/LICENSE) | 界面图片和音效索引（两份压缩表），原样随包，供资源搜索使用；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-2d-lua-skill/SOURCE.json) |
 | qianxing-pintu-algorithm | 幻萌，[上游](https://github.com/333zzz33364/qianxing-pintu-algorithm)，[MIT](vendor/qianxing-pintu-algorithm/LICENSE) | 圆角矩形、胶囊和多边形拆分成基础图形的几何脚本，原样随包；未打包其图标模板和配方。上游提交及文件校验值见 [SOURCE.json](vendor/qianxing-pintu-algorithm/SOURCE.json) |
 | genshin-ugc-webui | zmy15，[上游](https://github.com/zmy15/genshin-ugc-webui)，[MIT](vendor/genshin-ugc-webui/LICENSE) | HTML/CSS 风格的客户端 Lua 界面库、示例页面和说明，原样随包；上游提交及文件校验值见 [SOURCE.json](vendor/genshin-ugc-webui/SOURCE.json) |
-| miliastra-gil-toolkit | azkbzxf，[上游](https://github.com/azkbzxf/miliastra-gil-toolkit)，[MIT](vendor/miliastra-gil-toolkit/LICENSE) | GIL 解析脚本，原样随包，用于读取节点图布局；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-gil-toolkit/SOURCE.json) |
 | UGC-File-Generate-Utils | luern0313，[上游](https://github.com/luern0313/UGC-File-Generate-Utils)，[Apache-2.0](vendor/ugc-file-generate-utils/LICENSE) | 方块颜色表和颜色匹配脚本，原样随包，用于图片转像素方块；上游提交及文件校验值见 [SOURCE.json](vendor/ugc-file-generate-utils/SOURCE.json) |
 | genshin-miliastra-mcp 物件目录 | 8itlab，[上游](https://github.com/8itlab/genshin-miliastra-mcp)，[MIT](vendor/genshin-miliastra-mcp-models/LICENSE)；基础目录来自 qianxing-format-docs，CC BY 4.0 | 物件模板 ID、名称、分类和尺寸记录，原样随包，用于查找布景模型；上游提交及文件校验值见 [SOURCE.json](vendor/genshin-miliastra-mcp-models/SOURCE.json)，游戏素材权利归米哈游 |
 | miliastra-crazyworld-3d-modeling | FurinaWai77，[上游](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)，[GPL-3.0](vendor/miliastra-crazyworld/LICENSE)；内含 geometrize 的 [MIT 声明](vendor/miliastra-crazyworld/licenses) | 白盒建模技能：建模方法、设计指南、实测尺寸和不依赖 Blender 的场景搭建脚本，原样随包；未打包 README、测试和大部分展示图。上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-crazyworld/SOURCE.json) |
@@ -23,6 +22,8 @@
 | genshin-ts | josStorer，[MIT](vendor/ayaya/LICENSES/genshin-ts.MIT.txt) | Ayaya 定义与报告相关来源 |
 | NodeEditorPack | Wu-Yijun，[MIT](vendor/ayaya/LICENSES/NodeEditorPack.MIT.txt) | Ayaya 节点定义相关来源 |
 | perfectPixel | theAmusing，[MIT](vendor/ayaya/LICENSES/perfectPixel.MIT.txt) | Ayaya 保留的图像处理相关声明 |
+
+插件读取节点图布局时，字段位置参考了 azkbzxf 的 [miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit)（MIT）；读取代码由本项目重写，不再随包。
 
 第三方模块的版权、许可证文本及原始头注释保留。GPL 代码使用和分发应遵循其源码及通知义务；参考过一个项目不表示它的所有实现都被打包。Beyond 随包保留无界面预览的 Lua 执行、控件布局、场景和信号、GIA 读写及 Canvas 绘制源码。Lua 执行使用上游的 Lua 5.3.6 WebAssembly 构建，模块静态链接的第三方代码及其许可全文见 [NOTICE](vendor/beyond/client/lua-runtime/wasm/NOTICE.txt)，构建源码随包保留在同一目录。依赖版本和原始文件摘要见 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json)。
 

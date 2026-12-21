@@ -2320,9 +2320,6 @@ vendor/miliastra-crazyworld/scripts/vendor/three-preview/README.md
 vendor/miliastra-crazyworld/scripts/vendor/three-preview/entry.js
 vendor/miliastra-crazyworld/scripts/vendor/three-preview/viewer.min.js
 vendor/miliastra-crazyworld/scripts/voxel_art.py
-vendor/miliastra-gil-toolkit/LICENSE
-vendor/miliastra-gil-toolkit/SOURCE.json
-vendor/miliastra-gil-toolkit/gil.py
 vendor/miliastra-image-editor/SOURCE.json
 vendor/miliastra-image-editor/image_template.gia
 vendor/miliastra-image-editor/json_to_gia.py

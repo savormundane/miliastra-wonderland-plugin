@@ -107,15 +107,49 @@ def export_scripts(path,out):
  if sha_file(src)!=hashlib.sha256(data).hexdigest():raise ValueError('输入在导出期间被改动：'+str(src))
  return {'output':str(Path(out).resolve()),'count':len(rows),'scripts':rows}
 
+def _layer(data,base):
+ """One protobuf layer with absolute content offsets: (number, wire, value, body, content_offset)."""
+ out=[];at=0
+ while at<len(data):
+  tag,at=_varint(data,at);number,wire=tag>>3,tag&7;start=at
+  if wire==0:
+   value,at=_varint(data,at);out.append((number,wire,value,None,base+start))
+  elif wire==1:out.append((number,wire,None,data[at:at+8],base+start));at+=8
+  elif wire==2:
+   length,at=_varint(data,at);out.append((number,wire,None,data[at:at+length],base+at));at+=length
+  elif wire==5:out.append((number,wire,None,data[at:at+4],base+start));at+=4
+  else:raise ValueError('Unsupported wire type %d at %d'%(wire,base+at))
+ return out
+
+def _varint(data,at):
+ value=shift=0
+ while True:
+  byte=data[at];at+=1;value|=(byte&0x7f)<<shift
+  if byte<0x80:return value,at
+  shift+=7
+
 def graph_layout(path):
- """Node graph ids, names and node canvas coordinates, read with the vendored miliastra-gil-toolkit parser."""
- import importlib.util
- spec=importlib.util.spec_from_file_location('miliastra_vendored_gil_toolkit',Path(__file__).resolve().parents[1]/'vendor'/'miliastra-gil-toolkit'/'gil.py')
- gil=importlib.util.module_from_spec(spec);spec.loader.exec_module(gil)
- data=Path(path).read_bytes();container(data);_,top=gil.top_fields(data)
+ """Node graph ids, names and node canvas coordinates: field 10/1/1 graphs, nodes in field 3."""
+ data=Path(path).read_bytes();container(data)
  graphs=[]
- for g in gil.scan_graphs(top):
-  s=gil.graph_summary(g);graphs.append({'id':s['id'],'name':s['name'],'offset':s['offset'],'node_count':len(s['nodes']),'nodes':s['nodes']})
+ for library in (f for f in _layer(data[20:20+struct.unpack('>I',data[16:20])[0]],20) if f[:2]==(10,2)):
+  for group in (f for f in _layer(library[3],library[4]) if f[:2]==(1,2)):
+   for graph in (f for f in _layer(group[3],group[4]) if f[:2]==(1,2)):
+    rows=_layer(graph[3],graph[4]);name='';gid=None;nodes=[]
+    for number,wire,value,body,offset in rows:
+     if (number,wire)==(2,2):name=body.decode('utf-8','replace')
+     if (number,wire)==(1,2):
+      gid=([v for n,w,v,_,_ in _layer(body,offset) if (n,w)==(5,0)] or [gid])[-1]
+    for number,wire,value,body,offset in rows:
+     if (number,wire)!=(3,2):continue
+     index=x=y=node=None
+     for n,w,v,raw,at in _layer(body,offset):
+      if (n,w)==(1,0):index=v
+      if (n,w)==(2,2):node=([z for k,kw,z,_,_ in _layer(raw,at) if (k,kw)==(5,0)] or [node])[-1]
+      if (n,w)==(5,5):x=struct.unpack('<f',raw)[0]
+      if (n,w)==(6,5):y=struct.unpack('<f',raw)[0]
+     nodes.append({'nodeIndex':index,'nodeId':node,'x':x,'y':y})
+    graphs.append({'id':gid,'name':name,'offset':graph[4],'node_count':len(nodes),'nodes':nodes})
  return {'schema':'qianxing-graph-layout/v1','input':str(Path(path).resolve()),'graph_count':len(graphs),'graphs':graphs}
 
 def replace_lua(data: bytes, mapping: str, code: bytes) -> bytes:
