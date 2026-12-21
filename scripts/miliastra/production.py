@@ -250,10 +250,14 @@ def produce(
         from miliastra.native.changes import operation_sources
 
         native = job['native']
-        schema(native, ('base', 'spec', 'plan', 'after_graphs'), ('base',))
+        schema(native, ('base', 'spec', 'plan', 'after_graphs'), ())
         if ('spec' in native) == ('plan' in native):
             raise ValueError('Choose native spec or plan')
-        track(resolve(base, native['base']))
+        if 'base' in native:
+            track(resolve(base, native['base']))
+        elif 'level' not in job or 'plan' in native:
+            # Without an existing baseline the spec edits the level this run creates.
+            raise ValueError('native.base is required unless a level stage creates the baseline (spec only)')
         np = track(resolve(base, native.get('spec', native.get('plan'))))
         patch = read_json(np)
         if patch.get('schema') != 2:
@@ -571,6 +575,15 @@ def produce(
             write_json(stage / 'client-bindings.json', binding)
             state('level_generation')
             active_stage = 'level_generation'
+            # The platform objects every generated level carries, reachable by name in later stages.
+            from miliastra.native.gameplay_index import build_gameplay
+
+            builtin = {('template', '默认模版'): 'player', ('template', '默认模版(角色编辑)'): 'character',
+                       ('entity', '关卡实体'): 'level'}
+            for row in build_gameplay(raw)['objects']:
+                name = builtin.get((row['kind'], row.get('name')))
+                if name and f"{row['kind']}:{name}" not in bindings.ids:
+                    bindings.add(row['kind'], name, row['id'])
             if scene_path is not None and job['scene'].get('into_level', True):
                 # One complete level: the scenery of this run goes straight into the new GIL.
                 from miliastra.native.scene import read_gia
@@ -579,6 +592,11 @@ def produce(
                 placed, elements_placed = [], {}
                 if (stage / 'scene/scene.gia').exists():
                     objects = read_gia((stage / 'scene/scene.gia').read_bytes(), static_only=True)
+                    # The GIA keeps record IDs only; the scene report pairs each with its layout key.
+                    keyed = {row['record_id']: row['key'] for row in
+                             read_json(stage / 'scene/scene-resources.json')['objects'] if 'record_id' in row}
+                    objects = [dict(obj, key=keyed[obj['record_id']]) if obj.get('record_id') in keyed else obj
+                               for obj in objects]
                     raw, placed = place_generated_objects(raw, objects)
                 if (stage / 'scene/model.gia').exists():
                     from miliastra.native.model_gia import add_elements_to_gil, normalize
@@ -626,17 +644,23 @@ def produce(
                     header = terrain_header(grids[0])
                     raw, edited = set_terrain_cells(raw, terrain_op(env, header['terrain_id'], header['origin_m']))
                     applied['terrain_cells'] = len(edited['cells'])
+                # Every scene key becomes a name later stages can reference: objects as entities,
+                # elements as templates, so triggers, movers and graph mounts need no numeric IDs.
+                for row in placed:
+                    bindings.add('entity', row['key'], row['entity_id'])
+                for key, ident in elements_placed.items():
+                    bindings.add('template', key, ident)
                 write_json(stage / 'scene/level-placement.json',
                            {'schema': 1, 'objects': placed, 'elements': elements_placed,
                             **({'environment': applied} if applied else {})})
                 evidence['native_static_scene'].update(placed_in_level=len(placed),
                                                        elements_in_level=len(elements_placed))
         if 'native' in job:
-            if raw is not None:
+            if raw is not None and 'base' in job['native']:
                 raise ValueError('Choose level generation or explicit native baseline')
             from miliastra.native.core import apply
 
-            p = track(resolve(base, job['native']['base']))
+            p = track(resolve(base, job['native']['base'])) if 'base' in job['native'] else None
             if 'plan' in job['native']:
                 from miliastra.native.changes import apply_plan
 
@@ -675,7 +699,12 @@ def produce(
                             op[field] = str((stage / 'scene/scene.gia').resolve())
                         else:
                             track(resolve(sp.parent, op[field]))
-                raw, r = apply(read_input(p, 'native'), spec, sp.parent)
+                if p is None:
+                    # Same run as the level: bind the spec to the GIL just generated.
+                    spec = {**spec, 'base_sha256': sha(raw)}
+                    raw, r = apply(raw, spec, sp.parent, bindings=bindings)
+                else:
+                    raw, r = apply(read_input(p, 'native'), spec, sp.parent)
             bindings.merge(r.get('bindings', {}).get('bindings', {}))
             layout_keys.update(r.get('layout_bindings', {}).get('bindings', {}))
             for operation in r['operations']:

@@ -14,6 +14,8 @@
 - 元件摆放可加 `motion`（`spin` 转、`swing` 摆、`move` 来回移动、`path` 自定路线），`produce` 写关卡时挂上开局启动的运动器，网页预览同步播放动作。路点旋转按自身轴还是世界轴叠加尚待编辑器核对。[用法](references/editor/native-scene.md#让元件动起来)
 - 布局可加 `environment.terrain`，按米划区域改关卡地形的高度、水面、材质、道路和斜坡，随 `produce` 一起写进关卡。时间和灯光暂不支持。[用法](references/editor/native-scene.md#地形一起写进关卡)
 - 新增 `scene unpack`：从关卡 GIL 或元件 GIA 读回元件的零件清单，改完再用 `scene model` 生成。[用法](references/editor/native-scene.md#读回现成的元件再改)
+- `produce` 可以接收一份游戏描述：场景、物件的触发区和规则、玩家变量、信号和界面写在一起，按名字互相引用，一次出一个能玩的 GIL。加分、销毁、显隐、传送、结算这类常见规则不用手写节点图，界面文字随信号更新。编辑器导入和游戏内运行尚待验证。[用法](references/workflows/game.md)
+- 新建关卡和玩法修改（触发器、玩家变量等）可在同一次 `produce` 里完成，场景物件、元件和玩家模板按名字引用，不用先出关卡再读回 ID。[用法](references/workflows/produce.md#按名称连接制作阶段)
 
 ## 1.5.1
 

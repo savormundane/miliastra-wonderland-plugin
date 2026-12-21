@@ -23,6 +23,7 @@ SKILL_RULES = {
         '复用[本地库](../../references/workflows/gameplay-components.md#浏览本地库与升级)时按版本和摘要选择。升级先用 project_inspect 的 upgrade 范围比较，确认冲突已解决后用返回的 start_arguments 在新目录创建，再制作并复盘。',
         '复用客户端行为时用[玩法组件](../../references/workflows/gameplay-components.md)。多种行为可按版本组合，实例分别绑定控件。调参或恢复默认值后，重放同一局，核对目标成员、同组其他成员和其他实例。',
         '创作者要的是一个能直接打开的关卡时，用 produce 把 level 和 scene（含白盒元件 models）做成同一个 GIL；只在他们要单独素材时才单独导出 GIA。',
+        '创作者要一个能玩的完整游戏时，写一份[游戏描述](../../references/workflows/game.md)交给 produce：场景、物件的触发区和规则、玩家变量、信号和界面写在一起，按名字互相引用，一次出一个 GIL。常见规则用 on_enter 动作写，规则写不出的逻辑再手写 Graph Code 挂上。',
         '用白盒零件建模或摆布景时，交付前先看 preview.png 四视图核对比例和穿插；物件目录里的模型尺寸来自第三方记录，导入后以编辑器为准。',
         '建模或布景的结果要给创作者看时，把 preview.html 交给他们：浏览器里能转动缩放，手机也能打开，不用先导入编辑器。',
         '风车、门、转台这类要动的部件，单独做成元件并把转轴放在原点，在布局里给它的摆放加 motion（spin、swing、move 或 path），用 produce 写进关卡；交付前在 preview.html 里看动作。',

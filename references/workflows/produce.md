@@ -4,6 +4,8 @@
 
 用 `produce` 把相互依赖的产物接到同一份交付。例如先布设机关，再用本轮对象标识编译并挂载节点图，最后嵌入 Lua 和检查最终 GIL。查询、单张图元转换和审阅现有工程修改可直接走[对应任务](../README.md)。从零设计玩法时先按[阶段式制作](staged-production.md)确定实现与验收，再写实际配置。
 
+要一个能直接玩的完整关卡时，可以只写一份[游戏描述](game.md)，由它展开成下面的各阶段配置。
+
 ```text
 python scripts/qianxing.py produce JOB.json --out NEW_DIRECTORY --summary
 python scripts/qianxing.py verify NEW_DIRECTORY
@@ -18,7 +20,7 @@ MCP 的 `produce` 接收同一配置的路径、SHA-256 校验值和新输出目
 | 阶段 | 字段与入口 |
 | --- | --- |
 | 客户端 | `client.source` 指向单文件，或用 `client.assembly` [装配脚本](../editor/lua/client-assembly.md)。`client_check.spec` 可声明额外的 [Lua API 和绑定检查](../editor/lua/client-check.md)。 |
-| 关卡基底 | `level.spec` [创建新关卡](../gil/native-authoring.md)，或用 `native.base` 和 `native.spec`／`native.plan` [修改已有 GIL](../gil/native-changes.md)。`native` 与 `level` 互斥，`spec` 与 `plan` 二选一。 |
+| 关卡基底 | `level.spec` [创建新关卡](../gil/native-authoring.md)，或用 `native.base` 和 `native.spec`／`native.plan` [修改已有 GIL](../gil/native-changes.md)。有 `level` 时，`native.spec` 可省略 `base` 和 `base_sha256`，直接修改本轮新建的关卡；`spec` 与 `plan` 二选一。 |
 | 图、协议与存档 | `graphs.spec` [编译或替换节点图](../graph-code/node-graph-workflow.md)；`graphs.include_sources:true` 交付可编辑图源码。`protocol` 声明[信号合同](protocol-v2.md)，用 `protocol_native:true` 生成原生声明。`storage.spec` [生成存档](storage-authoring.md)，可选客户端或服务端传输。 |
 | 场景与素材 | `scene.spec` 创建[静态场景 GIA](../editor/native-scene.md)，`scene.whitebox` 导出白盒。`assets` 可生成[单件或批量图元](../assets/image-to-primitives.md)、[拟合素材](../assets/asset-fit.md)或导入 [GIA 素材](../assets/native-assets.md)。`animation` 负责[帧数据](../assets/animation.md)。 |
 | Lua 写回与界面 | `gil.mapping` 选择最终脚本的唯一映射名。Lua 写回以最近产出的 GIL 为基底；图阶段只输出 GIA 时沿用它的输入 GIL。`ui.spec` 声明[原生界面检查或调整](../editor/native-ui-layout.md)。 |
@@ -37,6 +39,8 @@ MCP 的 `produce` 接收同一配置的路径、SHA-256 校验值和新输出目
 ### 按名称连接制作阶段
 
 给实体、模板、经济配置、拾取模板及 HUD 控件指定 `key`，控件组用 `group_key`。制作链在根目录的 schema 2 `bindings.json` 写入具名键、工程对象键、实际 ID 和最终 GIL 的 `gil_sha256`。具名键必须唯一，且对象须在引用阶段前创建。
+
+本轮 `level` 和 `scene` 生成的对象自动登记具名键：布局物件为 `entity:物件 key`，元件为 `template:元件 key`，玩家模板、角色模板和关卡实体分别为 `template:player`、`template:character` 和 `entity:level`。
 
 - 支持具名引用的配置字段可用 `{"ref":"类型:键"}`。例如挂图目标用 `{"ref":"entity:gate"}`，白盒模板用 `{"ref":"template:sign"}`。Graph Code 用 `native_id("currency:coin")`，编译副本解析为整数，交付保留原始源码。数字 ID 仍可用。编译器检查基底、对象类别和实际身份。 [图绑定与校验](../graph-code/node-graph-workflow.md)
 - 基底变化时，从目标工程读取对象键或[重绑已有绑定](../graph-code/node-graph-workflow.md)。无 GIL 的快检和独立 GIA 构建可用 schema 1 绑定表，绑定身份为待查。

@@ -1,0 +1,169 @@
+"""One game description to one complete level: scene, behaviours, rule graphs, signals and screen."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from authoring_io import read_json, write_json
+from game_build import expand
+from game_rules import RuleError, enter_rule, screen_script
+
+COIN = {'schema': 1, 'elements': [{'key': 'coin', 'name': '金币', 'parts': [
+    {'name': '币面', 'shape': 'cylinder', 'position_m': [0, 1, 0], 'rotation_deg': [90, 0, 0],
+     'scale': [0.8, 0.12, 0.8], 'color': '#F2C230'}]}]}
+SIGNAL = {'name': 'score_changed', 'to': 'viewer',
+          'fields': [{'name': 'viewer', 'type': 'entity'}, {'name': 'score', 'type': 'integer'}]}
+
+
+def game(**extra):
+    value = {
+        'schema': 'miliastra-game/v1', 'name': '金币收集',
+        'scene': {'models': 'models.json', 'objects': [
+            {'key': 'ground', 'name': '草地', 'shape': 'cube', 'position_m': [0, -0.25, 0], 'scale': [30, 0.5, 30]},
+            {'key': 'coin0', 'name': '金币', 'model': 'coin', 'position_m': [8, 0, 0]},
+            {'key': 'coin1', 'name': '金币', 'model': 'coin', 'position_m': [-8, 0, 0]},
+            {'key': 'gate', 'name': '终点门', 'shape': 'cube', 'position_m': [0, 1.5, 12], 'scale': [4, 3, 0.4]},
+            {'key': 'goal', 'name': '终点', 'shape': 'cube', 'position_m': [0, 0.05, 14], 'scale': [4, 0.1, 2]},
+        ]},
+        'players': {'variables': [{'name': 'score', 'type': 'integer'}]},
+        'behaviors': [
+            {'element': 'coin', 'trigger': {'size_m': [1.5, 2, 1.5], 'offset_m': [0, 1, 0]},
+             'on_enter': [{'add': 'score'}, {'notify': 'score_changed'}, {'destroy': 'self'},
+                          {'if': {'var': 'score', '>=': 2}, 'then': [{'hide': 'gate'}]}]},
+            {'object': 'goal', 'trigger': {'size_m': [4, 2, 2]},
+             'on_enter': [{'if': {'var': 'score', '>=': 2}, 'then': [{'finish': 'win'}]}]},
+        ],
+        'signals': [SIGNAL],
+        'ui': {'labels': [{'name': '进度', 'text': '金币 {score} / 2', 'size': [360, 80], 'anchor': 'top',
+                           'on': 'score_changed', 'cases': [{'field': 'score', '>=': 2, 'text': '去终点'}]}]},
+    }
+    value.update(extra)
+    return value
+
+
+class ExpandTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        write_json(self.tmp / 'models.json', COIN)
+
+    def expand(self, value):
+        write_json(self.tmp / 'game.json', value)
+        source = self.tmp / f'source-{len(list(self.tmp.iterdir()))}'
+        return expand(self.tmp / 'game.json', source), source
+
+    def test_one_job_names_everything_by_key(self):
+        job, source = self.expand(game())
+        self.assertEqual(set(job), {'schema', 'level', 'scene', 'native', 'graphs', 'protocol', 'protocol_native'})
+        native = read_json(source / 'native.json')
+        refs = [op.get('entity_id', op.get('template_id')) for op in native['operations']]
+        self.assertIn({'ref': 'template:coin'}, refs)
+        self.assertIn({'ref': 'template:goal·物件'}, refs)
+        self.assertIn({'ref': 'template:player'}, refs)
+        variables = next(op for op in native['operations'] if op['op'] == 'add_native_variables')['variables']
+        self.assertEqual([v['name'] for v in variables], ['score', '信号序号'])
+        graphs = read_json(source / 'graphs.json')
+        self.assertEqual([m['entity_id'] for m in graphs['mounts']],
+                         [{'ref': 'template:coin'}, {'ref': 'template:goal·物件'}])
+        self.assertTrue(all((source / g['source']).is_file() for g in graphs['graphs']))
+        self.assertEqual(job['protocol']['signals'][0]['target'], 'field:viewer')
+
+    def test_acting_static_object_becomes_its_own_element_in_place(self):
+        _, source = self.expand(game())
+        scene = read_json(source / 'scene.json')
+        goal = next(o for o in scene['objects'] if o['key'] == 'goal')
+        self.assertEqual(goal, {'key': 'goal', 'name': '终点', 'position_m': [0, 0.05, 14], 'model': 'goal·物件'})
+        models = read_json(source / scene['models'])
+        element = next(e for e in models['elements'] if e['key'] == 'goal·物件')
+        self.assertEqual(element['parts'], [{'shape': 'cube', 'scale': [4, 0.1, 2]}])
+        gate = next(o for o in scene['objects'] if o['key'] == 'gate')
+        self.assertEqual(gate['shape'], 'cube')  # no behaviour, stays static scenery
+
+    def test_single_placement_of_a_shared_element_is_refused(self):
+        value = game(behaviors=[{'object': 'coin0', 'trigger': {'size_m': [1, 1, 1]}}])
+        with self.assertRaisesRegex(ValueError, '共用元件'):
+            self.expand(value)
+
+    def test_unknown_keys_are_named(self):
+        with self.assertRaisesRegex(ValueError, '不认识的字段 colour'):
+            self.expand(game(players={'variables': [{'name': 'score', 'type': 'integer', 'colour': 1}]}))
+        with self.assertRaisesRegex(ValueError, '没有叫 door 的物件'):
+            self.expand(game(behaviors=[{'object': 'door', 'trigger': {'size_m': [1, 1, 1]}}]))
+
+
+class RuleTests(unittest.TestCase):
+    signals = {'score_changed': SIGNAL}
+
+    def rule(self, actions, variables=None):
+        return enter_rule('g', '规则', actions, variables=variables or {'score': 'integer'},
+                          signals=self.signals, objects={'gate'}, label='on_enter')
+
+    def test_actions_become_ordinary_graph_code(self):
+        code, uses = self.rule([{'add': 'score', 'by': 2}, {'notify': 'score_changed'},
+                                {'if': {'var': 'score', '>=': 10}, 'then': [{'hide': 'gate'}, {'finish': 'win'}],
+                                 'else': [{'teleport': [0, 2, 0]}]}])
+        self.assertTrue(uses)
+        compile(code, 'rule.py', 'exec')
+        self.assertIn('变量值=值1 + 2', code)
+        self.assertIn('sequence_id=值3 + 1, viewer=玩家, score=值2', code)
+        self.assertIn('if 值4 > 9:', code)  # >= 10 on integers
+        self.assertIn('native_id("entity:gate")', code)
+        self.assertIn('结算状态="胜利"', code)
+        self.assertIn('传送玩家(self.game, 玩家实体=玩家, 目标位置=(0.0, 2.0, 0.0)', code)
+
+    def test_comparisons_reduce_to_equal_and_greater(self):
+        for op, bound, expected in (('<', 3, '3 > 值1'), ('<=', 3, '4 > 值1'), ('==', 3, '值1 == 3'), ('>', 3, '值1 > 3')):
+            code, _ = self.rule([{'if': {'var': 'score', op: bound}, 'then': [{'destroy': 'self'}]}])
+            self.assertIn(f'if {expected}:', code)
+
+    def test_mistakes_point_at_the_action(self):
+        with self.assertRaisesRegex(RuleError, r'on_enter\[1\]：玩家没有叫 \'lives\''):
+            self.rule([{'add': 'lives'}])
+        with self.assertRaisesRegex(RuleError, '没有叫 \'door\' 的物件'):
+            self.rule([{'hide': 'door'}])
+        with self.assertRaisesRegex(RuleError, 'finish 须是 win 或 lose'):
+            self.rule([{'finish': 'draw'}])
+
+
+class ScreenTests(unittest.TestCase):
+    def test_labels_follow_signal_fields(self):
+        code, templates = screen_script([
+            {'name': '进度', 'text': '金币 {score}', 'size': [300, 60], 'anchor': 'top-left', 'offset_px': [20, -20],
+             'font_size': 32, 'on': 'score_changed', 'cases': [{'field': 'score', '>=': 5, 'text': '满了'}]},
+            {'name': '标题', 'text': '收集金币', 'size': [300, 60]},
+        ], {'score_changed': SIGNAL}, {'score': 0})
+        self.assertEqual(templates, [{'name': 'Label1', 'kind': 'text', 'size': [300, 60]},
+                                     {'name': 'Label2', 'kind': 'text', 'size': [300, 60]}])
+        self.assertIn('labels["进度"].text = "金币 0"', code)
+        self.assertIn('local values = {["viewer"] = params[4], ["score"] = params[5]}', code)
+        self.assertIn('if values["score"] >= 5 then', code)
+        self.assertIn('"金币 " .. tostring(values["score"])', code)
+        self.assertIn('place(SCREEN.Label1, "进度", 0, 1, 20, -20, 300, 60)', code)
+        self.assertIn('script:UnregisterServerSignalHandler("score_changed")', code)
+
+    def test_changing_text_needs_a_signal(self):
+        with self.assertRaisesRegex(RuleError, '须写 on'):
+            screen_script([{'name': 'a', 'text': '{score}', 'size': [1, 1]}], {}, {})
+
+
+@unittest.skipUnless(__import__('capabilities').doctor()['node'], 'native production needs Node')
+class ProduceTests(unittest.TestCase):
+    def test_description_produces_one_level_with_graphs_mounted(self):
+        from production_core import produce
+
+        tmp = Path(tempfile.mkdtemp())
+        write_json(tmp / 'models.json', COIN)
+        write_json(tmp / 'game.json', game())
+        report = produce(tmp / 'game.json', tmp / 'out')
+        self.assertEqual(report['output_directory'], str((tmp / 'out' / 'level').resolve()))
+        self.assertTrue((tmp / 'out' / 'level' / 'level.gil').is_file())
+        evidence = report['evidence']
+        for name in ('native_apply', 'graphs', 'mounts', 'protocol_native', 'native_audit', 'client_check'):
+            self.assertEqual(evidence[name]['status'], 'passed', name)
+        self.assertEqual(evidence['mounts']['count'], 2)
+        placement = read_json(tmp / 'out' / 'level' / 'scene' / 'level-placement.json')
+        self.assertIn('goal', {row['key'] for row in placement['objects']})
+        self.assertIn('gate', {row['key'] for row in placement['objects']})
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -135,6 +135,7 @@ references/platform/sources-and-conflicts.md
 references/workflows/algorithms-experiments.md
 references/workflows/beyond-backend.md
 references/workflows/client-simulation.md
+references/workflows/game.md
 references/workflows/gameplay-components.md
 references/workflows/joint-simulation.md
 references/workflows/log-diagnostics.md
@@ -228,6 +229,8 @@ scripts/dsh-paths.mjs
 scripts/dsh-runtime-check.mjs
 scripts/evidence_report.py
 scripts/experiments.py
+scripts/game_build.py
+scripts/game_rules.py
 scripts/gia_backend_adapter.py
 scripts/gil-generator.mjs
 scripts/gil-toolkit.mjs
@@ -385,6 +388,7 @@ scripts/test_components.py
 scripts/test_compositions.py
 scripts/test_distribution.py
 scripts/test_dsh_host.py
+scripts/test_game_build.py
 scripts/test_gil.mjs
 scripts/test_interfaces.py
 scripts/test_kit_authoring.py

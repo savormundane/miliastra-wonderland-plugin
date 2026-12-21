@@ -195,8 +195,11 @@ def bind_operation(op, bindings):
         'set_entity_transform': {'entity_id': ('entity',)},
         'set_native_preset_state': {'entity_id': ('entity',)},
         'create_native_drop': {'source_template_id': ('template',), 'item_id': ('item',)},
+        'add_native_variables': {'template_id': ('template',)},
+        'native_hud': {'player_template_id': ('template',)},
     }.get(kind, {})
-    if kind in ('mount','native_combat','add_native_global_timer'):
+    if kind in ('mount','native_combat','add_native_global_timer','add_box_trigger','add_native_movers',
+                'set_native_preset_state'):
         flat = {'entity_id': ('template',) if op.get('section') == 4 else ('entity',)}
     if kind == 'native_economy_binding':
         family = op.get('kind')

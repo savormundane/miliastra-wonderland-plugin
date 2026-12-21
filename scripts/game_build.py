@@ -1,0 +1,334 @@
+"""One game description in, one complete level out.
+
+A game description names everything by key: the scene (objects, elements, terrain),
+what objects do (trigger zones and the logic that runs on them), player variables,
+signals from the server to each player's screen, and the screen itself. This module
+turns it into the staged production configs, writes them to OUT/source so they stay
+readable and editable, and runs the production chain into OUT/level. Nothing in the
+description is a numeric ID; the chain resolves keys after it has created the objects.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from authoring_io import read_json, resolve
+
+
+def schema(value: Any, allowed: tuple, required: tuple = (), label: str = '游戏描述') -> None:
+    """Name the section and the exact keys, so whoever writes the description can fix it in one go."""
+    if not isinstance(value, dict):
+        raise ValueError(f'{label} 须是对象')
+    unknown = sorted(set(value) - set(allowed) - {'schema'})
+    missing = sorted(set(required) - set(value))
+    if unknown or missing:
+        parts = ([f"不认识的字段 {'、'.join(unknown)}"] if unknown else []) + ([f"缺少 {'、'.join(missing)}"] if missing else [])
+        raise ValueError(f"{label}：{'；'.join(parts)}。可写的字段：{'、'.join(a for a in allowed if a != 'schema')}")
+
+SCHEMA = 'miliastra-game/v1'
+VERSION, MODE = '7.2', 'beyond'
+# A fresh level carries nothing to protect, so the stages may write every section they own.
+NATIVE_FIELDS = [4, 5, 6, 7, 9, 11, 12, 15, 16, 27]
+GRAPH_FIELDS = [4, 5, 6, 10, 11, 35]
+VARIABLE_TYPES = ('integer', 'boolean', 'float', 'string')
+SIGNAL_TYPES = ('integer', 'number', 'boolean', 'string', 'vector3', 'guid', 'entity', 'prefab_id', 'config_id')
+CONTROL_KINDS = ('text', 'image', 'area', 'container', 'button')
+
+
+def is_game(value: Any) -> bool:
+    return isinstance(value, dict) and value.get('schema') == SCHEMA
+
+
+def _write(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
+def _copy(source: Path, target: Path) -> str:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(source.read_bytes())
+    return target.name
+
+
+def _graph_name(path: Path) -> str:
+    from node_build import metadata
+
+    meta = metadata(path)
+    if meta.get('graph_type') != 'server':
+        raise ValueError(f'{path.name}：挂到物件、玩家或关卡上的逻辑须是服务端图（graph_type: server）')
+    return meta['graph_name']
+
+
+def _key(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r'[^\s:]{1,64}', value):
+        raise ValueError(f'{label} 须是 1–64 个字符、不含空格和冒号的名字')
+    return value
+
+
+def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
+    """Write the staged configs for a game description into source_dir and return the job."""
+    path = Path(path).resolve()
+    base = path.parent
+    game = read_json(path)
+    schema(game, ('schema', 'name', 'scene', 'players', 'behaviors', 'logic', 'signals', 'ui'), ('schema', 'name', 'scene'))
+    if not isinstance(game['name'], str) or not game['name'].strip():
+        raise ValueError('游戏描述需要 name')
+    out = Path(source_dir)
+    out.mkdir(parents=True, exist_ok=False)
+    logic_dir = out / 'logic'
+    copied: dict[Path, str] = {}
+
+    def take(value: Any, label: str, folder: Path) -> str:
+        if not isinstance(value, str):
+            raise ValueError(f'{label} 须是文件路径')
+        src = resolve(base, value)
+        if not src.is_file():
+            raise ValueError(f'找不到 {label}：{value}')
+        if src not in copied:
+            name = src.name
+            if (folder / name).exists():
+                name = f'{len(copied)}-{name}'
+            copied[src] = f'{folder.name}/{_copy(src, folder / name)}'
+        return copied[src]
+
+    # Scene: the layout format of `scene build`, with version and mode set here.
+    scene = game['scene']
+    if isinstance(scene, str):
+        scene_path = resolve(base, scene)
+        scene = read_json(scene_path)
+        scene_base = scene_path.parent
+    else:
+        scene_base = base
+    if not isinstance(scene, dict) or not isinstance(scene.get('objects', []), list):
+        raise ValueError('scene 须是布局对象或布局文件路径')
+    scene = {k: v for k, v in scene.items() if k not in ('schema', 'version', 'mode', 'name')}
+    if isinstance(scene.get('models'), str):
+        scene['models'] = take(str(resolve(scene_base, scene['models'])), 'scene.models', out / 'models')
+    elif isinstance(scene.get('models'), dict):
+        _write(out / 'models' / 'models.json', scene['models'])
+        scene['models'] = 'models/models.json'
+    object_keys = {o.get('key') for o in scene.get('objects', []) if isinstance(o, dict)}
+    element_keys: set[str] = set()
+    model_spec = None
+    if scene.get('models'):
+        models = scene['models']
+        model_path = out / models
+        if model_path.suffix == '.json':
+            model_spec = read_json(model_path)
+            if 'parts' in model_spec:
+                model_spec = {'schema': 1, 'elements': [{'key': 'model', 'name': model_spec.get('name', '白盒模型'),
+                                                         'parts': model_spec['parts']}]}
+            element_keys = {e.get('key') for e in model_spec.get('elements', [])}
+        else:
+            element_keys = {Path(models).stem}
+    else:
+        model_spec = {'schema': 1, 'elements': []}
+
+    # Static scenery cannot carry triggers or logic in the editor. An object that has a behaviour
+    # becomes its own one-part element, placed where it stood, so it can.
+    acting = {b.get('object') for b in game.get('behaviors', []) if isinstance(b, dict)} - {None}
+    converted = []
+    for obj in scene.get('objects', []):
+        if not isinstance(obj, dict) or obj.get('key') not in acting or 'model' in obj:
+            continue
+        if model_spec is None:
+            raise ValueError(f"物件 {obj['key']} 要挂行为，但元件写在建模脚本里；请把它做成元件再在 behaviors 里用 element")
+        element = obj['key'] + '·物件'
+        if element in element_keys:
+            raise ValueError(f'元件名 {element} 已被占用')
+        part = {k: obj[k] for k in ('shape', 'template_id', 'scale', 'color', 'opacity', 'blend', 'solid', 'rotation_deg')
+                if k in obj}
+        model_spec['elements'].append({'key': element, 'name': obj.get('name', obj['key']), 'parts': [part]})
+        element_keys.add(element)
+        placed = {k: obj[k] for k in ('key', 'name', 'position_m', 'motion') if k in obj}
+        obj.clear()
+        obj.update(placed, model=element)
+        converted.append(element)
+    if converted:
+        _write(out / 'models' / 'models.json', model_spec)
+        scene['models'] = 'models/models.json'
+    _write(out / 'scene.json', {'schema': 1, 'name': game['name'], 'version': VERSION, 'mode': MODE, **scene})
+
+    operations: list[dict[str, Any]] = []
+    mounts: list[dict[str, Any]] = []
+    graphs: list[dict[str, Any]] = []
+    graph_names: dict[str, str] = {}
+
+    def mount(logic: Any, label: str, section: int, ref: str) -> None:
+        files = [logic] if isinstance(logic, str) else logic
+        if not isinstance(files, list) or not files:
+            raise ValueError(f'{label}.logic 须是一个或多个服务端图文件')
+        for item in files:
+            relative = take(item, f'{label}.logic', logic_dir)
+            if relative not in graph_names:
+                graph_names[relative] = _graph_name(out / relative)
+                graphs.append({'source': relative, 'scope': 'server'})
+            mounts.append({'graph_name': graph_names[relative], 'section': section, 'entity_id': {'ref': ref}})
+
+    # Players: variables live on the player template; logic mounted there runs once per player.
+    players = game.get('players', {})
+    schema(players, ('variables', 'logic'), (), 'players')
+    variables = players.get('variables', [])
+    if variables:
+        for item in variables:
+            schema(item, ('name', 'type', 'default'), ('name', 'type'), 'players.variables')
+            if item['type'] not in VARIABLE_TYPES:
+                raise ValueError('玩家变量类型须是 ' + '、'.join(VARIABLE_TYPES))
+        defaults = {'integer': 0, 'boolean': False, 'float': 0.0, 'string': ''}
+        operations.append({'op': 'add_native_variables', 'template_id': {'ref': 'template:player'},
+                           'variables': [{'name': v['name'], 'type': v['type'],
+                                          'default': v.get('default', defaults[v['type']])} for v in variables]})
+    if 'logic' in players:
+        mount(players['logic'], 'players', 4, 'template:player')
+
+    # Behaviours: what one element (every placement of it) or one placed object does.
+    rules: list[tuple[str, int, str, Any, str]] = []
+    for i, item in enumerate(game.get('behaviors', []), 1):
+        label = f'behaviors[{i}]'
+        schema(item, ('element', 'object', 'trigger', 'logic', 'on_enter'), (), label)
+        if ('element' in item) == ('object' in item):
+            raise ValueError(f'{label} 须写 element（元件，所有摆放一起生效）或 object（单个物件）之一')
+        if 'element' in item:
+            key, section, ref = _key(item['element'], label + '.element'), 4, 'template:' + item['element']
+            if key not in element_keys:
+                raise ValueError(f'{label}：场景里没有叫 {key} 的元件')
+        else:
+            key = _key(item['object'], label + '.object')
+            if key not in object_keys:
+                raise ValueError(f'{label}：场景里没有叫 {key} 的物件')
+            if key + '·物件' not in converted:
+                # Placed instances carry no graph component of their own; the element template does.
+                raise ValueError(f'{label}：{key} 是共用元件的一次摆放，不能单独挂行为。'
+                                 '给元件挂（behaviors 写 element，所有摆放一起生效），或给它单独做一个元件')
+            section, ref = 4, 'template:' + key + '·物件'
+        if 'trigger' in item:
+            trigger = item['trigger']
+            schema(trigger, ('size_m', 'offset_m'), ('size_m',), label + '.trigger')
+            operations.append({'op': 'add_box_trigger', 'section': section, 'entity_id': {'ref': ref}, **trigger})
+        if 'logic' in item:
+            mount(item['logic'], label, section, ref)
+        if 'on_enter' in item:
+            if 'trigger' not in item:
+                raise ValueError(f'{label}：on_enter 需要同时写 trigger（触发区大小）')
+            rules.append((key, section, ref, item['on_enter'], label + '.on_enter'))
+        if not ({'trigger', 'logic', 'on_enter'} & set(item)):
+            raise ValueError(f'{label} 至少要有 trigger、logic 或 on_enter')
+
+    # Rules become ordinary Graph Code files under source/logic/rules, mounted like hand-written logic.
+    if rules:
+        from game_rules import SEQUENCE, enter_rule
+
+        declared = {v['name']: v['type'] for v in variables}
+        signal_rows = {row['name']: row for row in game.get('signals', []) if isinstance(row, dict)}
+        sequence = False
+        for key, section, ref, actions, label in rules:
+            ident = re.sub(r'[^0-9A-Za-z_]', '_', key)
+            code, uses = enter_rule(f"game_rule_{section}_{ident}_{hashlib.sha256(key.encode('utf-8')).hexdigest()[:8]}", f'{key}进入规则', actions,
+                                    variables=declared, signals=signal_rows,
+                                    objects={k for k in object_keys if k}, label=label)
+            sequence |= uses
+            relative = f'logic/rules/{ident}-enter.py'
+            (out / relative).parent.mkdir(parents=True, exist_ok=True)
+            (out / relative).write_text(code, encoding='utf-8')
+            graph_names[relative] = _graph_name(out / relative)
+            graphs.append({'source': relative, 'scope': 'server'})
+            mounts.append({'graph_name': graph_names[relative], 'section': section, 'entity_id': {'ref': ref}})
+        if sequence:
+            if SEQUENCE in declared:
+                raise ValueError(f'玩家变量名 {SEQUENCE} 由规则使用，请换个名字')
+            extra = {'name': SEQUENCE, 'type': 'integer', 'default': 0}
+            row = next((op for op in operations if op['op'] == 'add_native_variables'), None)
+            if row is None:
+                operations.insert(0, {'op': 'add_native_variables', 'template_id': {'ref': 'template:player'},
+                                      'variables': [extra]})
+            else:
+                row['variables'].append(extra)
+
+    # Level-wide logic runs on the level entity.
+    if 'logic' in game:
+        mount(game['logic'], 'logic', 5, 'entity:level')
+
+    # Signals: server to one player's screen. The envelope fields are added by the protocol.
+    protocol = None
+    if game.get('signals'):
+        rows = []
+        for item in game['signals']:
+            schema(item, ('name', 'fields', 'to', 'policy'), ('name', 'fields'), 'signals')
+            fields = item['fields']
+            if not isinstance(fields, list) or not fields:
+                raise ValueError(f"信号 {item['name']} 需要 fields")
+            for field in fields:
+                schema(field, ('name', 'type'), ('name', 'type'), f"信号 {item['name']} 的字段")
+                if field['type'] not in SIGNAL_TYPES:
+                    raise ValueError(f"信号字段类型须是 {'、'.join(SIGNAL_TYPES)}")
+            to = item.get('to', 'source')
+            if to != 'source' and not any(f['name'] == to and f['type'] == 'entity' for f in fields):
+                raise ValueError(f"信号 {item['name']} 的 to 须是 source 或一个 entity 类型字段名")
+            rows.append({'name': item['name'], 'direction': 'server_to_client',
+                         'policy': item.get('policy', 'snapshot'),
+                         **({} if to == 'source' else {'target': 'field:' + to}),
+                         'fields': fields, 'phases': ['ready']})
+        protocol = {'schema': 2, 'signals': rows}
+
+    # Screen: one Lua script on the client root with named control templates.
+    level: dict[str, Any] = {'schema': 'qianxing-level-spec/v1', 'id': re.sub(r'[^0-9A-Za-z_-]', '', game.get('id', '')) or 'game',
+                             'templates': []}
+    if 'ui' in game:
+        ui = game['ui']
+        schema(ui, ('script', 'templates', 'templates_as', 'labels'), (), 'ui')
+        if ('script' in ui) == ('labels' in ui):
+            raise ValueError('ui 写 labels（随信号更新的文字），或写 script（自己的 Lua 界面），二选一')
+        if 'labels' in ui:
+            from game_rules import screen_script
+
+            if 'templates' in ui or 'templates_as' in ui:
+                raise ValueError('ui.labels 自动生成控件模板，不需要 templates')
+            signal_rows = {row['name']: row for row in game.get('signals', []) if isinstance(row, dict)}
+            code, made = screen_script(ui['labels'], signal_rows, {v['name']: v.get('default', 0) for v in variables})
+            (out / 'ui').mkdir(parents=True, exist_ok=True)
+            (out / 'ui' / 'screen.lua').write_text(code, encoding='utf-8')
+            ui = {'script': None, 'templates': made, 'templates_as': 'SCREEN'}
+            script = 'ui/screen.lua'
+        else:
+            script = take(ui['script'], 'ui.script', out / 'ui')
+        templates = ui.get('templates', [])
+        for t in templates:
+            schema(t, ('name', 'kind', 'size'), ('name', 'kind', 'size'), 'ui.templates')
+            if t['kind'] not in CONTROL_KINDS:
+                raise ValueError('界面模板种类须是 ' + '、'.join(CONTROL_KINDS))
+        name = Path(script).name
+        level.update(scripts=[{'name': name, 'source': script, 'templates_as': ui.get('templates_as', 'UI')}],
+                     root_script=name, templates=templates)
+    _write(out / 'level.json', level)
+
+    job: dict[str, Any] = {'schema': 2, 'level': {'spec': 'level.json'}, 'scene': {'spec': 'scene.json'}}
+    if operations:
+        _write(out / 'native.json', {'schema': 2, 'allowed_top_level_fields': NATIVE_FIELDS, 'operations': operations})
+        job['native'] = {'spec': 'native.json'}
+    if graphs:
+        _write(out / 'graphs.json', {'schema': 2, 'graphs': graphs, 'formats': ['gia', 'gil'],
+                                     'allowed_top_level_fields': GRAPH_FIELDS, 'mounts': mounts})
+        job['graphs'] = {'spec': 'graphs.json', 'include_sources': True}
+    if protocol is not None:
+        job['protocol'] = protocol
+        job['protocol_native'] = True
+    _write(out / 'job.json', job)
+    return job
+
+
+def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Expand a game description into OUT/source and produce the level into OUT/level."""
+    from miliastra.production import produce
+
+    out = Path(out).resolve()
+    if out.exists():
+        raise ValueError('输出目录已存在，请指定新目录：' + str(out))
+    source = out / 'source'
+    expand(path, source)
+    report = produce(source / 'job.json', out / 'level', evidence)
+    report['game'] = {'schema': SCHEMA, 'description': str(Path(path).resolve()), 'source': 'source',
+                      'level': 'level/level.gil', 'preview': 'level/scene/preview.html'}
+    return report

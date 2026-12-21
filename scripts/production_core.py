@@ -455,6 +455,14 @@ def _produce(spec_path, out, evidence, *, include_runtime=True, fallback_gil=Non
     if not isinstance(job, dict):
         raise ValueError('制作任务配置必须是 JSON 对象。')
     job_digest = sha(job_bytes)
+    from game_build import is_game
+
+    if is_game(job):
+        # One game description: expand it, then run the staged chain on the expansion.
+        from game_build import build as build_game
+
+        evidence['v3_pipeline'] = {'status': 'not_checked', 'reason': 'in_progress'}
+        return build_game(path, out, evidence=evidence)
     if job.get('schema') == 2:
         from miliastra.production import produce as produce_v2
 
@@ -836,7 +844,10 @@ def produce(spec_path: str | Path, out: str | Path, next_output: bool = False) -
             index += 1
     evidence = {'specification': {'status': 'not_checked', 'reason': 'in_progress'}}
     try:
-        return {**_produce(spec_path, out, evidence), 'output_directory': str(out)}
+        report = _produce(spec_path, out, evidence)
+        # A game build keeps its expanded configs beside the level; the delivery is OUT/level.
+        directory = out / 'level' if 'game' in report else out
+        return {**report, 'output_directory': str(directory)}
     except (ValueError, OSError, TypeError, KeyError) as exc:
         diagnostics = getattr(exc, 'diagnostics', None)
         if diagnostics and any(
