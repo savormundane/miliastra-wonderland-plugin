@@ -1,0 +1,58 @@
+"""Put a new node graph into a level from Graph Code, for every kind of graph the editor has.
+
+A new graph is an empty record in the level's graph section and its library, filled the way an
+edited graph is written.
+"""
+from level_authoring import integer, msg, set_section, text
+from level_inventory import container, fields, unique
+from miliastra.native.components import Problem, one_of, words as short_text
+from miliastra.native.core import model
+from miliastra.native.graph_edit import edit
+from miliastra.native.graph_file import heading_of
+from miliastra.native.graph_words import Words
+from miliastra.native.scene_edits import append_library_entries
+
+# graph_category in the first lines of the file -> stored kind, library tab, library code, is it a client graph
+CATEGORIES = {
+    'server': (20000, 4, 800, False), 'status': (20003, 15, 2300, False), 'item': (20005, 20, 4300, False),
+    'filter': (20001, 13, 2100, True), 'integer_filter': (20006, 57, 6300, True), 'skill': (20002, 14, 2200, True),
+    'creation_decision': (20007, 58, 6600, True), 'creation_skill': (20008, 59, 6700, True),
+    'creation_status': (20009, 60, 6800, True),
+}
+CLIENT, SERVER, STEP = 0x40800000, 0x40000000, 0x400000
+
+
+def category_of(head):
+    kind = head.get('graph_category', 'server')
+    if head.get('graph_type') not in ('server', 'client') or (head['graph_type'] == 'client') != one_of(kind, CATEGORIES, 'graph_category')[3]:
+        raise Problem('节点图开头要写 graph_type（server 或 client）；客户端图再写 graph_category：'
+                      + '、'.join(name for name, row in CATEGORIES.items() if row[3]))
+    return kind
+
+
+def add_graph(data, code):
+    """The level with one more graph: (level, report). The code's first lines give its name and kind."""
+    head = heading_of(code)
+    kind = category_of(head)
+    number, tab, library_code, client = CATEGORIES[kind]
+    name = short_text(head.get('graph_name', ''), '节点图开头的 graph_name', 60)
+    contents = model(data)
+    used = {graph['id'] for graph in contents['graphs']}
+    if any(graph['name'] == name for graph in contents['graphs']):
+        raise Problem(f'关卡里已经有叫 {name} 的节点图')
+    anchor = CLIENT if client else SERVER
+    ident = max((i for i in used if anchor < i < anchor + STEP), default=anchor) + 1
+    locator = integer(1, 10000) + integer(2, number) + integer(3, 21001) + integer(5, ident)
+    record = msg(1, locator) + text(2, name) + (integer(100, 1) if client else b'')
+    record = {'kind': 'ordinary', 'id': ident, 'name': name, 'raw': record, 'nodes': {}}
+    raw, report = edit(record, code, Words(contents), new=True)
+    _, root = container(data)
+    rows = fields(unique(root, 10, default=b''))
+    at = next((n for n, row in enumerate(rows) if row[0] > 1), len(rows))
+    parts = [row[3] for row in rows]
+    data = set_section(data, 10, b''.join([*parts[:at], msg(1, msg(1, raw)), *parts[at:]]))
+    data = set_section(data, 6, append_library_entries(unique(root, 6, default=b''), tab, library_code, [ident], create=True))
+    return data, {'graph_id': ident, 'name': name, 'category': kind, 'nodes': report['added'], 'client': client}
+
+
+__all__ = ['add_graph', 'CATEGORIES']

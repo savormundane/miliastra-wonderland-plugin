@@ -1,0 +1,235 @@
+{
+ "source": "挂接点和手持状态读自编辑器存的官方关卡（造物争锋、造物投投乐、据点防卫•奇术阵线、宝石争夺战）；没列出的造物用 common 的五个挂接点",
+ "common": [
+  ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+  ["GI_RootNode", "模型原点", "RootNode"],
+  ["GI_NamePlate", "铭牌", "BillboardAttach"],
+  ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+  ["GI_ChestMark", "胸部标记", "Fx_ChestNode"]
+ ],
+ "creatures": {
+  "30005001": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_AimingPoint", "头部核心", "AimingPoint"],
+    ["GI_Chest", "胸部", "Chest"],
+    ["GI_HandL", "左手", "LeftHand"],
+    ["GI_HandR", "右手", "RightHand"],
+    ["GI_FootL", "左脚", "LeftFoot"],
+    ["GI_FootR", "右脚", "RightFoot"]
+   ]
+  },
+  "30005002": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_WeaponL", "左手武器", "WeaponL"],
+    ["GI_WeaponR", "右手武器", "WeaponR"],
+    ["GI_Head", "头部", "Head"],
+    ["GI_Neck", "颈部", "Neck"],
+    ["GI_Body", "身体", "Body"],
+    ["GI_Waist", "腰部", "Waist"],
+    ["GI_Knee", "膝盖", "Knee"],
+    ["GI_Foot", "脚部", "Foot"]
+   ],
+   "held": [
+    100050020,
+    2
+   ]
+  },
+  "30005003": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_Body", "身体", "Body"]
+   ]
+  },
+  "30005004": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_ElectrifiedBody", "引雷针", "ElectrifiedBody"],
+    ["GI_Body", "身体", "Body"]
+   ]
+  },
+  "30005005": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_Body", "身体", "Body"]
+   ]
+  },
+  "30005006": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_Body", "身体", "Body"]
+   ]
+  },
+  "30005007": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_Body", "身体", "Body"]
+   ]
+  },
+  "30005008": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_Body", "身体", "Body"]
+   ]
+  },
+  "30006001": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode02"],
+    ["GI_WeaponL", "左手武器", "WeaponL"],
+    ["GI_WeaponR", "右手武器", "WeaponR"],
+    ["GI_Neck", "颈部", "Neck"]
+   ],
+   "held": [
+    100060010,
+    1
+   ]
+  },
+  "30006002": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_WeaponL", "左手武器", "WeaponL"],
+    ["GI_WeaponR", "右手武器", "WeaponR"],
+    ["GI_Head", "头部", "Head"],
+    ["GI_Neck", "颈部", "Neck"],
+    ["GI_Body", "身体", "Body"],
+    ["GI_Waist", "腰部", "Waist"],
+    ["GI_Knee", "膝盖", "Knee"],
+    ["GI_Foot", "脚部", "Foot"],
+    ["GI_FootL", "左脚", "FootLeft"],
+    ["GI_FootR", "右脚", "FootRight"]
+   ]
+  },
+  "30006003": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_WeaponL", "左手武器", "WeaponL"],
+    ["GI_WeaponR", "右手武器", "WeaponR"]
+   ]
+  },
+  "30006004": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_WeaponL", "左手武器", "WeaponL"],
+    ["GI_WeaponR", "右手武器", "WeaponR"]
+   ]
+  },
+  "30006007": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_WeaponL", "左手武器", "WeaponL"],
+    ["GI_WeaponR", "右手武器", "WeaponR"],
+    ["GI_Neck", "颈部", "Neck"],
+    ["GI_Body", "身体", "Body"],
+    ["GI_Waist", "腰部", "Waist"],
+    ["GI_Knee", "膝盖", "Knee"],
+    ["GI_Foot", "脚部", "Foot"]
+   ]
+  },
+  "30006009": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_WeaponL", "左手武器", "WeaponL"],
+    ["GI_WeaponR", "右手武器", "WeaponR"],
+    ["GI_Neck", "颈部", "Neck"],
+    ["GI_Body", "身体", "Body"],
+    ["GI_Waist", "腰部", "Waist"],
+    ["GI_Knee", "膝盖", "Knee"],
+    ["GI_Foot", "脚部", "Foot"]
+   ]
+  },
+  "30007001": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode02"],
+    ["GI_WeaponL", "左手武器", "WeaponL"],
+    ["GI_WeaponR", "右手武器", "WeaponR"],
+    ["GI_Neck", "颈部", "Neck"]
+   ],
+   "held": [
+    100070010,
+    1
+   ]
+  },
+  "30007002": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_WeaponL", "左手武器", "WeaponL"],
+    ["GI_WeaponR", "右手武器", "WeaponR"]
+   ]
+  },
+  "30007007": {
+   "points": [
+    ["GI_MonsterRoot", "中心原点", "Beyd_MonsterRoot"],
+    ["GI_RootNode", "模型原点", "RootNode"],
+    ["GI_NamePlate", "铭牌", "BillboardAttach"],
+    ["GI_HeadMark", "头顶标记", "Fx_HeadNode"],
+    ["GI_ChestMark", "胸部标记", "Fx_ChestNode"],
+    ["GI_Body", "身体", "Body"]
+   ]
+  }
+ }
+}

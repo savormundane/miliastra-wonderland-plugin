@@ -257,11 +257,13 @@ def heading_of(code):
     return dict(re.findall(r'^(\w+): *(.*?) *$', text, re.M))
 
 
-def read(code, record, words):
-    """The nodes and variables an edited file stands for."""
+def read(code, record, words, *, new=False):
+    """The nodes and variables an edited file stands for. A new graph has no earlier state to name."""
     composite = owner(words, record['id']) if record['kind'] != 'ordinary' else None
     reader = Reader(code, words, kind_of(record), composite)
     head = heading_of(code)
+    if new:
+        return File(reader.read(), read_variables(reader.tree, words), head, reader)
     expected = heading(record, words, composite)
     if head.get(VERSION) != expected[VERSION]:
         raise SourceError('这张图在读出代码之后又改过，照旧代码写回会盖掉那些改动。请重新读出再改。' if VERSION in head

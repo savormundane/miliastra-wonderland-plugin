@@ -13,6 +13,7 @@ from miliastra.native.scene import (
 )
 
 WHITEBOX = {10009001: '长方体', 10009002: '球体', 10009008: '圆柱', 10009009: '圆锥'}
+CREATURE_ID_START, CREATURE_ID_END = 0x40800001, 0x408FFFFF
 DECORATION_START = 0x40000001
 DECORATION_END = 0x400FFFFF
 
@@ -582,7 +583,7 @@ def dynamic_object(data, op):
     target = select_record(section, 1, op['entity_id'], 'Dynamic placed object')
     label = typed_record(target, 5, 1)
     ident = get(target, 1, 0)
-    if (not OBJECT_ID_START <= ident <= OBJECT_ID_END or label is None
+    if (not (OBJECT_ID_START <= ident <= OBJECT_ID_END or CREATURE_ID_START <= ident <= CREATURE_ID_END) or label is None
             or get(get(label, 11, default=b''), 2, 0, 0) != 0
             or typed_record(target, 6, 3) is None):
         raise ValueError('需要已有的、带节点图组件的普通动态物件')
@@ -597,7 +598,8 @@ def dynamic_target(data, op):
     if number == 4:
         section = unique(root,4,default=b'')
         target = select_record(section,1,op['entity_id'],'Ordinary object template')
-        if op['entity_id'] not in read_templates(root) or get(target,9,0,0) or typed_record(target,7,3) is None:
+        creature = CREATURE_ID_START <= op['entity_id'] <= CREATURE_ID_END and get(target,9,0,0) == 4
+        if not creature and (op['entity_id'] not in read_templates(root) or get(target,9,0,0)) or typed_record(target,7,3) is None:
             raise ValueError('请选有节点图组件的普通动态元件')
         inherited = b''
     else:

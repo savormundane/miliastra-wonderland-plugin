@@ -294,11 +294,11 @@ def check(raw, wanted, pins, words):
         raise Mismatch('复合节点的端口接线写出后和代码不一致。')
 
 
-def edit(record, code, words):
+def edit(record, code, words, *, new=False):
     """The stored graph with the edited text put into it, and what changed: (raw graph, report)."""
     raw = record['raw']
     old_code, writer = write(record, words)
-    old, new = read(old_code, record, words), read(code, record, words)
+    old, new = read(old_code, record, words), read(code, record, words, new=new)
     names = {two: one for one, two in pair(writer, old.reader).items()}      # node of the old text -> stored number
     pairs = match(old.reader, old_code, new.reader, code)
     stored = decode(raw, words.definitions, words.rows)

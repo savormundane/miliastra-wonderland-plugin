@@ -8,7 +8,7 @@ from authoring_io import DiagnosticError, schema, sha
 
 
 KINDS = {'entity', 'template', 'currency', 'item', 'shop', 'backpack', 'control', 'control_group',
-         'pickup_template', 'skill', 'creature_skill'}
+         'pickup_template', 'skill', 'creature_skill', 'status', 'environment', 'path', 'card_selector', 'graph'}
 
 
 class Bindings:
@@ -197,10 +197,17 @@ def bind_operation(op, bindings):
         'create_native_drop': {'source_template_id': ('template',), 'item_id': ('item',)},
         'add_native_variables': {'template_id': ('template',)},
         'native_hud': {'player_template_id': ('template',)},
+        'native_sky': {'environment_id': ('environment',)},
     }.get(kind, {})
-    if kind in ('mount','native_combat','add_native_global_timer','add_box_trigger','add_native_movers',
+    if kind in ('mount','native_components','add_native_global_timer','add_box_trigger','add_native_movers',
                 'set_native_preset_state'):
         flat = {'entity_id': ('template',) if op.get('section') == 4 else ('entity',)}
+    rows = {'native_creature': (('skills', 'skill_id', 'creature_skill'), ('patrols', 'path_id', 'path')),
+            'place_creatures': (('instances', 'template_id', 'template'),)}.get(kind, ())
+    for name, field, family in rows:
+        if isinstance(op.get(name), list):
+            op = {**op, name: [{**row, field: resolve(row[field], f'{name}.{field}', family)} if isinstance(row, dict) and field in row else row
+                               for row in op[name]]}
     if kind == 'native_economy_binding':
         family = op.get('kind')
         flat = {'entity_id': ('template',) if op.get('section') == 4 else ('entity',)}
@@ -230,6 +237,8 @@ def bind_operation(op, bindings):
 GRAPH_PORT_KINDS = {
     '货币配置ID': ('currency',), '道具配置ID': ('item',), '物品配置ID': ('item',), '技能配置ID': ('skill',),
     '造物技能配置ID': ('creature_skill',), 'GUID': ('entity',), '界面控件组索引': ('control', 'control_group'),
+    '单位状态配置ID': ('status',), '单位状态': ('status',), '卡牌选择器索引': ('card_selector',), '环境配置索引': ('environment',),
+    '元件ID': ('template',), '投射物的元件ID': ('template',), '状态节点图配置ID': ('graph',), '路径索引': ('path',),
 }
 
 

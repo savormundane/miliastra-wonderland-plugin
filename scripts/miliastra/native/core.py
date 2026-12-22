@@ -1100,6 +1100,12 @@ def optimize(graph, pure_ids, fanout_cap):
     return graph, aliases
 
 
+# What an operation makes: the kind of its binding and where its report holds the ID.
+MADE = {'native_unit_status': ('status', 'status_id'), 'native_skill': ('skill', 'skill_id'), 'native_path': ('path', 'path_id'),
+        'native_creature': ('template', 'template_id'), 'native_card_selector': ('card_selector', 'selector_id'),
+        'native_sky': ('environment', 'environment_id')}
+
+
 def apply(data, spec, base, *, bindings=None):
     from authoring_io import DiagnosticError
     from project_index import build as project_index, write_audit_error
@@ -1128,6 +1134,12 @@ def apply(data, spec, base, *, bindings=None):
     from miliastra.native.gameplay import GAMEPLAY_EDITS
     from miliastra.native.economy import ECONOMY_EDITS
     from miliastra.native.hud import HUD_EDITS
+    from miliastra.native.components import COMPONENT_EDITS
+    from miliastra.native.creatures import CREATURE_EDITS
+    from miliastra.native.level_rules import LEVEL_EDITS
+    from miliastra.native.skills import SKILL_EDITS
+    from miliastra.native.sky import SKY_EDITS
+    from miliastra.native.statuses import STATUS_EDITS
     from miliastra.native.variables import add_native_variables
 
     allowed = spec['allowed_top_level_fields']
@@ -1136,7 +1148,8 @@ def apply(data, spec, base, *, bindings=None):
     input_data = data
     scene_ops = {op['op'] for op in spec['operations']}
     gameplay_edits = (
-        GAMEPLAY_EDITS | ECONOMY_EDITS | HUD_EDITS | {'add_native_variables': add_native_variables}
+        GAMEPLAY_EDITS | ECONOMY_EDITS | HUD_EDITS | COMPONENT_EDITS | CREATURE_EDITS | LEVEL_EDITS | SKILL_EDITS
+        | SKY_EDITS | STATUS_EDITS | {'add_native_variables': add_native_variables}
     )
     placement = bool(
         scene_ops
@@ -1198,7 +1211,7 @@ def apply(data, spec, base, *, bindings=None):
             'set_entity_transform',
             'mount',
             'native_economy_binding',
-            'native_combat',
+            'native_components',
         ):
             op = dict(op)
             key = op.pop('entity_key')
@@ -1206,7 +1219,7 @@ def apply(data, spec, base, *, bindings=None):
             if len(ids) != 1 or 'entity_id' in op or op.get('section', 5) != 5:
                 raise ValueError('Placed object key is missing or ambiguous: ' + repr(key))
             op['entity_id'] = ids[0]
-            if kind in ('native_economy_binding', 'native_combat'):
+            if kind in ('native_economy_binding', 'native_components'):
                 op['section'] = 5
         if gameplay_edit is not None:
             if kind == 'native_economy_binding' and 'drop_template_key' in op:
@@ -1231,12 +1244,15 @@ def apply(data, spec, base, *, bindings=None):
                 group = detail.get('group', {})
                 if 'key' in group:
                     bindings.add('control_group', group['key'], group['group_id'])
-            if kind == 'native_skill' and 'key' in detail:
-                bindings.add(
-                    'creature_skill' if 'creature_skill_witness' in op else 'skill',
-                    detail['key'],
-                    detail['skill_id'],
-                )
+            if kind == 'place_creatures':
+                for row in detail['instances']:
+                    authored_entities.setdefault(row['key'], []).append(row['entity_id'])
+                    bindings.add('entity', row['key'], row['entity_id'])
+            if kind in MADE and 'key' in detail:
+                family, ident = MADE[kind]
+                if detail.get('kind') == 'creature':
+                    family = 'creature_skill'
+                bindings.add(family, detail['key'], detail[ident])
             logs.append({'op': kind, **detail})
             continue
         if kind in OBJECT_CREATION:
@@ -1305,6 +1321,17 @@ def apply(data, spec, base, *, bindings=None):
             data, detail = set_sequence(
                 data, m, read_json(resolve(base, op['source'])), op['timer_id']
             )
+            logs.append({'op': kind, **detail})
+            continue
+        if kind == 'add_graph':
+            from miliastra.native.bindings import expand_graph
+            from miliastra.native.new_graph import add_graph
+
+            schema(op, ('op', 'source', 'key'), ('op', 'source'))
+            source = resolve(base, op['source'])
+            data, detail = add_graph(data, expand_graph(source.read_text(encoding='utf-8'), source, bindings))
+            if 'key' in op:
+                bindings.add('graph', op['key'], detail['graph_id'])
             logs.append({'op': kind, **detail})
             continue
         if kind == 'edit_graph':

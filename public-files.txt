@@ -294,8 +294,10 @@ scripts/miliastra/native/build.py
 scripts/miliastra/native/changes.py
 scripts/miliastra/native/client_lua.py
 scripts/miliastra/native/client_ui.py
+scripts/miliastra/native/components.py
 scripts/miliastra/native/coplanar.py
 scripts/miliastra/native/core.py
+scripts/miliastra/native/creatures.py
 scripts/miliastra/native/economy.py
 scripts/miliastra/native/gameplay.py
 scripts/miliastra/native/gameplay_index.py
@@ -313,10 +315,12 @@ scripts/miliastra/native/graph_variables.py
 scripts/miliastra/native/graph_words.py
 scripts/miliastra/native/hud.py
 scripts/miliastra/native/ids.py
+scripts/miliastra/native/level_rules.py
 scripts/miliastra/native/lint.py
 scripts/miliastra/native/model.py
 scripts/miliastra/native/model_gia.py
 scripts/miliastra/native/motion.py
+scripts/miliastra/native/new_graph.py
 scripts/miliastra/native/ports.py
 scripts/miliastra/native/prefabs.py
 scripts/miliastra/native/prototype.py
@@ -325,7 +329,10 @@ scripts/miliastra/native/scene.py
 scripts/miliastra/native/scene_edits.py
 scripts/miliastra/native/scene_settings.py
 scripts/miliastra/native/signals.py
+scripts/miliastra/native/skills.py
+scripts/miliastra/native/sky.py
 scripts/miliastra/native/spawn.py
+scripts/miliastra/native/statuses.py
 scripts/miliastra/native/structures.py
 scripts/miliastra/native/timers.py
 scripts/miliastra/native/ui.py
@@ -345,6 +352,7 @@ scripts/miliastra/storage_v3.py
 scripts/model_looks.py
 scripts/model_preview.py
 scripts/model_web.py
+scripts/native-creatures.json
 scripts/native-nodes.json
 scripts/native-struct-nodes.json
 scripts/node-contracts.json
@@ -2186,6 +2194,10 @@ vendor/beyond/studio/ui/visual-rules.js
 vendor/genshin-miliastra-mcp-models/LICENSE
 vendor/genshin-miliastra-mcp-models/SOURCE.json
 vendor/genshin-miliastra-mcp-models/asset-catalog.json
+vendor/genshin-miliastra-mcp-models/creature-animations.json
+vendor/genshin-miliastra-mcp-models/effects.json
+vendor/genshin-miliastra-mcp-models/music.json
+vendor/genshin-miliastra-mcp-models/sounds.json
 vendor/luaparse/LICENSE
 vendor/luaparse/SOURCE.json
 vendor/luaparse/luaparse.js
