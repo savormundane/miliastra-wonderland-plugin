@@ -203,7 +203,7 @@ class Book:
             world.known('element', who, label + '.when', '元件或造物')
             sheet = self.level()
             if ('击败者', '实体') not in sheet.graph_variables:
-                sheet.graph_variables.append(('击败者', '实体'))
+                sheet.graph_variables += [('击败者', '实体'), ('空实体', '实体')]
                 # Whoever dealt the last blow; when no character did (a tower, a trap), the first player.
                 sheet.on(*GONE, [f'种类: "字符串" = 查询自定义变量快照(self.game, 自定义变量组件快照=自定义变量组件快照, 变量名={_text(KIND)})'], None, [
                     '在场玩家: "实体列表" = 获取在场玩家实体列表(self.game)', '出手玩家: "实体" = 获取角色归属的玩家实体(self.game, 伤害来源)',
@@ -212,7 +212,11 @@ class Book:
                     '    设置节点图变量(self.game, 变量名="击败者", 变量值=出手玩家, 是否触发事件=False)',
                     'else:',
                     '    设置节点图变量(self.game, 变量名="击败者", 变量值=第一名玩家, 是否触发事件=False)'])
-            self.add(sheet, GONE, [{'_defeated': None}, *do] if isinstance(do, list) else do, label + '.do', test=f'种类 == {_text(who)}')
+            # A unit taken away by a graph has no source of damage: that is not a defeat.
+            body = self.body(sheet, do, label + '.do')
+            sheet.on(*GONE, [], f'种类 == {_text(who)}', [
+                '空实体: "实体" = 获取节点图变量(self.game, 变量名="空实体")', 'if 伤害来源 == 空实体:', '    pass', 'else:',
+                '    玩家: "实体" = 获取节点图变量(self.game, 变量名="击败者")', *('    ' + line for line in body)])
         elif kind == 'skill':
             world.known('skill', when['skill'], label + '.when', '技能')
             self.add(self.character(), CAST, do, label + '.do', test=f'参数1 == {_text(when["skill"])}',
@@ -380,8 +384,6 @@ class Writer:
             self.action(action, depth, f'{label}[{i}]')
 
     def action(self, action: Any, depth: int, label: str) -> None:
-        if action == {'_defeated': None}:
-            return self.emit(depth, '玩家: "实体" = 获取节点图变量(self.game, 变量名="击败者")')
         if not isinstance(action, dict) or len(set(action) & set(ACTIONS)) != 1:
             raise RuleError(f'{label} 须是一个动作：' + '、'.join(sorted(ACTIONS)))
         kind = next(iter(set(action) & set(ACTIONS)))
