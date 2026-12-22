@@ -6,7 +6,7 @@ from pathlib import Path
 
 from authoring_io import read_json, write_json
 from game_build import expand
-from game_rules import RuleError, enter_rule, screen_script
+from game_rules import ENTER, Book, RuleError, World, screen_script
 
 COIN = {'schema': 1, 'elements': [{'key': 'coin', 'name': '金币', 'parts': [
     {'name': '币面', 'shape': 'cylinder', 'position_m': [0, 1, 0], 'rotation_deg': [90, 0, 0],
@@ -94,8 +94,11 @@ class RuleTests(unittest.TestCase):
     signals = {'score_changed': SIGNAL}
 
     def rule(self, actions, variables=None):
-        return enter_rule('g', '规则', actions, variables=variables or {'score': 'integer'},
-                          signals=self.signals, objects={'gate'}, label='on_enter')
+        world = World(variables or {'score': 'integer'}, self.signals, {'gate'})
+        book = Book(world)
+        sheet = book.sheet('g', '规则', 'g')
+        book.add(sheet, ENTER, actions, 'on_enter', visitor='进入者实体')
+        return sheet.code('g'), world.uses_sequence
 
     def test_actions_become_ordinary_graph_code(self):
         code, uses = self.rule([{'add': 'score', 'by': 2}, {'notify': 'score_changed'},
@@ -144,7 +147,10 @@ class TimerAndSpawnTests(ExpandTests):
         self.assertIn({'graph_name': '倒计时结束规则', 'section': 4, 'entity_id': {'ref': 'template:player'}}, mounts)
 
     def test_trigger_off_closes_the_objects_own_trigger(self):
-        code, _ = enter_rule('g', '规则', [{'trigger_off': 'self'}], variables={}, signals={}, objects=set(), label='x')
+        value = game()
+        value['behaviors'][0]['on_enter'] = [{'trigger_off': 'self'}]
+        _, source = self.expand(value)
+        code = next((source / 'logic' / 'rules').glob('coin-*-enter.py')).read_text(encoding='utf-8')
         self.assertIn('激活关闭碰撞触发器(self.game, 目标实体=self.owner_entity, 触发器序号=1, 是否激活=False)', code)
 
 

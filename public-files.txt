@@ -421,6 +421,7 @@ scripts/test_compositions.py
 scripts/test_distribution.py
 scripts/test_dsh_host.py
 scripts/test_game_build.py
+scripts/test_game_systems.py
 scripts/test_gil.mjs
 scripts/test_graph_edit.py
 scripts/test_interfaces.py

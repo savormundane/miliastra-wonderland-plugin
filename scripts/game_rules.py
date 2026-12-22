@@ -503,7 +503,10 @@ class Writer:
         self.emit(depth, f'移除单位状态(self.game, 移除目标实体={unit}, 单位状态配置ID={ident}, 移除方式="所有同名并存状态", 移除者实体={unit})')
 
     def move(self, value, amount, sign, depth, label):
-        kind = 'currency' if value in self.world.names.get('currency', ()) else 'item'
+        money, things = (self.world.names.get(kind, ()) for kind in ('currency', 'item'))
+        if value not in money and value not in things:
+            raise RuleError(f"{label}：没有叫 {value!r} 的货币或道具（{'、'.join(sorted({*money, *things})) or '还没有'}）")
+        kind = 'currency' if value in money else 'item'
         ident = self.world.known(kind, value, label, '货币或道具')
         holder, number = self.hero(depth, label), self.value(amount, depth, label + '.amount')
         node, port = ('修改背包货币数量', '货币配置ID') if kind == 'currency' else ('修改背包道具数量', '道具配置ID')
