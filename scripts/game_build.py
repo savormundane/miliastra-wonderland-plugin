@@ -410,7 +410,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                     resolve_regressions(ui['regressions'], component_map)  # refuse unknown roles now, not at play time
         templates = ui.get('templates', [])
         for t in templates:
-            schema(t, ('name', 'kind', 'size'), ('name', 'kind', 'size'), 'ui.templates')
+            schema(t, ('name', 'kind', 'size', 'image'), ('name', 'kind', 'size'), 'ui.templates')
             if t['kind'] not in CONTROL_KINDS:
                 raise ValueError('界面模板种类须是 ' + '、'.join(CONTROL_KINDS))
         name = Path(script).name

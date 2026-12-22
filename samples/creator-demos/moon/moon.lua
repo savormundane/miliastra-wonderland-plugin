@@ -14,17 +14,25 @@ local LINES = {
 }
 local WEIGHT = {2, 1, 2, 1, 3, 1, 2, 1, 2}
 
--- 界面按 1600×900 设计，按屏幕大小等比缩放；背景铺满整块屏幕。
+-- 界面按 1600×900 设计，按屏幕大小等比缩放；夜空铺满整块屏幕。
 local DESIGN_W, DESIGN_H = 1600, 900
+local BX, BY = -250, 10   -- 棋盘中心
+local STEP = 150          -- 相邻两格的间距
+local PX = 330            -- 右侧信息卡的中心
 
 local C = {}
 local cells, order, turn, moves, finished, round, thinking
 local score = {0, 0, 0}
-local ui = {tiles = {}, halos = {}, moons = {}, shades = {}, ghosts = {}, notes = {}, slots = {}}
+local ui = {tiles = {}, spots = {}, moons = {}, glows = {}, shades = {}, ghosts = {}, notes = {}, slots = {}, twinkles = {}}
 local fades = {}
 local unit = 1
+local clock = 0
+local resultDelay = false
 
 local function rgba(r, g, b, a) return Color(r, g, b, a or 255) end
+local function mix(a, b, t)
+    return {a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t}
+end
 
 -- 宿主容器铺满屏幕，并挡住键盘和鼠标，免得操作穿透到后面的角色
 local function fillScreen(host)
@@ -41,15 +49,15 @@ local function fillScreen(host)
     host.disableCursorEventPassthrough = true
 end
 
-local function create(template, name)
-    local control = assert(game.InstantiateClientUIControl(template, script.object))
+local function create(template, name, parent)
+    local control = assert(game.InstantiateClientUIControl(template, parent or script.object))
     control.name = name
     control:SetActive(true)
     control:SetVisible(true)
     return control
 end
 
--- 按设计坐标摆放：以屏幕中心为原点，长度乘以缩放比例
+-- 按设计坐标摆放：以父控件中心为原点，长度乘以缩放比例
 local function place(control, x, y, width, height)
     control:SetAnchorMin(0.5, 0.5)
     control:SetAnchorMax(0.5, 0.5)
@@ -59,7 +67,7 @@ local function place(control, x, y, width, height)
     return control
 end
 
--- 按屏幕比例摆放：left/bottom/right/top 是 0～1 的比例，用于铺满屏幕的背景
+-- 按屏幕比例摆放：left/bottom/right/top 是 0～1 的比例，用于铺满屏幕的夜空
 local function stretch(control, left, bottom, right, top)
     control:SetAnchorMin(left, bottom)
     control:SetAnchorMax(right, top)
@@ -69,7 +77,8 @@ local function stretch(control, left, bottom, right, top)
     return control
 end
 
-local function paint(control, content, size, foreground, background, align)
+local function label(name, x, y, width, height, content, size, foreground, align, parent)
+    local control = place(create(MOON_TEMPLATES.MoonLabel, name, parent), x, y, width, height)
     control.horizontalAlignment = align or Enum.TextHorizontalAlignment.Middle
     control.verticalAlignment = Enum.TextVerticalAlignment.Middle
     control.adaptiveFontSize = false
@@ -77,16 +86,59 @@ local function paint(control, content, size, foreground, background, align)
     control.fontSize = math.max(1, math.floor(size * unit + 0.5))
     control.text = content
     control.fontColor = foreground
-    control.bgColor = background or C.clear
+    control.bgColor = C.clear
     return control
 end
 
-local function label(name, x, y, width, height, content, size, foreground, background, align)
-    return paint(place(create(MOON_TEMPLATES.MoonLabel, name), x, y, width, height), content, size, foreground, background, align)
+-- 方块和圆片：官方图片素材里的方块和圆形，颜色按需染
+local function rect(name, x, y, width, height, color, parent)
+    local control = place(create(MOON_TEMPLATES.MoonRect, name, parent), x, y, width, height)
+    control.imageColor = color
+    return control
 end
 
-local function fill(name, left, bottom, right, top, color)
-    return paint(stretch(create(MOON_TEMPLATES.MoonLabel, name), left, bottom, right, top), "", 10, C.clear, color)
+local function dot(name, x, y, size, color, parent)
+    local control = place(create(MOON_TEMPLATES.MoonDot, name, parent), x, y, size, size)
+    control.imageColor = color
+    return control
+end
+
+-- 圆角块：中间两块方块，四角四个圆片拼成；颜色一律不透明，免得重叠处发深
+local function box(name, x, y, width, height, radius, color, parent)
+    local parts = {
+        rect(name .. "H", x, y, width - radius * 2, height, color, parent),
+        rect(name .. "V", x, y, width, height - radius * 2, color, parent),
+    }
+    for _, corner in ipairs({{-1, 1}, {1, 1}, {-1, -1}, {1, -1}}) do
+        parts[#parts + 1] = dot(name .. "C" .. #parts, x + corner[1] * (width / 2 - radius),
+            y + corner[2] * (height / 2 - radius), radius * 2, color, parent)
+    end
+    return parts
+end
+
+local function paintBox(parts, color)
+    for _, part in ipairs(parts) do part.imageColor = color end
+end
+
+local function showBox(parts, visible)
+    for _, part in ipairs(parts) do part:SetVisible(visible) end
+end
+
+-- 带描边的圆角块：先铺一层描边色，再铺内层
+local function framed(name, x, y, width, height, radius, edge, fill, thickness, parent)
+    local t = thickness or 3
+    return {edge = box(name .. "Edge", x, y, width + t * 2, height + t * 2, radius + t, edge, parent),
+            fill = box(name, x, y, width, height, radius, fill, parent)}
+end
+
+-- 光晕：一圈圈半透明圆片叠出由内向外变淡的柔光
+local function halo(name, x, y, size, color, layers, strength, parent)
+    local list = {}
+    for k = 1, layers do
+        local d = size * (1 - (k - 1) / (layers + 1))
+        list[k] = dot(name .. k, x, y, d, rgba(color[1], color[2], color[3], strength), parent)
+    end
+    return list
 end
 
 local function button(name, x, y, width, height, action)
@@ -95,6 +147,16 @@ local function button(name, x, y, width, height, action)
     area:AddCursorEventListener(Enum.CursorEventType.CursorClick, action)
     return area
 end
+
+-- 夜空的颜色：t 是从屏幕顶端往下的比例，由深蓝到靠近地平线的蓝紫
+local SKY = {{5, 8, 24}, {14, 20, 50}, {38, 40, 86}}
+local viewH = DESIGN_H
+local function skyFrac(t)
+    t = math.max(0, math.min(1, t))
+    if t < 0.6 then return mix(SKY[1], SKY[2], t / 0.6) end
+    return mix(SKY[2], SKY[3], (t - 0.6) / 0.4)
+end
+local function skyAt(y) return skyFrac((viewH / 2 - y) / viewH) end
 
 local function sideName(side) return side == GOLD and "你" or "少女" end
 
@@ -171,43 +233,46 @@ end
 
 -- 画面
 
--- 默认是亮着的月亮；dim：将要落下或不在连线上的；halo：月晕；数字：正在落下的那轮的透明度
+-- 默认是亮着的月亮；dim：将要落下的；数字：正在落下的那轮的透明度
 local function moonColor(side, tone)
-    if type(tone) == "number" then
-        return side == GOLD and rgba(243, 210, 122, tone) or rgba(201, 214, 242, tone)
+    local c = side == GOLD and {246, 212, 120} or {206, 218, 246}
+    if type(tone) == "number" then return rgba(c[1], c[2], c[3], tone) end
+    if tone == "dim" then return side == GOLD and rgba(124, 106, 70) or rgba(98, 108, 140) end
+    if tone == "glow" then return rgba(c[1], c[2], c[3], 10) end
+    return rgba(c[1], c[2], c[3])
+end
+
+local function showGlow(index, side)
+    for _, layer in ipairs(ui.glows[index]) do
+        layer:SetVisible(side ~= nil)
+        if side then layer.imageColor = moonColor(side, "glow") end
     end
-    if tone == "dim" then return side == GOLD and rgba(128, 110, 72) or rgba(100, 110, 140) end
-    if tone == "halo" then return side == GOLD and rgba(243, 210, 122, 46) or rgba(201, 214, 242, 46) end
-    return side == GOLD and rgba(243, 210, 122) or rgba(201, 214, 242)
 end
 
 local function paintCell(index, tile)
     local side = cells[index]
-    ui.tiles[index].bgColor = tile
-    ui.shades[index].fontColor = tile
-    ui.moons[index].text = side and "●" or ""
-    ui.halos[index].text = side and "●" or ""
-    ui.shades[index].text = side == SILVER and "●" or ""
+    paintBox(ui.tiles[index], tile)
+    ui.shades[index].imageColor = tile
+    ui.moons[index]:SetVisible(side ~= nil)
+    ui.shades[index]:SetVisible(side == SILVER)
     ui.notes[index].text = ""
-    if side then
-        ui.moons[index].fontColor = moonColor(side)
-        ui.halos[index].fontColor = moonColor(side, "halo")
-    end
+    showGlow(index, side)
+    if side then ui.moons[index].imageColor = moonColor(side) end
 end
 
 -- 下一手会落下的那轮月亮调暗，并写上「将落」
 local function markSetting()
     for index = 1, 9 do
         if cells[index] then
-            ui.moons[index].fontColor = moonColor(cells[index])
-            ui.halos[index].fontColor = moonColor(cells[index], "halo")
+            ui.moons[index].imageColor = moonColor(cells[index])
+            showGlow(index, cells[index])
             ui.notes[index].text = ""
         end
     end
     if finished or #order[turn] < MAX_MOONS then return end
     local oldest = order[turn][1]
-    ui.moons[oldest].fontColor = moonColor(turn, "dim")
-    ui.halos[oldest].fontColor = C.clear
+    ui.moons[oldest].imageColor = moonColor(turn, "dim")
+    showGlow(oldest, nil)
     ui.notes[oldest].text = "将落"
 end
 
@@ -215,13 +280,13 @@ local function paintPanel()
     for side = 1, 2 do
         local row = ui.slots[side]
         local active = not finished and turn == side
-        row.panel.bgColor = active and C.panelActive or C.panel
-        row.edge.bgColor = active and moonColor(side) or C.clear
+        paintBox(row.box.edge, active and moonColor(side) or C.rowEdge)
+        paintBox(row.box.fill, active and C.rowActive or C.row)
         row.state.text = active and (thinking and "思考中…" or (side == GOLD and "该你了" or "落子中")) or ""
         for k = 1, MAX_MOONS do
             local lit = k <= #order[side]
             local setting = lit and k == 1 and #order[side] == MAX_MOONS and active
-            row.moons[k].fontColor = lit and moonColor(side, setting and "dim" or nil) or C.slot
+            row.moons[k].imageColor = lit and moonColor(side, setting and "dim" or nil) or C.slot
         end
     end
     ui.score.text = string.format("你 %d : %d 少女　平局 %d", score[GOLD], score[SILVER], score[3])
@@ -236,37 +301,45 @@ local function paintStatus()
     ui.status.text = text
 end
 
+local function showCard(visible)
+    for _, part in ipairs(ui.card) do part:SetVisible(visible) end
+    showBox(ui.cardBox.edge, visible)
+    showBox(ui.cardBox.fill, visible)
+    showBox(ui.againBox.edge, visible)
+    showBox(ui.againBox.fill, visible)
+    ui.again.raycastTarget = visible
+end
+
+-- 结算：先让连线的三轮月亮亮一会儿，再盖上结算卡片
 local function showResult(winner, line)
     ui.status.text = ""
-    ui.result:SetVisible(true)
-    ui.resultNote:SetVisible(true)
     if winner then
-        -- 连线的三轮月亮留亮，其余的调暗
         for index = 1, 9 do
             if cells[index] then
-                ui.moons[index].fontColor = moonColor(cells[index], "dim")
-                ui.halos[index].fontColor = C.clear
+                ui.moons[index].imageColor = moonColor(cells[index], "dim")
+                showGlow(index, nil)
+                ui.shades[index].imageColor = C.tile
             end
         end
         for _, cell in ipairs(line) do paintCell(cell, C.tileWin) end
+        ui.resultTitle.text = winner == GOLD and "你赢了" or "少女赢了"
+        ui.resultTitle.fontColor = moonColor(winner)
         ui.result.text = winner == GOLD and "你的三轮金月连成一线" or "少女的三轮银月连成一线"
-        ui.result.fontColor = moonColor(winner)
+        paintBox(ui.cardBox.edge, moonColor(winner))
     else
-        ui.result.text = "月亮谁都不让谁，平局"
-        ui.result.fontColor = C.ink
+        ui.resultTitle.text = "平局"
+        ui.resultTitle.fontColor = C.ink
+        ui.result.text = "月亮谁都不让谁"
+        paintBox(ui.cardBox.edge, C.muted)
     end
-    ui.resultNote.text = string.format("第 %d 局 · 共 %d 手　点「再来一局」继续", round, moves)
-end
-
-local function hideResult()
-    ui.result:SetVisible(false)
-    ui.resultNote:SetVisible(false)
+    ui.resultNote.text = string.format("第 %d 局 · 共 %d 手　比分 %d : %d", round, moves, score[GOLD], score[SILVER])
+    resultDelay = 0.8
 end
 
 local function fade(index, side)
     local ghost = ui.ghosts[index]
-    ghost.text = "●"
-    ghost.fontColor = moonColor(side, 150)
+    ghost:SetVisible(true)
+    ghost.imageColor = moonColor(side, 150)
     fades[index] = {side = side, left = 0.4}
 end
 
@@ -300,9 +373,9 @@ local function putMoon(index)
         print(string.format("%s最早的月亮落下：格 %d", sideName(side), fallen))
     end
     fades[index] = nil
-    ui.ghosts[index].text = ""
+    ui.ghosts[index]:SetVisible(false)
     paintCell(index, C.tile)
-    ui.moons[index]:SetLocalScale(0.6, 0.6, 1)
+    ui.spots[index]:SetLocalScale(0.6, 0.6, 1)
     fades[-index] = {left = 0.25}
     local line = lineOf(cells, side)
     if line then
@@ -322,12 +395,13 @@ local function startRound()
     cells, order, moves, finished, thinking = {}, {{}, {}}, 0, false, false
     turn = round % 2 == 1 and GOLD or SILVER
     fades = {}
+    resultDelay = false
     for index = 1, 9 do
         paintCell(index, C.tile)
-        ui.ghosts[index].text = ""
-        ui.moons[index]:SetLocalScale(1, 1, 1)
+        ui.ghosts[index]:SetVisible(false)
+        ui.spots[index]:SetLocalScale(1, 1, 1)
     end
-    hideResult()
+    showCard(false)
     if turn == SILVER then thinking = THINK_SECONDS end
     refresh()
 end
@@ -343,21 +417,34 @@ local function humanPlace(index)
 end
 
 function OnUpdate(dt)
+    clock = clock + dt
     for key, item in pairs(fades) do
         item.left = item.left - dt
         if key > 0 then
             local ghost = ui.ghosts[key]
             if item.left <= 0 then
-                ghost.text = ""
+                ghost:SetVisible(false)
                 fades[key] = nil
             else
-                ghost.fontColor = moonColor(item.side, math.floor(150 * item.left / 0.4))
+                ghost.imageColor = moonColor(item.side, math.floor(150 * item.left / 0.4))
             end
         else
             local grown = item.left <= 0 and 1 or 1 - 0.4 * item.left / 0.25
-            ui.moons[-key]:SetLocalScale(grown, grown, 1)
+            ui.spots[-key]:SetLocalScale(grown, grown, 1)
             if item.left <= 0 then fades[key] = nil end
         end
+    end
+    if resultDelay then
+        resultDelay = resultDelay - dt
+        if resultDelay <= 0 then
+            resultDelay = false
+            showCard(true)
+        end
+    end
+    -- 几颗星星慢慢闪
+    for _, star in ipairs(ui.twinkles) do
+        local a = star.alpha * (0.55 + 0.45 * math.sin(clock * star.speed + star.phase))
+        star.control.imageColor = rgba(225, 232, 255, math.floor(a))
     end
     if thinking and not finished then
         thinking = thinking - dt
@@ -368,98 +455,145 @@ function OnUpdate(dt)
     end
 end
 
+-- 夜空：细色带拼出的渐变、星星和右上角的一弯新月
+local AVOID = {
+    {BX - 230, BX + 230, 270, 425},     -- 标题
+    {BX - 270, BX + 270, -270, 280},    -- 棋盘
+    {PX - 240, PX + 240, -270, 280},    -- 右侧信息卡
+    {BX - 340, BX + 340, -335, -250},   -- 提示
+    {-700, 700, -440, -345},            -- 规则
+    {500, 740, 260, 460},               -- 新月
+}
+
+local function clear(x, y)
+    for _, a in ipairs(AVOID) do
+        if x > a[1] and x < a[2] and y > a[3] and y < a[4] then return false end
+    end
+    return true
+end
+
 local function buildSky()
-    -- 夜空铺满整块屏幕：自上而下由深到浅的六条色带，星星按屏幕比例散开
-    local bands = {{8, 12, 30}, {10, 15, 36}, {13, 19, 43}, {16, 23, 50}, {20, 28, 58}, {24, 33, 66}}
-    for k, band in ipairs(bands) do
-        local top = 1 - (k - 1) / #bands
-        fill("Sky" .. k, 0, top - 1 / #bands - 0.002, 1, top, rgba(band[1], band[2], band[3]))
+    local strips = 90
+    for k = 1, strips do
+        local c = skyFrac((k - 0.5) / strips)
+        local top = 1 - (k - 1) / strips
+        stretch(create(MOON_TEMPLATES.MoonRect, "Sky" .. k), 0, top - 1 / strips - 0.002, 1, top).imageColor =
+            rgba(math.floor(c[1] + 0.5), math.floor(c[2] + 0.5), math.floor(c[3] + 0.5))
     end
-    local stars = {
-        {0.04, 0.70, 14}, {0.09, 0.32, 10}, {0.14, 0.88, 12}, {0.18, 0.55, 8}, {0.23, 0.13, 12}, {0.29, 0.93, 10},
-        {0.36, 0.06, 8}, {0.44, 0.96, 12}, {0.52, 0.04, 10}, {0.61, 0.95, 8}, {0.67, 0.10, 12}, {0.72, 0.62, 10},
-        {0.79, 0.92, 14}, {0.84, 0.28, 10}, {0.90, 0.75, 8}, {0.95, 0.45, 12}, {0.97, 0.12, 10}, {0.06, 0.08, 10},
-    }
-    for k, star in ipairs(stars) do
-        local dot = create(MOON_TEMPLATES.MoonLabel, "Star" .. k)
-        dot:SetAnchorMin(star[1], star[2])
-        dot:SetAnchorMax(star[1], star[2])
-        dot:SetPivot(0.5, 0.5)
-        dot:SetSizeDelta(star[3] * unit / 2, star[3] * unit / 2)
-        dot:SetAnchoredPosition(0, 0)
-        dot:SetLocalRotation(0, 0, 45)
-        paint(dot, "", 10, C.clear, rgba(220, 228, 255, 70 + (k % 4) * 35))
+    local seed, count = 7, 0
+    local function random()
+        seed = (seed * 1103515245 + 12345) % 2147483648
+        return seed / 2147483648
     end
+    for _ = 1, 400 do
+        if count >= 64 then break end
+        local x, y = -1150 + random() * 2300, -620 + random() * 1240
+        local size, alpha = 3 + random() * 4, 90 + random() * 130
+        if clear(x, y) then
+            count = count + 1
+            if size > 5.5 then dot("StarGlow" .. count, x, y, size * 2.6, rgba(200, 214, 255, 22)) end
+            local star = dot("Star" .. count, x, y, size, rgba(225, 232, 255, math.floor(alpha)))
+            if count % 4 == 0 then
+                ui.twinkles[#ui.twinkles + 1] = {control = star, alpha = alpha, speed = 1 + random() * 1.5, phase = random() * 6.28}
+            end
+        end
+    end
+    -- 新月：一片亮圆，再用同一高度的夜空颜色遮掉一边
+    local mx, my = 620, 362
+    dot("SkyMoon", mx, my, 96, rgba(248, 238, 204))
+    local sky = skyAt(my + 14)
+    dot("SkyMoonShade", mx - 28, my + 14, 88, rgba(math.floor(sky[1] + 0.5), math.floor(sky[2] + 0.5), math.floor(sky[3] + 0.5)))
+    halo("MoonLight", mx, my, 320, {214, 220, 250}, 14, 5)
 end
 
 function OnStart()
     local host = script.object
     fillScreen(host)
     local width, height = game.GetUICanvasSize()
-    if width and height and width > 0 and height > 0 then unit = math.min(width / DESIGN_W, height / DESIGN_H) end
+    if width and height and width > 0 and height > 0 then
+        unit = math.min(width / DESIGN_W, height / DESIGN_H)
+        viewH = height / unit
+    end
 
     C.clear = rgba(0, 0, 0, 0)
-    C.ink = rgba(237, 230, 211)
-    C.muted = rgba(142, 155, 196)
-    C.gold = rgba(243, 210, 122)
-    C.night = rgba(20, 28, 61)
-    C.frame = rgba(48, 60, 112)
-    C.tile = rgba(28, 38, 80)
-    C.tileWin = rgba(64, 80, 140)
-    C.panel = rgba(24, 33, 70)
-    C.panelActive = rgba(40, 52, 100)
-    C.slot = rgba(44, 54, 96)
+    C.ink = rgba(240, 234, 216)
+    C.muted = rgba(150, 163, 206)
+    C.gold = rgba(246, 212, 120)
+    C.dark = rgba(30, 30, 52)
+    C.plate = rgba(19, 26, 60)
+    C.plateEdge = rgba(72, 88, 156)
+    C.tile = rgba(31, 42, 88)
+    C.tileWin = rgba(70, 88, 156)
+    C.card = rgba(17, 24, 56)
+    C.cardEdge = rgba(60, 74, 136)
+    C.row = rgba(25, 34, 72)
+    C.rowActive = rgba(38, 50, 102)
+    C.rowEdge = rgba(36, 46, 92)
+    C.slot = rgba(44, 56, 102)
 
     buildSky()
 
     -- 上方：标题
-    label("Title", -520, 340, 260, 100, "月亮棋", 64, C.gold)
-    label("Subtitle", -250, 320, 260, 44, "夜空中的月亮", 24, C.muted, nil, Enum.TextHorizontalAlignment.Left)
+    label("Title", BX, 364, 420, 100, "月亮棋", 62, C.gold)
+    label("Subtitle", BX, 306, 420, 38, "夜空中的月亮", 22, C.muted)
 
-    -- 中间：棋盘
-    local bx, by = -170, 10
-    label("Frame", bx, by, 476, 476, "", 10, C.ink, C.frame)
-    label("Board", bx, by, 460, 460, "", 10, C.ink, C.night)
+    -- 中间：棋盘，背后一圈月光
+    halo("BoardLight", BX, BY, 840, {120, 140, 230}, 16, 4)
+    framed("Board", BX, BY, 472, 472, 30, C.plateEdge, C.plate, 3)
     for index = 1, 9 do
-        local x = bx + ((index - 1) % 3 - 1) * 150
-        local y = by + (1 - math.floor((index - 1) / 3)) * 150
-        ui.tiles[index] = label("Tile" .. index, x, y, 140, 140, "", 10, C.ink, C.tile)
-        ui.halos[index] = label("Halo" .. index, x, y, 190, 190, "", 120, C.clear)
-        ui.ghosts[index] = label("Ghost" .. index, x, y, 140, 140, "", 90, C.clear)
-        ui.moons[index] = label("Moon" .. index, x, y, 140, 140, "", 90, C.gold)
-        ui.shades[index] = label("Shade" .. index, x + 23, y + 13, 140, 140, "", 82, C.tile)
-        ui.notes[index] = label("Note" .. index, x, y - 50, 140, 34, "", 17, C.muted)
+        local x = BX + ((index - 1) % 3 - 1) * STEP
+        local y = BY + (1 - math.floor((index - 1) / 3)) * STEP
+        ui.tiles[index] = box("Tile" .. index, x, y, 136, 136, 20, C.tile)
+        local spot = place(create(MOON_TEMPLATES.MoonGroup, "MoonSpot" .. index), x, y, 136, 136)
+        ui.spots[index] = spot
+        -- 月亮：亮圆一片；银月再用格子的颜色遮掉一边成弯月；柔光盖在最上面，遮掉的一边也一样泛光
+        ui.moons[index] = dot("Moon" .. index, 0, 0, 88, C.gold, spot)
+        ui.shades[index] = dot("Shade" .. index, 24, 14, 80, C.tile, spot)
+        ui.glows[index] = halo("Glow" .. index .. "_", 0, 0, 132, {246, 212, 120}, 9, 10, spot)
+        ui.ghosts[index] = dot("Ghost" .. index, x, y, 88, C.clear)
+        ui.notes[index] = label("Note" .. index, x, y, 120, 40, "", 22, C.ink)
         button("Cell" .. index, x, y, 140, 140, function() humanPlace(index) end)
     end
-    ui.status = label("Status", bx, -270, 600, 50, "", 30, C.ink)
+    ui.status = label("Status", BX, -284, 640, 50, "", 28, C.ink)
 
     -- 右边：比分、双方、再来一局
-    ui.score = label("Score", 400, 240, 440, 56, "", 28, C.ink)
-    ui.round = label("Round", 400, 194, 440, 36, "", 19, C.muted)
+    framed("Panel", PX, BY, 420, 472, 28, C.cardEdge, C.card, 3)
+    ui.score = label("Score", PX, 204, 380, 56, "", 32, C.ink)
+    ui.round = label("Round", PX, 162, 380, 36, "", 20, C.muted)
+    rect("Divider", PX, 136, 340, 2, C.rowEdge)
     for side = 1, 2 do
-        local y = side == GOLD and 96 or -40
+        local y = side == GOLD and 62 or -64
         local row = {moons = {}}
-        row.edge = label("SideEdge" .. side, 400, y, 368, 124, "", 10, C.ink, C.clear)
-        row.panel = label("Side" .. side, 400, y, 360, 116, "", 10, C.ink, C.panel)
-        row.name = label("SideName" .. side, 330, y + 26, 200, 48, side == GOLD and "你 · 金月" or "少女 · 银月",
-            26, moonColor(side), nil, Enum.TextHorizontalAlignment.Left)
-        row.state = label("SideState" .. side, 510, y + 26, 120, 40, "", 19, C.muted)
+        row.box = framed("Side" .. side, PX, y, 368, 104, 18, C.rowEdge, C.row, 3)
+        row.name = label("SideName" .. side, PX - 60, y + 22, 200, 44, side == GOLD and "你 · 金月" or "少女 · 银月",
+            26, moonColor(side), Enum.TextHorizontalAlignment.Left)
+        row.state = label("SideState" .. side, PX + 100, y + 22, 120, 40, "", 19, C.muted, Enum.TextHorizontalAlignment.Right)
         for k = 1, MAX_MOONS do
-            row.moons[k] = label("SideMoon" .. side .. "_" .. k, 400 + (k - 2) * 60, y - 22, 64, 64, "●", 34, C.slot)
+            row.moons[k] = dot("SideMoon" .. side .. "_" .. k, PX - 144 + (k - 1) * 46, y - 24, 32, C.slot)
         end
         ui.slots[side] = row
     end
-    label("RestartLabel", 400, -176, 280, 66, "再来一局", 28, C.night, C.gold)
-    button("Restart", 400, -176, 280, 66, restart)
-
-    -- 结算：写在棋盘下方，不挡住月亮
-    ui.result = label("Result", bx, -272, 640, 54, "", 32, C.gold)
-    ui.resultNote = label("ResultNote", bx, -318, 640, 36, "", 19, C.muted)
+    framed("RestartPill", PX, -171, 300, 66, 33, rgba(255, 236, 178), C.gold, 3)
+    label("RestartLabel", PX, -171, 280, 60, "再来一局", 28, C.dark)
+    button("Restart", PX, -171, 300, 66, restart)
 
     -- 下方：规则
-    label("Rules", 0, -386, 1100, 64,
+    label("Rules", 0, -390, 1400, 84,
         "你执金月，少女执银月，轮流放月亮，自己的三轮先连成一线获胜。\n每方最多三轮月亮，升起第四轮时最早的那轮落下；" ..
-        MAX_MOVES .. " 手内无人连线算平局。", 19, C.muted)
+        MAX_MOVES .. " 手内无人连线算平局。", 24, rgba(180, 192, 230))
+
+    -- 结算卡片：盖在棋盘上
+    ui.card = {rect("ResultShade", BX, BY, 452, 452, rgba(8, 12, 32, 175))}
+    ui.cardBox = framed("ResultCard", BX, BY - 2, 520, 280, 28, C.gold, C.card, 4)
+    ui.resultTitle = label("ResultTitle", BX, BY + 80, 480, 90, "", 56, C.gold)
+    ui.result = label("Result", BX, BY + 18, 480, 44, "", 26, C.ink)
+    ui.resultNote = label("ResultNote", BX, BY - 26, 480, 34, "", 19, C.muted)
+    ui.againBox = framed("AgainPill", BX, BY - 84, 220, 56, 28, rgba(255, 236, 178), C.gold, 3)
+    local againLabel = label("AgainLabel", BX, BY - 84, 200, 50, "再来一局", 24, C.dark)
+    ui.again = button("Again", BX, BY - 84, 220, 56, restart)
+    for _, part in ipairs({ui.resultTitle, ui.result, ui.resultNote, againLabel, ui.again}) do
+        ui.card[#ui.card + 1] = part
+    end
 
     round = 1
     startRound()

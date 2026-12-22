@@ -20,17 +20,20 @@ def append_client_ui(data, op, base):
         for kind in ('container', 'button'):
             item = op[kind]
             schema(item, ('name', 'size'), ('name', 'size'))
-            requested.append((kind, kind, item['name'], item['size']))
+            requested.append((kind, kind, item['name'], item['size'], None))
     else:
         schema(op, (*required, 'templates', 'templates_as', 'asset_data'), (*required, 'templates'))
         if not isinstance(op['templates'], list) or not op['templates']:
             raise ValueError('请提供要接入工程的客户端模板列表。')
         for item in op['templates']:
-            schema(item, ('name', 'kind', 'size'), ('name', 'kind'))
+            schema(item, ('name', 'kind', 'size', 'image'), ('name', 'kind'))
             kind = item['kind']
             if not isinstance(kind, str) or kind not in KINDS:
                 raise ValueError('模板类型须为 ' + '、'.join(KINDS) + '。')
-            requested.append((item['name'], kind, item['name'], item.get('size', [100, 100])))
+            image = item.get('image')
+            if image is not None and (kind != 'image' or type(image) is not int or not 100001 <= image <= 0xffffffff):
+                raise ValueError('image只用于图片模板，填官方图片素材编号（如方块100001、圆形100002）')
+            requested.append((item['name'], kind, item['name'], item.get('size', [100, 100]), image))
     header, root = container(data)
     if header[1:4] != GIL_HEADER:
         raise ValueError('Client UI append requires a calibrated GIL container')
@@ -71,7 +74,7 @@ def append_client_ui(data, op, base):
         raise ValueError('Client template index range exhausted')
 
     templates, added = {}, []
-    for index, (key, kind, name, size) in enumerate(requested):
+    for index, (key, kind, name, size, image) in enumerate(requested):
         if not isinstance(name, str) or not name.strip() or '\0' in name or name in names:
             raise ValueError(f'模板名称 {name!r} 无效或已占用，请为新增模板选择目标关卡中唯一的名称。')
         if not isinstance(size, list) or len(size) != 2:
@@ -80,8 +83,8 @@ def append_client_ui(data, op, base):
         names.add(name)
         template, entry = ids[2*index:2*index+2]
         slot = msg(502, kind_meta(first_slot + index))
-        prototype = control(template, name, kind, width, height) + slot + msg(502, reverse_meta([entry]))
-        member = control(entry, name, kind, width, height) + slot + msg(502, template_meta(template)) + integer(504, library_id)
+        prototype = control(template, name, kind, width, height, image=image) + slot + msg(502, reverse_meta([entry]))
+        member = control(entry, name, kind, width, height, image=image) + slot + msg(502, template_meta(template)) + integer(504, library_id)
         added.extend((msg(502, prototype), msg(502, member)))
         registry += vi(template)
         children += vi(entry)
@@ -114,7 +117,7 @@ def append_client_ui(data, op, base):
     observed = {(row['kind'], row['template_guid'], row['entry_guid']) for row in inspect['templates']
                 if row['reciprocal_reference_verified']}
     if any((kind, templates[key]['template_guid'], templates[key]['entry_guid']) not in observed
-           for key, kind, _, _ in requested):
+           for key, kind, _, _, _ in requested):
         raise ValueError('Client template reciprocal binding readback differs')
     if not any(row['id'] == script_id and row['name'] == op['mapping'] and row['sha256'] == sha(code)
                for row in inspect['scripts']):

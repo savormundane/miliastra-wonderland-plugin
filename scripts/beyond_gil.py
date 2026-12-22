@@ -29,14 +29,14 @@ def convert(data,config,*,include_mounted_templates=False):
             or len(names) != len(set(names))):
         raise ValueError('template_names 需要不重复的模板名称。')
     seen=set()
-    allowed={(1,12),(2,15),(4,86),(63,83),(64,84),(65,85),(67,90),(68,91),(70,93)}
+    allowed={(1,12),(2,15),(4,86),(63,83),(64,84),(65,85),(67,90),(68,91),(70,93),(73,96),(74,97)}
     def visit(guid,selected,parent=None):
         if guid in seen or guid not in records:raise ValueError('Missing or cyclic UI child')
         seen.add(guid);raw=records[guid]
         if parent is not None and get(raw,504,0)!=parent:raise ValueError('UI parent/child mismatch')
         components=vals(fields(raw),505);signatures=[(get(c,501,0),get(c,502,0)) for c in components]
         if len(signatures)!=len(set(signatures)) or set(signatures)-allowed:raise ValueError('Uncalibrated UI component; leave pending')
-        if sum(s in signatures for s in ((64,84),(65,85),(68,91),(70,93)))!=1:raise ValueError('Unsupported or ambiguous UI kind')
+        if sum(s in signatures for s in ((64,84),(65,85),(68,91),(70,93),(74,97)))!=1:raise ValueError('Unsupported or ambiguous UI kind')
         rect=next((c for c in components if get(c,501,0)==1),None)
         if rect is None:raise ValueError('Missing rectangle')
         overrides=vals(fields(rect),503)

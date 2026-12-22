@@ -59,13 +59,13 @@ def rect(g,width,height,stretch=False,*,preset=25):
 def script_component(g,ids):
  value=integer(501,1)+msg(502,b''.join(msg(1,integer(1,i)) for i in ids)) if ids else b''
  return component(g,63,83,73,b'',65,74,value)
-def control(g,name,kind='container',width=100,height=100,scripts=(),stretch=False):
+def control(g,name,kind='container',width=100,height=100,scripts=(),stretch=False,image=None):
  if kind not in KINDS and kind!='button':raise ValueError('不支持的控件类型：'+str(kind))
  out=integer(501,g)+msg(502,self_meta(g))+msg(505,msg(12,text(501,name))+integer(501,2)+integer(502,15))
  out+=msg(505,component(g,4,86,14,msg(17)+integer(501,7),5,14,msg(17)+integer(501,7)))+msg(505,rect(g,width,height,stretch,preset=28 if kind=='button' else 25))+msg(505,script_component(g,scripts))
  if kind=='text':out+=msg(505,component(g,64,84,74,b'',66,75,integer(501,20)+integer(503,12)+integer(504,0xffffffff)+integer(505,0xffffff)+integer(507,858993459)+msg(510)+integer(512,20)+integer(513,20)))
  if kind=='image':
-  out+=msg(505,component(g,73,96,83,b'',75,84,integer(502,0xffffffff)))
+  out+=msg(505,component(g,73,96,83,b'',75,84,integer(502,0xffffffff)+(integer(503,image) if image else b'')))
   out+=msg(505,component(g,74,97,84,b'',76,85,integer(502,1)+integer(504,1)+integer(505,1)+integer(507,2)+integer(508,100)+integer(510,1)+msg(511,flt(501,8)+flt(502,8))+flt(512,85)+flt(513,85)+integer(515,1)))
  if kind=='area':out+=msg(505,component(g,65,85,75,b'',67,76,integer(501,1)))
  if kind=='button':out+=msg(505,component(g,70,93,80,b'',72,81,integer(505,1)+integer(507,1)))
@@ -412,8 +412,8 @@ def compile_spec(spec,base):
  def alloc():
   nonlocal next_id
   next_id+=1;return next_id
- def group_record(g,name,kind,width,height,metas=(),parent=None):
-  out=control(g,name,kind,width,height)
+ def group_record(g,name,kind,width,height,metas=(),parent=None,image=None):
+  out=control(g,name,kind,width,height,image=image)
   for meta in metas:out+=msg(502,meta)
   if parent is not None:out+=integer(504,parent)
   return out
@@ -449,8 +449,9 @@ def compile_spec(spec,base):
  used_slots = {8}  # The client root template and its entries share this registry slot.
  next_slot = max(8, *KINDS.values()) + 1
  for t in templates:
-  if not isinstance(t,dict) or set(t)-{'name','kind','size'} or not {'name','kind'}<=set(t):raise ValueError('模板项需要name/kind，可选size')
-  n=t['name'];k=t['kind'];size=t.get('size',[100,100])
+  if not isinstance(t,dict) or set(t)-{'name','kind','size','image'} or not {'name','kind'}<=set(t):raise ValueError('模板项需要name/kind，可选size和image')
+  n=t['name'];k=t['kind'];size=t.get('size',[100,100]);image=t.get('image')
+  if image is not None and (k!='image' or type(image) is not int or not 100001<=image<=0xffffffff):raise ValueError('image只用于图片模板，填官方图片素材编号（如方块100001、圆形100002）')
   if not isinstance(n,str) or not n.strip() or n in names or k not in KINDS:raise ValueError('模板名称重复或类型不支持')
   if not isinstance(size,list) or len(size)!=2 or any(type(x) not in (int,float) or not math.isfinite(x) or x<=0 for x in size):raise ValueError('模板size需要两个正数')
   names.add(n);template=alloc();entry=alloc();indices[n]=template
@@ -459,8 +460,8 @@ def compile_spec(spec,base):
    slot = next_slot
    next_slot += 1
   used_slots.add(slot)
-  prototypes.append(group_record(template,n,k,*size,[kind_meta(slot),reverse_meta([entry])]))
-  members.append(group_record(entry,n,k,*size,[kind_meta(slot),template_meta(template)],library))
+  prototypes.append(group_record(template,n,k,*size,[kind_meta(slot),reverse_meta([entry])],image=image))
+  members.append(group_record(entry,n,k,*size,[kind_meta(slot),template_meta(template)],library,image=image))
  # 记录顺序照编辑器：控件模板、界面控件组模板、默认布局和系统控件、各层级根及其下的实例、挂脚本的容器节点。
  placed=[layout_entry,group_entry,*members]
  def root_record(key):

@@ -516,7 +516,7 @@ hero = f'''<div class="hero"><div class="w"><div>
 <p>用中文告诉 AI 你想做什么，它帮你查资料、写节点图和脚本、检查和修改关卡文件。做好的文件导入千星奇域编辑器，就能进游戏试玩。不会写代码也能用。</p>
 <ul class="chips"><li class="lbl">可在这些客户端里用</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness（DSH）')]) + f'''<li class="more-c"><a href="install.html#更多">更多 →</a></li></ul>
 <div class="btns"><a class="btn" href="#安装">安装插件</a><a class="btn ghost" href="tutorials/">看教程</a><a class="btn ghost sub" href="{HUB}share.html"><span>分享 GIL、GIA</span><small>帮插件改进，也帮其他创作者</small></a></div>
-</div><figure class="shot"><img src="img/moon-chess.png" width="1600" height="900" alt="用插件做出的月亮棋：右列三轮金月连成一线，棋盘下方写着「你的三轮金月连成一线」。"><figcaption>一句话做出的月亮棋，来自插件的软件回放截图。</figcaption></figure>
+</div><figure class="shot"><img src="img/moon-chess.png" width="1600" height="900" alt="用插件做出的月亮棋：铺满全屏的夜空棋盘，中间那轮金月调暗，写着「将落」。"><figcaption>一句话做出的月亮棋，来自插件的软件回放截图。</figcaption></figure>
 </div></div>'''
 def band(sid, title, intro, inner, cls=''):
     head = f'<div class="head"><h2 id="{sid}">{title}</h2>' + (f'<p>{intro}</p>' if intro else '') + '</div>'
@@ -738,7 +738,7 @@ body = '''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek 
 <li><b>等 AI 做好并检查</b>节点图会先检查接线再转换，脚本会先查语法再核对用法。要改已有关卡时，它会先给你看修改计划，你同意后才另存新文件，原文件不动。</li>
 <li><b>导入编辑器试玩</b>把做好的 GIL 或 GIA 文件导入千星奇域编辑器，进游戏玩一遍。游戏里的显示效果和流畅度，要你自己看过才算数。</li>
 </ol>
-<figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="用插件做出的月亮棋：右列三轮金月连成一线，棋盘下方写着「你的三轮金月连成一线」。" loading="lazy"><figcaption>上面那句话做出的月亮棋，来自插件的软件回放截图。 <a href="moon-chess.html">完整教程</a></figcaption></figure>
+<figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="用插件做出的月亮棋：铺满全屏的夜空棋盘，中间那轮金月调暗，写着「将落」。" loading="lazy"><figcaption>上面那句话做出的月亮棋，来自插件的软件回放截图。 <a href="moon-chess.html">完整教程</a></figcaption></figure>
 <h2 id="分工">AI 做什么，你做什么</h2>
 <div class="grid">
 <div class="card"><b>AI 负责</b><span>查节点和 Lua 的真实用法，写节点图和脚本，按报错修好；改关卡前先列出修改计划，你同意后另存新文件并自动核对；把图片做成界面素材；不开编辑器先给你看预览。</span></div>
@@ -789,8 +789,8 @@ tut('moon-chess.html', '从一句话做出千星奇域月亮棋', '用千星奇�
 <p class="lead">月亮棋出自原神伴月纪闻「夜空中的月亮」，是加了一条规则的井字棋：每方最多三轮月亮，放第四轮时，自己最早放的那轮会落下。装好插件后，新建一个空文件夹，在 AI 客户端里打开它，然后用一句话说清玩法。</p>
 <h2>做出来给我玩</h2>
 {q('帮我做一个月亮棋。3×3 的夜空棋盘，我和电脑对手「少女」轮流放月亮，自己的三轮月亮先连成一线获胜。每方最多三轮月亮，放第四轮时自己最早的那轮先落下。30 手没人连线算平局。界面铺满全屏，要有比分和再来一局，我也要能接着改规则。')}
-<p>AI 会先建好棋盘的工程，再生成关卡文件 <code>level.gil</code>。如果你的 AI 客户端能运行命令，还可以让它打开一个试玩窗口：点空格放月亮；下一步就要落下的那轮月亮会变暗，标着「将落」；连成一线的三格会变亮，棋盘下方写出谁赢了，右边记着比分。点「再来一局」换另一方先手。整个画面都是棋盘和夜空，小地图、摇杆这些系统界面会隐藏。</p>
-<figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="第 2 局你执金月，右列三轮金月连成一线，棋盘下方写着「你的三轮金月连成一线」。" loading="lazy"><figcaption>第一版的软件回放截图。试玩窗口只能在 Windows 上打开。</figcaption></figure>
+<p>AI 会先建好棋盘的工程，再生成关卡文件 <code>level.gil</code>。如果你的 AI 客户端能运行命令，还可以让它打开一个试玩窗口：点空格放月亮；下一步就要落下的那轮月亮会变暗，标着「将落」；连成一线的三格会变亮，随后弹出结算卡片写明谁赢了，右边记着比分。点「再来一局」换另一方先手。整个画面都是棋盘和夜空，小地图、摇杆这些系统界面会隐藏。</p>
+<figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="第 3 局轮到你：棋盘中间那轮金月调暗，写着「将落」，比分 1 : 1。" loading="lazy"><figcaption>第一版的软件回放截图。试玩窗口只能在 Windows 上打开。</figcaption></figure>
 <h2>改一下，其他照旧</h2>
 {q('把平局改成 20 手。棋盘外观、配色、胜负规则、少女和按钮都不变。第一版留着，我想用同样的走法比较。')}
 <p>AI 只改平局的手数，另存成第二版。两版按同样的顺序落子：第一版下到第 30 手才判平局，第二版到第 20 手就判平局。除了规则说明里的手数，两版的棋盘一模一样。</p>
@@ -904,7 +904,7 @@ hero = f'''<div class="hero"><div class="w"><div>
 <p>Tell the AI what you want to make. It looks things up, writes node graphs and scripts, and checks and edits your level files. Import the results into the Miliastra Wonderland editor and play them in the game. No coding required.</p>
 <ul class="chips"><li class="lbl">Works in</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness (DSH)')]) + f'''<li class="more-c"><a href="install.html#more">More →</a></li></ul>
 <div class="btns"><a class="btn" href="#install">Install the plugin</a><a class="btn ghost" href="tutorials/">Tutorials</a><a class="btn ghost sub" href="{HUB}en/share.html"><span>Share GIL / GIA</span><small>Help improve the plugin and other creators</small></a></div>
-</div><figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="Moon Chess made with the plugin: three gold moons line up in the right column, and the text below the board says your moons won."><figcaption>Moon Chess made from one sentence, captured from the plugin's software replay.</figcaption></figure>
+</div><figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="Moon Chess made with the plugin: a full-screen night-sky board where the dimmed gold moon in the centre is marked as about to set."><figcaption>Moon Chess made from one sentence, captured from the plugin's software replay.</figcaption></figure>
 </div></div>'''
 body = band('what', 'What it can do', 'Not sure what GIL, node graph or Lua mean? See the <a href="glossary.html">glossary</a>.', '''<div class="grid">
 <a class="card" href="tutorials/moon-chess.html"><b>Make a mini-game from one sentence</b><span>Describe how to play, the controls and when someone wins. The AI makes a playable first version, and you keep refining it.</span></a>
@@ -1111,7 +1111,7 @@ body = '''<p class="lead">With the plugin installed, the AI in ChatGPT/Codex, Cl
 <li><b>Let the AI build and check it</b>Node graphs are checked for wiring before conversion, and scripts are checked for syntax and then for API usage. When editing an existing level, it shows you an edit plan first and only saves a new file after you agree; the original is never touched.</li>
 <li><b>Import into the editor and play</b>Import the GIL or GIA file into the Miliastra Wonderland editor and play it through in the game. How it looks and how smoothly it runs only counts once you've seen it yourself.</li>
 </ol>
-<figure class="shot"><img src="../../img/moon-chess.png" width="1600" height="900" alt="Moon Chess made with the plugin: three gold moons line up in the right column, and the text below the board says your moons won." loading="lazy"><figcaption>Moon Chess made from the sentence above, captured from the plugin's software replay. <a href="moon-chess.html">Full tutorial</a></figcaption></figure>
+<figure class="shot"><img src="../../img/moon-chess.png" width="1600" height="900" alt="Moon Chess made with the plugin: a full-screen night-sky board where the dimmed gold moon in the centre is marked as about to set." loading="lazy"><figcaption>Moon Chess made from the sentence above, captured from the plugin's software replay. <a href="moon-chess.html">Full tutorial</a></figcaption></figure>
 <h2 id="roles">What the AI does, what you do</h2>
 <div class="grid">
 <div class="card"><b>The AI</b><span>Looks up how nodes and Lua actually work, writes node graphs and scripts, and fixes them from errors; lists an edit plan before changing a level, then saves a new file after you agree and checks it automatically; turns images into UI assets; shows you a preview without opening the editor.</span></div>
@@ -1137,8 +1137,8 @@ tut('moon-chess.html', 'Make Moon Chess from one sentence', 'Use the Miliastra W
 <p class="lead">Moon Chess comes from the Genshin Impact quest "The Moon Adorning the Night". It is tic-tac-toe with one extra rule: each side keeps at most three moons, and placing a fourth makes that side's oldest moon set. With the plugin installed, create an empty folder, open it in your AI client, and describe the gameplay in one sentence.</p>
 <h2>Make it and let me play</h2>
 {q("Make me Moon Chess. A 3×3 night-sky board where the computer opponent, the Damselette, and I take turns placing moons, and the first to line up three of their own moons wins. Each side keeps at most three moons; placing a fourth makes that side's oldest moon set first. No line within 30 moves is a draw. Fill the whole screen, and give me a score and a play-again button; I want to keep changing the rules.")}
-<p>The AI first sets up the board's project, then generates the level file <code>level.gil</code>. If your AI client can run commands, you can also have it open a play window: click an empty square to place a moon; the moon that sets next turns dim and is marked; the three squares of a winning line light up, the result appears below the board, and the score is kept on the right. "Play again" lets the other side move first. The board and night sky fill the whole screen, and system HUD such as the minimap and joystick is hidden.</p>
-<figure class="shot"><img src="../../img/moon-chess.png" width="1600" height="900" alt="Round 2: three gold moons line up in the right column, and the text below the board says your moons won." loading="lazy"><figcaption>The first version, captured from the software replay. The play window only opens on Windows.</figcaption></figure>
+<p>The AI first sets up the board's project, then generates the level file <code>level.gil</code>. If your AI client can run commands, you can also have it open a play window: click an empty square to place a moon; the moon that sets next turns dim and is marked; the three squares of a winning line light up, then a result card shows who won, and the score is kept on the right. "Play again" lets the other side move first. The board and night sky fill the whole screen, and system HUD such as the minimap and joystick is hidden.</p>
+<figure class="shot"><img src="../../img/moon-chess.png" width="1600" height="900" alt="Round 3, your turn: the dimmed gold moon in the centre is marked as about to set, and the score is 1 : 1." loading="lazy"><figcaption>The first version, captured from the software replay. The play window only opens on Windows.</figcaption></figure>
 <h2>Change one thing, keep the rest</h2>
 {q('Make it a draw after 20 moves instead. Keep the board look, colors, win rules, the Damselette and the buttons. Keep the first version too; I want to compare them with the same moves.')}
 <p>The AI changes only the move limit and saves it as a second version. Played with the same moves, the first version calls a draw at move 30 and the second at move 20. Apart from the move count in the rules text, the boards look identical.</p>

@@ -19,6 +19,32 @@
           140,
           140
         ]
+      },
+      {
+        "name": "MoonRect",
+        "kind": "image",
+        "size": [
+          100,
+          100
+        ],
+        "image": 100001
+      },
+      {
+        "name": "MoonDot",
+        "kind": "image",
+        "size": [
+          100,
+          100
+        ],
+        "image": 100002
+      },
+      {
+        "name": "MoonGroup",
+        "kind": "container",
+        "size": [
+          136,
+          136
+        ]
       }
     ],
     "templates_as": "MOON_TEMPLATES",
@@ -76,6 +102,26 @@
           "t": 8.8,
           "kind": "click",
           "name": "Cell3"
+        },
+        {
+          "t": 10.0,
+          "kind": "click",
+          "name": "Again"
+        },
+        {
+          "t": 10.6,
+          "kind": "click",
+          "name": "Cell5"
+        },
+        {
+          "t": 11.6,
+          "kind": "click",
+          "name": "Cell3"
+        },
+        {
+          "t": 12.6,
+          "kind": "click",
+          "name": "Cell4"
         }
       ],
       "asserts": [
@@ -111,8 +157,8 @@
           "at": 0.9,
           "kind": "control",
           "name": "Moon9",
-          "field": "text",
-          "equals": ""
+          "field": "visible",
+          "equals": false
         },
         {
           "at": 3.5,
@@ -151,22 +197,22 @@
           "at": 3.8,
           "kind": "control",
           "name": "Moon1",
-          "field": "text",
-          "equals": ""
+          "field": "visible",
+          "equals": false
         },
         {
           "at": 4.6,
           "kind": "control",
           "name": "Moon5",
-          "field": "text",
-          "equals": "●"
+          "field": "visible",
+          "equals": true
         },
         {
           "at": 7.6,
           "kind": "control",
           "name": "Moon5",
-          "field": "text",
-          "equals": ""
+          "field": "visible",
+          "equals": false
         },
         {
           "at": 7.6,
@@ -184,8 +230,8 @@
           "at": 7.9,
           "kind": "control",
           "name": "Moon1",
-          "field": "text",
-          "equals": ""
+          "field": "visible",
+          "equals": false
         },
         {
           "at": 9.0,
@@ -210,16 +256,65 @@
           "at": 9.4,
           "kind": "control",
           "name": "Ghost7",
+          "field": "visible",
+          "equals": false
+        },
+        {
+          "at": 9.9,
+          "kind": "control",
+          "name": "ResultTitle",
           "field": "text",
-          "equals": ""
+          "equals": "你赢了"
+        },
+        {
+          "at": 9.9,
+          "kind": "control",
+          "name": "ResultShade",
+          "field": "visible",
+          "equals": true
+        },
+        {
+          "at": 10.2,
+          "kind": "control",
+          "name": "Round",
+          "field": "text",
+          "equals": "第 3 局 · 已下 0 手"
+        },
+        {
+          "at": 10.2,
+          "kind": "control",
+          "name": "ResultShade",
+          "field": "visible",
+          "equals": false
+        },
+        {
+          "at": 14.0,
+          "kind": "control",
+          "name": "Status",
+          "field": "text",
+          "equals": "轮到你放月亮"
+        },
+        {
+          "at": 14.0,
+          "kind": "control",
+          "name": "Note5",
+          "field": "text",
+          "equals": "将落"
+        },
+        {
+          "at": 14.0,
+          "kind": "control",
+          "name": "Round",
+          "field": "text",
+          "equals": "第 3 局 · 已下 6 手"
         }
       ]
     },
     "render_checks": [
       {
         "name": "Moon3",
-        "width": 140,
-        "height": 140
+        "width": 88,
+        "height": 88
       }
     ],
     "fullscreen": true

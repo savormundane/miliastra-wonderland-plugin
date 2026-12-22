@@ -141,7 +141,19 @@ class ReleaseBehaviorTests(unittest.TestCase):
             scripted, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'ui', 'root_script': 'ui.lua',
                                         'scripts': [{'name': 'ui.lua', 'source': 'ui.lua'}]}, base)
             plain, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'plain'}, base)
-            fullscreen, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'full', 'hide_hud': True}, base)
+            fullscreen, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'full', 'hide_hud': True,
+                                          'templates': [{'name': 'Dot', 'kind': 'image', 'image': 100002}]}, base)
+            with self.assertRaisesRegex(ValueError, '只用于图片模板'):
+                compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'bad',
+                              'templates': [{'name': 'Dot', 'kind': 'text', 'image': 100002}]}, base)
+        # 图片模板写入官方素材编号，写法同编辑器存下的圆形图片模板。
+        assets = []
+        for row in vals(fields(unique(container(fullscreen)[1], 9)), 502):
+            for n, w, v, raw in fields(row):
+                cf = fields(v) if n == 505 else []
+                if (unique(cf, 501, 0), unique(cf, 502, 0)) == (73, 96):
+                    assets.append(unique(fields(unique(fields(unique(cf, 503)), 84)), 503, 0))
+        self.assertEqual(assets, [100002, 100002])
         # 全屏界面：五个系统控件按编辑器写法标成隐藏（显示状态 502=1），其余照旧。
         def shown(level):
             out = {}
