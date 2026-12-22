@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from authoring_io import read_json, resolve
+from game_rules import (COUNTDOWN, CREATED, ENTER, HIT, KIND, LEAVE, MINE, OPTION, SEQUENCE, Book, World, vector)
 
 
 def schema(value: Any, allowed: tuple, required: tuple = (), label: str = '游戏描述') -> None:
@@ -30,7 +31,7 @@ def schema(value: Any, allowed: tuple, required: tuple = (), label: str = '游�
 SCHEMA = 'miliastra-game/v1'
 VERSION, MODE = '7.2', 'beyond'
 # A fresh level carries nothing to protect, so the stages may write every section they own.
-NATIVE_FIELDS = [4, 5, 6, 7, 9, 11, 12, 15, 16, 27]
+NATIVE_FIELDS = [4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 27, 32]
 
 
 def spawn_point() -> int:
@@ -83,7 +84,9 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     base = path.parent
     game = read_json(path)
     original = json.loads(json.dumps(game))
-    schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'logic', 'signals', 'ui'), ('schema', 'name'))
+    from game_systems import BEHAVIOUR_PARTS, SECTIONS, Systems, element_parts, look_up, music_seconds
+
+    schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', *SECTIONS), ('schema', 'name'))
     if not isinstance(game['name'], str) or not game['name'].strip():
         raise ValueError('游戏描述需要 name')
     out = Path(source_dir)
@@ -117,6 +120,13 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     if not isinstance(scene, dict) or not isinstance(scene.get('objects', []), list):
         raise ValueError('scene 须是布局对象或布局文件路径')
     scene = {k: v for k, v in scene.items() if k not in ('schema', 'version', 'mode', 'name')}
+    # The ground belongs to the scene; the sky and the lights are records of the level.
+    around = scene.get('environment', {})
+    sky, lights = (around.get(k) if isinstance(around, dict) else None for k in ('sky', 'lights'))
+    if sky is not None or lights is not None:
+        scene['environment'] = {k: v for k, v in around.items() if k not in ('sky', 'lights')}
+        if not scene['environment']:
+            del scene['environment']
     if isinstance(scene.get('models'), str):
         scene['models'] = take(str(resolve(scene_base, scene['models'])), 'scene.models', out / 'models')
     elif isinstance(scene.get('models'), dict):
@@ -223,7 +233,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
 
     # Players: variables live on the player template; logic mounted there runs once per player.
     players = game.get('players', {})
-    schema(players, ('variables', 'logic', 'timer'), (), 'players')
+    schema(players, ('variables', 'logic', 'timer', 'count', 'class', 'revive', 'teams', 'skills'), (), 'players')
     variables = players.get('variables', [])
     if variables:
         for item in variables:
@@ -247,18 +257,47 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         operations.append({'op': 'add_native_global_timer', 'name': timer['name'], 'seconds': timer['seconds'],
                            'countdown': True, 'section': 4, 'entity_id': {'ref': 'template:player'}})
 
+    # Variables of the round, shared by everyone, live on the level.
+    level_spec = game.get('level', {})
+    level_variables = level_spec.get('variables', []) if isinstance(level_spec, dict) else []
+    for item in level_variables:
+        schema(item, ('name', 'type', 'default'), ('name', 'type'), 'level.variables')
+        if item['type'] not in VARIABLE_TYPES or item['name'] in {v['name'] for v in variables}:
+            raise ValueError(f"level.variables 的 {item['name']}：类型须是 {'、'.join(VARIABLE_TYPES)}，名字不能和玩家变量相同")
+    if level_variables:
+        operations.append({'op': 'add_native_variables', 'entity_id': {'ref': 'entity:level'},
+                           'variables': [{'name': v['name'], 'type': v['type'],
+                                          'default': v.get('default', {'integer': 0, 'boolean': False, 'float': 0.0, 'string': ''}[v['type']])}
+                                         for v in level_variables]})
+
+    systems = Systems(game, out, take, fresh)
+    for section, build_section in (('economy', systems.economy), ('statuses', systems.statuses), ('paths', systems.paths), ('skies', systems.skies)):
+        if section in game:
+            build_section(game[section])
+    systems.surroundings(sky, lights)
+    if 'skills' in game:
+        systems.skills(game['skills'], element_keys)
+    if 'creatures' in game:
+        systems.enemies(game['creatures'], element_keys)
+    systems.players(players)
+    if level_spec or 'teams' in players:
+        systems.level(level_spec)
+    creature_keys = set(systems.creatures)
+    parts: list[dict[str, Any]] = []
+
     # Behaviours: what one element (every placement of it) or one placed object does.
-    rules: list[tuple[str, int, str, Any, str]] = []
+    rules: list[tuple[str, int, str, dict[str, Any], str, bool]] = []
+    HEARD = ('on_enter', 'on_leave', 'options', 'on_hit', 'on_defeated')
     for i, item in enumerate(game.get('behaviors', []), 1):
         label = f'behaviors[{i}]'
-        schema(item, ('element', 'object', 'trigger', 'logic', 'on_enter'), (), label)
+        schema(item, ('element', 'object', 'trigger', 'logic', *HEARD, *BEHAVIOUR_PARTS), (), label)
         if ('element' in item) == ('object' in item):
             raise ValueError(f'{label} 须写 element（元件，所有摆放一起生效）或 object（单个物件）之一')
         kept = None
         if 'element' in item:
             key, section, ref = _key(item['element'], label + '.element'), 4, 'template:' + item['element']
-            if key not in element_keys:
-                raise ValueError(f'{label}：场景里没有叫 {key} 的元件')
+            if key not in element_keys | creature_keys:
+                raise ValueError(f'{label}：没有叫 {key} 的元件或造物')
             kept = existing_elements.get(key)
             if kept and kept.get('static'):
                 raise ValueError(f'{label}：已有元件 {key} 是静态物件或没有节点图组件，不能挂行为')
@@ -277,60 +316,111 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
             section, ref = 4, 'template:' + key + '·物件'
         if 'trigger' in item:
             trigger = item['trigger']
-            schema(trigger, ('size_m', 'offset_m'), ('size_m',), label + '.trigger')
-            operations.append({'op': 'add_box_trigger', 'section': section, 'entity_id': {'ref': ref}, **trigger})
+            schema(trigger, ('size_m', 'offset_m', 'radius_m', 'height_m', 'rotation_deg', 'targets'), (), label + '.trigger')
+            if set(trigger) <= {'size_m', 'offset_m'}:
+                schema(trigger, ('size_m', 'offset_m'), ('size_m',), label + '.trigger')
+                operations.append({'op': 'add_box_trigger', 'section': section, 'entity_id': {'ref': ref}, **trigger})
         if 'logic' in item:
             mount(item['logic'], label, section, ref)
-        if 'on_enter' in item:
-            if 'trigger' not in item and not (kept and kept.get('trigger')):
-                raise ValueError(f'{label}：on_enter 需要同时写 trigger（触发区大小）')
-            rules.append((key, section, ref, item['on_enter'], label + '.on_enter'))
-        if not ({'trigger', 'logic', 'on_enter'} & set(item)):
-            raise ValueError(f'{label} 至少要有 trigger、logic 或 on_enter')
+        made = element_parts(item, label)
+        if made:
+            parts.append({'op': 'native_components', 'section': section, 'entity_id': {'ref': ref}, **made})
+        if 'shop' in item:
+            if item['shop'] not in systems.names['shop']:
+                raise ValueError(f"{label}.shop：economy.shops 里没有 {item['shop']}")
+            parts.append({'op': 'native_economy_binding', 'kind': 'shop', 'section': section, 'entity_id': {'ref': ref},
+                          'resource_id': {'ref': 'shop:' + item['shop']}})
+        heard = {k: item[k] for k in HEARD if k in item}
+        if {'on_enter', 'on_leave'} & set(heard) and 'trigger' not in item and not (kept and kept.get('trigger')):
+            raise ValueError(f"{label}：{'on_enter' if 'on_enter' in heard else 'on_leave'} 需要同时写 trigger（触发区大小）")
+        if {'on_hit', 'on_defeated'} & set(heard) and not (key in creature_keys or 'hurtbox' in item or kept):
+            raise ValueError(f'{label}：on_hit 和 on_defeated 需要同时写 hurtbox（受击范围）')
+        if 'on_defeated' in heard and key not in creature_keys:
+            parts.append({'op': 'add_native_variables', 'template_id': {'ref': ref}, 'variables': [{'name': KIND, 'type': 'string', 'default': key}]})
+        if heard:
+            rules.append((key, section, ref, heard, label, 'character' in item.get('trigger', {}).get('targets', ['character'])))
+        if not ({'trigger', 'logic', *BEHAVIOUR_PARTS, *HEARD} & set(item)):
+            raise ValueError(f"{label} 至少要写一项，例如 {'、'.join(('trigger', 'logic', *HEARD))}")
+
+    # What the player sees of the platform's own controls, and the cards players choose from.
+    declared = {v['name']: v['type'] for v in variables}
+    ui_spec = game.get('ui', {})
+    controls, chosen = systems.screen(ui_spec, declared, timer['name'] if timer else None) if {'hud', 'choices'} & set(ui_spec) else ([], [])
 
     # Rules become ordinary Graph Code files under source/logic/rules, mounted like hand-written logic.
-    if rules or timer is not None:
-        from game_rules import SEQUENCE, enter_rule, timer_rule
+    world = World(declared, {row['name']: row for row in game.get('signals', []) if isinstance(row, dict)}, {k for k in object_keys if k},
+                  level={v['name']: v['type'] for v in level_variables}, look_up=look_up,
+                  names={**systems.names, 'template': element_keys | creature_keys, 'control': set(controls),
+                         'element': creature_keys | {key for key, _, _, heard, _, _ in rules if 'on_defeated' in heard}})
+    world.music_seconds = music_seconds
+    listed_rules = game.get('rules', [])
+    if not isinstance(listed_rules, list):
+        raise ValueError('rules 须是列表，每项写 when 和 do')
+    world.watched = {row['when']['var'] for row in listed_rules if isinstance(row, dict) and isinstance(row.get('when'), dict)
+                     and isinstance(row['when'].get('var'), str)}
+    book = Book(world, fresh)
+    mounted: dict[str, tuple[str, str, int, str]] = {}   # sheet -> file, graph ID stem, section and unit it runs on
 
-        declared = {v['name']: v['type'] for v in variables}
-        signal_rows = {row['name']: row for row in game.get('signals', []) if isinstance(row, dict)}
-        sequence = False
-        for key, section, ref, actions, label in rules:
-            ident = re.sub(r'[^0-9A-Za-z_]', '_', key)
-            rule_name = fresh(f'{key}进入规则')
-            code, uses = enter_rule(f"game_rule_{section}_{ident}_{hashlib.sha256(rule_name.encode('utf-8')).hexdigest()[:8]}", rule_name, actions,
-                                    variables=declared, signals=signal_rows,
-                                    objects={k for k in object_keys if k}, label=label)
-            sequence |= uses
-            relative = f"logic/rules/{ident}-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:8]}-enter.py"
-            (out / relative).parent.mkdir(parents=True, exist_ok=True)
-            (out / relative).write_text(code, encoding='utf-8')
-            graph_names[relative] = _graph_name(out / relative)
-            graphs.append({'source': relative, 'scope': 'server'})
-            mounts.append({'graph_name': graph_names[relative], 'section': section, 'entity_id': {'ref': ref}})
-        if timer is not None:
-            timer_name = fresh(f"{timer['name']}结束规则")
-            code, uses = timer_rule(f"game_timer_{hashlib.sha256(timer_name.encode('utf-8')).hexdigest()[:8]}",
-                                    timer_name, timer['name'], timer['on_end'], variables=declared,
-                                    signals=signal_rows, objects={k for k in object_keys if k},
-                                    label='players.timer.on_end')
-            sequence |= uses
-            relative = 'logic/rules/player-timer.py'
-            (out / relative).parent.mkdir(parents=True, exist_ok=True)
-            (out / relative).write_text(code, encoding='utf-8')
-            graph_names[relative] = _graph_name(out / relative)
-            graphs.append({'source': relative, 'scope': 'server'})
-            mounts.append({'graph_name': graph_names[relative], 'section': 4, 'entity_id': {'ref': 'template:player'}})
-        if sequence:
-            if SEQUENCE in declared:
-                raise ValueError(f'玩家变量名 {SEQUENCE} 由规则使用，请换个名字')
-            extra = {'name': SEQUENCE, 'type': 'integer', 'default': 0}
-            row = next((op for op in operations if op['op'] == 'add_native_variables'), None)
-            if row is None:
-                operations.insert(0, {'op': 'add_native_variables', 'template_id': {'ref': 'template:player'},
-                                      'variables': [extra]})
-            else:
-                row['variables'].append(extra)
+    def digest(text: str) -> str:
+        return hashlib.sha256(text.encode('utf-8')).hexdigest()[:8]
+
+    for key, section, ref, heard, label, by_player in rules:
+        ident = re.sub(r'[^0-9A-Za-z_]', '_', key)
+
+        def answer(event: tuple, part: str, title: str, actions: Any, visitor: str, *, test: str | None = None, player: bool = True) -> None:
+            sheet = book.sheet(f'{key}/{part}', f'{key}{title}', key)
+            mounted[f'{key}/{part}'] = (f'logic/rules/{ident}-{digest(key)}-{part}.py', f'game_rule_{section}_{ident}', section, ref)
+            opening = None if player else []
+            book.add(sheet, event, actions, f'{label}.on_{part}' if part != 'option' else f'{label}.options', test=test, player=player, opening=opening, visitor=visitor)
+
+        if 'on_enter' in heard:
+            answer(ENTER, 'enter', '进入规则', heard['on_enter'], '进入者实体', player=by_player)
+        if 'on_leave' in heard:
+            answer(LEAVE, 'leave', '离开规则', heard['on_leave'], '离开者实体', player=by_player)
+        for n, option in enumerate(heard.get('options', []), 1):
+            answer(OPTION, 'option', '选项规则', option['do'], '选择者实体', test=f'选项卡序号 == {n}')
+        if 'on_hit' in heard:
+            answer(HIT, 'hit', '受击规则', heard['on_hit'], '攻击者实体')
+        if 'on_defeated' in heard:
+            book.when({'when': {'defeated': key}, 'do': heard['on_defeated']}, label + '.on_defeated')
+    if timer is not None:
+        sheet = book.sheet('timer', f"{timer['name']}结束规则", 'player')
+        name = json.dumps(timer['name'], ensure_ascii=False)
+        sheet.on(*CREATED, [], None, [f'启动全局计时器(self.game, 目标实体=self.owner_entity, 计时器名称={name})'])
+        book.add(sheet, COUNTDOWN, timer['on_end'], 'players.timer.on_end', test=f'计时器名称 == {name}', opening=MINE)
+    if systems.starts:
+        places = [f'序号: "整数" = 根据玩家GUID获取玩家序号(self.game, 玩家GUID=以实体查询GUID(self.game, 实体=玩家))']
+        for slots, position, rotation in systems.starts:
+            for slot in slots:
+                places += [f'if 序号 == {slot}:', f'    传送玩家(self.game, 玩家实体=玩家, 目标位置={vector(position)}, 目标旋转={vector(rotation)})']
+        book.player().on(*CREATED, MINE, None, places)
+    for skill, slot in systems.slots:
+        book.character().on(*CREATED, ['玩家 = 获取角色归属的玩家实体(self.game, self.owner_entity)'], None, [
+            f'添加角色技能(self.game, 目标实体=self.owner_entity, 技能配置ID=native_id({json.dumps("skill:" + skill, ensure_ascii=False)}), 技能槽位="{slot}", 原槽位技能处理="销毁")'])
+    for n, rule in enumerate(listed_rules, 1):
+        book.when(rule, f'rules[{n}]')
+    for item in chosen:
+        book.choices(item['key'], item['cards'], item['label'])
+    mounted.update({'timer': ('logic/rules/player-timer.py', 'game_timer', 4, 'template:player'), 'player': ('logic/rules/player.py', 'game_player', 4, 'template:player'),
+                    'character': ('logic/rules/character.py', 'game_character', 4, 'template:character'), 'level': ('logic/rules/level.py', 'game_level', 5, 'entity:level')})
+    for key, sheet in book.sheets.items():
+        relative, stem, section, ref = mounted[key]
+        (out / relative).parent.mkdir(parents=True, exist_ok=True)
+        (out / relative).write_text(sheet.code(f'{stem}_{digest(sheet.name)}'), encoding='utf-8')
+        graph_names[relative] = _graph_name(out / relative)
+        graphs.append({'source': relative, 'scope': 'server'})
+        mounts.append({'graph_name': graph_names[relative], 'section': section, 'entity_id': {'ref': ref}})
+    if world.uses_sequence:
+        if SEQUENCE in declared:
+            raise ValueError(f'玩家变量名 {SEQUENCE} 由规则使用，请换个名字')
+        extra = {'name': SEQUENCE, 'type': 'integer', 'default': 0}
+        row = next((op for op in operations if op['op'] == 'add_native_variables' and 'template_id' in op), None)
+        if row is None:
+            operations.insert(0, {'op': 'add_native_variables', 'template_id': {'ref': 'template:player'},
+                                  'variables': [extra]})
+        else:
+            row['variables'].append(extra)
+    operations += [*systems.before, *parts, *systems.after]
 
     # Level-wide logic runs on the level entity.
     if 'logic' in game:
@@ -361,9 +451,9 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     # Screen: one Lua script on the client root with named control templates.
     level: dict[str, Any] = {'schema': 'miliastra-level-spec/v1', 'id': re.sub(r'[^0-9A-Za-z_-]', '', game.get('id', '')) or 'game',
                              'templates': []}
-    if 'ui' in game:
+    if set(game.get('ui', {})) - {'hud', 'choices'}:
         ui = game['ui']
-        schema(ui, ('script', 'templates', 'templates_as', 'labels', 'components', 'wiring', 'fullscreen', 'case', 'regressions', 'render_checks'), (), 'ui')
+        schema(ui, ('hud', 'choices', 'script', 'templates', 'templates_as', 'labels', 'components', 'wiring', 'fullscreen', 'case', 'regressions', 'render_checks'), (), 'ui')
         if 'fullscreen' in ui and not isinstance(ui['fullscreen'], bool):
             raise ValueError('ui.fullscreen 须为 true 或 false')
         if ('regressions' in ui or 'render_checks' in ui) and 'case' not in ui:
@@ -473,6 +563,9 @@ def _normalized(game: dict[str, Any], base: Path, scene_base: Path, copied: dict
     for item in game.get('behaviors', []):
         if 'logic' in item:
             item['logic'] = logic(item['logic'])
+    for item in game.get('skills', []):
+        if 'graph' in item:
+            item['graph'] = local(item['graph'], base)
     if 'logic' in game:
         game['logic'] = logic(game['logic'])
     if isinstance(game.get('ui'), dict) and 'script' in game['ui']:

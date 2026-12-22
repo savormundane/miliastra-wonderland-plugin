@@ -89,11 +89,11 @@ def painted(sky, op):
 
 
 def native_sky(data, op):
-    """Change a sky (environment_id) or make another one from the level's own (key and name)."""
+    """Change a sky (environment_id, or the level's own) or make another one from it (key and name)."""
     looks = ('hour', 'follow_clock', *SKY)
     keys(op, ('op', 'key', 'name', 'environment_id', *looks), (), 'native_sky')
-    if ('environment_id' in op) == ('name' in op):
-        raise Problem('native_sky 写 environment_id（改这一个）或 name（新建一个）')
+    if 'environment_id' in op and 'name' in op:
+        raise Problem('native_sky 写 environment_id（改这一个）或 name（新建一个），都不写就改关卡自己的天空')
     _, root = container(data)
     section = unique(root, 15, default=b'')
     held = [row for row in config_records(section) if get(row, 2, 0) == 26]
@@ -102,11 +102,11 @@ def native_sky(data, op):
     original = config_record(section, op['environment_id'], 26) if 'environment_id' in op else held[0]
     _, _, body = config_payload(original, 70, 75)
     sky = painted(get(body, 1, default=b''), op)
-    if 'environment_id' in op:
+    if 'name' not in op:
         fresh = b''.join(msg(1, sky) if n == 1 else raw for n, _, _, raw in fields(body))
         changed = replace_payload(original, 70, 75, fresh)
         out = b''.join(msg(1, changed) if v == original else raw for _, _, v, raw in fields(section))
-        return set_section(data, 15, out), {'environment_id': op['environment_id'], 'changes': {k: op[k] for k in looks if k in op}}
+        return set_section(data, 15, out), {'environment_id': get(original, 1, 0), 'changes': {k: op[k] for k in looks if k in op}}
     name = words(op['name'], '天空 name')
     if any(config_name(row) == name for row in held):
         raise Problem(f'关卡里已经有叫 {name} 的环境配置')

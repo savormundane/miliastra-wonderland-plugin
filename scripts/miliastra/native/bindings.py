@@ -195,9 +195,11 @@ def bind_operation(op, bindings):
         'set_entity_transform': {'entity_id': ('entity',)},
         'set_native_preset_state': {'entity_id': ('entity',)},
         'create_native_drop': {'source_template_id': ('template',), 'item_id': ('item',)},
-        'add_native_variables': {'template_id': ('template',)},
+        'add_native_variables': {'template_id': ('template',), 'entity_id': ('entity',)},
         'native_hud': {'player_template_id': ('template',)},
         'native_sky': {'environment_id': ('environment',)},
+        'add_point_light': {'environment_id': ('environment',)},
+        'set_native_revive': {'player_template_id': ('template',)},
     }.get(kind, {})
     if kind in ('mount','native_components','add_native_global_timer','add_box_trigger','add_native_movers',
                 'set_native_preset_state'):

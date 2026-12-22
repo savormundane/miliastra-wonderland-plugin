@@ -71,10 +71,12 @@ def config_ref(ident):
 def set_native_class(data, op):
     attrs = {'health': 1, 'attack': 2, 'defence': 3, 'stamina': 5}
     movement = {'jump': 3, 'sprint': 4, 'climb': 5, 'glide': 6}
-    schema(op, ('op', 'class_id', 'attributes', 'movement', 'layout_id', 'camera_id'), ('class_id',))
+    schema(op, ('op', 'class_id', 'attributes', 'movement', 'layout_id', 'camera_id'), ())
     _, root = container(data)
     section = unique(root, 15, default=b'')
-    original = config_record(section, op['class_id'], 4)
+    classes = [row for row in config_records(section) if get(row, 2, 0) == 4]
+    original = config_record(section, op['class_id'], 4) if 'class_id' in op else one(classes, 'Character class')
+    class_id = get(original, 1, 0)
     row, changed = original, {}
     for group, mapping, block_kind, tag, wire in (('attributes', attrs, 10, 18, 5),
                                                   ('movement', movement, 8, 16, 0)):
@@ -111,7 +113,7 @@ def set_native_class(data, op):
         changed[key] = ident
     if not changed:
         raise ValueError('Provide at least one class setting')
-    return set_section(data, 15, replace_message(section, 1, original, row)), {'class_id': op['class_id'], **changed}
+    return set_section(data, 15, replace_message(section, 1, original, row)), {'class_id': class_id, **changed}
 
 
 def add_respawn_points(data, op):
@@ -163,11 +165,12 @@ def add_respawn_points(data, op):
 
 
 def set_native_player_group(data, op):
-    schema(op, ('op', 'group_id', 'min_players', 'max_players'), ('group_id', 'min_players', 'max_players'))
+    schema(op, ('op', 'group_id', 'min_players', 'max_players'), ('min_players', 'max_players'))
     _, root = container(data)
     level = unique(root, 11, default=b'')
     groups = get(level, 6, default=b'')
-    target = select_record(groups, 1, op['group_id'], 'Player group')
+    target = (select_record(groups, 1, op['group_id'], 'Player group') if 'group_id' in op
+              else one(vals(fields(groups), 1), 'Player group'))
     slots = list(stream(get(target, 4, default=b'')))
     if not slots or len(set(slots)) != len(slots) or min(slots) < 1 or max(slots) > 16:
         raise ValueError('A calibrated player group with an explicit list of slots is required')
@@ -179,7 +182,7 @@ def set_native_player_group(data, op):
     group = patch_fields(target, {3: (0, lower), 4: (2, b''.join(map(vi, slots))), 501: (0, 1 if lower < upper else None), 502: (0, upper)})
     payload = replace_message(groups, 1, target, group)
     return set_section(data, 11, replace_message(level, 6, groups, payload)), {
-        'group_id': op['group_id'], 'slots': slots, 'min_players': get(group, 3, 0), 'max_players': get(group, 502, 0)}
+        'group_id': get(target, 1, 0), 'slots': slots, 'min_players': get(group, 3, 0), 'max_players': get(group, 502, 0)}
 
 
 def set_native_revive(data,op):

@@ -468,7 +468,8 @@ def native_components(data, op):
         fresh = patch_fields(numbers, {17: (2, patch_fields(get(numbers, 17, default=b''), combat(op['combat'], 'combat')))})
         updated = replace_message(updated, 7 if number == 4 else 6, numbers, fresh)
     if 'abilities' in op:
-        if get(typed_record(target, properties, 14) or b'', 23, default=b''):
+        units = get(get(typed_record(target, properties, 14) or b'', 23, default=b''), 1, default=b'')
+        if vals(fields(units), 1):
             raise Problem('这个对象已经有能力单元')
         updated = put_record(updated, properties, 14, abilities(op['abilities'], 'abilities'), marked=False, slot=23)
     return set_section(data, number, replace_message(section, 1, target, updated)), {

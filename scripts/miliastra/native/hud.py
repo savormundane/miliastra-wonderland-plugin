@@ -77,6 +77,35 @@ def bar_style(item):
     return head,tail
 
 
+# Where a control stands: corners and edges of the screen, as the client script's anchors.
+ANCHORS = {'center': (.5,.5), 'top': (.5,1), 'bottom': (.5,0), 'left': (0,.5), 'right': (1,.5),
+           'top-left': (0,1), 'top-right': (1,1), 'bottom-left': (0,0), 'bottom-right': (1,0)}
+LOOKS = {'plain': 300001, 'primary': 300003, 'tool': 300005, 'secondary': 300010}
+
+
+def custom_button(item):
+    """自定义按钮: a button with a text and an icon of its own. A press reaches the player's graph."""
+    look = item.get('look','primary')
+    if look not in LOOKS:
+        raise ValueError('按钮 look 写 '+'、'.join(LOOKS))
+    label = item.get('text','')
+    if not isinstance(label,str) or not label and 'image' not in item:
+        raise ValueError('按钮要有 text 或 image')
+    wait = item.get('cooldown_seconds',0)
+    if type(wait) not in (int,float) or not 0<=wait<=3600:
+        raise ValueError('按钮 cooldown_seconds 须是 0–3600 秒')
+    hint = flt(502,-26)
+    press = (integer(501,31)+integer(502,1)+integer(503,50888)+integer(504,2)+(flt(505,wait) if wait else b'')
+             +msg(507)+msg(508,hint)+msg(509,hint)+integer(510,60)+integer(511,1))
+    icon = (integer(501,1)+integer(502,int_range(item.get('image',101001),'Platform image ID'))
+            +integer(503,argb(item.get('color','#ffffff'),1,'color'))+integer(504,1))
+    words = (integer(501,1)+integer(502,int_range(item.get('font_size',20),'HUD font size',1,200))
+             +msg(505,text(501,label) if label else b'')+integer(506,1))
+    state = msg(501)+msg(502)+msg(503,flt(501,100)+flt(502,100))+msg(504,flt(501,1)+flt(502,1))+msg(505)
+    face = msg(502,msg(501,icon)+msg(502,words)+integer(503,LOOKS[look]))+msg(503,b''.join(msg(n,state) for n in (501,502,503,504)))+integer(504,260326)
+    return ((35,52,44,36,44,press),(37,54,45,38,45,integer(501,1)+integer(502,1)+msg(504)+msg(505)),(33,50,43,34,43,face))
+
+
 def native_hud(data, op):
     schema(op, ('op','layout_id','player_template_id','group_name','group_key','controls'), ('controls',))
     _, root = container(data)
@@ -130,13 +159,13 @@ def native_hud(data, op):
     timers = {get(r,1,default=b'').decode('utf-8') for r in vals(fields(unique(root,12,default=b'')),1)}
     for item in items:
         family = item.get('kind')
-        options = {'text': ('text','font_size'), 'button': ('key_index',), 'progress': ('current','minimum','maximum',*STYLE),
+        options = {'text': ('text','font_size'), 'button': ('key_index','text','image','color','font_size','look','cooldown_seconds'), 'progress': ('current','minimum','maximum',*STYLE),
                    'timer': ('timer',), 'scoreboard': ('variable','player_count'), 'image': ('image','color','opacity')}
         if family not in options:
             raise ValueError('Native control kind must be text, button, progress, timer, scoreboard or image')
         required = {'text': ('text',), 'button': (), 'progress': ('current','minimum','maximum'),
                     'timer': ('timer',), 'scoreboard': ('variable','player_count'), 'image': ()}[family]
-        schema(item, ('kind','key','name','position_px','size_px','hidden',*options[family]),
+        schema(item, ('kind','key','name','anchor','position_px','size_px','hidden',*options[family]),
                ('kind','name','position_px','size_px',*required))
         name = name_value(item['name'])
         if name in names:
@@ -144,14 +173,21 @@ def native_hud(data, op):
         names.add(name)
         if type(item.get('hidden',False)) is not bool:
             raise ValueError('HUD hidden must be boolean')
-        position = rect_pair(item['position_px'],'HUD position',[800,450])
+        if item.get('anchor','center') not in ANCHORS:
+            raise ValueError('HUD anchor 写 '+'、'.join(ANCHORS))
+        corner = b''.join(flt(n,v) for n,v in enumerate(ANCHORS[item.get('anchor','center')],501) if v)
+        position = rect_pair(item['position_px'],'HUD position',[1600,900] if 'anchor' in item else [800,450])
         size = rect_pair(item['size_px'],'HUD size',[1600,900],size=True)
         if family == 'text':
             if not isinstance(item['text'],str):
                 raise ValueError('HUD content must be text')
             font = int_range(item.get('font_size',24),'HUD font size',1,200)
             payload = integer(502,font)+integer(504,1)+msg(505,text(501,item['text']))
+        elif family == 'button' and 'key_index' not in item:
+            payload = None
         elif family == 'button':
+            if set(item)&{'text','image','color','font_size','look','cooldown_seconds'}:
+                raise ValueError('按钮写 key_index（平台的交互键）或 text、image（自己的按钮）')
             index = int_range(item.get('key_index',1),'Interaction key',1,8)
             payload = integer(501,index)+integer(502,1)+integer(503,2)+msg(509,integer(501,0xffffffffffffffff))
         elif family == 'progress':
@@ -185,11 +221,13 @@ def native_hud(data, op):
         next_id += len(ids)
         template, library_copy, layout_copy = ids
         slot += 1
-        half = flt(501,.5)+flt(502,.5)
-        frame = (msg(501,flt(1,1)+flt(2,1)+flt(3,1))+msg(502,half)+msg(503,half)
-                 +msg(504,position)+msg(505,size)+msg(506,half))
+        parts = ((base_slot,kind,base_tag,override_slot,override_tag,payload),)
+        if payload is None:
+            rect_kind, parts = 12, custom_button(item)
+        frame = (msg(501,flt(1,1)+flt(2,1)+flt(3,1))+msg(502,corner)+msg(503,corner)
+                 +msg(504,position)+msg(505,size)+msg(506,corner)+(msg(508) if len(parts)>1 else b''))
         rect = b''.join(msg(501,(integer(501,i) if i else b'')+msg(502,frame)) for i in range(4))
-        rect += integer(502,rect_kind)
+        rect += integer(502,rect_kind)+(integer(504,1) if len(parts)>1 else b'')
         visible = msg(15)+integer(501,5)
         override_visible = visible + (integer(502,1) if item.get('hidden') else b'')
         parents = group_ids or (None,library_id,layout_id)
@@ -205,7 +243,8 @@ def native_hud(data, op):
             record += control_content(name)
             record += msg(505,component(ident,4,23,14,visible,5,14,override_visible))
             record += msg(505,component(ident,1,12,11,msg(12)+integer(501,2),4,13,msg(12,rect)+integer(501,2)))
-            record += msg(505,component(ident,base_slot,kind,base_tag,b'',override_slot,override_tag,payload))
+            for at,part_kind,tag,over_at,over_tag,body in parts:
+                record += msg(505,component(ident,at,part_kind,tag,b'',over_at,over_tag,body))
             generated.append(msg(502,record))
         if not group_ids:
             layout_additions.append(vi(layout_copy))
