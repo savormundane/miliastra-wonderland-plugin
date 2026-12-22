@@ -9,6 +9,7 @@
 | Ayaya 无界面工具链 | [VENDORED.json](../../vendor/ayaya/VENDORED.json) 记录选入文件和摘要，[NOTICE](../../vendor/ayaya/NOTICE.md) 记录裁剪与修改 | [图编译与 GIL 写回](development.md#按改动选检查) |
 | Beyond 本地预览 | [修订锁](../../scripts/beyond-revision.json) 绑定上游提交和本地清单，[bundle.json](../../vendor/beyond/bundle.json) 记录运行文件和摘要 | [按钮预览和诊断](development.md#按改动选检查) |
 | Canvas 原生资产 | [native-canvas.json](../../vendor/beyond/native-canvas.json) 绑定下载包和包内文件的 SHA-256 | [分发内容核对](#分发内容核对) |
+| 节点表 | [native-nodes.json](../../scripts/native-nodes.json) 由 [prepare_node_table.py](../../scripts/prepare_node_table.py) 从 miliastra-search 生成 | [节点表与编译结果](development.md#按改动选检查) |
 | 平台资料及第三方参考 | [PUBLIC_SOURCES.json](../../PUBLIC_SOURCES.json) 记录来源、许可和当前分发差异 | [平台资料维护](platform-maintenance.md) |
 
 1. 固定目标上游版本或提交，读取当前锁与本地改动记录，明确本次需要的模块和数据。

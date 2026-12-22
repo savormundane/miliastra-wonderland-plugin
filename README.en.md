@@ -104,6 +104,7 @@ Documentation is in Chinese.
 
 - Thanks to Ayaya_Miliastra_Editor for laying the groundwork for the node graph toolchain. [Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
 - Thanks to miliastra-beyond-simulator for offline simulation and interface preview. [miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
+- Thanks to miliastra-search for organizing node IDs, ports and enums. [miliastra-search](https://github.com/klee-windtrace/miliastra-search)
 
 **Platform material and assets**
 

@@ -108,8 +108,9 @@ def graph_folder(meta, descriptor):
     if descriptor.get('scope', scope) != scope:
         raise ValueError('构建配置的 scope 与源文件声明的 graph_type 不一致。')
     category = descriptor.get('category', meta.get('graph_category', '技能节点图' if scope == 'client' else ''))
-    if category not in ('', '技能节点图', '布尔过滤器节点图', '整数过滤器节点图', '状态节点图'):
-        raise ValueError(f'未识别节点图类别 {category!r}，请核对源文件或构建配置。')
+    if category not in ('', '技能节点图', '布尔过滤器节点图', '整数过滤器节点图'):
+        raise ValueError(f'不能编译节点图类别 {category!r}。客户端图可写技能节点图、布尔过滤器节点图和整数过滤器节点图，'
+                         '造物的状态图目前只能读取和审计。')
     return Path('节点图') / scope / category
 
 def build(spec_path,out_dir,structure_bindings=(),*,resolved_bindings=None,gia_only=False):

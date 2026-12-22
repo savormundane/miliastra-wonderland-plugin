@@ -103,9 +103,10 @@ const commands = {
   },
   tick({ dt }) { rt.step(dt); return {}; },
   lifecycle({ name }) {
-    if (name === 'OnEnable') rt.enableScript(script);
-    else if (name === 'OnDisable') rt.disableScript(script);
-    else if (name === 'OnDestroy') rt.unmountScript(script);
+    if (name === 'OnEnable' || name === 'OnDisable') {
+      script.enabled = name === 'OnEnable';
+      rt.syncScriptActivation(script);
+    } else if (name === 'OnDestroy') rt.unmountScript(script);
     else throw new Error('OnInit/OnStart 由启动调用；重开请 invoke 实际重置函数');
     return {};
   },

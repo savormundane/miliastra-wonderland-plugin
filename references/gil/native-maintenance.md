@@ -38,21 +38,19 @@ scripts/miliastra/native/ports.py按声明判断端口存在性，不能以实�
 
 GIL 另记信号名与复合节点数量，超限时追加 `*-count-exceeded`。规则名称与参考上限沿用 [miliastra-search](https://github.com/klee-windtrace/miliastra-search/tree/d264ea5695ae508ed67434a97e761a2f40a8099d)（0BSD）列出的 7.1.0 数据，每图 3000 个节点、99 个信号、1000 个复合节点。检查使用[本插件的原生模型](../../scripts/miliastra/native/lint.py)，暂不支持节点注释里的屏蔽写法。
 
-技能图、筛选图与造物状态图的端口按原生类别、节点与内核定位器选择合同。类型编号使用各自的 `ClientVarType` 或 `VarType`。客户端端口表只包含节点和类型数字，依据包内 [native-client-ports.json](../../scripts/native-client-ports.json) 的固定来源记录重建，并保留 [MIT 许可证](../platform/native-client-ports.LICENSE.txt)。旧模板的特殊端口另有原生描述符、局部变量类型选择或同文件结构声明作为依据。 [上游资料来源](https://github.com/josStorer/genshin-ts/tree/64f10a8da9dad1a8cd79373e94331d8f448676e8)
+节点的编号、名称、端口、枚举选项和泛型内核只有一份资料，即[节点表](../../scripts/native-nodes.json)（游戏 7.3.0，832 种节点）。查询、编译和审计都读它，由 [node_table.py](../../scripts/node_table.py) 提供。它由 [prepare_node_table.py](../../scripts/prepare_node_table.py) 从 [miliastra-search](https://github.com/klee-windtrace/miliastra-search) 的节点数据生成，保留其[许可声明](../platform/miliastra-search.LICENSE.txt)。更新时换上新的上游数据重新生成，再用编辑器保存的关卡核对端口。
 
-内置节点目录之后新增的服务端节点记在 [native-server-nodes.json](../../scripts/native-server-nodes.json)，格式与内置目录相同，同一编号以内置目录为准。目前收录 818 设置玩家镜头跟随实体、819 重置玩家镜头跟随实体：编号和端口类型来自 genshin-ts 0.3.0 的节点端口表（MIT），并与一份社区 7.2 GIL 中这两种节点实际存的端口类型核对一致；它们都是一进一出的执行节点，流程口记在 `ports.py` 的 `SERVER_EXTRA_FLOWS`。
+端口在列表里的位置是界面序号，`kernel` 是它在内核里的序号，两者不同时才写出。`hidden` 标记编辑器不显示的端口，`literal` 标记只能填常量的端口。服务端与客户端的类型编号不同，分别见 `SERVER_TYPES` 和 `CLIENT_TYPES`。现有表已与 20 个编辑器关卡中约 7.1 万个端口和 2 万条连线逐一核对。旧模板的特殊端口另有原生描述符、局部变量类型选择或同文件结构声明作为依据。
 
-另外按同一份节点端口表补了 65 种 7.x 服务端节点：38 种执行节点、19 种查询节点、8 种事件节点。每种节点的输入输出都与同一软件包里的节点定义（`nodes.js`、`events.js`）核对一致，但还没有真实 GIL 可以对照。新节点的流程口按节点类别推出：执行节点一进一出，事件节点只有一个出口，查询节点没有流程口。端口表与定义对不上或缺少定义的 5 种先不收：789、790、854（端口表里有未知类型）、805、300005。
+编译沿用 Ayaya 的语法解析和图构建，节点定义由 [compiler_table.py](../../scripts/compiler_table.py) 按节点表补全和改名，[compiler_binding.py](../../scripts/compiler_binding.py) 在编译进程里接入，不改随包源码。编译后由 [generated_nodes.py](../../scripts/miliastra/native/generated_nodes.py) 把节点改成编辑器的存法：服务端泛型节点写上所用类型的内核编号；技能图和过滤器图按客户端类型编号重写全部端口、隐藏端口和执行端口。发送客户端脚本信号、向服务器节点图发送信号、更新消息队列、拼装与拆分结构体（客户端）及三个依赖结构的 7.3 节点目前只能读取和审计。
 
-7.3 新增的服务端节点还没有编号：事件节点玩家昵称获取时、拥有存档数据的好友的玩家凭证获取时、通知发送结果、玩家通知获取时、镜像存档获取时；执行节点修改物件模型参数配置、请求玩家昵称、请求拥有存档数据的好友的玩家凭证、请求向玩家发送通知、请求玩家通知、请求随机镜像存档、请求对应主键范围的随机镜像存档、请求指定玩家镜像存档；查询节点获取物件模型参数、获取目标玩家凭证、查询玩家奇域游玩存档使用权限。genshin-ts 0.3.0 是目前最新版本，节点端口表不含这些节点，因此原生写入暂不支持。拿到可靠的节点端口表或含这些节点的 7.3 GIL 后，再按上面的方法补进 native-server-nodes.json 并核对端口类型。
+节点未写信号或复合节点声明的版本号，图变量默认值未写类型，都按声明理解，不算错误；写了但不一致的仍会报出。
 
 通用发送/监听信号节点通过常量信号名和本文件信号登记解析实际角色声明；审计使用临时读取视图，不改原始节点字节。声明缺失、角色未登记、名称/引用冲突及非法端口拒绝；通用结构体节点必须绑定实际声明。未知数据口合同与未知流程口合同均列入unresolved。实体按section与entity_id建立身份，区段内重复ID、缺ID和同实体重复图挂载拒绝，模板与实例同号不直接视为重复。
 
 GIA 没有 GIL 信号登记表，`native_signals` 按声明行为、类别及同组引用识别角色并核对其唯一性、资源依赖、定位器、版本、固定监听输出及参数。旧 GIL 的客户端发送角色也可能只在声明内保存两个同名服务端对端。审计通过登记表、对端定位器、版本和端口描述符核对该关系。
 
-schema 2新导出的GIA中，获取自定义变量节点按类型表及显式输出类型补齐遗漏的具体类型编号；仅处理该节点的标量／列表特化。已有非默认具体类型与输出冲突时拒绝，字典与结构体不通过此规则猜测。build-report的gia_variable_type_bindings记录变化。此生成期适配不修改用户原始GIA，不放宽audit：直接审计具体类型与输出矛盾的文件仍失败。
-
-schema 2构建使用scripts/gia_backend_adapter.py适配隔离后端进程：将已登记的信号事件标题纳入依赖收集（包括复合子图），保留客户端发送声明的固定内核2000。只改变依赖收集视图，不修改GraphModel或vendor文件。新导出GIA缺少实例版本时按实际信号声明补齐，已有冲突版本拒绝；不用于修复用户原文件。compiler-report的gia_backend_adapters、gia_signal_audits和bound_versions记录适配与绑定。含信号声明的最终GIA执行完整原生审计，故障时整个produce不提交。schema 1沿用原导出行为。
+[gia_backend_adapter.py](../../scripts/gia_backend_adapter.py) 适配编译进程里的信号导出：将已登记的信号事件标题纳入依赖收集（包括复合子图），保留客户端发送声明的固定内核 2000。只改变依赖收集视图，不修改 GraphModel 或 vendor 文件。新导出的 GIA 缺少实例版本时按实际信号声明补齐，已有冲突版本拒绝；不用于修复用户原文件。compiler-report 的 gia_signal_audits 和 bound_versions 记录结果。
 
 显式struct_bindings同时用于新生成的服务端GIA和GIL。scripts/miliastra/native/gia.py从当前基底读取目标结构体及嵌套类型依赖、服务端帮助声明，按已校准的GIA结构体资源与声明包装加入依赖；新增帮助声明与本轮信号ID冲突时仅重分配新GIA副本的帮助声明ID，报告gia_structure_bindings保留映射。绑定数据口、类型身份和UID后再跨格式比较，拆分节点的源码占位参数不作为实际输入。缺失结构体、身份冲突或未校准客户端图拒绝；原始基底不变，不把此操作当任意工程迁移。信号事件的固定输出“事件源GUID”使用GUID类型，整数标注会被严格审计拒绝。
 

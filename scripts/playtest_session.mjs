@@ -151,7 +151,8 @@ export function recordingSession(studio, render, destination, expectedCanvas, ob
   function finish() {
     checkpoint('end');
     checkFrame(studio.playGet());
-    const saved = studio.playSaveCase({name: '桌面试玩'});
+    // The recording keeps its own canvas; the desktop never changes the viewer or the language.
+    const {canvasId, initialViewPlayerIndex, language, ...saved} = studio.playSaveCase({name: '桌面试玩'});
     if (saved.events.length !== inputCount) throw new Error('试玩输入记录不完整。');
     // A pointer event alone does not establish who operated the desktop.
     for (const event of saved.events) event.source = 'desktop';
