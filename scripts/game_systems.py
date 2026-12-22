@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from game_rules import KIND, RuleError
+from game_rules import KIND, TEAM, RuleError
 from miliastra.native.components import COMPONENTS, keys, listed, one_of, real, space, whole, words
 
 MODELS = Path(__file__).resolve().parents[1] / 'vendor/genshin-miliastra-mcp-models'
@@ -100,9 +100,11 @@ class Systems:
         self.after: list[dict[str, Any]] = []    # and after them
         self.names: dict[str, Any] = {kind: set() for kind in ('currency', 'item', 'shop', 'status', 'path', 'skill', 'environment')}
         self.names['card_selector'] = {}
+        self.names['team'] = {}
         self.creatures: list[str] = []
         self.slots: list[tuple[str, str]] = []
         self.starts: list[tuple[list[int], list[float], list[float]]] = []
+        self.teams: list[list[int]] = []
         self.shells = 0
 
     def key(self, row: Any, kind: str, label: str) -> str:
@@ -154,9 +156,12 @@ class Systems:
             teams = listed(players['teams'], 'players.teams', 16)
             for n, team in enumerate(teams, 1):
                 keys(team, ('name', 'players', 'spawn'), ('name', 'players'), f'players.teams[{n}]')
+                self.names['team'][team['name']] = n
+                self.teams.append(team['players'])
                 if 'spawn' in team:
                     spot = keys(team['spawn'], ('position_m', 'rotation_deg'), ('position_m',), f'players.teams[{n}].spawn')
                     self.starts.append((team['players'], spot['position_m'], spot.get('rotation_deg', [0, 0, 0])))
+            self.before.append({'op': 'add_native_variables', 'template_id': PLAYER, 'variables': [{'name': TEAM, 'type': 'integer', 'default': 0}]})
             self.before.append({'op': 'set_native_teams', 'teams': [{k: t[k] for k in ('name', 'players')} for t in teams]})
         for n, item in enumerate(listed(players['skills'], 'players.skills', 4) if 'skills' in players else (), 1):
             row = {'skill': item} if isinstance(item, str) else keys(item, ('skill', 'slot'), ('skill',), f'players.skills[{n}]')

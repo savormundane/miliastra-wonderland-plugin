@@ -17,6 +17,7 @@ from typing import Any
 from miliastra.native.hud import ANCHORS
 
 SEQUENCE = '信号序号'  # per-player counter that keeps snapshot signals strictly increasing
+TEAM = '队伍序号'     # which team of players.teams a player is in, counted from 1
 KIND = '元件名'        # what a unit is, read by the level when the unit is gone
 COMPARE = ('==', '>', '>=', '<', '<=')
 OUTCOMES = {'win': '胜利', 'lose': '失败'}
@@ -69,7 +70,7 @@ class World:
 
     def __init__(self, variables: dict[str, str], signals: dict[str, dict[str, Any]], objects: set[str], *,
                  level: dict[str, str] | None = None, names: dict[str, set[str]] | None = None, look_up=None):
-        self.variables = dict(variables, **{SEQUENCE: 'integer'})   # player variable name -> type
+        self.variables = dict(variables, **{SEQUENCE: 'integer', TEAM: 'integer'})   # player variable name -> type
         self.level = level or {}                                    # level variable name -> type
         self.signals, self.objects = signals, objects
         self.names = names or {}        # currency, item, status, element, control, card_selector, environment -> keys
@@ -367,8 +368,10 @@ class Writer:
         return _num(spec, label)
 
     def condition(self, rule: Any, depth: int, label: str) -> str:
+        if isinstance(rule, dict) and set(rule) == {'team'}:
+            return f'{self.read(TEAM, depth, label)} == {self.team(rule["team"], label)}'
         if not isinstance(rule, dict) or len({'var', 'item', 'currency'} & set(rule)) != 1:
-            raise RuleError(f'{label}：条件写 var（变量）、item（道具）或 currency（货币）之一，再写一个比较')
+            raise RuleError(f'{label}：条件写 var（变量）、item（道具）或 currency（货币）之一，再写一个比较；或只写 team（玩家在哪一队）')
         if 'var' in rule:
             return _compare(rule, self.read(rule['var'], depth, label), label, extra=('var',))
         kind = 'item' if 'item' in rule else 'currency'
@@ -376,6 +379,10 @@ class Writer:
         ident, holder, name = self.world.known(kind, rule[kind], label, word), self.hero(depth, label), self.fresh('数量')
         self.emit(depth, f'{name}: "整数" = {node}(self.game, 背包持有者实体={holder}, {port}={ident})')
         return _compare(rule, name, label, extra=(kind,))
+
+    def team(self, name: Any, label: str) -> int:
+        self.world.known('team', name, label, '队伍')
+        return self.world.names['team'][name]
 
     def actions(self, items: Any, depth: int, label: str) -> None:
         if not isinstance(items, list) or not items:
@@ -591,11 +598,25 @@ class Writer:
             raise RuleError(f'{label}：写 {{"result": "名称", "value": 变量名或整数}}')
         self.emit(depth, f"设置玩家结算计分板展示数据(self.game, 设置实体={self.someone(label)}, 数据顺序={_num(action.get('order', 1), label + '.order')}, 数据名称={_text(value)}, 数据值={self.value(action['value'], depth, label + '.value')})")
 
+    def finish_team(self, number: int, result: str, depth: int, label: str) -> None:
+        """One team by name has the result, every other team the opposite."""
+        if self.player:
+            raise RuleError(f'{label}：这条规则已经针对一名玩家，写 "team": true 按他的队伍结算')
+        self.emit(depth, f'for 每名玩家 in {self.everyone(depth)}:')
+        self.emit(depth + 1, f'所在队伍: "整数" = 获取自定义变量(self.game, 目标实体=每名玩家, 变量名={_text(TEAM)})')
+        for word, mark in ((f'if 所在队伍 == {number}:', result), ('else:', {'胜利': '失败', '失败': '胜利'}[result])):
+            self.emit(depth + 1, word)
+            self.emit(depth + 2, f'设置阵营结算成功状态(self.game, 阵营=查询实体阵营(self.game, 目标实体=每名玩家), 结算状态="{mark}")')
+            self.emit(depth + 2, f'设置玩家结算成功状态(self.game, 玩家实体=每名玩家, 结算状态="{mark}")')
+        self.emit(depth, '结算关卡(self.game)')
+
     def do_finish(self, value, action, depth, label):
         mine = self.outcome(value, label)
         by_team = action.get('team', False)
+        if isinstance(by_team, str):
+            return self.finish_team(self.team(by_team, label + '.team'), mine, depth, label)
         if type(by_team) is not bool:
-            raise RuleError(f'{label}.team 须是 true 或 false')
+            raise RuleError(f'{label}.team 写 true（这名玩家的队伍）或队伍名')
         rest = self.outcome(action['others'], label + '.others') if 'others' in action else None
         settle = lambda who, result: ([f'设置阵营结算成功状态(self.game, 阵营=查询实体阵营(self.game, 目标实体={who}), 结算状态="{result}")'] if by_team else []) + [
             f'设置玩家结算成功状态(self.game, 玩家实体={who}, 结算状态="{result}")']

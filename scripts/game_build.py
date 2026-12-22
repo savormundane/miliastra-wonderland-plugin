@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from authoring_io import read_json, resolve
-from game_rules import (COUNTDOWN, CREATED, ENTER, HIT, KIND, LEAVE, MINE, OPTION, SEQUENCE, Book, World, vector)
+from game_rules import (COUNTDOWN, CREATED, ENTER, HIT, KIND, LEAVE, MINE, OPTION, SEQUENCE, TEAM, Book, World, vector)
 
 
 def schema(value: Any, allowed: tuple, required: tuple = (), label: str = '游戏描述') -> None:
@@ -347,6 +347,9 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     ui_spec = game.get('ui', {})
     controls, chosen = systems.screen(ui_spec, declared, timer['name'] if timer else None) if {'hud', 'choices'} & set(ui_spec) else ([], [])
 
+    if {SEQUENCE, TEAM} & set(declared):
+        raise ValueError(f'玩家变量名 {SEQUENCE} 和 {TEAM} 由规则使用，请换个名字')
+
     # Rules become ordinary Graph Code files under source/logic/rules, mounted like hand-written logic.
     world = World(declared, {row['name']: row for row in game.get('signals', []) if isinstance(row, dict)}, {k for k in object_keys if k},
                   level={v['name']: v['type'] for v in level_variables}, look_up=look_up,
@@ -388,8 +391,11 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         name = json.dumps(timer['name'], ensure_ascii=False)
         sheet.on(*CREATED, [], None, [f'启动全局计时器(self.game, 目标实体=self.owner_entity, 计时器名称={name})'])
         book.add(sheet, COUNTDOWN, timer['on_end'], 'players.timer.on_end', test=f'计时器名称 == {name}', opening=MINE)
-    if systems.starts:
+    if systems.teams:
         places = [f'序号: "整数" = 根据玩家GUID获取玩家序号(self.game, 玩家GUID=以实体查询GUID(self.game, 实体=玩家))']
+        for number, slots in enumerate(systems.teams, 1):
+            for slot in slots:
+                places += [f'if 序号 == {slot}:', f'    设置自定义变量(self.game, 目标实体=玩家, 变量名="{TEAM}", 变量值={number}, 是否触发事件=False)']
         for slots, position, rotation in systems.starts:
             for slot in slots:
                 places += [f'if 序号 == {slot}:', f'    传送玩家(self.game, 玩家实体=玩家, 目标位置={vector(position)}, 目标旋转={vector(rotation)})']
@@ -414,8 +420,6 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         graphs.append({'source': relative, 'scope': 'server'})
         mounts.append({'graph_name': graph_names[relative], 'section': section, 'entity_id': {'ref': ref}})
     if world.uses_sequence:
-        if SEQUENCE in declared:
-            raise ValueError(f'玩家变量名 {SEQUENCE} 由规则使用，请换个名字')
         extra = {'name': SEQUENCE, 'type': 'integer', 'default': 0}
         row = next((op for op in operations if op['op'] == 'add_native_variables' and 'template_id' in op), None)
         if row is None:
