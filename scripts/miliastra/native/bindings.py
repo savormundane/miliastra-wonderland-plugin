@@ -202,7 +202,7 @@ def bind_operation(op, bindings):
         'set_native_revive': {'player_template_id': ('template',)},
     }.get(kind, {})
     if kind in ('mount','native_components','add_native_global_timer','add_box_trigger','add_native_movers',
-                'set_native_preset_state','set_custom_variable_default'):
+                'set_native_preset_state','set_custom_variable_default','set_object_look'):
         flat = {'entity_id': ('template',) if op.get('section') == 4 else ('entity',)}
     rows = {'native_creature': (('skills', 'skill_id', 'creature_skill'), ('patrols', 'path_id', 'path')),
             'place_creatures': (('instances', 'template_id', 'template'),)}.get(kind, ())

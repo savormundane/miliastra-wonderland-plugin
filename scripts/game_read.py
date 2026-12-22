@@ -41,6 +41,7 @@ def contents(raw: bytes) -> dict[str, Any]:
     from level_inventory import container, fields, unique, vals
     from miliastra.native.core import get
     from miliastra.native.scene import spatial_objects, typed_record
+    from miliastra.native.scene_edits import read_object_look
     from miliastra.native.variables import read as read_variables, scalar_default, scalar_payload
 
     header, root = container(raw)
@@ -80,6 +81,7 @@ def contents(raw: bytes) -> dict[str, Any]:
             element['trigger'] = True
         elements.append(element)
     objects = []
+    placed_records = {get(row, 1, 0): row for row in vals(fields(unique(root, 5, default=b'')), 1)}
     key = _keys()
     for (kind, ident), row in sorted(spatial.items(), key=lambda item: item[0][1]):
         if kind != 'entity' or ident in skip:
@@ -96,6 +98,7 @@ def contents(raw: bytes) -> dict[str, Any]:
                    scale=_round(transform['scale']))
         if not row.get('transform_editable'):
             obj['locked'] = True
+        obj.update(read_object_look(placed_records[ident], 6))
         objects.append(obj)
 
     variables, other_variables = [], []

@@ -194,6 +194,7 @@ SUPPORT = {
             'set_custom_variable_default',
             'set_timer_sequence',
             'set_object_transform',
+            'set_object_look',
             'set_entity_transform',
             'set_decoration',
             'append_decorations',

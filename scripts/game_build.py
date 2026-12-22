@@ -175,7 +175,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         element_keys.add(key)
     existing_elements = {row['key']: row for row in existing.get('elements', [])}
     for row in existing.get('objects', []):
-        schema(row, ('key', 'name', 'element', 'official', 'position_m', 'rotation_deg', 'scale', 'locked'),
+        schema(row, ('key', 'name', 'element', 'official', 'position_m', 'rotation_deg', 'scale', 'locked', 'color', 'opacity', 'blend', 'material'),
                ('key', 'position_m', 'rotation_deg', 'scale'), 'existing.objects')
         key = _key(row['key'], 'existing.objects.key')
         if key in object_keys:

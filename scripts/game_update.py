@@ -19,6 +19,7 @@ from typing import Any
 from authoring_io import read_json, sha, write_json
 
 TRANSFORM = ('position_m', 'rotation_deg', 'scale')
+LOOK = ('color', 'opacity', 'blend', 'material')
 NATIVE_FIELDS = [4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 27, 32]
 GRAPH_FIELDS = [4, 5, 6, 10, 11, 35]
 
@@ -61,7 +62,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     changes: dict[str, Any] = {'static_added': [], 'instances_added': [], 'static_moved': [],
                                'instances_moved': [], 'variables_added': [], 'variable_defaults': [],
                                'triggers_added': [], 'graphs_replaced': [], 'graphs_added': [], 'screen': None,
-                               'existing_moved': [], 'existing_graphs': []}
+                               'existing_moved': [], 'existing_graphs': [], 'painted': []}
 
     # What the level already had when it was read back: only moved or resized here, never rebuilt.
     old_existing, new_existing = old_game.get('existing', {}), new_game.get('existing', {})
@@ -94,7 +95,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             blocked.append(f'在 existing 里新加了物件 {key}（新物件写在 scene.objects）')
             continue
         before, after = old_placed[key], new_placed[key]
-        if {k: v for k, v in before.items() if k not in TRANSFORM} != {k: v for k, v in after.items() if k not in TRANSFORM}:
+        if {k: v for k, v in before.items() if k not in TRANSFORM + LOOK} != {k: v for k, v in after.items() if k not in TRANSFORM + LOOK}:
             blocked.append(f'改了已有物件 {key} 的名字、元件或 locked')
             continue
         moved = {k: after[k] for k in TRANSFORM if before[k] != after[k]}
@@ -102,6 +103,8 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             blocked.append(f'已有物件 {key} 标了 locked，它的位置不能从这里改')
         elif moved:
             changes['existing_moved'].append((key, moved))
+        if any(before.get(k) != after.get(k) for k in LOOK):
+            changes['painted'].append((key, {k: after[k] for k in LOOK if k in after}))
     if old_game.get('spawn') != new_game.get('spawn'):
         blocked.append('改了出生点（要重新生成关卡）')
     if old_game.get('players', {}).get('timer') != new_game.get('players', {}).get('timer'):
@@ -135,10 +138,12 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
                 changes['static_added'].append(obj)
             continue
         before = old_objects[key]
-        if {k: v for k, v in before.items() if k not in TRANSFORM + ('name',)} != \
-                {k: v for k, v in obj.items() if k not in TRANSFORM + ('name',)}:
-            blocked.append(f'改了物件 {key} 的外观或类型')
+        if {k: v for k, v in before.items() if k not in TRANSFORM + LOOK + ('name',)} != \
+                {k: v for k, v in obj.items() if k not in TRANSFORM + LOOK + ('name',)}:
+            blocked.append(f'改了物件 {key} 的模型或类型')
             continue
+        if any(before.get(k) != obj.get(k) for k in LOOK):
+            changes['painted'].append((key, {k: obj[k] for k in LOOK if k in obj}))
         moved = {k: obj.get(k) for k in TRANSFORM if before.get(k) != obj.get(k)}
         if moved:
             if 'model' in obj and 'scale' in moved:
@@ -247,6 +252,8 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
     moved = changes['static_moved'] + changes['instances_moved'] + [key for key, _ in changes['existing_moved']]
     if moved:
         lines.append('调整物件 ' + '、'.join(moved))
+    if changes['painted']:
+        lines.append('换颜色或材质 ' + '、'.join(key for key, _ in changes['painted']))
     if changes['variables_added']:
         lines.append('新增玩家变量 ' + '、'.join(v['name'] for v in changes['variables_added']))
     if changes['variable_defaults']:
@@ -370,6 +377,8 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         for key in changes['instances_moved']:
             operations.append({'op': 'set_entity_transform', 'section': 5, 'entity_id': ident('entity:' + key),
                                'position_m': placed[key]['position_m'], 'rotation_deg': placed[key]['rotation_deg']})
+        for key, look in changes['painted']:
+            operations.append({'op': 'set_object_look', 'section': 5, 'entity_id': ident('entity:' + key), **look})
         if changes['instances_added']:
             operations.append({'op': 'instantiate_object_templates', 'instances': [
                 {'key': o['key'], 'name': o.get('name', o['key']), 'template_id': ident('template:' + o['model']),

@@ -435,10 +435,71 @@ def set_entity_transform(data, op):
     return result, {'section': 5, 'entity_id': ident, 'before': before, 'after': after}
 
 
+MATERIALS = {'ice': 6710, 'stone': 6711}   # 填充材质: 冰冻, 石化
+
+
 def colour_value(colour):
     if not isinstance(colour, str) or not re.fullmatch('#[a-fA-F0-9]{6}', colour):
         raise ValueError('颜色须写成 #RRGGBB')
     return int(colour[1:], 16)
+
+
+def set_object_look(data, op):
+    """颜色与材质 of an element (section 4) or a placed object (section 5), laid over the whole of it, decorations too.
+
+    Written without a colour the object has its own colours again.
+    """
+    from miliastra.native.model_gia import appearance, colour_record
+
+    schema(op, ('op', 'section', 'entity_id', 'color', 'opacity', 'blend', 'material'), ('op', 'section', 'entity_id'))
+    if op['section'] not in (4, 5):
+        raise ValueError('set_object_look 的 section 写 4（元件）或 5（摆放的物件）')
+    if op.get('material') not in (None, *MATERIALS):
+        raise ValueError('material 写 ' + '、'.join(MATERIALS))
+    _, root = container(data)
+    section = unique(root, op['section'], default=b'')
+    target = select_record(section, 1, op['entity_id'], 'Coloured object')
+    carrier = 7 if op['section'] == 4 else 6
+    if get(target, 2 if op['section'] == 4 else 8, 0) in (1000000, 1000001) or CREATURE_ID_START <= op['entity_id'] <= CREATURE_ID_END:
+        raise ValueError('角色和造物没有颜色与材质，物件才有')
+    record = appearance(colour_record(op, 'set_object_look'))
+    look = get(record, 32)
+    if 'color' in op:
+        look = patch_fields(look, {2: (0, 1)})
+    if 'material' in op:
+        look = patch_fields(look, {7: (0, 1), 8: (0, 1), 9: (0, MATERIALS[op['material']])})
+    look = b''.join(row[3] for row in sorted(fields(look), key=lambda row: row[0]))
+    held = typed_record(target, carrier, 22)
+    # What else the record holds (metal, smoothness) stays.
+    if held is not None:
+        look += b''.join(raw for number, _, _, raw in fields(get(held, 32, default=b'')) if number > 9)
+        newer = replace_message(target, carrier, held, patch_fields(held, {32: (2, look)}))
+    else:
+        rows = fields(target)
+        at = next((n for n, row in enumerate(rows) if row[0] > carrier), len(rows))
+        newer = b''.join(row[3] for row in rows[:at]) + msg(carrier, integer(1, 22) + msg(32, look)) + b''.join(row[3] for row in rows[at:])
+    data = set_section(data, op['section'], replace_message(section, 1, target, newer))
+    return data, {'entity_id': op['entity_id'], 'look': {k: op[k] for k in ('color', 'opacity', 'blend', 'material') if k in op}}
+
+
+def read_object_look(record, carrier):
+    """The custom colour and material laid over an object, in the words of set_object_look."""
+    from miliastra.native.model_gia import BLEND
+
+    look = get(typed_record(record, carrier, 22) or b'', 32, default=b'')
+    found = {}
+    if get(look, 1, 0, 0) == 1:
+        found['color'] = f'#{get(look, 5, 0, 0):06X}'
+        opacity = round(struct.unpack('<f', get(look, 4, 5))[0]) if get(look, 4, 5) else 100
+        if opacity != 100:
+            found['opacity'] = opacity
+        blend = {v: k for k, v in BLEND.items()}.get(get(look, 6, 0))
+        if blend and blend != 'cover':
+            found['blend'] = blend
+    material = {v: k for k, v in MATERIALS.items()}.get(get(look, 9, 0))
+    if material and get(look, 7, 0, 0) == 1:
+        found['material'] = material
+    return found
 
 
 def describe_decoration(record):
@@ -821,6 +882,6 @@ def set_linear_motion(data, op):
 
 
 SCENE_EDITS = {fn.__name__: fn for fn in (
-    duplicate_entities, set_object_transform, set_entity_transform, set_decoration, append_decorations,
+    duplicate_entities, set_object_look, set_object_transform, set_entity_transform, set_decoration, append_decorations,
     add_box_trigger, add_native_movers, set_linear_motion, set_native_preset_state,
 )}
