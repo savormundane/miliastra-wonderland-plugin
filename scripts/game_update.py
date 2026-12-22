@@ -18,7 +18,7 @@ from typing import Any
 from authoring_io import read_json, sha, write_json
 
 TRANSFORM = ('position_m', 'rotation_deg', 'scale')
-NATIVE_FIELDS = [4, 5, 6, 12, 15, 16, 27]
+NATIVE_FIELDS = [4, 5, 6, 10, 12, 15, 16, 27]
 GRAPH_FIELDS = [4, 5, 6, 10, 11, 35]
 
 
@@ -60,7 +60,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     changes: dict[str, Any] = {'static_added': [], 'instances_added': [], 'static_moved': [],
                                'instances_moved': [], 'variables_added': [], 'variable_defaults': [],
                                'triggers_added': [], 'graphs_replaced': [], 'graphs_added': [], 'screen': None,
-                               'existing_moved': []}
+                               'existing_moved': [], 'existing_graphs': []}
 
     # What the level already had when it was read back: only moved or resized here, never rebuilt.
     old_existing, new_existing = old_game.get('existing', {}), new_game.get('existing', {})
@@ -74,7 +74,15 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
         elif old_kept[key] != new_kept[key]:
             blocked.append(f'改了已有元件 {key} 的名字')
     if old_existing.get('graphs') != new_existing.get('graphs'):
-        blocked.append('改了 existing 里的节点图名单（已有节点图请用节点图工具改）')
+        blocked.append('改了 existing 里的节点图名单（要改逻辑请改 source 指向的代码文件）')
+    else:
+        from miliastra.native.graph_file import without_version
+
+        for row in old_existing.get('graphs', []):
+            before, after = (folder / row['source'] if 'source' in row else None for folder in (previous, source))
+            if after is not None and after.is_file() and \
+                    without_version(before.read_text(encoding='utf-8')) != without_version(after.read_text(encoding='utf-8')):
+                changes['existing_graphs'].append((row['name'], row['source']))
     old_placed = {o['key']: o for o in old_existing.get('objects', [])}
     new_placed = {o['key']: o for o in new_existing.get('objects', [])}
     for key in sorted(set(old_placed) | set(new_placed)):
@@ -226,6 +234,8 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
         lines.append('改了玩家变量初始值 ' + '、'.join(v['name'] for v in changes['variable_defaults']))
     if changes['triggers_added']:
         lines.append('新加触发区 ' + '、'.join(name for name, _ in changes['triggers_added']))
+    if changes['existing_graphs']:
+        lines.append('改已有节点图 ' + '、'.join(name for name, _ in changes['existing_graphs']))
     if changes['graphs_replaced']:
         lines.append('更新逻辑 ' + '、'.join(graph(g) for g in changes['graphs_replaced']))
     if changes['graphs_added']:
@@ -361,6 +371,9 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
                                'name': var['name'], 'value': var['default']})
         for name, trigger in changes['triggers_added']:
             operations.append({'op': 'add_box_trigger', 'section': 4, 'entity_id': ident('template:' + name), **trigger})
+        for name, relative in changes['existing_graphs']:
+            _rebase_graph(name, source / relative, (previous / 'level' / 'level.gil').read_bytes(), raw)
+            operations.append({'op': 'edit_graph', 'source': relative})
         native_report = None
         if operations:
             # The level may already carry findings from the editor or an earlier tool; keep those, add none.
@@ -422,6 +435,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
             run_beyond(source / 'play.json', None, work / 'beyond', final_gil=probe,
                        component_map=read_json(mapping) if mapping.is_file() else None)
             cases = 'passed'
+        _mark_graphs(source, raw)
         out.mkdir(parents=True)
         shutil.copytree(source, out / 'source')
         level_dir = out / 'level'
@@ -447,6 +461,36 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         return report
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def _rebase_graph(name: str, path: Path, before: bytes, now: bytes) -> None:
+    """Mark an edited graph file as belonging to the level it goes into, if the graph is still the one it was read from."""
+    from miliastra.native.core import model
+    from miliastra.native.graph_edit import target
+    from miliastra.native.graph_file import with_version
+    from miliastra.native.graph_words import Words
+
+    code = path.read_text(encoding='utf-8')
+    old, new = (target(code, Words(model(data))) for data in (before, now))
+    if old['raw'] != new['raw']:
+        raise UpdateRefused(f'节点图 {name} 在现在的关卡里又改过，照旧代码写回会盖掉那些改动。请重新读回这个关卡再改。')
+    path.write_text(with_version(code, new), encoding='utf-8', newline='\n')
+
+
+def _mark_graphs(source: Path, level: bytes) -> None:
+    """The graph files kept with the result belong to the level as written."""
+    from miliastra.native.core import model
+    from miliastra.native.graph_edit import target
+    from miliastra.native.graph_file import with_version
+    from miliastra.native.graph_words import Words
+
+    files = [source / row['source'] for row in read_json(source / 'game.json').get('existing', {}).get('graphs', []) if 'source' in row]
+    if not files:
+        return
+    words = Words(model(level))
+    for path in filter(Path.is_file, files):
+        code = path.read_text(encoding='utf-8')
+        path.write_text(with_version(code, target(code, words)), encoding='utf-8', newline='\n')
 
 
 def _player_has(data: bytes, player: int, name: str) -> bool:

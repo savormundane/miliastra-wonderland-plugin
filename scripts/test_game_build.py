@@ -361,7 +361,7 @@ class ReadTests(unittest.TestCase):
         self.assertEqual({'element': '金币', 'position_m': [8.0, 0.0, 0.0]},
                          {k: next(o for o in existing['objects'] if o['position_m'][0] == 8.0)[k]
                           for k in ('element', 'position_m')})
-        self.assertIn('coin进入规则', existing['graphs'])
+        self.assertIn('coin进入规则', [g['name'] for g in existing['graphs']])
         self.assertEqual(['score', '信号序号'], [v['name'] for v in self.description['players']['variables']])
         self.assertTrue((self.tmp / 'read' / 'level' / 'protocol-graph-resources').is_dir())
         self.assertIn('score_changed', (self.tmp / 'read' / 'README.md').read_text(encoding='utf-8'))
@@ -384,8 +384,36 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(again['objects'], self.report['objects'] + 2)
         back = read_json(self.tmp / 'again' / 'source' / 'game.json')
         self.assertIn([9.0, 0.0, 0.0], [o['position_m'] for o in back['existing']['objects']])
-        self.assertIn('金币进入规则', back['existing']['graphs'])
+        self.assertIn('金币进入规则', [g['name'] for g in back['existing']['graphs']])
         self.assertIn('bonus', [v['name'] for v in back['players']['variables']])
+
+    def test_graphs_come_back_as_code_and_changes_go_into_the_level(self):
+        from game_read import read
+        from game_update import UpdateRefused, update
+
+        made = self.tmp / 'made' / 'level' / 'level.gil'
+        read(made, self.tmp / 'graphs')
+        description = self.tmp / 'graphs' / 'source' / 'game.json'
+        row = next(g for g in read_json(description)['existing']['graphs'] if g['name'] == 'coin进入规则')
+        code = self.tmp / 'graphs' / 'source' / row['source']
+        original = code.read_text(encoding='utf-8')
+        self.assertIn('变量名="score"', original)
+        self.assertIn(' + 1', original)
+        code.write_text(original.replace(' + 1', ' + 5', 1), encoding='utf-8')
+        report = update(description, self.tmp / 'graphs', self.tmp / 'five')
+        self.assertEqual(['改已有节点图 coin进入规则'], report['changes'])
+        self.assertEqual(['edit_graph'], report['native_operations'])
+        # The same file goes on working against the new result, and undoing the edit gives back the first level.
+        code.write_text(original, encoding='utf-8')
+        update(description, self.tmp / 'five', self.tmp / 'one')
+        self.assertEqual(made.read_bytes(), (self.tmp / 'one' / 'level' / 'level.gil').read_bytes())
+        # A graph changed in the editor since is not overwritten with old code.
+        code.write_text(original.replace(' + 1', ' + 7', 1), encoding='utf-8')
+        with self.assertRaisesRegex(UpdateRefused, '重新读回'):
+            update(description, self.tmp / 'graphs', self.tmp / 'seven', base=self.tmp / 'five' / 'level' / 'level.gil')
+        code.write_text(original.replace('def ', 'def 1', 1), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, '第 \\d+ 行'):
+            update(description, self.tmp / 'graphs', self.tmp / 'broken')
 
     def test_existing_content_is_not_built_again_or_removed(self):
         from game_build import build

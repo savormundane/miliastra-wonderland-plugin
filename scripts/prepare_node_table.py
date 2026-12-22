@@ -38,6 +38,7 @@ CLIENT_TYPES = {1: 'Ety', 2: 'L<Ety>', 3: 'Int', 4: 'L<Int>', 5: 'Bol', 6: 'L<Bo
 # list after the other lists.
 STRUCT_SLOTS = {
     ('Int', 'Str', 'Ety', 'Gid', 'Flt', 'Vec', 'Bol', 'Cfg', 'Pfb', 'Fct'): {10: 'Struct'},
+    ('Bol', 'Ety', 'Flt', 'Gid', 'Int', 'Str', 'Vec', 'Cfg', 'Pfb', 'Fct'): {10: 'Struct'},  # the list loop
 }
 
 

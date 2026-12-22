@@ -31,6 +31,7 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | GIL 容器和 Lua 替换 | `node scripts/test_gil.mjs` |
 | MCP、原生修改计划和便携重建 | `& $miliastraPython -B scripts/test_mcp_native_workflow.py -v` |
 | 节点表、节点编译与存法 | `& $miliastraPython -B scripts/test_node_table.py -v` |
+| 节点图读成代码、改完写回 | `& $miliastraPython -B scripts/test_graph_edit.py -v` |
 | 图编译、信号与结构体写回 | `& $miliastraPython -B -m unittest discover -s scripts -p test_release_behaviors.py -v` |
 | Beyond 原生资源、预览和失败诊断 | `& $miliastraPython -B scripts/test_beyond_native.py -v` |
 | 桌面输入记录、重放和 MCP 版本对照 | `& $miliastraPython -B scripts/test_playtest.py -v` |

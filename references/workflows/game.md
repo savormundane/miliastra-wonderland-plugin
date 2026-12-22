@@ -200,7 +200,7 @@ python scripts/qianxing.py game update 改好的描述.json --from 读回目录 
 | --- | --- |
 | `existing.elements` | 已有元件。`static` 表示静态物件或没有节点图组件，不能挂行为；`trigger` 表示元件已有触发区，给它写规则时直接用这个触发区，`behaviors` 里不写 `trigger`。 |
 | `existing.objects` | 已有物件，`element` 是它摆的哪个已有元件，`official` 是官方物件编号，另有位置、朝向和缩放。`locked` 表示位置不能从描述里改。 |
-| `existing.graphs` | 关卡里已有的节点图名。新规则的图名会避开它们，手写逻辑的 `graph_name` 不能和它们重名。 |
+| `existing.graphs` | 关卡里已有的节点图和复合节点。`source` 指向读回的代码，可以直接改。新规则的图名会避开它们，手写逻辑的 `graph_name` 不能和它们重名。 |
 
 玩家模板上已有的整数、布尔、浮点数和字符串变量读进 `players.variables`。
 
@@ -209,9 +209,10 @@ python scripts/qianxing.py game update 改好的描述.json --from 读回目录 
 - 改 `existing.objects` 里物件的位置、朝向和缩放。
 - 在 `scene.objects` 里放新物件，或用 `model` 摆放已有元件。
 - 加玩家变量、改已有变量的初始值。
+- 改 `source/graphs/` 里的节点图代码，没改到的节点原样保留。[写法和步骤](../graph-code/edit-graphs.md)
 - 给已有元件挂触发区和规则（`behaviors` 写 `element`），给关卡实体挂逻辑。规则可以隐藏、销毁、传送 `existing.objects` 里的物件。
 
-关卡里已有的节点图、信号、界面和其他内容，写回时保持原样。删除已有内容、给单个已有物件挂行为、加信号和界面需要在编辑器里做。关卡里原本就有的引用问题不会阻止写入，但写入后不能多出新的问题。
+没有改过的节点图、信号、界面和其他内容，写回时保持原样。删除已有物件和元件、给单个已有物件挂行为、加信号和界面需要在编辑器里做。关卡里原本就有的引用问题不会阻止写入，但写入后不能多出新的问题。
 
 ## 范围与检查
 

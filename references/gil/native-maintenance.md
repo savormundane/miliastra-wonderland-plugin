@@ -44,6 +44,8 @@ GIL 另记信号名与复合节点数量，超限时追加 `*-count-exceeded`。
 
 编译沿用 Ayaya 的语法解析和图构建，节点定义由 [compiler_table.py](../../scripts/compiler_table.py) 按节点表补全和改名，[compiler_binding.py](../../scripts/compiler_binding.py) 在编译进程里接入，不改随包源码。编译后由 [generated_nodes.py](../../scripts/miliastra/native/generated_nodes.py) 把节点改成编辑器的存法：服务端泛型节点写上所用类型的内核编号；技能图和过滤器图按客户端类型编号重写全部端口、隐藏端口和执行端口。发送客户端脚本信号、向服务器节点图发送信号、更新消息队列、拼装与拆分结构体（客户端）及三个依赖结构的 7.3 节点目前只能读取和审计。
 
+[改已有节点图](../graph-code/edit-graphs.md)不经过 Ayaya。[graph_ir.py](../../scripts/miliastra/native/graph_ir.py) 把存储的节点读成类型、常量和连线，也负责写出单个节点；[graph_text.py](../../scripts/miliastra/native/graph_text.py) 把图写成代码，[graph_source.py](../../scripts/miliastra/native/graph_source.py) 把代码读成图；[graph_edit.py](../../scripts/miliastra/native/graph_edit.py) 找出改动前后对应的节点，只替换改到的端口，写完重新读取并与代码比对。使用结构体的泛型节点要在图里登记，由 [graph_registration.py](../../scripts/miliastra/native/graph_registration.py) 写出，其中四种节点的内部图取自 [native-struct-nodes.json](../../scripts/native-struct-nodes.json)。增加写法时，写代码和读代码两边一起改。
+
 节点未写信号或复合节点声明的版本号，图变量默认值未写类型，都按声明理解，不算错误；写了但不一致的仍会报出。
 
 通用发送/监听信号节点通过常量信号名和本文件信号登记解析实际角色声明；审计使用临时读取视图，不改原始节点字节。声明缺失、角色未登记、名称/引用冲突及非法端口拒绝；通用结构体节点必须绑定实际声明。未知数据口合同与未知流程口合同均列入unresolved。实体按section与entity_id建立身份，区段内重复ID、缺ID和同实体重复图挂载拒绝，模板与实例同号不直接视为重复。

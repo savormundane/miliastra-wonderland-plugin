@@ -118,6 +118,7 @@ references/gil/native-authoring.md
 references/gil/native-changes.md
 references/gil/native-maintenance.md
 references/graph-code/ayaya-offline-toolchain.md
+references/graph-code/edit-graphs.md
 references/graph-code/graph-authoring.md
 references/graph-code/graph-code-syntax.md
 references/graph-code/native-dataflow-validation.md
@@ -300,7 +301,16 @@ scripts/miliastra/native/gameplay.py
 scripts/miliastra/native/gameplay_index.py
 scripts/miliastra/native/generated_nodes.py
 scripts/miliastra/native/gia.py
+scripts/miliastra/native/graph_edit.py
+scripts/miliastra/native/graph_file.py
+scripts/miliastra/native/graph_frame.py
+scripts/miliastra/native/graph_ir.py
+scripts/miliastra/native/graph_registration.py
+scripts/miliastra/native/graph_source.py
+scripts/miliastra/native/graph_text.py
+scripts/miliastra/native/graph_types.py
 scripts/miliastra/native/graph_variables.py
+scripts/miliastra/native/graph_words.py
 scripts/miliastra/native/hud.py
 scripts/miliastra/native/ids.py
 scripts/miliastra/native/lint.py
@@ -336,6 +346,7 @@ scripts/model_looks.py
 scripts/model_preview.py
 scripts/model_web.py
 scripts/native-nodes.json
+scripts/native-struct-nodes.json
 scripts/node-contracts.json
 scripts/node_build.py
 scripts/node_contracts.py
@@ -400,6 +411,7 @@ scripts/test_distribution.py
 scripts/test_dsh_host.py
 scripts/test_game_build.py
 scripts/test_gil.mjs
+scripts/test_graph_edit.py
 scripts/test_interfaces.py
 scripts/test_log_diagnostics.py
 scripts/test_mcp_native_workflow.py

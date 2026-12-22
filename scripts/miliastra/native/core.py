@@ -1307,6 +1307,13 @@ def apply(data, spec, base, *, bindings=None):
             )
             logs.append({'op': kind, **detail})
             continue
+        if kind == 'edit_graph':
+            from miliastra.native.graph_edit import apply_edit
+
+            schema(op, ('op', 'source'), ('op', 'source'))
+            data, detail = apply_edit(data, m, resolve(base, op['source']).read_text(encoding='utf-8'))
+            logs.append({'op': kind, **detail})
+            continue
         if kind in ('replace_graph', 'append_graph', 'rewire', 'optimize', 'remap_nodes'):
             graph_kind = op.get('graph_kind', 'ordinary')
             if graph_kind not in ('ordinary', 'composite'):

@@ -143,9 +143,12 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     # never built again. Only `game update` writes a description that has it.
     existing = game.get('existing', {})
     schema(existing, ('elements', 'objects', 'graphs'), (), 'existing')
-    if not isinstance(existing.get('graphs', []), list) or not all(isinstance(g, str) for g in existing.get('graphs', [])):
-        raise ValueError('existing.graphs 须是节点图名字列表')
-    taken_graphs = set(existing.get('graphs', []))  # names already used in the level; new logic avoids them
+    for row in existing.get('graphs', []):
+        schema(row, ('name', 'source', 'composite'), ('name',), 'existing.graphs')
+        # A description kept away from its files leaves the graphs as they were.
+        if 'source' in row and resolve(base, row['source']).is_file():
+            _copy(resolve(base, row['source']), out / 'graphs' / Path(row['source']).name)
+    taken_graphs = {row['name'] for row in existing.get('graphs', []) if not row.get('composite')}  # new logic avoids these names
 
     def fresh(name: str) -> str:
         n, candidate = 1, name
