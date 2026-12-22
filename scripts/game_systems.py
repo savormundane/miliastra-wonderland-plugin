@@ -161,7 +161,8 @@ class Systems:
                 if 'spawn' in team:
                     spot = keys(team['spawn'], ('position_m', 'rotation_deg'), ('position_m',), f'players.teams[{n}].spawn')
                     self.starts.append((team['players'], spot['position_m'], spot.get('rotation_deg', [0, 0, 0])))
-            self.before.append({'op': 'add_native_variables', 'template_id': PLAYER, 'variables': [{'name': TEAM, 'type': 'integer', 'default': 0}]})
+            if TEAM not in {v.get('name') for v in players.get('variables', []) if isinstance(v, dict)}:
+                self.before.append({'op': 'add_native_variables', 'template_id': PLAYER, 'variables': [{'name': TEAM, 'type': 'integer', 'default': 0}]})
             self.before.append({'op': 'set_native_teams', 'teams': [{k: t[k] for k in ('name', 'players')} for t in teams]})
         for n, item in enumerate(listed(players['skills'], 'players.skills', 4) if 'skills' in players else (), 1):
             row = {'skill': item} if isinstance(item, str) else keys(item, ('skill', 'slot'), ('skill',), f'players.skills[{n}]')

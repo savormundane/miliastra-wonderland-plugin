@@ -347,7 +347,8 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     ui_spec = game.get('ui', {})
     controls, chosen = systems.screen(ui_spec, declared, timer['name'] if timer else None) if {'hud', 'choices'} & set(ui_spec) else ([], [])
 
-    if {SEQUENCE, TEAM} & set(declared):
+    # A level read back lists them among its own variables; there they are simply used again.
+    if {SEQUENCE, TEAM} & set(declared) and 'existing' not in game:
         raise ValueError(f'玩家变量名 {SEQUENCE} 和 {TEAM} 由规则使用，请换个名字')
 
     # Rules become ordinary Graph Code files under source/logic/rules, mounted like hand-written logic.
@@ -419,7 +420,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         graph_names[relative] = _graph_name(out / relative)
         graphs.append({'source': relative, 'scope': 'server'})
         mounts.append({'graph_name': graph_names[relative], 'section': section, 'entity_id': {'ref': ref}})
-    if world.uses_sequence:
+    if world.uses_sequence and SEQUENCE not in declared:
         extra = {'name': SEQUENCE, 'type': 'integer', 'default': 0}
         row = next((op for op in operations if op['op'] == 'add_native_variables' and 'template_id' in op), None)
         if row is None:
