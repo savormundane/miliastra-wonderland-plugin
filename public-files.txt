@@ -312,6 +312,7 @@ scripts/miliastra/native/scene.py
 scripts/miliastra/native/scene_edits.py
 scripts/miliastra/native/scene_settings.py
 scripts/miliastra/native/signals.py
+scripts/miliastra/native/spawn.py
 scripts/miliastra/native/structures.py
 scripts/miliastra/native/timers.py
 scripts/miliastra/native/ui.py

@@ -190,6 +190,8 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 普通物件按编辑器保存静态布景时的组件写入摆放区，元件写入元件库并附带零件，实例的零件另存为实例装饰物。`scene/level-placement.json` 列出写入的实体 ID 和元件模板 ID，最终 GIL 仍经过原生审计。只要单独的 GIA 时，在 `scene` 中写 `"into_level": false`。`level.json` 的 `templates` 可以为空列表，需要界面时再声明控件模板。
 
+玩家默认在原点出生。布局可加 `"spawn": {"position_m": [0, 0.1, 12], "rotation_deg": [0, 180, 0]}` 指定位置和朝向，朝向 0 度面向 +Z。大件常摆在原点，容易和出生点重叠，玩家一进关卡就走不动。遇到这种情况 `produce` 在结果的 `native_static_scene.spawn_notices` 里说明和哪些物件重叠，并给一个空位置作参考；关卡照常按描述生成，换不换由创作者决定。这项检查只看白盒，官方模型看不出中间是不是空的。
+
 ### 让元件动起来
 
 元件实例可加 `motion`，写进关卡时在元件上挂一个开局就启动的路径运动器。四种写法：

@@ -84,6 +84,11 @@ def run(ctx):
         write_json(ctx.stage / 'native-report.json', ctx.r)
         ctx.state('native_apply')
         ctx.active_stage = 'native_apply'
+    if getattr(ctx, 'spawn_parts', None):
+        from miliastra.native.spawn import notices
+        ctx.spawn_notices = notices(ctx.raw, ctx.spawn_parts)
+        if ctx.spawn_notices:
+            ctx.evidence['native_static_scene']['spawn_notices'] = ctx.spawn_notices
     if ctx.ui_spec is not None:
         from miliastra.native.ui import layout
         ctx.layout = layout

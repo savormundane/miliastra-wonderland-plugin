@@ -9,6 +9,7 @@ from level_authoring import initial_level
 from level_inventory import container, fields, unique, vals
 from miliastra.native import model_gia
 from miliastra.native.scene import ordinary_object, read_gia
+from miliastra.native.scene_settings import inspect_settings
 
 BENCH = {'schema': 1, 'name': '长凳', 'parts': [
     {'name': '座板', 'shape': 'cube', 'position_m': [0, 0.42, 0], 'scale': [1.8, 0.08, 0.48], 'color': '#AD7146'},
@@ -484,6 +485,39 @@ class OneRunLevelTests(unittest.TestCase):
             placed = [o for raw in vals(fields(unique(level, 5)), 1) if (o := ordinary_object(raw))]
             self.assertIn('地面', [o['name'] for o in placed])
             self.assertTrue((root / 'out/scene/model.gia').exists())
+
+    def test_a_spawn_inside_a_showpiece_is_noticed_not_changed(self):
+        from production_core import produce
+
+        def level(objects, spawn=None):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                write_json(root / 'scene.json', {'schema': 1, 'version': '7.2', 'mode': 'beyond', 'objects': objects,
+                                                 **({'spawn': spawn} if spawn else {})})
+                write_json(root / 'level.json', {'schema': 'miliastra-level-spec/v1', 'id': 'spawn', 'templates': []})
+                write_json(root / 'job.json', {'schema': 2, 'level': {'spec': 'level.json'},
+                                               'scene': {'spec': 'scene.json'}})
+                report = produce(root / 'job.json', root / 'out')
+                _, gil = container((root / 'out/level.gil').read_bytes())
+                point, = [p for p in inspect_settings(gil)['points'] if p['spawn']]
+                notes = report['checks']['native_static_scene'].get('spawn_notices', []) if 'checks' in report \
+                    else report['evidence']['native_static_scene'].get('spawn_notices', [])
+                return [round(v, 2) for v in point['position_m']], notes
+
+        cube = lambda key, at, scale: {'key': key, 'name': key, 'shape': 'cube', 'position_m': at, 'scale': scale}
+        ground = cube('地面', [0, -0.25, 0], [30, 0.5, 30])
+        statue = cube('雕像', [0, 3, 0], [2, 6, 2])
+        self.assertEqual(level([ground]), ([0, 0, 0], []))
+        position, (note,) = level([ground, cube('底座', [0, 0.15, 0], [4, 0.3, 4]), statue])
+        self.assertEqual(position, [0, 0, 0])                       # the level stays as described
+        self.assertIn('雕像', note['inside'])
+        self.assertGreater(note['suggestion']['position_m'][2], 4)  # in front of it, looking back at it
+        self.assertAlmostEqual(note['suggestion']['rotation_deg'][1], 180)
+        _, (note,) = level([cube('台面', [0, 0.5, 0], [20, 1, 20])])
+        self.assertEqual(note['suggestion'], {'position_m': [0, 1.05, 0]})  # only a floor is in the way
+        self.assertEqual(level([ground, statue], {'position_m': [0, 0.1, -8]}), ([0, 0.1, -8], []))
+        position, notes = level([ground, statue], {'position_m': [0.5, 0.1, 0.5]})
+        self.assertEqual((position, len(notes)), ([0.5, 0.1, 0.5], 1))
 
 
 if __name__ == '__main__':

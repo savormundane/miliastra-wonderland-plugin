@@ -22,7 +22,7 @@ def scene_spec(path, *, allow_whitebox=False):
                ('kind', 'version', 'mode', 'groups'), version=1)
     else:
         schema(spec, ('schema', 'name', 'version', 'mode', 'catalogues', 'offset_m', 'objects', 'models', 'builder',
-                      'environment'),
+                      'environment', 'spawn'),
                ('version', 'mode') + (() if 'builder' in spec else ('objects',)), version=1)
     if 'environment' in spec:
         from miliastra.native.atmosphere import normalize as environment

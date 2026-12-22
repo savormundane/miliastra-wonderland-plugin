@@ -98,7 +98,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     if old_game.get('players', {}).get('timer') != new_game.get('players', {}).get('timer'):
         blocked.append('改了玩家倒计时（要重新生成关卡）')
 
-    for field in ('environment', 'builder'):
+    for field in ('environment', 'builder', 'spawn'):
         if old_scene.get(field) != new_scene.get(field):
             blocked.append(f'场景的 {field} 改了')
     old_elements, new_elements = _elements(previous, old_scene), _elements(source, new_scene)
