@@ -879,7 +879,7 @@ tut('whitebox-model.html', '用白盒拼千星奇域 3D 模型', '用千星奇�
 <figure><img src="../img/mech.png" width="1336" height="618" alt="同一台原创机甲的三张插件三维预览：左为按部件拆开的 994 个白盒零件，中为拼成一个元件的整机，右为头胸近景。" loading="lazy"><figcaption>左：按部件拆开，一共 994 个白盒；中：拼好的整机，是一个元件；右：头和胸的近景，斜面是用三棱柱和长方体拼的。</figcaption></figure>
 {q('用白盒拼一台守卫机甲，放在关卡入口当地标，高约 10 米。造型原创，不要照现成动画里的机体做。头部像一盏灯塔，右手拄长戟，左手举盾，站姿稳，两脚前后错开。象牙白为主，深青和黄铜点缀。一个元件装下，先给我看能转动的预览。')}
 <p>AI 会给你一个预览网页，手机和电脑都能打开，拖动就能转着看。</p>
-<figure><img src="../img/mech-turntable.webp" width="480" height="460" alt="守望者机甲原地转一圈，能看到正面的灯罩、侧面的裙甲和背后的推进器。" loading="lazy"><figcaption>插件三维预览转一圈。游戏里的光照和材质不一样，还要你导入后确认。</figcaption></figure>
+<figure><img src="../img/mech-turntable.webp" width="480" height="460" alt="守望者机甲原地转一圈，能看到正面的灯罩、侧面的裙甲和背后的推进器。" loading="lazy"><figcaption>插件三维预览转一圈。导入后造型和颜色一样，光照会不同。</figcaption></figure>
 <h2>怎么说，拼得更好看</h2>
 <ul><li><b>先说用途和轮廓</b>：放在哪、多高、远远看过去最显眼的是什么。</li>
 <li><b>再说姿势和配色</b>：站着还是走着，手里拿什么，主色和点缀色各是什么。</li>
@@ -1250,7 +1250,7 @@ tut('whitebox-model.html', 'Build 3D models from whitebox shapes', 'Use the Mili
 <figure><img src="../../img/mech.png" width="1336" height="618" alt="Three 3D previews of the same original mech: left, its 994 whitebox parts pulled apart by component; middle, the whole mech as one element; right, a close-up of the head and chest." loading="lazy"><figcaption>Left: pulled apart by component, 994 whitebox shapes in all. Middle: the finished mech, a single element. Right: the head and chest up close; the slopes are made of triangular prisms and cuboids.</figcaption></figure>
 {q("Build a guard mech from whitebox shapes as a landmark at the level entrance, about 10 meters tall. Make it original; don't copy a mech from an existing show. The head should look like a lighthouse, with a halberd in the right hand and a shield in the left, standing firmly with one foot ahead of the other. Mostly ivory, with dark teal and brass accents. Fit it in one element, and show me a preview I can turn around first.")}
 <p>The AI gives you a preview page that opens on phones and computers. Drag to turn the model around.</p>
-<figure><img src="../../img/mech-turntable.webp" width="480" height="460" alt="The Watcher mech turning once, showing the lantern visor at the front, the skirt armor at the side and the thrusters at the back." loading="lazy"><figcaption>One turn in the plugin's 3D preview. Lighting and materials differ in the game, so check it after importing.</figcaption></figure>
+<figure><img src="../../img/mech-turntable.webp" width="480" height="460" alt="The Watcher mech turning once, showing the lantern visor at the front, the skirt armor at the side and the thrusters at the back." loading="lazy"><figcaption>One turn in the plugin's 3D preview. The shape and colors stay the same after importing; the lighting differs.</figcaption></figure>
 <h2>Asking for a better-looking model</h2>
 <ul><li><b>Purpose and outline first</b>: where it stands, how tall it is, and what should stand out from far away.</li>
 <li><b>Then pose and colors</b>: standing or walking, what it holds, the main color and the accents.</li>
