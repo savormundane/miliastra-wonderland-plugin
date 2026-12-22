@@ -5,6 +5,7 @@ from level_inventory import inspect_file,container,fields,vals,unique
 from graph_validation import GraphBuildError, check_timer_calls
 from capability_index import route
 from ayaya_bridge import COMPILER_ENTRY, compiler_process, prepare_workspace
+from compiler_table import current_spelling
 from node_contracts import catalog, node_definitions, node_contracts, port_evidence
 
 PLUGIN=Path(__file__).resolve().parents[1]
@@ -44,6 +45,14 @@ def metadata(path, code=None, *, inputs=None, allow_composite=False):
         raise GraphBuildError(message+': '+str(path),[{'code':'graph_scope','severity':'error','message':message,'source':str(path)}])
     result.update(check_node_calls(tree, path, scope, inputs))
     return result
+
+
+def update_composites(library):
+    """Bring the staged composite sources to the present node and port names."""
+    for path in library.rglob('*.py'):
+        code = path.read_text(encoding='utf-8-sig')
+        scope = re.search(r'^[ \t]*scope:[ \t]*client\b', ast.get_docstring(ast.parse(code)) or '', re.M)
+        path.write_text(current_spelling(code, 'client' if scope else 'server'), encoding='utf-8', newline='')
 
 
 def check_node_calls(tree, path, scope, inputs):
@@ -103,48 +112,7 @@ def graph_folder(meta, descriptor):
         raise ValueError(f'未识别节点图类别 {category!r}，请核对源文件或构建配置。')
     return Path('节点图') / scope / category
 
-def normalize_new_graph_variables(path,expected):
-    """Remove unreferenced calibration variables inherited by the upstream template writer.
-
-    Only applies to new graphs whose declared variable set comes from their generated GIA.
-    Existing baseline graphs are checked byte-for-byte separately.
-    """
-    def vi(n):
-        out=bytearray()
-        while n>=128:out.append((n&127)|128);n>>=7
-        out.append(n);return bytes(out)
-    def field(n,payload):return vi((n<<3)|2)+vi(len(payload))+payload
-    changed=[];data=path.read_bytes();header,root=container(data);root_out=[]
-    for n,w,value,raw in root:
-        if n!=10 or w!=2:root_out.append(raw);continue
-        section=[]
-        for key,wire,payload,record in fields(value):
-            if key!=1 or wire!=2:section.append(record);continue
-            wrapper=fields(payload);graph_raw=unique(wrapper,1)
-            if graph_raw is None:section.append(record);continue
-            graph=fields(graph_raw);name=unique(graph,2,default=b'').decode('utf-8',errors='replace')
-            if name not in expected:section.append(record);continue
-            declared={v['name'] for v in expected[name]['variable_details'] if v['bytes']}
-            nodes=vals(graph,3);kept=[];removed=[]
-            for gn,gw,gv,gr in graph:
-                if gn==6 and gw==2 and gv:
-                    variable=unique(fields(gv),2,default=b'').decode('utf-8',errors='replace')
-                    if variable not in declared:
-                        if not variable or any(variable.encode('utf-8') in node for node in nodes):raise ValueError('Undeclared inherited variable may be referenced: '+variable)
-                        removed.append(variable);continue
-                kept.append(gr)
-            if removed:
-                new_graph=b''.join(kept)
-                new_wrapper=b''.join(field(a,new_graph) if a==1 and b==2 else r for a,b,v,r in wrapper)
-                section.append(field(key,new_wrapper));changed.append({'graph':name,'removed_unreferenced_calibration_variables':removed})
-            else:section.append(record)
-        root_out.append(field(n,b''.join(section)))
-    if changed:
-        payload=b''.join(root_out);head=bytearray(data[:20]);head[0:4]=(len(payload)+20).to_bytes(4,'big');head[16:20]=len(payload).to_bytes(4,'big')
-        path.write_bytes(bytes(head)+payload+data[-4:])
-    return changed
-
-def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=(),*,resolved_bindings=None,gia_only=False):
+def build(spec_path,out_dir,structure_bindings=(),*,resolved_bindings=None,gia_only=False):
     spec_path=Path(spec_path).resolve();base=spec_path.parent
     from authoring_io import ProductionInputs, sha
     from miliastra.native.bindings import Bindings, bindings_for_gil, expand_graph, read_bindings
@@ -203,7 +171,7 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
         folder=graph_folder(meta,item)
         if meta['graph_id'] in ids or meta['graph_name'] in names:raise ValueError('Graph IDs and names must be unique')
         ids.add(meta['graph_id']);names.add(meta['graph_name']);sources.append((source,folder));inputs[str(source)]=sha(raw)
-        source_texts[source]=(raw,expand_graph(code,source,bindings))
+        source_texts[source]=(raw,current_spelling(expand_graph(code,source,bindings),meta['graph_type']))
     logs=[]
     with tempfile.TemporaryDirectory(prefix='g-') as td:
         work=Path(td);workspace=work/'workspace';project=prepare_workspace(workspace)
@@ -213,6 +181,7 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
             from graph_resources import merge_resources
             receipt = merge_resources([resources],project)
             inputs.update(receipt)
+            update_composites(project/'复合节点库')
             for name in receipt:
                 original = Path(name)
                 if original.suffix == '.py' and original.is_relative_to(resources / '复合节点库'):
@@ -263,7 +232,7 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
         args=['tool','export_project_graphs_to_gia','--project-root',project,'--out-dir','build_gia','--report',export_report]
         for path in paths:args+=['--graph-code',path]
         if baseline:args+=['--base-gil-for-signal-defs',baseline,'--id-ref-gil',baseline]
-        call('gia-export', 'native-gia' if preserve_container_order else 'export', *args)
+        call('gia-export', 'export', *args)
         composite_checks = {}
         for ident, binding in json.loads(export_report.read_bytes())['composite_sources'].items():
             relative = binding['resource']
@@ -282,41 +251,26 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
                                       'coverage': 'graph_code_source_calls', **checks}
         exported=list((up_out/'build_gia').rglob('*.gia'))
         if not exported:raise ValueError('No GIA was generated')
-        summaries=[];composite_summaries={};signal_audits=[];gia_structures=[];gia_variable_types=[]
+        summaries=[];composite_summaries={};signal_audits=[];gia_structures=[];finished=[]
         artifacts = []
-        from miliastra.native.gia import bind_skill_notifications
+        from miliastra.native.core import audit, model
+        from miliastra.native.generated_nodes import adopt_graphs, finish_graphs
+        from miliastra.native.signals import bind_generated_versions, declarations
         for index,gia in enumerate(exported):
-            bound,changes=bind_skill_notifications(gia.read_bytes(),names)
-            if changes:gia.write_bytes(bound)
-            signal_versions=[]
-            if preserve_container_order:
-                from miliastra.native.gia import bind_generated_variable_types
-                bound,changes=bind_generated_variable_types(gia.read_bytes())
-                if changes:gia.write_bytes(bound);gia_variable_types.extend(changes)
-                if structure_bindings:
-                    from miliastra.native.gia import bind_generated_structures
-                    bound,changes=bind_generated_structures(gia.read_bytes(),baseline.read_bytes(),structure_bindings)
-                    if changes:gia.write_bytes(bound);gia_structures.extend(changes)
-                from miliastra.native.signals import bind_generated_versions
-                bound,signal_versions=bind_generated_versions(gia.read_bytes())
-                if signal_versions:gia.write_bytes(bound)
+            finished.append(finish_graphs(gia.read_bytes(),names));gia.write_bytes(finished[-1])
+            if structure_bindings:
+                from miliastra.native.gia import bind_generated_structures
+                bound,changes=bind_generated_structures(gia.read_bytes(),baseline.read_bytes(),structure_bindings)
+                if changes:gia.write_bytes(bound);gia_structures.extend(changes)
+            bound,signal_versions=bind_generated_versions(gia.read_bytes())
+            if signal_versions:gia.write_bytes(bound)
             summary=inspect_file(gia);summaries.extend(summary['graphs'])
             if not summary['graphs']:raise ValueError('Generated GIA contains no readable graphs')
-            if any(g['dangling_node_refs'] or not g['node_indices_unique'] for g in summary['graphs']+summary['composite_graphs']):raise ValueError('Generated GIA has invalid node references')
-            if preserve_container_order:
-                from miliastra.native.core import model,audit
-                from miliastra.native.signals import audit_gia_signals
-                signal_issues,signal_unknown,signal_declarations=audit_gia_signals(model(gia.read_bytes()))
-                if signal_issues or signal_unknown:raise ValueError('Generated GIA signal audit failed: '+json.dumps({'issues':signal_issues,'unresolved':signal_unknown},ensure_ascii=False))
-                if signal_declarations:
-                    checked=audit(gia.read_bytes())
-                    if checked['status']!='passed':raise ValueError('Generated GIA signal audit failed: '+json.dumps(checked,ensure_ascii=False))
-                signal_audits.append({'file':str(index)+'_'+gia.name,'status':'passed','layer':'static','declarations':len(signal_declarations),
-                                      'bound_versions':signal_versions})
-            if summary['composite_graphs']:
-                from miliastra.native.core import audit
-                checked=audit(gia.read_bytes())
-                if checked['status']!='passed':raise ValueError('Generated composite GIA audit failed: '+json.dumps(checked,ensure_ascii=False))
+            checked=audit(gia.read_bytes())
+            if checked['status']!='passed':
+                raise ValueError('生成的节点图没有通过审计：'+json.dumps({key:checked[key] for key in ('issues','unresolved') if checked[key]},ensure_ascii=False,default=str))
+            signal_audits.append({'file':str(index)+'_'+gia.name,'status':'passed','layer':'static',
+                                  'declarations':len(declarations(model(gia.read_bytes()))),'bound_versions':signal_versions})
             for g in summary['composite_graphs']:
                 if g['id']in composite_summaries and g!=composite_summaries[g['id']]:raise ValueError('Conflicting composite graph dependency')
                 composite_summaries[g['id']]=g
@@ -345,18 +299,15 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
                 if section not in sections:args+=['--skip-'+flag]
             newgil=up_out/'level.gil';args += [baseline,newgil];call('gil-writeback', 'export', *args)
             raw=newgil.read_bytes();calibrated_container(raw)
-            bound,changes=bind_skill_notifications(raw,names)
-            if changes:newgil.write_bytes(bound)
-            normalization=normalize_new_graph_variables(newgil,{g['name']:g for g in summaries})
-            if preserve_container_order and structure_bindings:
+            newgil.write_bytes(adopt_graphs(raw,finished,names))
+            if structure_bindings:
                 from miliastra.native.core import bind_structures
                 newgil.write_bytes(bind_structures(newgil.read_bytes(),structure_bindings))
-            if preserve_container_order:
-                from level_authoring import pack
-                original_order=[n for n,w,v,r in container(baseline.read_bytes())[1]]
-                current_header,current_rows=container(newgil.read_bytes());rank={n:i for i,n in reversed(list(enumerate(original_order)))}
-                ordered=sorted(enumerate(current_rows),key=lambda item:(rank.get(item[1][0],len(rank)),item[0]))
-                newgil.write_bytes(pack(b''.join(row[3]for _,row in ordered),current_header[1:4]))
+            from level_authoring import pack
+            original_order=[n for n,w,v,r in container(baseline.read_bytes())[1]]
+            current_header,current_rows=container(newgil.read_bytes());rank={n:i for i,n in reversed(list(enumerate(original_order)))}
+            ordered=sorted(enumerate(current_rows),key=lambda item:(rank.get(item[1][0],len(rank)),item[0]))
+            newgil.write_bytes(pack(b''.join(row[3]for _,row in ordered),current_header[1:4]))
             before_header,before=container(baseline.read_bytes());after_header,after=container(newgil.read_bytes())
             if before_header[1:4]!=after_header[1:4]:raise ValueError('Container metadata changed unexpectedly')
             if [r for n,_,_,r in before if n not in allowed_fields]!=[r for n,_,_,r in after if n not in allowed_fields]:raise ValueError('Protected field bytes or ordering changed: '+repr(sorted({n for n,_,_,_ in before+after if [r for a,_,_,r in before if a==n]!=[r for a,_,_,r in after if a==n]})))
@@ -367,7 +318,6 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
             inv=inspect_file(newgil)
             original_inventory=inspect_file(baseline)
             if composite_summaries or inv['composite_graphs']or original_inventory['composite_graphs']:
-                from miliastra.native.core import model
                 from miliastra.native.resources import composite_contracts
                 actual=composite_contracts(model(newgil.read_bytes()))
                 previous=composite_contracts(model(baseline.read_bytes()));expected_names=set()
@@ -396,57 +346,21 @@ def build(spec_path,out_dir,preserve_container_order=False,structure_bindings=()
                 found=[g for g in inv['graphs'] if g['name']==name]
                 if len(found)!=1:raise ValueError('GIL graph name missing or ambiguous: '+name)
                 expect=next(g for g in summaries if g['name']==name)
-                compared=['stored_nodes','connections','variables','literal_values' if preserve_container_order else 'pin_values']
+                compared=('stored_nodes','connections','variables','literal_values','pin_types')
                 mismatch={key:{'gil':found[0][key],'gia':expect[key]} for key in compared if found[0][key]!=expect[key]}
-                if preserve_container_order and 'literal_values' in mismatch:
-                    from miliastra.native.core import model,get,ref,slot
-                    from miliastra.native.model import constant
-                    from level_inventory import vals
-                    actual_graph=next(g for g in model(newgil.read_bytes())['graphs']if g['name']==name)
-                    candidates=[g for file in exported for g in model(file.read_bytes())['graphs']if g['name']==name]
-                    if len(candidates)!=1:raise ValueError('Independent GIA graph missing')
-                    def literals(graph):
-                        output={}
-                        for ident,node in graph['nodes'].items():
-                            for pin in vals(fields(node),4):
-                                kind,index=slot(pin);value=get(pin,3)
-                                if kind==3 and value is not None and not vals(fields(pin),5):
-                                    result=constant(value);output[(ident,kind,index)]=bool(result)if get(pin,4,0)==4 else result
-                        return output
-                    actual_literals=literals(actual_graph);expected_literals=literals(candidates[0])
-                    added=set(actual_literals)-set(expected_literals);safe=True
-                    for key in added:
-                        node=actual_graph['nodes'][key[0]];typ=ref(get(node,2,default=b''));pin=next(p for p in vals(fields(node),4)if slot(p)==tuple(key[1:]))
-                        if (typ,key[2])==(22,4):
-                            # The bundled writer mirrors the explicit trigger Bool at input 3.
-                            # An added input is equivalent only when both values match exactly.
-                            trigger=expected_literals.get((key[0],3,3))
-                            if type(trigger)is not bool or type(actual_literals[key])is not bool or actual_literals[key]!=trigger:safe=False
-                        elif (typ,key[2])!=(50,2)or constant(get(pin,3,default=b''))!=0:safe=False
-                    if safe and all(k in actual_literals and actual_literals[k]==v for k,v in expected_literals.items()):mismatch.pop('literal_values')
-                    elif preserve_container_order:mismatch['literal_values']={'added':[{'port':list(k),'node_type':ref(get(actual_graph['nodes'][k[0]],2,default=b'')),'value':actual_literals[k]}for k in sorted(added)],'changed':[list(k)for k,v in expected_literals.items()if k not in actual_literals or actual_literals[k]!=v]}
-                if mismatch:
-                    mismatch['variable_details']={'gil':found[0]['variable_details'],'gia':expect['variable_details']}
-                    raise ValueError('GIL/GIA semantic readback mismatch: '+json.dumps(mismatch,ensure_ascii=False))
-                gil_types={tuple(p[:3]):p[3] for p in found[0]['pin_types'] if p[3] is not None}
-                gia_types={tuple(p[:3]):p[3] for p in expect['pin_types'] if p[3] is not None}
-                if any(gil_types[k]!=gia_types[k] for k in gil_types.keys()&gia_types.keys()):raise ValueError('Shared explicit port types differ')
-                gi={k:v for k,v in gil_types.items()if k[1]==3};ga={k:v for k,v in gia_types.items()if k[1]==3}
-                if (any(gi.get(k)!=v for k,v in ga.items())if preserve_container_order else gi!=ga):raise ValueError('Data input port types differ')
+                if mismatch:raise ValueError('关卡里的节点图与编译结果不一致：'+json.dumps({name:mismatch},ensure_ascii=False))
                 if found[0]['dangling_node_refs']:raise ValueError('GIL contains unresolved node references')
             for mount in required_mounts:
                 graph=next((g for g in inv['graphs'] if g['name']==mount['graph_name']),None)
                 if graph is None or not any(m['entity_id']==mount['entity_id'] and m['graph_id']==graph['id'] for m in inv['mounts']):raise ValueError('Required entity mount not present: '+repr(mount))
             shutil.copyfile(newgil,stage/'level.gil')
-            gil_result={'changed_top_level_fields':changed,'protected_fields_unchanged':True,'inventory':inv,'required_mounts_verified':len(required_mounts),'existing_graph_bodies_preserved':preserved_graphs,'compiler_template_normalization':normalization}
+            gil_result={'changed_top_level_fields':changed,'protected_fields_unchanged':True,'inventory':inv,'required_mounts_verified':len(required_mounts),'existing_graph_bodies_preserved':preserved_graphs}
         for path,original in inputs.items():
             if digest(path)!=original:raise ValueError('Input changed while building: '+path)
         if 'gia' not in formats:shutil.rmtree(stage/'gia')
         report={'schema':SCHEMA,'inputs_sha256':inputs,'formats':formats,'graphs':summaries,'composite_graphs':list(composite_summaries.values()),'stored_nodes':total,
                 'stages':logs,'gil':gil_result,'mount_contract_checked':bool(required_mounts),'gia_signal_audits':signal_audits,
-                'gia_backend_adapters':['registered_signal_events','preserve_client_kernel_2000','bind_omitted_signal_versions','bind_variable_getter_types']if preserve_container_order else[],
                 'gia_structure_bindings':gia_structures,
-                'gia_variable_type_bindings':gia_variable_types,
                 'editor_expanded_nodes':None,'editor_imported':False,'host_tested':False,
                 'playable_level_verified':False,'note':'GIA node modules and GIL containers still require editor/runtime acceptance; unconfigured mounts are not fabricated.'}
         if official_references:

@@ -128,7 +128,7 @@ references/platform/8itlab-MIT.txt
 references/platform/README.md
 references/platform/client-api.md
 references/platform/knowledge-reliability.md
-references/platform/native-client-ports.LICENSE.txt
+references/platform/miliastra-search.LICENSE.txt
 references/platform/platform-profiles.md
 references/platform/resource-catalogue.md
 references/platform/sources-and-conflicts.md
@@ -222,6 +222,8 @@ scripts/client_ast.cjs
 scripts/client_check.py
 scripts/client_diagnostics.lua
 scripts/client_simulator.py
+scripts/compiler_binding.py
+scripts/compiler_table.py
 scripts/configure_runtime.py
 scripts/delivery_artifacts.py
 scripts/delivery_verify.py
@@ -296,6 +298,7 @@ scripts/miliastra/native/core.py
 scripts/miliastra/native/economy.py
 scripts/miliastra/native/gameplay.py
 scripts/miliastra/native/gameplay_index.py
+scripts/miliastra/native/generated_nodes.py
 scripts/miliastra/native/gia.py
 scripts/miliastra/native/graph_variables.py
 scripts/miliastra/native/hud.py
@@ -332,11 +335,11 @@ scripts/miliastra/storage_v3.py
 scripts/model_looks.py
 scripts/model_preview.py
 scripts/model_web.py
-scripts/native-client-ports.json
-scripts/native-server-nodes.json
+scripts/native-nodes.json
 scripts/node-contracts.json
 scripts/node_build.py
 scripts/node_contracts.py
+scripts/node_table.py
 scripts/package_release.py
 scripts/pixel-blocks.json
 scripts/pixel_to_lua.py
@@ -352,6 +355,7 @@ scripts/playtest_session.py
 scripts/portable_delivery.py
 scripts/portable_trust.py
 scripts/prepare_beyond_revision.py
+scripts/prepare_node_table.py
 scripts/prepare_release.py
 scripts/preview_player.mjs
 scripts/preview_player.py
@@ -401,7 +405,7 @@ scripts/test_log_diagnostics.py
 scripts/test_mcp_native_workflow.py
 scripts/test_native_entity_transform.py
 scripts/test_native_lint.py
-scripts/test_native_server_nodes.py
+scripts/test_node_table.py
 scripts/test_playtest.py
 scripts/test_public_scope.py
 scripts/test_release.py
@@ -1715,7 +1719,6 @@ vendor/ayaya/private_extensions/ugc_file_tools/id_ref_overrides.py
 vendor/ayaya/private_extensions/ugc_file_tools/integrations/__init__.py
 vendor/ayaya/private_extensions/ugc_file_tools/integrations/graph_generater/__init__.py
 vendor/ayaya/private_extensions/ugc_file_tools/integrations/graph_generater/type_registry_bridge.py
-vendor/ayaya/private_extensions/ugc_file_tools/node_data/index.json
 vendor/ayaya/private_extensions/ugc_file_tools/node_data_index.py
 vendor/ayaya/private_extensions/ugc_file_tools/node_graph_semantics/__init__.py
 vendor/ayaya/private_extensions/ugc_file_tools/node_graph_semantics/dict_kv_types.py

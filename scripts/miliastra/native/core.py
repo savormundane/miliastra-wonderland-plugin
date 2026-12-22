@@ -22,7 +22,7 @@ from level_inventory import (
 )
 from level_authoring import msg, integer, pack, set_section
 from authoring_io import sha, read_json, schema, resolve, write_json
-from ayaya_bridge import native_node_catalogue as node_catalog
+from node_table import SIDES, catalogue as node_catalog, fill, nodes, specialisations, type_number
 
 
 def get(b, n, w=2, default=None):
@@ -528,20 +528,15 @@ class PortTypeMismatch(ValueError):
 
 def port_type(n, kind, index, definitions):
     from miliastra.native.ports import (
-        CLIENT_LOCAL_PORTS,
         EDITOR_LIST_CAPACITY,
-        SERVER_EXTRA_PORTS,
-        catalogue_type,
         client_contract,
         client_conversion,
-        client_local_type,
+        client_generic_type,
         client_node,
         client_value_type,
         declaration_type,
         editor_list_storage,
         instance_declared_port,
-        server_builtin,
-        server_enum_literal,
         struct_list_assembly,
     )
 
@@ -559,89 +554,56 @@ def port_type(n, kind, index, definitions):
         port = instance_declared_port(n, d, kind, index)
         declared = declaration_type(port) if port is not None else None
         return checked(declared, 'declaration') if declared is not None else explicit
-    client = client_node(n)
     contract = client_contract(n)
-    expected = contract.get((kind, index)) if contract is not None else None
-    if contract is not None and (kind, index) == CLIENT_LOCAL_PORTS.get((ident, concrete_id)):
-        expected = client_local_type(pins.get((kind, index), b''))
-        return (
-            checked(expected, 'client local variable descriptor') if expected is not None else None
-        )
-    if (
-        contract is not None
-        and (ident, concrete_id) == (200022, 130)
-        and (kind, index) in ((3, 1), (4, 0))
-    ):
-        expected = client_conversion(n, kind, index)
-        if expected is not None:
-            return checked(expected, 'client conversion selector')
-        # The legacy catalogue has several conversion variants with the same
-        # concrete ID. An unrecognized selector cannot use the first variant.
-        return None
-    if expected is not None:
+    if contract is not None:
+        expected = contract.get((kind, index))
+        if expected is None and kind in SIDES and (kind, index) in contract:
+            if ident == 200022:
+                # The selector constant names both types; without it neither is known.
+                expected = client_conversion(n, kind, index)
+                return checked(expected, 'client conversion selector') if expected is not None else None
+            expected = client_generic_type(n, kind, index)
+            return checked(expected, 'client generic value') if expected is not None else None
+        if expected is None:
+            return explicit
         # Specific-location hitboxes also exist with the older list-shaped box
-        # size and boolean radius toggle. Require the contextual typed value.
+        # size and boolean radius toggle. A stored value has to agree with them.
         legacy = {(3, 9): 12, (3, 10): 5}.get((kind, index))
         if (ident, concrete_id) == (200051, 2000) and legacy is not None:
             value = get(pins.get((kind, index), b''), 3, default=b'')
-            if client_value_type(value) == legacy:
+            if client_value_type(value) == legacy or explicit == legacy and get(value, 4) is None:
                 expected = legacy
         return checked(expected, 'client native port contract')
-    nodes, types = node_catalog()
-    entry = nodes.get(ident)
-    if entry:
-        supplemental = SERVER_EXTRA_PORTS.get((ident, kind, index))
-        if supplemental is not None and server_builtin(n, ident):
-            return checked(supplemental, 'calibrated server port')
-        if server_enum_literal(n, ident, kind, index):
-            return checked(14, 'calibrated server enum literal')
-        if entry['ID'] == 337 and kind == 3 and index == 0:
-            return checked(
-                6, 'calibrated graph variable port', 'Graph variable name input must be string'
-            )
-        if entry['ID'] == 128 and kind == 3 and index == 1:
-            return checked(3, 'calibrated list index port', 'List index input must be integer')
-        if ident == 169 and struct_list_assembly(n):
-            if kind == 3 and 1 <= index <= EDITOR_LIST_CAPACITY:
-                return checked(25, 'registered structure list item')
-            if kind == 4 and index == 0:
-                return checked(26, 'registered structure list output')
-        ports = entry['Inputs' if kind == 3 else 'Outputs']
-        editor_slot = (
-            ident == 169
-            and kind == 3
-            and len(ports) <= index <= EDITOR_LIST_CAPACITY
-            and editor_list_storage(n)
-        )
-        if index < len(ports) or editor_slot:
-            token = 'R<T>' if editor_slot else ports[index]
-            known = catalogue_type(token, types, client)
-            if known is not None:
-                return checked(known, 'catalogue')
-            # Struct specialisations use usingStruct/value identity descriptors,
-            # while the generic locator may retain the catalogue's default ID.
-            if (
-                explicit in ((22, 23) if client else (25, 26))
-                and structure_id(n, kind, index, definitions) is not None
-            ):
-                return explicit
-            mapping = next(
-                (x for x in entry.get('TypeMappings', []) if x['ConcreteId'] == concrete_id), None
-            )
-            if mapping:
-                rule = mapping['Type']
-                if rule.startswith('S<T:') and rule.endswith('>'):
-                    rule = rule[4:-1]
-                substitute = token.replace('R<T>', rule)
-                if rule.startswith('D<') and rule.endswith('>') and ',' in rule:
-                    key_type, value_type = rule[2:-1].split(',', 1)
-                    substitute = substitute.replace('R<K>', key_type).replace('R<V>', value_type)
-                if rule.startswith('S<K:') and ',V:' in rule and rule.endswith('>'):
-                    key_type, value_type = rule[4:-1].split(',V:', 1)
-                    substitute = substitute.replace('R<K>', key_type).replace('R<V>', value_type)
-                resolved = catalogue_type(substitute, types, client)
-                if resolved is not None:
-                    return checked(resolved, 'concrete')
+    row = nodes().get(ident)
+    if row is None or kind not in SIDES:
+        return explicit
+    client = client_node(n)
+    if ident == 169 and struct_list_assembly(n):
+        if kind == 3 and 1 <= index <= EDITOR_LIST_CAPACITY:
+            return checked(25, 'registered structure list item')
+        if kind == 4 and index == 0:
+            return checked(26, 'registered structure list output')
+    ports = row.get(SIDES[kind], ())
+    if index >= len(ports) and not (
+        ident == 169 and kind == 3 and index <= EDITOR_LIST_CAPACITY and editor_list_storage(n)
+    ):
+        return explicit
+    token = ports[index][1] if index < len(ports) else 'R<T>'
+    known = type_number(token, client)
+    if known is not None:
+        return checked(known, 'catalogue')
+    # Struct specialisations use usingStruct/value identity descriptors,
+    # while the generic locator may retain the catalogue's default ID.
+    if (
+        explicit in ((22, 23) if client else (25, 26))
+        and structure_id(n, kind, index, definitions) is not None
+    ):
+        return explicit
+    types = specialisations(ident).get(concrete_id)
+    if types:
+        resolved = type_number(fill(token, types), client)
+        if resolved is not None:
+            return checked(resolved, 'concrete')
     return explicit
 
 
@@ -803,23 +765,6 @@ def audit_model(m, digest, strict=True) -> dict[str, Any]:
             keys = [slot(p) for p in pins]
             if len(keys) != len(set(keys)):
                 issues.append({'graph': g['id'], 'node': ident, 'error': 'duplicate pin'})
-            if ref(get(n, 2, default=b'')) == 22:
-                # The bundled writer mirrors constant trigger input 3 at hidden input 4.
-                triggers = [next((p for p in pins if slot(p) == (3, i)), None) for i in (3, 4)]
-                if all(
-                    p is not None and get(p, 3) is not None and not vals(fields(p), 5)
-                    for p in triggers
-                ):
-                    from miliastra.native.model import constant
-
-                    if constant(get(triggers[0], 3)) != constant(get(triggers[1], 3)):
-                        issues.append(
-                            {
-                                'graph': g['id'],
-                                'node': ident,
-                                'error': 'variable event trigger mirror mismatch',
-                            }
-                        )
             definition = m['definitions'].get(definition_id(n, m['definitions']))
             if (
                 definition is None
@@ -835,8 +780,8 @@ def audit_model(m, digest, strict=True) -> dict[str, Any]:
                 )
             if definition:
                 expected = get(get(definition, 4, default=b''), 5, 0, 0)
-                actual = get(n, 9, 0, 0)
-                if expected != actual:
+                actual = get(n, 9, 0)
+                if actual is not None and expected != actual:  # Levels whose nodes name no version play.
                     issues.append(
                         {
                             'graph': g['id'],

@@ -86,6 +86,7 @@ def audit_value(value,expected,context,known,issues,unknown,references=None,expe
     from miliastra.native.structures import record_reference
     item=get(value,4,default=b'');descriptor=get(item,100,default=b'')
     typ=get(descriptor,1,0);cls=get(value,1,0)
+    if typ is None and expected not in(25,26,27):typ=expected  # Playable levels leave out what the declaration says.
     if get(item,1,0)!=1:
         unknown.append({**context,'error':'graph variable default dialect unresolved'})
     if typ not in CLASSES:

@@ -5661,10 +5661,6 @@
       "sha256": "0464118e7aeb9c4a28a4db4a2adc17812423dd58ed34014fb2c8d4e945cb4b5d",
       "source_sha256": "0464118e7aeb9c4a28a4db4a2adc17812423dd58ed34014fb2c8d4e945cb4b5d"
     },
-    "private_extensions/ugc_file_tools/node_data/index.json": {
-      "sha256": "8d8f93138a275366dde37ed150459c511dd76ef36cb4fe41e50e7b9247297a3d",
-      "source_sha256": "8d8f93138a275366dde37ed150459c511dd76ef36cb4fe41e50e7b9247297a3d"
-    },
     "private_extensions/ugc_file_tools/graph_ir/node_type_semantic_map.json": {
       "sha256": "158a93d557d120d1e8653b2767bc44930feef3b755be2501dad1df52e4c9bed8",
       "source_sha256": "158a93d557d120d1e8653b2767bc44930feef3b755be2501dad1df52e4c9bed8"
@@ -6290,6 +6286,10 @@
     "engine/validate/struct_definition_quickfixes.py": {
       "sha256": "9155332c46f8782425977d0bce647b1f25cefd61bdc3716aa3e7f72a950872de",
       "source_sha256": "e29446420551cfc9de3dda336378937f8005224e5b37f4e829257eea89ff3ab6"
+    },
+    "private_extensions/ugc_file_tools/node_data/index.json": {
+      "sha256": "8d8f93138a275366dde37ed150459c511dd76ef36cb4fe41e50e7b9247297a3d",
+      "source_sha256": "8d8f93138a275366dde37ed150459c511dd76ef36cb4fe41e50e7b9247297a3d"
     }
   }
 }

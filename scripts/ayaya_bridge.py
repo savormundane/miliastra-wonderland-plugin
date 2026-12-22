@@ -1,9 +1,7 @@
 """Bundled offline Ayaya CLI. Plans by default; no GUI, OCR or game automation."""
-from functools import lru_cache
 from pathlib import Path
 import ast
 import argparse
-import hashlib
 from contextlib import redirect_stdout
 import json
 import os
@@ -60,17 +58,20 @@ def compiler_process(script, *args, cwd):
 
 
 def compiler_worker(workspace, action, *args):
+    from compiler_binding import install
+
     workspace = Path(workspace).resolve()
+    runner = RUNTIME / FILE_TOOLS_RUNNER
+    sys.path[:0] = [str(RUNTIME), str(runner.parent)]
+    install(workspace)
     if action == 'validate':
         with redirect_stdout(sys.stderr):
             report = validate_rules(Path(args[0]), RUNTIME, workspace=workspace)
         print(json.dumps(report, ensure_ascii=False))
         return 0 if report['status'] == 'passed' else 2
-    if action not in ('export', 'native-gia'):
+    if action != 'export':
         raise ValueError('Unknown compiler operation')
 
-    runner = RUNTIME / FILE_TOOLS_RUNNER
-    sys.path[:0] = [str(RUNTIME), str(runner.parent)]
     from ugc_file_tools import output_paths
     from ugc_file_tools.signal_writeback import template_cache
 
@@ -85,21 +86,19 @@ def compiler_worker(workspace, action, *args):
     template_cache.signal_node_def_template_cache_path = (
         lambda: workspace_output() / '_signal_node_def_templates.cache.json'
     )
-    if action == 'native-gia':
-        from gia_backend_adapter import install_schema2_bindings
+    from gia_backend_adapter import install_signal_bindings
 
-        install_schema2_bindings()
+    install_signal_bindings()
     sys.argv[:] = [str(runner), *args]
     runpy.run_path(str(runner), run_name='__main__')
     return 0
 
 
-def compiler_nodes(scope, *, include_digest=False):
+def bundled_specs(scope):
+    """The node definitions shipped with the compiler, before the node table completes them."""
     for folder in ('client', 'server') if scope == 'all' else (scope,):
         for path in sorted((RUNTIME / NODE_IMPLEMENTATIONS / folder).rglob('*.py')):
-            raw = path.read_bytes()
-            parsed = ast.parse(raw.decode('utf-8-sig'))
-            evidence = (hashlib.sha256(raw).hexdigest(),) if include_digest else ()
+            parsed = ast.parse(path.read_text(encoding='utf-8-sig'))
             for function in parsed.body:
                 if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     continue
@@ -112,20 +111,7 @@ def compiler_nodes(scope, *, include_digest=False):
                             metadata[keyword.arg] = ast.literal_eval(keyword.value)
                         except (ValueError, TypeError):
                             continue
-                    yield (folder, function.name, ast.unparse(function.args), metadata, path, declaration.lineno, *evidence)
-
-
-@lru_cache(maxsize=1)
-def native_node_catalogue():
-    index = json.loads((RUNTIME / FILE_TOOLS / 'node_data/index.json').read_text(encoding='utf-8-sig'))
-    nodes = {row['ID']: row for row in index['NodesList']}
-    # Newer server nodes the bundled catalogue lacks; the bundled row wins on a shared ID.
-    extra = json.loads((PLUGIN / 'scripts/native-server-nodes.json').read_text(encoding='utf-8'))
-    for row in extra['nodes']:
-        nodes.setdefault(row['ID'], row)
-    return nodes, {
-        row['Expression']: row['ID'] for row in index['TypesList']
-    }
+                    yield folder, function.name, metadata, path, declaration.lineno
 
 
 def native_semantic_mapping():

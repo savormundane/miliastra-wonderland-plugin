@@ -381,13 +381,13 @@ class ChineseLookupTests(unittest.TestCase):
 
         node_contracts._node_index.cache_clear()
         self.addCleanup(node_contracts._node_index.cache_clear)
-        with patch.object(node_contracts, 'compiler_nodes', wraps=node_contracts.compiler_nodes) as parse:
+        with patch.object(node_contracts, 'signature', wraps=node_contracts.signature) as parse:
             first = catalog('创建实体', 'server', 1)['nodes'][0]
             first['source']['path'] = ''
             first['inputs'].clear()
             catalog('定时器', 'all', 2)
             second = catalog('创建实体', 'server', 1)['nodes'][0]
-            self.assertEqual([call.args for call in parse.call_args_list], [('server',), ('client',)])
+            self.assertEqual(parse.call_count, len(node_contracts.library()))
         self.assertTrue(second['inputs'])
         self.assertEqual(second['source']['sha256'], sha((PLUGIN / second['source']['path']).read_bytes()))
 
@@ -511,7 +511,7 @@ class ChineseLookupTests(unittest.TestCase):
         self.assertEqual(knowledge.official_api_usage('7.3').keys(), knowledge.official_api_usage('7.2').keys())
         for name in ('取余运算', '余运算', '激活实体组件上的基础运动器'):
             node, = catalog(name, 'server', 1)['nodes']
-            self.assertIn(name, node['aliases'])
+            self.assertIn(name, [node['name'], *node['aliases']])
 
         beyond = profile('7.3', 'beyond')['limits']
         self.assertEqual((beyond['level_players'], beyond['level_factions']), (16, 30))

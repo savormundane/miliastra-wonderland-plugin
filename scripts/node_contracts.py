@@ -6,17 +6,13 @@ import re
 import json
 
 from authoring_io import PLUGIN, sha
-from ayaya_bridge import compiler_nodes
+from compiler_table import identifier, library
+from node_table import nodes
 
 
 REGISTRY = PLUGIN / 'scripts/node-contracts.json'
-# Official names that changed after the bundled node specifications were written.
-# 7.2 renamed 模运算 to 余运算 and 7.3 to 取余运算; 7.3 also renamed 激活基础运动器.
-OFFICIAL_NAMES = {
-    ('server', '模运算'): ('余运算', '取余运算'),
-    ('server', '激活基础运动器'): ('激活实体组件上的基础运动器',),
-}
-
+# The graph kinds Graph Code writes, by the name the editor gives them.
+GRAPH_KINDS = {'server': '服务器节点图', 'filter': '过滤器节点图', 'skill': '技能节点图'}
 
 @lru_cache(maxsize=1)
 def node_contracts():
@@ -51,48 +47,46 @@ def port_evidence(scope, call):
     }
 
 
-def calibrated_ports(scope, call, directions):
-    contract = node_contracts().get((scope, call))
-    if contract is None:
-        return directions
-    return {
-        **directions,
-        'description': contract['usage'],
-        **{
-            side: [
-                *[pin for pin in directions.get(side, ()) if pin[1] == '流程'],
-                *[tuple(pin) for pin in contract[side]],
-            ]
-            for side in ('inputs', 'outputs')
-        },
-    }
+def signature(spec):
+    """How Graph Code calls a node: every port by keyword, with the value an omitted one takes."""
+    defaults = spec.get('input_defaults', {})
+    ports = [name for name, kind in spec['inputs'] if kind != '流程']
+    return ', '.join(['game', *(
+        f'*{name}' if '~' in name else identifier(name) + (f'={defaults[name]!r}' if name in defaults else '') for name in ports)])
 
 
 @lru_cache(maxsize=2)
 def _node_index(scope):
-    """Parse only bundled node specifications, once per scope and process."""
+    """Every node of one scope, indexed once per process."""
     records = []
-    fields = ('name', 'category', 'semantic_id', 'inputs', 'outputs', 'description', 'aliases', 'dynamic_port_type')
-    for folder, call, signature, metadata, path, line, digest in compiler_nodes(scope, include_digest=True):
-        meta = calibrated_ports(folder, call, metadata)
-        renamed = OFFICIAL_NAMES.get((folder, call), ())
-        if renamed:
-            existing = meta.get('aliases') or []
-            meta = {**meta, 'aliases': [*([existing] if isinstance(existing, str) else existing), *renamed]}
-        text = normalize('NFKC', json.dumps(meta, ensure_ascii=False) + ' ' + call).casefold()
-        names = tuple(normalize('NFKC', name).casefold() for name in (str(meta.get('name', '')), call))
-        aliases = meta.get('aliases') or []
-        if isinstance(aliases, str):
-            aliases = [aliases]
-        labels = (*names, *(normalize('NFKC', alias).casefold() for alias in aliases if isinstance(alias, str)))
-        embedded = [label for label in labels if len(label) >= 2 and re.search(r'[\u3400-\u9fff]', label)]
+    fields = ('name', 'category', 'semantic_id', 'inputs', 'outputs', 'description', 'dynamic_port_type',
+              'input_defaults', 'input_enum_options', 'output_enum_options')
+    for row in library():
+        if row['scope'] != scope:
+            continue
+        spec, call = row['spec'], row['call']
+        contract = node_contracts().get((scope, call))
+        meta = {**spec, 'description': contract['usage']} if contract else spec
+        path, line = row['source']
+        table_row = nodes()[row['id']]
         entry = {
-            'scope': folder, 'call': call, 'signature': signature,
+            'scope': scope, 'call': call, 'signature': signature(spec), 'type_id': row['id'],
+            'graphs': [GRAPH_KINDS[kind] for kind in table_row['graphs'] if kind in GRAPH_KINDS],
             **{key: meta[key] for key in fields if key in meta},
+            **({'aliases': row['former_names']} if row['former_names'] else {}),
             'implementation': path.relative_to(PLUGIN).as_posix(), 'implementation_line': line,
         }
-        records.append((entry, digest, text, names, labels, embedded))
+        text = normalize('NFKC', json.dumps(entry, ensure_ascii=False)).casefold()
+        names = tuple(normalize('NFKC', name).casefold() for name in (spec['name'], call))
+        labels = (*names, *(normalize('NFKC', alias).casefold() for alias in row['former_names']))
+        embedded = [label for label in labels if len(label) >= 2 and re.search(r'[\u3400-\u9fff]', label)]
+        records.append((entry, _digest(path), text, names, labels, embedded))
     return records
+
+
+@lru_cache(maxsize=None)
+def _digest(path):
+    return sha(path.read_bytes())
 
 
 def _matches(query, scope):

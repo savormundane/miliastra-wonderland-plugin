@@ -527,9 +527,9 @@ class NativeModel:
                         if target in self.removed_entities:raise ValueError('Variable target entity removed')
                         typ=port_type(n,3,2,self.model['definitions'])
                         if typ is None:raise ValueError('Unresolved custom variable value type')
-                        trigger=inp(n,3)if pin(n,3,3)is not None else True
+                        # Input 3 is a hidden editor flag; input 4 decides whether the change event fires.
+                        trigger=inp(n,4)if pin(n,3,4)is not None else True
                         if type(trigger)is not bool:raise ValueError('Variable event trigger must be boolean')
-                        if pin(n,3,4)is not None and inp(n,4)!=trigger:raise ValueError('Variable event trigger mirror mismatch')
                         if trigger:
                             change_value=None
                             for listener_graph,listener_owner in self.instances:
@@ -545,7 +545,7 @@ class NativeModel:
                                     pending.append((listener_graph,listener_owner,listener_id,None,[],change_value))
                             self.event_log.append({'entity':target,'variable':key,'type':typ})
                         self.db.setdefault(str(target),{})[key]=value
-                    elif title in('Clear_List','Insert_Value_Into_List','Remove_Value_From_List','Modify_Value_in_List','Concatenate_List'):
+                    elif title in('Clear_List','Insert_Value_Into_List','Remove_Value_From_List','Set_List_Value','Concatenate_List'):
                         value=inp(n,0)
                         if not isinstance(value,list):raise ValueError('Native list operation requires a list')
                         if title=='Clear_List':value.clear()
@@ -559,8 +559,8 @@ class NativeModel:
                     elif title=='Set_Local_Variable':self.locals[inp(n,0)[1]]=inp(n,1)
                     elif title=='Double_Branch':branch=0 if inp(n,0)else 1
                     elif title=='Print_String':self.logs.append(str(inp(n,0)))
-                    elif title in ('Set_Achievement_Progress_Tally','Change_Achievement_Progress_Tally'):
-                        key=(inp(n,0),inp(n,1));self.achievements[key]=inp(n,2)+(self.achievements.get(key,0)if title.startswith('Change_')else 0)
+                    elif title in ('Set_Achievement_Progress_Tally','Increase_Achievement_Progress_Tally'):
+                        key=(inp(n,0),inp(n,1));self.achievements[key]=inp(n,2)+(self.achievements.get(key,0)if title.startswith('Increase_')else 0)
                     elif role and role[1]==0:
                         if owner is None:raise ValueError('Server signal send requires a mounted graph instance')
                         payload=[inp(n,i)for i in range(len(role[2]))]

@@ -44,7 +44,7 @@ def build(spec_path,out_dir):
         for g in legacy['graphs']:g['source']=str(resolve(base,g['source']))
         if legacy.get('project_resources'):legacy['project_resources']=str(resolve(base,legacy['project_resources']))
         write_json(work/'job.json',legacy)
-        legacy_build(work/'job.json',work/'compiled',preserve_container_order=True,
+        legacy_build(work/'job.json',work/'compiled',
                      structure_bindings=job.get('struct_bindings',()),resolved_bindings=bindings)
         # Only newly exported GIA file-path tags contain the backend wall clock.
         # Bind that presentation timestamp to a declared reproducible epoch;
