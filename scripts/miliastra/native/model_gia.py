@@ -218,8 +218,8 @@ def host_core(element):
         integer(1, 61) + msg(65),
         integer(1, 62) + msg(66),
     )
-    # The editor writes the invisible empty-model host at scale 0.1; decorations keep their own scale.
-    transform = msg(1) + msg(2) + msg(3, _vec([0.1, 0.1, 0.1])) + integer(501, 0xffffffff)
+    # The host's scale multiplies every decoration on it, so it stays at 1 to keep the parts in metres.
+    transform = msg(1) + msg(2) + msg(3, _vec([1.0, 1.0, 1.0])) + integer(501, 0xffffffff)
     comps = (
         integer(1, 1) + msg(11, transform),
         integer(1, 2) + msg(12), integer(1, 3) + msg(13),
@@ -304,6 +304,24 @@ def _packed(raw):
     return out
 
 
+def apply_host_scale(parts, scale):
+    """Parts at the size they have in the level: the host's scale multiplies its decorations.
+
+    With an uneven scale on turned parts the editor also skews them, which a part cannot store; their
+    sizes along their own axes are kept.
+    """
+    if all(v == 1 for v in scale):
+        return parts
+    from miliastra.native.coplanar import _rotate
+    sized = []
+    for part in parts:
+        axes = [_rotate(axis, part['rotation_deg']) for axis in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
+        stretch = [math.sqrt(sum((a * s) ** 2 for a, s in zip(axis, scale))) for axis in axes]
+        sized.append({**part, 'position_m': [p * s for p, s in zip(part['position_m'], scale)],
+                      'scale': [v * k for v, k in zip(part['scale'], stretch)]})
+    return sized
+
+
 def decode(data):
     """Read elements and their decorations back into the normalized form."""
     header, root = container(data)
@@ -319,12 +337,13 @@ def decode(data):
         if unique(core, 2, 0) != HOST or unique(core, 10, 0) != 1:
             raise ValueError('回读：元件主体须为静态空模型')
         label = fields(unique(_typed(props, 1), 11))
+        placed = fields(unique(_typed([raw for n, w, raw, _ in core if n == 7 and w == 2], 1), 11))
         children = _packed(unique(fields(unique(_typed(props, 40), 50)), 501, default=b''))
         listed = [unique(fields(raw), 4, 0) for raw in vals(record, 2)]
         if listed != children:
             raise ValueError('回读：元件依赖与装饰物列表不一致')
         hosts.append({'record_id': unique(core, 1, 0), 'name': unique(label, 1).decode('utf-8'),
-                      'children': children})
+                      'children': children, 'scale': _vec_back(unique(placed, 3, default=b''), 1.0)})
     for asset in vals(root, 2):
         record = fields(asset)
         body = fields(unique(fields(unique(record, 21)), 1))
@@ -345,13 +364,13 @@ def decode(data):
         }
     result = []
     for host in hosts:
-        parts = []
+        parts, scale = [], host.pop('scale')
         for child in host.pop('children'):
             part = decorations.pop(child, None)
             if part is None or part.pop('owner') != host['record_id']:
                 raise ValueError('回读：装饰物归属不一致')
             parts.append(part)
-        result.append({**host, 'parts': parts})
+        result.append({**host, 'parts': apply_host_scale(parts, scale)})
     if decorations:
         raise ValueError('回读：有未挂到元件上的装饰物')
     return result

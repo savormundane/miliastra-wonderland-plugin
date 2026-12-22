@@ -486,6 +486,17 @@ class OneRunLevelTests(unittest.TestCase):
             self.assertIn('地面', [o['name'] for o in placed])
             self.assertTrue((root / 'out/scene/model.gia').exists())
 
+    def test_elements_keep_their_size_in_metres(self):
+        # The editor multiplies every decoration by its host's scale.
+        from miliastra.native.scene import read_templates
+        element, = model_gia.normalize({'schema': 1, 'elements': [{'key': 'bench', 'name': '长凳', 'parts': BENCH['parts']}]})
+        level, ids = model_gia.add_elements_to_gil(initial_level('size'), [element])
+        self.assertEqual(read_templates(container(level)[1])[ids['bench']]['transform']['scale'], [1, 1, 1])
+        part, = model_gia.apply_host_scale([{'position_m': [1, 2, 3], 'rotation_deg': [0, 90, 0], 'scale': [1, 1, 4]}],
+                                           [0.5, 1, 1])
+        self.assertEqual(part['position_m'], [0.5, 2, 3])
+        self.assertEqual([round(v, 6) for v in part['scale']], [1, 1, 2])  # its long side runs along world X
+
     def test_a_spawn_inside_a_showpiece_is_noticed_not_changed(self):
         from production_core import produce
 
