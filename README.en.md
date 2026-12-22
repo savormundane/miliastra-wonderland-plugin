@@ -30,9 +30,11 @@ Miliastra Wonderland is an unofficial, open-source and free AI development plugi
 | [Miliastra GIL](skills/miliastra-gil/SKILL.md) | Inspect objects, variables and references in GIL levels and GIA resources; audit types, references and editor limits; compare two versions; wire node graphs, scripts and UI into an existing level, then review the edit plan, save a separate copy and verify it. |
 | [Miliastra Assets](skills/miliastra-assets/SKILL.md) | Turn PNG or GEIMG layers into UI icons and layered pseudo-L2D animations; compare quality and control count within a control budget; preview the result and generate mountable Lua. |
 
-[![The same kingfisher brooch made three ways. Left: 3350 rectangles redrawn pixel by pixel. Middle: 240 fitted rectangles. Right: an asset preview of 115 text boxes drawn by the mount script. The bottom row enlarges the same part of the wing.](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针)
+| 2D: an image becomes a UI icon | 3D: whitebox shapes become a mech |
+| --- | --- |
+| [![The same kingfisher brooch made three ways. Left: 3350 rectangles redrawn pixel by pixel. Middle: 240 fitted rectangles. Right: an asset preview of 115 text boxes drawn by the mount script. The bottom row enlarges the same part of the wing.](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针) | [![Three 3D previews of the same original mech. Left: its 994 whitebox parts pulled apart by component. Middle: the whole mech as one element, holding a lantern halberd and a shield. Right: a close-up of the head and chest, with sloped armor made of triangular prisms and cuboids.](samples/creator-demos/mech/preview.png)](samples/creator-demos/mech/README.md) |
 
-[From the kingfisher image to a wing-edge animation](samples/creator-demos/png/README.md#翠鸟胸针) · [Review a GIL and save a copy](samples/creator-demos/gil/README.md#审阅并另存) · [Fix Lua errors](samples/creator-demos/lua/README.md)
+[From the kingfisher image to a wing-edge animation](samples/creator-demos/png/README.md#翠鸟胸针) · [Build a mech from whitebox shapes](samples/creator-demos/mech/README.md) · [Review a GIL and save a copy](samples/creator-demos/gil/README.md#审阅并另存) · [Fix Lua errors](samples/creator-demos/lua/README.md)
 
 Linked documentation is in Chinese.
 

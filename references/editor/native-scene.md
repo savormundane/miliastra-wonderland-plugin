@@ -108,7 +108,7 @@ python scripts/qianxing.py scene pixel-art picture.png --out pixel-output --widt
 python scripts/qianxing.py scene model bench.json --out bench-output
 ```
 
-- 零件用 `shape` 选白盒，或用 `template_id` 选官方模型。`position_m`、`rotation_deg` 和 `scale` 是相对元件原点的局部变换，Y 向上；白盒在缩放 1 时约 1 米，枢轴在形状中心。
+- 零件用 `shape` 选白盒，或用 `template_id` 选官方模型。`position_m`、`rotation_deg` 和 `scale` 是相对元件原点的局部变换，Y 向上；白盒在缩放 1 时约 1 米，枢轴在形状中心。三棱柱和三棱锥的截面是三角形，不旋转时尖角朝 -Z，枢轴在三角形的重心，沿 Z 从 -0.5 米到 0.25 米。
 - `color`、`opacity`、`blend`、`solid` 的写法同布局物件。省略 `color` 时保留模型原色。
 - 多个元件写在 `elements` 中，每项给 `key`、`name` 和 `parts`，输出到同一个 GIA。
 
@@ -148,6 +148,8 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 ```
 
 建模脚本用 Blender 的坐标：X 向右，Y 向前，Z 向上，颜色写 0–1 的 RGBA；生成时自动换算成编辑器坐标（Y 向上），并写出换算后的 `model.json`。超过 999 个零件时自动拆成多个元件，原点相同。布局的 `models` 也可以直接引用建模脚本，元件 key 取脚本文件名。
+
+斜面、梯形和任意凸多边形的板没有现成白盒，可以拆成长方体和等腰三棱柱：任意三角形都能分成直角三角形，每个直角三角形再分成两个等腰三角形。[守望者机甲](../../samples/creator-demos/mech/README.md)的建模脚本里有自动拆板、按两圈轮廓围装甲和按关节摆姿势的写法，可以照着改。
 
 建模方法看随包技能的说明：[道具和载具](../../vendor/miliastra-crazyworld/references/hero-props.md)先定轮廓和两三处辨识特征，[造型语言](../../vendor/miliastra-crazyworld/references/shape-language.md)从用途推形体，[白盒拼装和细节](../../vendor/miliastra-crazyworld/references/primitive-building-and-dressing.md)先拼一组代表件、核对后再重复。实测尺寸在 `vendor/miliastra-crazyworld/data/measured_bounds_seed.json`。
 

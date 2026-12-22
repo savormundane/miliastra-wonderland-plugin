@@ -164,6 +164,10 @@ samples/creator-demos/gil/edited/level.gil
 samples/creator-demos/gil/entrance.gil
 samples/creator-demos/gil/review/plan.json
 samples/creator-demos/lua/README.md
+samples/creator-demos/mech/README.md
+samples/creator-demos/mech/mech.py
+samples/creator-demos/mech/preview.png
+samples/creator-demos/mech/turntable.webp
 samples/creator-demos/moon/README.md
 samples/creator-demos/moon/game.json
 samples/creator-demos/moon/moon.lua

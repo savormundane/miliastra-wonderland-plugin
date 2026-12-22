@@ -234,6 +234,26 @@ class PreviewTests(unittest.TestCase):
             self.assertTrue(reds and max(reds) < 50)
 
 
+    def test_prism_edges_point_backwards_like_the_editor(self):
+        # Editor thumbnails show the edge of the unrotated prism at -Z; the pivot is the centre of the triangle.
+        from model_preview import MESHES
+        for template, low, high in ((10009004, -0.5, 0.25), (10009006, -0.5, 0.25), (10009005, -0.5, 0.4045)):
+            depth = [p[2] for tri in MESHES[template] for p in tri]
+            self.assertAlmostEqual(min(depth), low, places=3)
+            self.assertAlmostEqual(max(depth), high, places=3)
+
+
+class MechSampleTests(unittest.TestCase):
+    def test_mech_sample_fits_one_element_and_reads_back(self):
+        from scene_authoring import builder_spec
+        spec = builder_spec(Path(__file__).resolve().parents[1] / 'samples/creator-demos/mech/mech.py')
+        element, = spec['elements']
+        self.assertEqual(len(element['parts']), 994)
+        elements = model_gia.normalize(spec)
+        self.assertEqual(model_gia.comparable(model_gia.decode(model_gia.encode(elements))),
+                         model_gia.comparable(elements))
+
+
 class WebPreviewTests(unittest.TestCase):
     def test_glb_mirrors_z_and_groups_by_colour(self):
         import struct

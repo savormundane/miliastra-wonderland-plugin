@@ -8,6 +8,8 @@ on:
       - 'site/**'
       - 'assets/icon.svg'
       - 'assets/logo.png'
+      - 'samples/creator-demos/mech/preview.png'
+      - 'samples/creator-demos/mech/turntable.webp'
       - 'samples/creator-demos/moon/preview.png'
       - 'samples/creator-demos/png/kingfisher-comparison.png'
       - 'samples/creator-demos/png/kingfisher-motion/preview.webp'

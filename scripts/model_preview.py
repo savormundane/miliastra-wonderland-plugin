@@ -8,7 +8,8 @@ their editor thumbnails (model_looks); without a thumbnail, as a grey box of the
 size, or of one metre when no size is known. Rotation follows Unity: degrees about z, then x, then y. Shape sizes and
 orientation follow genshin-miliastra-mcp (MIT, src/scene/shapes.mjs and
 src/scene/shape-render.mjs), whose sizes come from the CC BY 4.0 mesh bounds of
-qianxing-format-docs.
+qianxing-format-docs; the prisms and pyramids are turned to match its editor photographs
+(see _prism).
 """
 import math
 
@@ -24,8 +25,11 @@ def _unit_box():
 
 
 def _prism(sides, top=1.0, radius=0.5):
+    # The three- and five-sided shapes have an edge at -Z and turn about the centre of the ring, not
+    # of their bounding box: editor thumbnails of 10009004 and 10009005 show the edge at -Z, and the
+    # measured mesh bounds of miliastra-crazyworld put 10009004 at z -0.5 to 0.25.
     ring = lambda y, k: [(math.sin(i * 2 * math.pi / sides) * radius * k, y,
-                          math.cos(i * 2 * math.pi / sides) * radius * k) for i in range(sides)]
+                          -math.cos(i * 2 * math.pi / sides) * radius * k) for i in range(sides)]
     lo, hi = ring(-0.5, 1), ring(0.5, top)
     tris = []
     for i in range(sides):
@@ -35,9 +39,7 @@ def _prism(sides, top=1.0, radius=0.5):
             tris.append((lo[i], hi[j], hi[i]))
             tris.append(((0, 0.5, 0), hi[i], hi[j]))
         tris.append(((0, -0.5, 0), lo[j], lo[i]))
-    zs = [p[2] for t in tris for p in t]
-    mid = (max(zs) + min(zs)) / 2
-    return [tuple((p[0], p[1], p[2] - mid) for p in t) for t in tris]
+    return tris
 
 
 def _sphere(n=10, m=18):

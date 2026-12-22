@@ -116,8 +116,10 @@ footer .w{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-betwee
 .cmd code{flex:1;background:none;padding:0;font-size:13.5px}
 .cmd .copy{flex:none}
 .demo{padding:0;overflow:hidden}
+.grid.two{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
 .demo .media{display:grid;place-items:center;height:230px;background:#192B34;overflow:hidden}
 .demo .media img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;border:0;border-radius:0}
+.grid.two .media{height:242px;grid-template-rows:minmax(0,1fr)}
 .demo .body{display:flex;flex-direction:column;gap:6px;padding:18px 22px 22px}.demo .body span{color:var(--mut);font-size:15px;line-height:1.65}
 .demo pre{margin:0;width:100%;height:100%;border-radius:0;background:#192B34;font-size:13.5px;line-height:1.7;padding:22px 24px;color:#dfe6ea}
 .demo pre .c{color:#8fa3ad}.demo pre del{color:#ff9b8a;text-decoration:line-through}.demo pre ins{color:#7fe3b0;text-decoration:none}
@@ -529,9 +531,11 @@ body = band('能做什么', '能做什么', '遇到不认识的词，比如 GIL�
 <a class="card" href="tutorials/png-assets.html"><b>把图片做成界面素材</b><span>把一张图片做成游戏界面里的图标或小动画，先看预览，满意了再用。</span></a>
 <a class="card" href="faq.html#知识库"><b>随时提问</b><span>节点怎么用、Lua 怎么写、平台有什么限制，直接问就行，不用先建工程。</span></a>
 </div>''')
-body += band('效果', '做出来的样子', '下面都是插件实际做出来的结果。点卡片可以看是怎么做的。', f'''<div class="grid">
+body += band('效果', '做出来的样子', '下面都是插件实际做出来的结果。点卡片可以看是怎么做的。', f'''<div class="grid two">
 <a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="img/kingfisher-comparison.png" width="668" height="309" alt="同为 96 × 96 的翠鸟三种做法：3350 个矩形逐像素重绘、240 个矩形拟合、115 个文本框挂载 Lua 实绘；下排放大同一处鸟翼。" loading="lazy"></div>
 <div class="body"><b>图片变成界面图标</b><span>一只翠鸟胸针，用 115 个文本框拼出来。翅膀上的金线和鸟嘴都还清楚，比用 240 个方块拼得更好。</span></div></a>
+<a class="card demo" href="tutorials/whitebox-model.html"><div class="media"><img src="img/mech-turntable.webp" width="480" height="460" alt="用白盒拼成的原创机甲「守望者」原地转一圈：右手拄着挂灯的长戟，左臂举盾，背后是推进器和两片翼板。" loading="lazy"></div>
+<div class="body"><b>白盒拼出三维模型</b><span>一台原创的守卫机甲，用 994 个编辑器自带的白盒零件拼成，导入后是一个能反复摆放的元件。</span></div></a>
 <a class="card demo" href="tutorials/png-assets.html#动画"><div class="media"><img src="img/kingfisher-motion.webp" width="492" height="221" alt="左侧为 96 × 96 的翠鸟，右侧四倍放大主翼。暖白高光沿金边滑向翼根，稍停后回到翼尖。" loading="lazy"></div>
 <div class="body"><b>给图标加动画</b><span>让一道高光沿着翅膀的金边来回滑动。</span></div></a>
 <a class="card demo" href="tutorials/lua-errors.html"><div class="media"><pre><code class="language-lua"><span class="c">-- 第 3 行：少了一个 end</span>
@@ -722,6 +726,7 @@ TUT = [
  ('lua-errors.html', '千星奇域 Lua 报错怎么修', '找到出错的那一行和原因，改好后再检查一遍。', ['报错的 Lua 文件，或两行示例代码']),
  ('gil-review.html', '安全地修改千星奇域关卡', '先看修改计划，同意后另存新文件，原文件一点不动。', ['示例关卡 entrance.gil（可下载）']),
  ('png-assets.html', '把图片做成千星奇域界面素材', '把图片做成界面图标或小动画，先看预览再决定。', ['一张 PNG 图片', '界面还能放多少个控件']),
+ ('whitebox-model.html', '用白盒拼千星奇域 3D 模型', '说出想要的造型，AI 用编辑器自带的白盒拼成模型，手机上就能转着看。', ['想要的造型、姿势和配色']),
 ]
 body = '''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek Harness（DSH）里的 AI 就能用你电脑上的工具：查千星奇域的资料，写节点图和脚本，检查和修改关卡文件。你用中文说想做什么，它来动手。下面每篇教程都告诉你两件事：发什么话给 AI，以及你应该看到什么。</p>
 <h2 id="教程">跟着做</h2>
@@ -753,7 +758,7 @@ body = '''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek 
 <h2 id="分享">做好了，分享出来</h2>
 <p>希望帮助插件改进和帮助其他创作者开发，欢迎分享你的关卡、资产和节点图（GIL、GIA文件）到<a href="{HUB}">资产中心</a>。 <a href="{HUB}share.html">分享作品</a></p>
 <div class="more">其他问题见<a href="../faq.html">常见问题</a>。想看更技术的版本（工具参数、命令行复现），见 GitHub 上的<a href="{BLOB}samples/creator-demos/README.md">创作者教程</a>。</div>'''
-urls.append(page('tutorials/index.html', '千星奇域开发教程：用 AI 制作关卡、写节点图、修 Lua', '用千星奇域插件让 AI 制作和开发原神千星奇域关卡：完整流程、AI 和你各自负责什么，以及从一句话做月亮棋、写节点图、修 Lua 报错、安全地修改关卡、把图片做成界面素材五篇教程。', body, h1='用 AI 制作千星奇域关卡', crumbs=[('', '首页')]))
+urls.append(page('tutorials/index.html', '千星奇域开发教程：用 AI 制作关卡、写节点图、修 Lua', '用千星奇域插件让 AI 制作和开发原神千星奇域关卡：完整流程、AI 和你各自负责什么，以及从一句话做月亮棋、写节点图、修 Lua 报错、安全地修改关卡、把图片做成界面素材、用白盒拼 3D 模型六篇教程。', body, h1='用 AI 制作千星奇域关卡', crumbs=[('', '首页')]))
 # 旧的「AI 制作」页已并入教程，保留地址跳转，旧链接和锚点不失效。
 (OUT / 'ai.html').write_text(f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>已移到教程 · 千星奇域开发插件</title>
 <meta name="robots" content="noindex"><link rel="canonical" href="{BASE}tutorials/"><meta http-equiv="refresh" content="0; url=tutorials/">
@@ -867,6 +872,26 @@ tut('png-assets.html', '把图片做成千星奇域界面素材', '用千星奇�
 {q('保留这只翠鸟的喙尖、眼睛和羽翼细线，让一道珠光沿金边滑动。整屏最多 240 个控件，包含胸针的挂载根。给我挂载 Lua 和一段循环预览，告诉我播放时到底更新了什么。')}
 ''', 'samples/creator-demos/png/README.md')
 
+tut('whitebox-model.html', '用白盒拼千星奇域 3D 模型', '用千星奇域开发插件把一句话变成白盒拼的 3D 模型：先在手机或电脑上转着看，再作为元件导入编辑器，或者直接放进关卡。', f'''
+<p class="lead">千星奇域编辑器不能导入外面做好的 3D 模型，但自带一组可以改大小、改颜色的白盒：长方体、球、圆柱、圆锥、棱柱和棱锥。你说出想要的样子，AI 用这些白盒把它拼出来。</p>
+<h2>守望者机甲</h2>
+<p>目标：一台站在关卡入口当地标的守卫机甲，造型原创，拄着长戟、举着盾。</p>
+<figure><img src="../img/mech.png" width="1336" height="618" alt="同一台原创机甲的三张插件三维预览：左为按部件拆开的 994 个白盒零件，中为拼成一个元件的整机，右为头胸近景。" loading="lazy"><figcaption>左：按部件拆开，一共 994 个白盒；中：拼好的整机，是一个元件；右：头和胸的近景，斜面是用三棱柱和长方体拼的。</figcaption></figure>
+{q('用白盒拼一台守卫机甲，放在关卡入口当地标，高约 10 米。造型原创，不要照现成动画里的机体做。头部像一盏灯塔，右手拄长戟，左手举盾，站姿稳，两脚前后错开。象牙白为主，深青和黄铜点缀。一个元件装下，先给我看能转动的预览。')}
+<p>AI 会给你一个预览网页，手机和电脑都能打开，拖动就能转着看。</p>
+<figure><img src="../img/mech-turntable.webp" width="480" height="460" alt="守望者机甲原地转一圈，能看到正面的灯罩、侧面的裙甲和背后的推进器。" loading="lazy"><figcaption>插件三维预览转一圈。游戏里的光照和材质不一样，还要你导入后确认。</figcaption></figure>
+<h2>怎么说，拼得更好看</h2>
+<ul><li><b>先说用途和轮廓</b>：放在哪、多高、远远看过去最显眼的是什么。</li>
+<li><b>再说姿势和配色</b>：站着还是走着，手里拿什么，主色和点缀色各是什么。</li>
+<li><b>最后按部位改</b>：看过预览，再说哪里要动、哪里别动。</li></ul>
+{q('盾再往正面转一点，别挡住左腿。肩甲下面多加一层，颜色和裙甲一致。其他都不动。')}
+<h2>放进自己的关卡</h2>
+<ol><li>只要模型：导入 AI 给的 GIA 文件，模型会出现在元件库里，可以反复摆放。</li>
+<li>要完整关卡：告诉 AI 放在哪、朝哪边，它把模型和场景一起写进一个 GIL。</li></ol>
+{q('把这台机甲放到关卡入口，朝向出生点，脚下加一个圆形展台。直接给我能导入的完整关卡。')}
+<p>一个元件最多装 999 个零件，更大的模型会自动拆成几个元件。零件越多越占关卡的额度，远处的模型可以让 AI 拼得简单一些。</p>
+''', 'samples/creator-demos/mech/README.md')
+
 
 # ================= English =================
 # 英文页和上面的中文页一一对应，写在 en/ 下。链接里的锚点用英文，图片多退一层目录。
@@ -914,9 +939,11 @@ body = band('what', 'What it can do', 'Not sure what GIL, node graph or Lua mean
 <a class="card" href="tutorials/png-assets.html"><b>Turn images into UI assets</b><span>Turn an image into an icon or small animation for the game UI. Preview it first and use it once you're happy.</span></a>
 <a class="card" href="faq.html#reference"><b>Ask anytime</b><span>How a node works, how to write some Lua, what the platform limits are: just ask, no project needed.</span></a>
 </div>''')
-body += band('results', 'What it makes', 'Everything below was actually made by the plugin. Click a card to see how.', '''<div class="grid">
+body += band('results', 'What it makes', 'Everything below was actually made by the plugin. Click a card to see how.', '''<div class="grid two">
 <a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="../img/kingfisher-comparison.png" width="668" height="309" alt="The same 96 × 96 kingfisher made three ways: 3350 rectangles redrawn pixel by pixel, 240 fitted rectangles, and 115 text boxes drawn by mounted Lua; the bottom row enlarges the same part of the wing." loading="lazy"></div>
 <div class="body"><b>Images become UI icons</b><span>A kingfisher brooch built from 115 text boxes. The gold lines on the wing and the beak stay sharp, better than with 240 rectangles.</span></div></a>
+<a class="card demo" href="tutorials/whitebox-model.html"><div class="media"><img src="../img/mech-turntable.webp" width="480" height="460" alt="The Watcher, an original mech built from whitebox shapes, turning once: a lantern halberd in the right hand, a shield on the left arm, thrusters and two hanging wing plates on the back." loading="lazy"></div>
+<div class="body"><b>Whitebox shapes become a 3D model</b><span>An original guard mech built from 994 of the editor's own whitebox shapes. Once imported, it is a single element you can place again and again.</span></div></a>
 <a class="card demo" href="tutorials/png-assets.html#animation"><div class="media"><img src="../img/kingfisher-motion.webp" width="492" height="221" alt="A 96 × 96 kingfisher on the left and its main wing enlarged four times on the right. A warm white highlight slides along the gold edge toward the wing root, pauses, then returns to the tip." loading="lazy"></div>
 <div class="body"><b>Animate an icon</b><span>A highlight slides back and forth along the gold edge of the wing.</span></div></a>
 <a class="card demo" href="tutorials/lua-errors.html"><div class="media"><pre><code class="language-lua"><span class="c">-- Line 3: missing an end</span>
@@ -1095,6 +1122,7 @@ TUT_EN = [
  ('lua-errors.html', 'Fix Lua errors', 'Find the failing line and the reason, fix it and check it again.', ['The failing Lua file, or two lines of sample code']),
  ('gil-review.html', 'Edit a level safely', 'Review the edit plan first; after you agree, a new file is saved and the original is never touched.', ['The sample level entrance.gil (downloadable)']),
  ('png-assets.html', 'Turn images into UI assets', 'Turn an image into a UI icon or small animation, and preview it before deciding.', ['A PNG image', 'How many more controls the UI can hold']),
+ ('whitebox-model.html', 'Build 3D models from whitebox shapes', "Describe the shape you want; the AI builds it from the editor's own whitebox shapes, and you can turn it around on your phone.", ['The shape, pose and colors you want']),
 ]
 body = '''<p class="lead">With the plugin installed, the AI in ChatGPT/Codex, Claude or DeepSeek Harness (DSH) can use tools on your computer: look up Miliastra Wonderland material, write node graphs and scripts, and check and edit level files. You say what you want and it does the work. Each tutorial below tells you two things: what to send to the AI, and what you should see.</p>
 <h2 id="tutorials">Follow along</h2>
@@ -1126,7 +1154,7 @@ body = '''<p class="lead">With the plugin installed, the AI in ChatGPT/Codex, Cl
 <h2 id="share">Made something? Share it</h2>
 <p>To help improve the plugin and help other creators build, you are welcome to share your levels, assets and node graphs (GIL and GIA files) on the <a href="{HUB}en/">Asset Hub</a>. <a href="{HUB}en/share.html">Share your work</a></p>
 <div class="more">Other questions? See the <a href="../faq.html">FAQ</a>. For the technical version (tool arguments, command-line reproduction), see the <a href="{BLOB}samples/creator-demos/README.md">creator tutorials</a> on GitHub (in Chinese).</div>'''
-urls.append(page('tutorials/index.html', 'Miliastra Wonderland tutorials: make levels, write node graphs and fix Lua with AI', 'Have AI build Genshin Impact Miliastra Wonderland levels with the plugin: the whole workflow, who does what, and five tutorials: Moon Chess from one sentence, node graphs, Lua errors, safe level edits and UI assets from images.', body, h1='Build Miliastra Wonderland levels with AI', crumbs=[('', 'Home')]))
+urls.append(page('tutorials/index.html', 'Miliastra Wonderland tutorials: make levels, write node graphs and fix Lua with AI', 'Have AI build Genshin Impact Miliastra Wonderland levels with the plugin: the whole workflow, who does what, and six tutorials: Moon Chess from one sentence, node graphs, Lua errors, safe level edits, UI assets from images and 3D models from whitebox shapes.', body, h1='Build Miliastra Wonderland levels with AI', crumbs=[('', 'Home')]))
 
 (OUT / 'en' / 'tutorials').mkdir(parents=True, exist_ok=True)
 (OUT / 'en' / 'tutorials' / 'tic-tac-toe.html').write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The tic-tac-toe tutorial is now Moon Chess</title>
@@ -1214,6 +1242,26 @@ tut('png-assets.html', 'Turn images into UI assets', 'Use the Miliastra Wonderla
 <figure><img src="../../img/kingfisher-motion.webp" width="492" height="221" alt="A 96 × 96 kingfisher on the left and its main wing enlarged four times on the right. A warm white highlight slides along the gold edge toward the wing root, pauses, then returns to the tip." loading="lazy"><figcaption>A looping animation in the software preview. How it looks and how smoothly it runs in the game is still for you to confirm.</figcaption></figure>
 {q("Keep the kingfisher's beak tip, eye and fine wing lines, and make a pearly highlight slide along the gold edge. At most 240 controls on the screen, including the brooch's mount root. Give me the mount Lua and a looping preview, and tell me exactly what is updated during playback.")}
 ''', 'samples/creator-demos/png/README.md')
+
+tut('whitebox-model.html', 'Build 3D models from whitebox shapes', 'Use the Miliastra Wonderland plugin to turn a sentence into a 3D model made of whitebox shapes: turn it around on your phone or computer first, then import it as an element or put it straight into a level.', f'''
+<p class="lead">The Miliastra Wonderland editor can't import 3D models made elsewhere, but it comes with whitebox shapes you can resize and recolor: cuboids, spheres, cylinders, cones, prisms and pyramids. You describe what you want, and the AI builds it from these shapes.</p>
+<h2>The Watcher mech</h2>
+<p>Goal: an original guard mech that stands at the level entrance as a landmark, leaning on a halberd and holding a shield.</p>
+<figure><img src="../../img/mech.png" width="1336" height="618" alt="Three 3D previews of the same original mech: left, its 994 whitebox parts pulled apart by component; middle, the whole mech as one element; right, a close-up of the head and chest." loading="lazy"><figcaption>Left: pulled apart by component, 994 whitebox shapes in all. Middle: the finished mech, a single element. Right: the head and chest up close; the slopes are made of triangular prisms and cuboids.</figcaption></figure>
+{q("Build a guard mech from whitebox shapes as a landmark at the level entrance, about 10 meters tall. Make it original; don't copy a mech from an existing show. The head should look like a lighthouse, with a halberd in the right hand and a shield in the left, standing firmly with one foot ahead of the other. Mostly ivory, with dark teal and brass accents. Fit it in one element, and show me a preview I can turn around first.")}
+<p>The AI gives you a preview page that opens on phones and computers. Drag to turn the model around.</p>
+<figure><img src="../../img/mech-turntable.webp" width="480" height="460" alt="The Watcher mech turning once, showing the lantern visor at the front, the skirt armor at the side and the thrusters at the back." loading="lazy"><figcaption>One turn in the plugin's 3D preview. Lighting and materials differ in the game, so check it after importing.</figcaption></figure>
+<h2>Asking for a better-looking model</h2>
+<ul><li><b>Purpose and outline first</b>: where it stands, how tall it is, and what should stand out from far away.</li>
+<li><b>Then pose and colors</b>: standing or walking, what it holds, the main color and the accents.</li>
+<li><b>Then change it part by part</b>: after the preview, say what should move and what should stay.</li></ul>
+{q('Turn the shield a little more to the front so it does not hide the left leg. Add one more layer under the shoulder armor, in the same color as the skirt armor. Leave everything else as it is.')}
+<h2>Put it in your own level</h2>
+<ol><li>Just the model: import the GIA file the AI gives you. The model appears in the element library, and you can place it as often as you like.</li>
+<li>A complete level: tell the AI where it goes and which way it faces, and it writes the model and the scene into one GIL.</li></ol>
+{q('Put this mech at the level entrance, facing the spawn point, with a round display base under its feet. Give me a complete level I can import.')}
+<p>One element holds at most 999 parts, and larger models are split into several elements automatically. More parts use more of the level's budget, so ask for a simpler build when a model is only seen from far away.</p>
+''', 'samples/creator-demos/mech/README.md')
 LANG = 'zh'
 
 # ---------- 404 ----------
@@ -1242,7 +1290,7 @@ RAW = 'https://raw.githubusercontent.com/savormundane/miliastra-wonderland-plugi
 - [首页]({BASE})：插件简介和安装
 - [English site]({BASE}en/)：英文版网站，页面和中文版一一对应
 - [安装]({BASE}install.html)：支持的客户端、准备 Node.js 和 uv、各客户端安装步骤、ZIP 安装、自检和排障
-- [千星奇域开发教程]({BASE}tutorials/)：用 AI 做关卡的完整流程、AI 和你各自负责什么，以及五篇跟做教程
+- [千星奇域开发教程]({BASE}tutorials/)：用 AI 做关卡的完整流程、AI 和你各自负责什么，以及六篇跟做教程
 - [DSH 千星奇域插件]({BASE}dsh.html)：在 DeepSeek Harness 中安装和使用，支持的 DSH 版本
 - [常见问题]({BASE}faq.html)
 - [名词解释]({BASE}glossary.html)：GIL、GIA、节点图、Lua、控件、修改计划等常用名词
@@ -1259,6 +1307,7 @@ RAW = 'https://raw.githubusercontent.com/savormundane/miliastra-wonderland-plugi
 
 - [创作者教程目录]({RAW}samples/creator-demos/README.md)
 - [从一句话做月亮棋]({RAW}samples/creator-demos/moon/README.md)
+- [用白盒拼一台机甲]({RAW}samples/creator-demos/mech/README.md)
 - [节点图制作流程]({RAW}references/graph-code/node-graph-workflow.md)
 - [排查 Lua 报错]({RAW}samples/creator-demos/lua/README.md)
 - [审阅并另存 GIL]({RAW}samples/creator-demos/gil/README.md)
@@ -1282,6 +1331,8 @@ IMAGES = [('assets/icon.svg', 'icon.svg'), ('assets/icon.svg', 'favicon.svg'),
           ('site/icons/icon-192.png', 'icon-192.png'), ('site/icons/icon-512.png', 'icon-512.png'),
           ('assets/logo.png', 'logo.png'), ('site/social.png', 'social.png'), ('site/social-card.jpg', 'social-card.jpg'),
           ('samples/creator-demos/moon/preview.png', 'moon-chess.png'),
+          ('samples/creator-demos/mech/preview.png', 'mech.png'),
+          ('samples/creator-demos/mech/turntable.webp', 'mech-turntable.webp'),
           ('samples/creator-demos/png/kingfisher-comparison.png', 'kingfisher-comparison.png'),
           ('samples/creator-demos/png/kingfisher-motion/preview.webp', 'kingfisher-motion.webp')]
 (OUT / 'img').mkdir(parents=True, exist_ok=True)
