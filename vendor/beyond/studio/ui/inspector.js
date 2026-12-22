@@ -29,6 +29,7 @@ export function layoutTree(root, canvasId, platform = platformOfPreset(canvasId)
         adaptiveFontSize: node.adaptiveFontSize === true,
         minimumFontSize: node.minimumFontSize,
         textLayout: textLayout(node, box.width, box.height),
+        ...(node.kind === 'textwindow' ? { showScrollBar: node.showScrollBar !== false } : {}),
         fontColor: node.fontColor,
         bgColor: node.bgColor,
         enableOutline: node.enableOutline !== false,

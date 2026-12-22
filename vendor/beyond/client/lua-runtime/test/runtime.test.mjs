@@ -7,31 +7,30 @@ function logText(rt) {
   return rt.logs.map((l) => l.text).join('\n')
 }
 
-test('sandbox: no io, require missing fails, bitwise and // work', () => {
+test('sandbox keeps Lua operators and string methods while restricting libraries and module loading', t => {
   const rt = createRuntime()
-  const root = rt.addRoot({ active: true,  name: 'R', kind: 'container' })
+  t.after(() => rt.destroy())
+  const root = rt.addRoot({ active: true, name: 'R', kind: 'container' })
   rt.mountScript({
-    path: 't',
+    path: 'sandbox-cuts',
     control: root,
     source: `
 function OnStart()
-  print("_VERSION", _VERSION)
-  print("io", io)
-  print("package", package)
-  print("div", 5 // 2)
-  print("band", 3 & 1)
+  assert(_VERSION == nil and io == nil and package == nil)
+  assert(load == nil and collectgarbage == nil)
+  assert(string.pack == nil and string.unpack == nil)
+  assert(type(math.modf) == 'function' and type(math.ult) == 'function')
+  assert(typeof({}) == 'table')
+  assert(getmetatable('x') == nil and ('x'):upper() == 'X')
+  assert(5 // 2 == 2 and (3 & 1) == 1)
   local ok, err = pcall(require, "os")
-  print("require_os", ok, err)
+  assert(not ok and string.find(err, "failed to load script 'os'", 1, true))
+  print('sandbox-ok')
 end
 `,
   })
-  const t = logText(rt)
-  assert.match(t, /_VERSION\tnil/)
-  assert.match(t, /io\tnil/)
-  assert.match(t, /package\tnil/)
-  assert.match(t, /div\t2/)
-  assert.match(t, /band\t1/)
-  assert.match(t, /failed to load script 'os'/)
+  assert.deepEqual(rt.mountErrors, [])
+  assert.match(logText(rt), /sandbox-ok/)
 })
 
 test('game dot functions reject the implicit argument from colon calls', () => {
@@ -56,35 +55,6 @@ end` })
   assert.match(output, /roots-colon\tfalse\t[^\n]*bad argument count to 'GetClientUIRoots' \(0 expected, got 1\)/)
   assert.match(output, /canvas-colon\tfalse\t[^\n]*bad argument count to 'GetUICanvasSize' \(0 expected, got 1\)/)
   assert.match(output, /find-colon\tfalse\t[^\n]*bad argument count to 'FindClientUIRoot' \(1 expected, got 2\)/)
-})
-
-test('sandbox matches the official client capability cuts', () => {
-  const rt = createRuntime()
-  const root = rt.addRoot({ active: true, name: 'R', kind: 'container' })
-  rt.mountScript({
-    path: 'sandbox-cuts',
-    control: root,
-    source: `
-function OnStart()
-  print("version", _VERSION)
-  print("load", load)
-  print("pack", string.pack, string.unpack)
-  print("gc", collectgarbage)
-  print("math_cuts", type(math.modf), type(math.ult))
-  print("typeof_table", typeof({}))
-  local ok, upper = pcall(function() return ("x"):upper() end)
-  print("string_meta", getmetatable("x") == nil, ok, upper)
-end
-`,
-  })
-  const t = logText(rt)
-  assert.match(t, /version\tnil/)
-  assert.match(t, /load\tnil/)
-  assert.match(t, /pack\tnil\tnil/)
-  assert.match(t, /gc\tnil/)
-  assert.match(t, /math_cuts\tfunction\tfunction/)
-  assert.match(t, /typeof_table\ttable/)
-  assert.match(t, /string_meta\ttrue\ttrue\tX/)
 })
 
 test('GetParam keeps types; Color packs; typeof Script', () => {
@@ -366,34 +336,75 @@ end
   assert.equal(seqRoot.anchoredPositionX, 100)
 })
 
-test('PauseLevelTime inside OnUpdate still delivers one OnLevelUpdate this frame', () => {
+test('JOINT73C: both ticks default off and a Tween can open and close their shared window', t => {
   const rt = createRuntime()
-  const root = rt.addRoot({ active: true,  name: 'R', kind: 'container' })
-  rt.mountScript({
-    path: 'pause',
-    control: root,
-    source: `
-u, l = 0, 0
-function OnStart()
-  script:EnableUpdate(true)
-end
-function OnUpdate(dt)
-  u = u + 1
-  if u == 1 then game.PauseLevelTime(true) end
-end
-function OnLevelUpdate(dt)
-  l = l + 1
-end
-function OnDestroy()
-  print("pause_counts", u, l)
-end
-`,
-  })
-  rt.step(0.016)
-  rt.step(0.016)
-  rt.destroy()
-  assert.match(logText(rt), /pause_counts\t2\t1/)
+  t.after(() => rt.destroy())
+  rt.mountScript({ path: 'window', control: rt.addRoot({ active: true }), source: `
+    local u,l = 0,0
+    function OnUpdate() u=u+1 end
+    function OnLevelUpdate() l=l+1 end
+    local function observe(n, nextWindow)
+      game.Tween(script.object,{sizeDeltaY=n},0.5):SetOnComplete(function()
+        print(u,l); u,l=0,0
+        if nextWindow ~= nil then
+          script:EnableUpdate(nextWindow)
+          if nextWindow then observe(n+1,false) else observe(n+1,nil) end
+        end
+      end):Play()
+    end
+    function OnStart() observe(1,true) end` })
+  for (let i=0; i<6; i++) rt.step(0.25)
+  assert.deepEqual(rt.logs.map(x => x.text), ['0\t0', '2\t2', '0\t0'])
 })
+
+test('JOINT73B: disabling in OnUpdate leaves one scheduled level tick, with Tween recovery independent of script ticking', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const control = rt.addRoot({ active: true })
+  rt.mountScript({ control, path: 'switch', source: `
+    local u,l,events = 0,0,''
+    function OnInit() events = 'I'; script:EnableUpdate(true) end
+    function OnEnable() events = events .. 'E' end
+    function OnDisable() events = events .. 'D' end
+    function OnStart() events = events .. 'S' end
+    function OnLevelUpdate() l=l+1 end
+    function OnUpdate()
+      u=u+1
+      if u>2 then return end
+      local before, level = u,l
+      game.Tween(script.object,{sizeDeltaY=u},0.5):SetOnComplete(function()
+        script.enabled = true
+        script:EnableUpdate(true)
+        print(u-before,l-level,events)
+      end):Play()
+      if u==1 then script:EnableUpdate(false) else script.enabled=false end
+    end` })
+  for (let i=0; i<12; i++) rt.step(0.1)
+  assert.deepEqual(rt.logs.map(x => x.text), ['0\t1\tIES', '0\t1\tIESDE'])
+})
+
+for (const [phase, levelTicks] of [['OnStart', 0], ['OnUpdate', 1]]) {
+  test(`PauseLevelTime in ${phase} keeps both updates and ${levelTicks} scheduled level ticks`, () => {
+    const rt = createRuntime()
+    const control = rt.addRoot({ active: true, name: 'R', kind: 'container' })
+    rt.mountScript({ path: 'pause', control, source: `
+      local updates, levels = 0, 0
+      function OnStart()
+        script:EnableUpdate(true)
+        if '${phase}' == 'OnStart' then game.PauseLevelTime(true) end
+      end
+      function OnUpdate()
+        updates = updates + 1
+        if '${phase}' == 'OnUpdate' and updates == 1 then game.PauseLevelTime(true) end
+      end
+      function OnLevelUpdate() levels = levels + 1 end
+      function OnDestroy() print('pause_counts', updates, levels) end` })
+    rt.step(0.016)
+    rt.step(0.016)
+    rt.destroy()
+    assert.ok(rt.logs.some(row => row.text === `pause_counts\t2\t${levelTicks}`), logText(rt))
+  })
+}
 
 test('destroy during OnStart does not poison later Instantiate', () => {
   const rt = createRuntime()
@@ -440,29 +451,6 @@ end
   assert.match(t, /rel\t20/)
 })
 
-test('PauseLevelTime stops OnLevelUpdate not OnUpdate', () => {
-  const rt = createRuntime()
-  const root = rt.addRoot({ active: true,  name: 'R', kind: 'container' })
-  rt.mountScript({
-    path: 't',
-    control: root,
-    source: `
-u, l = 0, 0
-function OnStart()
-  script:EnableUpdate(true)
-  game.PauseLevelTime(true)
-end
-function OnUpdate(dt) u = u + 1 end
-function OnLevelUpdate(dt) l = l + 1 end
-function OnDestroy() print("counts", u, l) end
-`,
-  })
-  rt.step(0.016)
-  rt.step(0.016)
-  rt.destroy()
-  assert.match(logText(rt), /counts\t2\t0/)
-})
-
 test('destroying an instantiated control unmounts its scripts and handlers', () => {
   const rt = createRuntime()
   const root = rt.addRoot({ active: true,  name: 'R', kind: 'container' })
@@ -502,6 +490,186 @@ end
   assert.doesNotMatch(text, /tick-after-destroy/)
   assert.doesNotMatch(text, /signal-after-destroy/)
   assert.equal(rt.mountedScripts.length, 1)
+})
+
+test('enabled and ancestor activation cooperate; live dispatch ignores removed listeners and defers new ones', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const root = rt.addRoot({ active: true, kind: 'container', name: 'Root' })
+  const s = rt.mountScript({ path: 'dispatch', control: root, source: `
+    function OnEnable() print('enabled') end
+    function OnDisable() print('disabled') end
+    function Enable(v) script.enabled = v end
+    function OnStart()
+      print('start')
+      local key = Enum.KeyEventType.KeyboardCraftspersonKey1Down
+      local shared = function() print('shared') end
+      script:RegisterServerSignalHandler('shared', shared)
+      script.object:AddKeyEventListener(key, shared)
+      script.object:RemoveKeyEventListener(key, shared)
+      script.object:AddKeyEventListener(key, function()
+        print('first')
+        script.object:RemoveAllKeyEventListeners()
+      end)
+      script.object:AddKeyEventListener(key, function() error('stale') end)
+      script:RegisterServerSignalHandler('change', function()
+        print('change')
+        script:UnregisterServerSignalHandler('change')
+        script:RegisterServerSignalHandler('change', function() print('next') end)
+      end)
+      script:RegisterServerSignalHandler('change', function() error('stale') end)
+    end` })
+  s.invoke('Enable', [false])
+  rt.injectKey('KeyboardCraftspersonKey1Down')
+  root.SetActive(false)
+  root.SetActive(true)
+  rt.sendClientSignal('shared', [])
+  s.invoke('Enable', [true])
+  rt.injectKey('KeyboardCraftspersonKey1Down')
+  rt.sendClientSignal('shared', [])
+  rt.sendClientSignal('change', [])
+  rt.sendClientSignal('change', [])
+  assert.deepEqual(rt.logs.map(row => row.text), ['enabled', 'start', 'disabled', 'enabled', 'first', 'shared', 'change', 'next'])
+})
+
+test('JOINT73: control lookup preserves Lua keys, SetActive rejects non-booleans and transforms round at the host boundary', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const control = rt.addRoot({ active: true, children: [{ name: 'R0', kind: 'image', active: true }] })
+  rt.mountScript({ control, path: 'joint', source: `
+    function OnStart()
+      local root = script.object
+      local c = root:GetChildren()[1]
+      local keys = {[c] = 'ok'}
+      assert(rawequal(c, root:GetChild('R0')) and keys[root:FindChild('R0')] == 'ok')
+      assert(not pcall(c.SetActive,c,0) and not pcall(c.SetActive,c,nil) and c.active)
+      local x = 16777217
+      c:SetSizeDelta(x,x)
+      c:SetLocalScale(x,x,x)
+      c:SetLocalRotation(x,x,x)
+      local a,b,d = c:GetLocalRotation()
+      assert(math.abs(a-44.12997)<0.0001 and math.abs(b-315.87003)<0.0001 and math.abs(d-b)<0.0001)
+      assert(c.sizeDeltaX == x-1 and c.localScaleZ == x-1)
+      game.Tween(c,{anchoredPositionY=x},1):Play():Complete()
+      assert(c.anchoredPositionY == x-1)
+      print(keys[c])
+    end` })
+  assert.deepEqual(rt.logs.map(row => row.text), ['ok'])
+})
+
+test('UI positions round on write, not in Lua arithmetic; invalid tween fields cannot mutate controls', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const control = rt.addRoot({ kind: 'textbox', active: true })
+  rt.mountScript({ path: 'ui-number', control, source: `
+    function OnStart()
+      local c, x = script.object, 16777217.0
+      c:SetSizeDelta(30, 20)
+      assert(not pcall(function() c:SetSizeDelta(1) end))
+      assert(not pcall(function() c.localScaleX = 'bad' end))
+      assert(not pcall(function() c.canControllerFocus = 0 end))
+      assert(not pcall(function() c.horizontalAlignment = Enum.Device.Mobile end))
+      assert(c.sizeDeltaX == 30 and c.sizeDeltaY == 20 and c.localScaleX == 1 and not c.canControllerFocus)
+      c.anchoredPositionX = x
+      assert(c.anchoredPositionX == 16777216 and c:GetAnchoredPosition() == 16777216 and x == 16777217)
+      c:SetAnchoredPosition(0.1, -x)
+      local a, b = c:GetAnchoredPosition()
+      assert(a == 0.10000000149011612 and b == -16777216 and math.type(b) == 'float')
+      for _, data in ipairs({{active=0}, {posX=1}, {imageColor=1}, {fontSize=false}}) do
+        assert(not pcall(game.Tween, c, data, 1))
+      end
+    end` })
+  assert.deepEqual(rt.logs, [])
+})
+
+test('dormant tweens cannot complete after target destruction and rejected steps leave a sequence playable', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const control = rt.addRoot({ active: true, children: [{ active: true, name: 'victim' }] })
+  rt.mountScript({ path: 'dormant', control, source: `
+    function OnStart()
+      local c = script.object:GetChild('victim')
+      local function pending() return game.Tween(c,{sizeDeltaX=10},0.1):SetOnComplete(function() print('ghost') end) end
+      local a,b = pending(),pending()
+      game.DestroyClientUIControl(c)
+      a:Play()
+      b:Complete()
+      local s = game.TweenSequence()
+      assert(not pcall(s.Append,s,{}))
+      assert(not pcall(s.Join,s,s))
+      assert(not pcall(s.Insert,s,0,nil))
+      assert(not pcall(s.AppendInterval,s,'0'))
+      assert(not pcall(s.InsertCallback,s,0,false))
+      s:AppendInterval(0.1):AppendCallback(function() print('done') end):Play()
+    end` })
+  rt.step(0.2)
+  assert.deepEqual(rt.logs.map(row => row.text), ['done'])
+})
+
+test('JOINT73B: final-step Kill and killing an active child preserve completion; killing the sequence cancels its tail', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const root = rt.addRoot({ active: true, kind: 'container', name: 'Root' })
+  rt.mountScript({ path: 'cancel', control: root, source: `
+    function OnStart()
+      local function unexpected() error('stale completion') end
+      local tw = game.Tween(script.object, {anchoredPositionX=8}, 0.1)
+      tw:SetOnStepComplete(function() print('step'); tw:Kill(false) end):SetOnComplete(function() print('done') end):Play()
+      local owned = game.Tween(script.object, {sizeDeltaX=40}, 0.2)
+      owned:SetOnComplete(function() print('owned') end)
+      game.TweenSequence():Append(owned):AppendCallback(function() print('tail') end):SetOnComplete(function() print('seq') end):Play()
+      function CancelChild() owned:Kill(false) end
+      local seq = game.TweenSequence()
+      local child = game.Tween(script.object, {anchoredPositionY=8}, 0.1)
+      child:SetOnComplete(function() print('child'); seq:Kill(false) end)
+      seq:Append(child):AppendCallback(unexpected):SetOnComplete(unexpected):Play()
+      local function shared() print('kept') end
+      local nested = game.Tween(script.object, {anchoredPositionX=1}, 0.1)
+      local function killAgain() print('finish'); nested:Kill(false) end
+      script:RegisterServerSignalHandler('afterKill', killAgain)
+      nested:SetOnComplete(killAgain):Kill(true)
+      local key = Enum.KeyEventType.KeyboardCraftspersonKey1Down
+      script.object:AddKeyEventListener(key, shared)
+      game.Tween(script.object, {anchoredPositionX=9}, 0.2):SetOnComplete(shared):Play()
+      script.object:RemoveKeyEventListener(key, shared)
+    end` })
+  rt.step(0.1)
+  rt.mountedScripts[0].invoke('CancelChild', [])
+  rt.step(0.1)
+  rt.sendClientSignal('afterKill', [])
+  assert.deepEqual(rt.logs.map(row => row.text), ['finish', 'step', 'done', 'child', 'owned', 'tail', 'seq', 'kept', 'finish'])
+})
+
+test('activation settles after reentrant changes and malformed unregister never clears unrelated handlers', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const control = rt.addRoot({ kind: 'container', active: true })
+  const script = rt.mountScript({ path: 'reentrant', control, source: `
+    local recover = true
+    function OnInit() script.enabled = false end
+    function Toggle(v) script.enabled = v end
+    function OnEnable() print('enable') end
+    function OnDisable()
+      print('disable')
+      if recover then recover = false; script.enabled = true end
+    end
+    function OnStart()
+      print('start')
+      local e = Enum.CustomVariableEntityType.PlayerSelf
+      script:RegisterServerSignalHandler('Ping', function() print('ping') end)
+      script:RegisterCustomVariableChangedHandler(e, 'Gold', function() print('gold') end)
+      assert(not pcall(function() script:UnregisterServerSignalHandler() end))
+      assert(not pcall(function() script:UnregisterCustomVariableChangedHandler(e) end))
+      assert(not pcall(function() script:EnableUpdate(0) end))
+    end` })
+  assert.deepEqual(rt.logs.map(row => row.text), ['start']) // JOINT73K
+  script.invoke('Toggle', [true])
+  script.invoke('Toggle', [false])
+  control.SetActive(false)
+  control.SetActive(true)
+  rt.sendClientSignal('Ping', [])
+  rt.setVar('PlayerSelf', 'Gold', 1)
+  assert.deepEqual(rt.logs.map(row => row.text), ['start', 'enable', 'disable', 'enable', 'disable', 'enable', 'ping', 'gold'])
 })
 
 test('SetActive fires OnDisable/OnEnable without re-running OnStart', () => {
@@ -644,6 +812,147 @@ end` })
   rt.logs.length = 0
   rt.injectKey(key)
   assert.deepEqual(rt.logs.map(entry => entry.text), ['Back', 'Front', 'Middle'])
+})
+
+test('initial sibling edits preserve script targets; reparenting and modal barriers affect live listeners', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const key = 'KeyboardCraftspersonKey1Down'
+  const root = rt.addRoot({ active: true, scripts: [{ path: 'reorder', source: `function OnStart() script.object:GetChild('B'):SetAsLastSibling() end` }],
+    children: [{ active: true, name: 'A', scripts: [{ path: 'child', params: { label: 'A' }, source: `
+      function OnEnable() print('enabled', script.object.name) end
+      function OnDisable() print('disabled') end
+      function OnStart() assert(script.object.name == script:GetParam('label')) end` }] }, { active: true, name: 'B' }] })
+  const a = root.GetChild('A')
+  const overlay = rt.addRoot({ active: true, disableKeyEventPassthrough: true })
+  root.AddKeyEventListener(key, () => rt.log('info', 'lower'))
+  overlay.AddKeyEventListener(key, () => rt.log('info', 'upper'))
+  rt.injectKey(key)
+  overlay.SetActive(false)
+  a.parent = overlay
+  rt.injectKey(key)
+  a.parent = root
+  assert.deepEqual(rt.logs.map(x => x.text), ['enabled\tA', 'upper', 'disabled', 'lower', 'enabled\tA'])
+})
+
+test('input callback errors are reported without breaking later listeners or consuming input', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const root = rt.addRoot({ kind: 'container', active: true, showCursor: true, children: [{ kind: 'cursor', active: true }] })
+  const control = root.children[0]
+  rt.mountScript({ control, path: 'input', source: `
+    function OnStart()
+      local c = script.object
+      local key, click = Enum.KeyEventType.KeyboardJumpKeyDown, Enum.CursorEventType.CursorClick
+      assert(not pcall(c.AddKeyEventListener, c, key, nil))
+      local function fail() error('listener failed') end
+      c:AddKeyEventListener(key, fail)
+      c:AddKeyEventListener(key, function() print('jump') return true end)
+      c:AddKeyEventListener(key, function() print('blocked') end)
+      c:AddCursorEventListener(click, fail)
+      c:AddCursorEventListener(click, function() print('click') end)
+    end` })
+  rt.injectKey('KeyboardJumpKeyDown')
+  rt.injectCursor(control, 'CursorClick')
+  assert.deepEqual(rt.logs.map(row => row.level === 'lua-error' && row.text.includes('listener failed') ? 'error' : row.text),
+    ['error', 'jump', 'error', 'click'])
+})
+
+test('JOINT73G: hidden descendants get keys before containers; keyboard focus remains unset', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const control = rt.addRoot({active:true, children:[{name:'A',active:true, children:[{name:'F',kind:'image',active:true}]},{name:'B',active:true}]})
+  const script = rt.mountScript({control,path:'keys',source:`
+    local consume=false
+    function Consume(v) consume=v end
+    function OnStart()
+      local h=script.object
+      local a,b=h:GetChild('A'),h:GetChild('B')
+      local m,target=a:GetControllerNavigation(Enum.ControllerNavigationDir.Right)
+      assert(m==Enum.ControllerNavigationMode.NearestControl and target==nil)
+      a.canControllerFocus=true
+      game.SetControllerFocus(a)
+      assert(game.GetControllerFocus()~=a and not pcall(game.SetControllerFocus,nil))
+      local function listen(x,k)
+        x:AddKeyEventListener(Enum.KeyEventType.KeyboardJumpKeyDown,function() print(k);return k=='A' and consume end)
+      end
+      listen(h,'H');listen(a,'A');listen(a,'a');listen(a:GetChild('F'),'F');listen(b,'B')
+    end`})
+  assert.deepEqual(rt.mountErrors,[])
+  const a=control.GetChild('A')
+  const fire=()=>{
+    rt.injectKey('KeyboardJumpKeyDown')
+    return rt.logs.splice(0).map(x=>x.text).join('')
+  }
+  assert.equal(fire(),'FAaBH')
+  script.invoke('Consume',[true])
+  assert.equal(fire(),'FA')
+  script.invoke('Consume',[false])
+  a.SetVisible(false)
+  assert.equal(fire(),'FAaBH')
+  a.SetVisible(true)
+  a.disableKeyEventPassthrough=true
+  assert.equal(fire(),'FAa')
+})
+
+test('JOINT73I: sibling integer bounds clamp; reparent puts the child on top with local offsets intact', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const control = rt.addRoot({active:true, children:[{name:'A',active:true,kind:'image'},{name:'B',active:true,children:[{active:true}]}]})
+  rt.mountScript({control,path:'order',source:`
+    function OnStart()
+      local a,b=script.object:GetChild('A'),script.object:GetChild('B')
+      assert(a:SetSiblingIndex(-1) and a:GetSiblingIndex()==0)
+      assert(a:SetSiblingIndex(2) and a:GetSiblingIndex()==1)
+      assert(not pcall(a.SetSiblingIndex,a,1.5) and not pcall(a.SetSiblingIndex,a,2.0))
+      a:SetAnchoredPosition(12,13);b:SetLocalScale(1.5,1,1);a.parent=b
+      assert(a:GetSiblingIndex()==1 and a.anchoredPositionX==12 and a.anchoredPositionY==13 and a.localScaleX==1)
+      a:SetSoftEdgeWidth(0.1,11.1)
+      print(string.format('%.10f/%.10f',a.softEdgeWidthX,a.softEdgeWidthY))
+    end`})
+  assert.deepEqual(rt.logs.map(x=>x.text),['0.1000000015/11.1000003815'])
+})
+
+test('JOINT73L: duplicate lookup uses ascending sibling order; nil cannot detach a Lua child', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const control = rt.addRoot({active:true, children:[{name:'A',active:true,children:[{name:'Face',active:true}]},
+    {name:'B',active:true,children:[{name:'Face',active:true}]}]})
+  rt.mountScript({control,path:'dup',source:`
+    function OnStart()
+      local a,b=script.object:GetChild('A'),script.object:GetChild('B')
+      local f,g=a:GetChild('Face'),b:GetChild('Face')
+      f.parent=b
+      assert(b:GetChild('Face')==g)
+      g:SetAsLastSibling();assert(b:GetChild('Face')==f)
+      assert(not pcall(function() f.parent=nil end) and f.parent==b)
+      a:SetAnchorMin(0.1,0.1);a.anchorMaxX=0.9;a:SetPivot(0.1,0.1)
+      print(string.format('%.10f/%.10f/%.10f',a.anchorMinX,a.anchorMaxX,a.pivotX))
+    end`})
+  assert.deepEqual(rt.logs.map(x=>x.text),['0.1000000015/0.8999999762/0.1000000015'])
+})
+
+test('controller focus changes emit once and route confirm/cancel to the current control', t => {
+  const rt = createRuntime({ device: 'Controller' })
+  t.after(() => rt.destroy())
+  const control = rt.addRoot({ active: true, children: [{ name: 'A', active: true }, { name: 'B', active: true }] })
+  rt.mountScript({ path: 'focus', control, source: `
+    function OnStart()
+      local a, b = script.object:GetChild('A'), script.object:GetChild('B')
+      local n = Enum.ControllerNavigationEventType
+      a:AddNavigationEventListener(n.Focus, function() print('A') end)
+      a:AddNavigationEventListener(n.LostFocus, function() print('lost') end)
+      a:AddNavigationEventListener(n.Confirm, function() game.SetControllerFocus(b) end)
+      b:AddNavigationEventListener(n.Focus, function() print(game.GetControllerFocus().name) end)
+      b:AddNavigationEventListener(n.Cancel, function() print('cancel') end)
+      game.SetControllerFocus(a)
+      game.SetControllerFocus(a)
+    end` })
+  rt.injectKey('ControllerMenuConfirmKeyDown')
+  rt.injectKey('ControllerMenuBackKeyDown')
+  rt.destroyControl(control.GetChild('B'))
+  rt.injectKey('ControllerMenuBackKeyDown')
+  assert.deepEqual(rt.logs.map(x => x.text), ['A', 'lost', 'B', 'cancel'])
 })
 
 test('a handled key event at the upper sibling stops lower controls in the container', () => {
@@ -862,6 +1171,31 @@ function OnStart()
   local sig = game.ServerSignal("Battle_ReportKill")
   sig:AddInt(3)
   sig:AddString("slime")
+  for _, key in ipairs({"PlayerCredential", "PlayerCredentialList"}) do
+    local param = Enum.ParamType[key]
+    assert(param.Name == key)
+    for _, value in ipairs({"P001", 1, {}, {"P002"}, {1}}) do
+      local ok, err = pcall(function() sig:AddParam(param, value) end)
+      assert(not ok and string.find(err, "Player credentials are not supported.", 1, true))
+    end
+  end
+  local ok, err = pcall(function() sig:AddParam(Enum.ParamType.Int, {}) end)
+  assert(not ok and string.find(err, "number expected, got table", 1, true))
+  assert(not pcall(function() sig:AddParam('Int', 7) end))
+  assert(not pcall(function() sig:AddIntList({1, 'bad'}) end))
+  assert(not pcall(function() sig:AddIntList({1, [true]=2}) end))
+  assert(not pcall(function() sig:AddBool(0) end))
+  assert(not pcall(function() sig:AddVector3({x=1, y='bad'}) end))
+  local probe = game.ServerSignal('LocalOnly')
+  probe:AddInt(1.5)
+  probe:AddVector3({x=1, y=2})
+  probe:AddVector3({})
+  probe:AddIntList({1.5})
+  assert(game.GetText('JOINT73_MISSING') == 'JOINT73_MISSING')
+  assert(not pcall(function() probe:AddInt('3') end))
+  sig:AddVector3List({{x=1, y=2, z=3}})
+  sig:AddFloatList({})
+  sig:AddParam(Enum.ParamType.String, "valid")
   sig:SendSignal()
   print("gold", game.GetGlobalCustomVariableValue(Enum.CustomVariableEntityType.PlayerSelf, "Gold"))
 end
@@ -869,12 +1203,62 @@ end
   })
   assert.equal(inbound.length, 1)
   assert.equal(inbound[0].name, 'Battle_ReportKill')
+  assert.deepEqual(inbound[0].params.slice(2), [{ type: 'Vector3List', value: [{ x: 1, y: 2, z: 3 }] },
+    { type: 'FloatList', value: [] }, { type: 'String', value: 'valid' }])
   assert.equal(inbound[0].params[0].type, 'Int')
   assert.equal(inbound[0].params[0].value, 3)
   rt.setVar('PlayerSelf', 'Gold', 9)
   const text = logText(rt)
   assert.match(text, /gold\t9/)
   assert.match(text, /changed\tGold\t9/)
+})
+
+test('credential reads expose opaque userdata with fresh identity, including typed list and dictionary members', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  rt.serverBridge = {
+    getVar: (_, key) => ({ A: 'Player1', B: ['Player1'], C: { Player1: 'label' } })[key],
+    getVarSpec: (_, key) => ({ A: { type: 'PlayerCredential' }, B: { type: 'PlayerCredentialList' },
+      C: { type: 'Dict', keyType: 'PlayerCredential', valueType: 'String' } })[key],
+  }
+  rt.mountScript({ path: 'credentials', control: rt.addRoot({ active: true, name: 'R', kind: 'container' }), source: `
+function OnStart()
+  local function read(k) return game.GetGlobalCustomVariableValue(Enum.CustomVariableEntityType.PlayerSelf,k) end
+  local a,b,list,dict = read('A'),read('A'),read('B'),read('C')
+  local keys = {[a]=true}
+  assert(type(a)=='userdata' and typeof(a)=='PlayerCredential' and read('absent')==nil)
+  assert(a~=b and keys[a] and not keys[b] and a~=list[1] and typeof(list[1])=='PlayerCredential')
+  local k = next(dict)
+  assert(typeof(k)=='PlayerCredential' and dict[k]=='label')
+  local other=read('C');local j=next(other)
+  assert(other[j]=='label' and k~=j and not rawequal(k,j))
+  assert(dict[j]==nil and other[k]==nil and dict[a]==nil)
+  local signal = game.ServerSignal('local')
+  for key,v in pairs({PlayerCredential=a,PlayerCredentialList=list}) do
+    local ok,err=pcall(function() signal:AddParam(Enum.ParamType[key],v) end)
+    assert(not ok and err:find('Player credentials are not supported.',1,true))
+  end
+  print('credential checks passed')
+end` })
+  assert.match(logText(rt), /credential checks passed/)
+})
+
+test('JOINT73M: startup can resolve its host ID before root lookup and enumeration', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  rt.addRoot({ active:true, kind:'container', name:'Host', scripts:[{path:'startup',source:`
+    local function check()
+      local h=script.object
+      assert(game.GetClientUIControl(h.id)==h)
+      print(#game.GetClientUIRoots(),game.FindClientUIRoot(h.name)==h)
+    end
+    function OnInit() check() end
+    function OnEnable() check() end
+    function OnStart() check();script:EnableUpdate(true) end
+    function OnUpdate() check() end
+  `}] })
+  rt.step(1/60)
+  assert.deepEqual(rt.logs.map(x=>x.text),['0\tfalse','0\tfalse','0\tfalse','1\ttrue'])
 })
 
 test('control id is a read-only integer alias of Id for static and instantiated controls', (t) => {
@@ -975,7 +1359,7 @@ end
   assert.match(t, /et_new\ttrue/)
   assert.match(t, /script_tick\tnil/)
   assert.match(t, /enum_kind\tnil/)
-  assert.match(t, /script_set\tfalse\t.*cannot set tickEnabled, no such field/)
+  assert.match(t, /script_set\tfalse\t.*attempt to modify a readonly table/)
 })
 
 test('runtime active defaults to false; Instantiate inherits the template value', () => {
@@ -1202,7 +1586,8 @@ end
   assert.match(logText(rt), /rot\tfloat:296\.000\/float:244\.000 float:10\.000\/float:10\.000 float:0\.000\/float:180\.000 float:89\.500\/float:90\.500/)
   rt.step(0.5)
   // 244 -> -136 over 1 s (device R1: the long 380-degree path).
-  assert.ok(Math.abs(root.luaFieldValue('localRotationZ') - 54) < 1e-6, String(root.luaFieldValue('localRotationZ')))
+  // One binary32 step at 54 degrees, including the radians round trip.
+  assert.ok(Math.abs(root.luaFieldValue('localRotationZ') - 54) <= 2 ** -18, String(root.luaFieldValue('localRotationZ')))
 })
 
 test('sequence events: capture timing, same-time order, end callbacks and Complete', () => {

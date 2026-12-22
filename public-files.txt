@@ -2108,7 +2108,13 @@ vendor/beyond/studio/gia/codec.js
 vendor/beyond/studio/gia/guid.js
 vendor/beyond/studio/gia/partial-export.js
 vendor/beyond/studio/gia/raw-fields.js
+vendor/beyond/studio/gia/server-graph.js
+vendor/beyond/studio/gia/server-logic.js
+vendor/beyond/studio/gia/server-requirements.js
+vendor/beyond/studio/gia/server-specializations.js
+vendor/beyond/studio/gia/server-structures.js
 vendor/beyond/studio/host-png.js
+vendor/beyond/studio/host/diagnostics.js
 vendor/beyond/studio/host/font-config.js
 vendor/beyond/studio/host/local-font.js
 vendor/beyond/studio/index.js
@@ -2122,6 +2128,7 @@ vendor/beyond/studio/play/image-fill.js
 vendor/beyond/studio/play/image-mask-raster.js
 vendor/beyond/studio/play/image-mask.js
 vendor/beyond/studio/play/key-hint-paint.js
+vendor/beyond/studio/play/paint-geometry.js
 vendor/beyond/studio/play/rich-text-paint.js
 vendor/beyond/studio/play/rich-text.js
 vendor/beyond/studio/play/scroll-geometry.js
@@ -2163,6 +2170,7 @@ vendor/beyond/studio/ui/project.js
 vendor/beyond/studio/ui/projection.js
 vendor/beyond/studio/ui/sync.js
 vendor/beyond/studio/ui/transforms.js
+vendor/beyond/studio/ui/visual-rules.js
 vendor/genshin-miliastra-mcp-models/LICENSE
 vendor/genshin-miliastra-mcp-models/SOURCE.json
 vendor/genshin-miliastra-mcp-models/asset-catalog.json
@@ -2312,6 +2320,7 @@ vendor/miliastra-lua-api/LICENSE
 vendor/miliastra-lua-api/SOURCE.json
 vendor/miliastra-lua-api/library/Color.d.lua
 vendor/miliastra-lua-api/library/Global.d.lua
+vendor/miliastra-lua-api/library/PlayerCredential.lua
 vendor/miliastra-lua-api/library/Script.d.lua
 vendor/miliastra-lua-api/library/ServerSignal.d.lua
 vendor/miliastra-lua-api/library/Tween.d.lua

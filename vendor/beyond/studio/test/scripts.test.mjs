@@ -107,16 +107,18 @@ test('scripts bundle export and lua import round-trip', () => {
   assert.equal(Buffer.from(single.data, 'base64').toString('utf8'), 'print("imported")')
 })
 
-test('script mounted on a client template control runs when the template is instantiated', () => {
+test('instantiating a template runs its script without changing the authoring tree', t => {
   const studio = createStudio()
+  t.after(() => studio.playStop())
   studio.patch({ op: 'addScript', controlId: 'n2', controlAsset: 'client-control-template', path: 'tmpl', source: 'function OnStart()\n  print("on-template", script.object.name)\nend' })
   studio.patch({ op: 'addScript', controlId: 'n1', controlAsset: 'server-control-template', path: 'main', source: 'function OnStart()\n  local c = game.InstantiateClientUIControl(1073742100, script.object)\n  print("main-created", c ~= nil)\nend' })
+  const before = studio.archiveData()
   const snap = studio.playStart()
   const text = snap.logs.map((entry) => entry.text).join('\n')
   assert.match(text, /on-template\t模板标题/)
   assert.match(text, /main-created\ttrue/)
   assert.equal(studio.playGet({ inspect: true }).tree[0].children.some(child => child.instantiated && child.prefabId === 1073742100), true)
-  studio.playStop()
+  assert.deepEqual(studio.archiveData(), before)
 })
 
 test('mounting rejects server containers and unknown controls across both trees', () => {
@@ -128,31 +130,23 @@ test('mounting rejects server containers and unknown controls across both trees'
   assert.equal(snap.scripts[0].assetLabel, '客户端控件模板')
 })
 
-test('unmounted scripts stay require-able during play', () => {
+test('the mounted caller retains its mapping GUID after requiring an unmounted module', t => {
   const studio = createStudio()
+  t.after(() => studio.playStop())
   studio.patch({ op: 'addScript', path: 'lib/util', source: 'return { value = 42 }' })
-  studio.patch({ op: 'addScript', controlId: 'n1', controlAsset: 'server-control-template', path: 'main', source: 'function OnStart()\n  local u = require("lib/util")\n  print("required", u.value)\nend' })
-  const snap = studio.playStart()
-  assert.match(snap.logs.map((entry) => entry.text).join('\n'), /required\t42/)
-  studio.playStop()
-})
-
-test('play passes the script mapping GUID to scriptMappingId', () => {
-  const studio = createStudio()
   const added = studio.patch({
     op: 'addScript',
     controlId: 'n1',
     controlAsset: 'server-control-template',
     path: 'mapping.lua',
-    source: 'function OnStart()\n  print("mapping", script.scriptMappingId)\nend',
+    source: `function OnStart()
+      local u = require("lib/util")
+      print("required", u.value, script.scriptMappingId)
+    end`,
   })
   const mappingId = added.scripts.find((script) => script.path === 'mapping.lua').guid
-  const play = studio.playStart()
-  assert.match(
-    play.logs.map((entry) => entry.text).join('\n'),
-    new RegExp(`mapping\\t${mappingId}`),
-  )
-  studio.playStop()
+  const { logs } = studio.playStart()
+  assert.ok(logs.some(row => row.text === `required\t42\t${mappingId}`), JSON.stringify(logs))
 })
 
 test('play snapshot reports script mount failures', () => {

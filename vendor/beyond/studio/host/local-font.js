@@ -5,6 +5,7 @@ import { workerData } from 'node:worker_threads'
 import { GlobalFonts } from '@napi-rs/canvas'
 import { FONT_ROUTE, MAX_FONT_BYTES, fontFamily, fontStack } from '../fonts.js'
 import { defaultFontPaths, normalizeFontConfig, readFontConfig, writeFontConfig } from './font-config.js'
+import { errorReason } from './diagnostics.js'
 
 function register(bytes) {
   const data = Buffer.from(bytes)
@@ -16,8 +17,8 @@ function register(bytes) {
   const family = fontFamily(id)
   try {
     if (!GlobalFonts.has(family) && !GlobalFonts.register(data, family)) throw new Error('invalid font')
-  } catch {
-    throw new Error('QXQY_FONT_PATH font could not be registered')
+  } catch (cause) {
+    throw new Error(`QXQY_FONT_PATH font could not be registered: ${errorReason(cause)}`, { cause })
   }
   return { id, data, type: signature === '4f54544f' ? 'font/otf' : 'font/ttf' }
 }
@@ -31,11 +32,12 @@ export function readLocalFont(path) {
   try {
     fd = openSync(path, 'r')
     const stat = fstatSync(fd)
-    if (!stat.isFile() || stat.size < 12 || stat.size > MAX_FONT_BYTES) throw new Error('invalid size')
+    if (!stat.isFile()) throw new Error('not a regular file')
+    if (stat.size < 12 || stat.size > MAX_FONT_BYTES) throw new Error(`size ${stat.size} bytes; expected 12–${MAX_FONT_BYTES} bytes`)
     data = readFileSync(fd)
-  } catch {
+  } catch (cause) {
     // Do not return local filenames through a browser/API error.
-    throw new Error('QXQY_FONT_PATH must point to a readable font file of at most 32 MiB')
+    throw new Error(`QXQY_FONT_PATH must point to a readable font file: ${errorReason(cause)}`, { cause })
   } finally {
     if (fd !== undefined) closeSync(fd)
   }

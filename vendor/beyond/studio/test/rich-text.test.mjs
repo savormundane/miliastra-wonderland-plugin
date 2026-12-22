@@ -57,7 +57,9 @@ test('tag-free wrapping, absolute sizes and mixed-height autosizing use measured
   assert.deepEqual(color.lines, plain.lines, 'markup length must not influence wrapping')
   const explicit = textLayout({ ...base, text: '<size=12>ABABAB</size>' }, 40, 100)
   assert.deepEqual(explicit.lines, textLayout({ ...base, fontSize: 12, text: 'ABABAB' }, 40, 100).lines)
-  assert.ok(explicit.richLines.every(line => line.runs.every(run => run.fontSize === 12)))
+  const runs = explicit.richLines.flatMap(line => line.runs)
+  assert.equal(runs.map(run => run.text).join(''), 'ABABAB')
+  assert.ok(runs.every(run => run.fontSize === 12))
   const styled = textLayout({ ...base, text: '<b><i>AB</i></b>' }, 100, 100)
   const ctx = createCanvas(1, 1).getContext('2d')
   ctx.font = `italic bold 20px ${localFontStack()}`
@@ -67,9 +69,9 @@ test('tag-free wrapping, absolute sizes and mixed-height autosizing use measured
   assert.equal(auto.fontSize, 13, 'two colored lines obey the existing independent 38.45px fit boundary')
   const mixed = textLayout({ ...base, text: '<size=30>A</size>\nB', fontSize: 40,
     minimumFontSize: 10, adaptiveFontSize: true }, 160, 60)
-  assert.equal(mixed.fontSize, 10)
-  assert.deepEqual(mixed.richLines.map(line => line.height), [36, 12])
-  assert.equal(mixed.requiredHeight, 59.5)
+  assert.equal(mixed.fontSize, 13)
+  assert.deepEqual(mixed.richLines.map(line => line.height), [36, 15.6])
+  assert.equal(mixed.requiredHeight, 58.85)
   const empty = textLayout({ ...base, text: '<b></b>', adaptiveFontSize: true }, 0, 0)
   assert.equal(empty.requiredHeight, 0)
   assert.equal(empty.fontSize, 20)
@@ -98,6 +100,15 @@ test('changing only text color reuses the font and glyph width, while shaping wh
     set font(value) { fonts.push(value) }, fillText(word) { words.push(word) } }, item, 400, 90)
   assert.equal(fonts.length, 2)
   assert.deepEqual(words, ['█', '█', '█', 'AVA'])
+})
+
+test('TEXT76: base 22 and inline 40 retain the device-visible prefix at each height', () => {
+  const heights = [48,52,56,60,64,72,80,84,88,92]
+  for (const [text,expected] of [['ABC\nDEF','1111222222'],['A<size=40>B</size>C\nDEF','0001111222'],
+    ['ABC\nD<size=40>E</size>F','1111111222'],['<size=40>ABC</size>','0001111111']]) {
+    const box = {kind:'textbox',fontSize:22,adaptiveFontSize:false,text}
+    assert.equal(heights.map(h=>textLayout(box,212,h).visibleLineCount).join(''),expected,text)
+  }
 })
 
 function fixture(t, kind = 'textbox') {

@@ -10,25 +10,85 @@ test('Lua entity aliases remain relative with up to 16 simulator seats', () => {
   assert.throws(() => server.setViewPlayerIndex(16), /playerIndex/)
   assert.throws(() => server.getVar('Player17', 'Hp'), /unknown CustomVariableEntityType/)
   assert.throws(() => server.sendToClient('BadTarget', [], { target: 'Player01' }), /unsupported client signal target/)
+  assert.throws(() => server.sendToClient('BadTarget', [], { target: 'AvatarSelf' }), /PlayerSelf, AllPlayers, or Player1-16/)
+  assert.throws(() => createServer({
+    logic: { rules: [{ signalName: 'Bad', actions: [{ kind: 'setCustomVariable', entityType: 'AvatarSelf', name: 'Hp', value: 1 }] }] },
+  }), /must be Level, PlayerSelf, or Player1-16/)
   assert.throws(() => server.getVar('Enemy', 'Hp'), /unknown CustomVariableEntityType/)
   server.setVar('PlayerSelf', 'Gold', 3)
   assert.equal(server.getVar('Player1', 'Gold'), 3)
   assert.equal(server.getVar('PlayerSelf', 'Gold'), 3)
 })
 
-test('set then get records the value and missing Get returns undefined with engine log', () => {
+test('missing variables return undefined and log only on the server', () => {
   const server = createServer()
   const runtimeLogs = []
   server.attachRuntime({
     log(level, text) { runtimeLogs.push(`${level}:${text}`) },
   })
-  server.setVar('PlayerSelf', 'Gold', 12)
-  assert.equal(server.getVar('PlayerSelf', 'Gold'), 12)
   assert.equal(server.getVar('Level', 'Missing'), undefined)
   const snap = server.snapshot()
   assert.match(snap.logs.map((row) => row.text).join('\n'), /returning nil \(simulator policy\)/)
   assert.equal(snap.logs.every((row) => row.source === 'server'), true)
   assert.deepEqual(runtimeLogs, [])
+})
+
+test('dynamic variables and delayed broadcasts snapshot values independently for each player', () => {
+  const s = createServer({ playerCount: 2, onlineLatencyMs: 100 })
+  const input = [1, 2]
+  const received = []
+  for (const playerIndex of [1, 2]) s.attachRuntime({ sendClientSignal(_, values) {
+    received.push(values[0].slice())
+    values[0][0] = 99
+  } }, { playerIndex })
+  s.setVar('Level', 'Items', input)
+  s.sendToClient('List', [{ type: 'IntList', value: input }], { target: 'AllPlayers' })
+  input[0] = 4
+  s.getVar('Level', 'Items')[1] = 7
+  assert.deepEqual(s.getVar('Level', 'Items'), [1, 2])
+  assert.deepEqual(received, [])
+  s.flush(0.05)
+  assert.deepEqual(received, [])
+  s.flush(0.1)
+  assert.deepEqual(received, [[1, 2], [1, 2]])
+  assert.deepEqual(s.outbound()[0].values, [[1, 2]])
+})
+
+test('runtime sends from a reply wait for another flush and reset discards queued requests', () => {
+  const server = createServer({ logic: { rules: [{ entityType: 'PlayerSelf', signalName: 'Request', actions: [
+    { kind: 'sendClientScriptSignal', target: 'PlayerSelf', signalName: 'Reply', params: [{ fromSignalParam: 0 }] },
+  ] }] } })
+  const received = []
+  const rt = { sendClientSignal(_, [value]) {
+    received.push(value)
+    if (value < 3) rt.serverBridge.receiveFromClient('Request', [value + 1])
+  } }
+  server.attachRuntime(rt)
+  rt.serverBridge.receiveFromClient('Request', [1])
+  assert.deepEqual(received, [])
+  server.flush()
+  assert.deepEqual(received, [1])
+  server.flush()
+  assert.deepEqual(received, [1, 2])
+  server.reset()
+  server.flush()
+  assert.deepEqual(received, [1, 2])
+})
+
+test('100 ms replies arrive three 30 Hz frames later without drops or double batches', () => {
+  const server = createServer({ onlineLatencyMs: 100 })
+  const received = []
+  server.attachRuntime({ sendClientSignal(_, [frame]) { received.push(frame) } })
+  let time = 0
+  for (let frame = 1; frame <= 30; frame++) {
+    time += 1 / 30
+    server.setClock(time)
+    server.sendToClient('Frame', [{ type: 'Int', value: frame }])
+    server.flush(time - 1e-7)
+    assert.deepEqual(received, [])
+    server.flush(time)
+    assert.deepEqual(received.splice(0), frame > 3 ? [frame - 3] : [])
+  }
 })
 
 test('same-value set still notifies handlers', () => {
@@ -59,43 +119,7 @@ test('duplicate define on the same entity fails', () => {
   assert.throws(() => server.defineVar('AvatarSelf', 'Hp', { type: 'Int' }), /already exists/)
 })
 
-test('Lua SendSignal records typed params in order', () => {
-  const server = createServer()
-  const entry = server.receiveFromClient('Battle_ReportKill', [
-    { type: 'Int', value: 3 },
-    { type: 'String', value: 'slime' },
-    { type: 'Bool', value: true },
-  ])
-  assert.equal(entry.name, 'Battle_ReportKill')
-  assert.deepEqual(entry.values, [3, 'slime', true])
-  assert.equal(entry.params[0].type, 'Int')
-  assert.equal(server.inbound().length, 1)
-})
-
-test('sendToClient delivers immediately in single-player policy and after latency when configured', () => {
-  const immediate = []
-  const delayed = []
-  const solo = createServer()
-  solo.attachRuntime({
-    sendClientSignal(name, params) { immediate.push({ name, params }) },
-  })
-  solo.sendToClient('Battle_OnReward', [10])
-  assert.deepEqual(immediate, [{ name: 'Battle_OnReward', params: [10] }])
-  assert.equal(solo.outbound()[0].delivered, true)
-
-  const online = createServer({ onlineLatencyMs: 100 })
-  online.attachRuntime({
-    sendClientSignal(name, params) { delayed.push({ name, params }) },
-  })
-  online.sendToClient('Battle_OnReward', [{ type: 'Int', value: 8 }])
-  assert.equal(delayed.length, 0)
-  online.flush(0.05)
-  assert.equal(delayed.length, 0)
-  online.flush(0.1)
-  assert.deepEqual(delayed, [{ name: 'Battle_OnReward', params: [8] }])
-})
-
-test('server logic listens to a signal, writes Level/PlayerSelf variables, and sends to PlayerSelf', () => {
+test('server preserves typed input order, notifies in action order and immediately delivers the solo reply', () => {
   const received = []
   const changed = []
   const server = createServer({
@@ -122,19 +146,18 @@ test('server logic listens to a signal, writes Level/PlayerSelf variables, and s
     sendClientSignal(name, params) { received.push({ name, params }) },
   })
 
-  server.receiveFromClient('EarnGold', [{ type: 'Int', value: 9 }])
-
-  assert.equal(server.getVar('PlayerSelf', 'Gold'), 9)
-  assert.equal(server.getVar('Level', 'LastReward'), 'gold')
+  const entry = server.receiveFromClient('EarnGold', [
+    { type: 'Int', value: 9 }, { type: 'String', value: 'slime' }, { type: 'Bool', value: true },
+  ])
+  assert.equal(entry.name, 'EarnGold')
+  assert.deepEqual(entry.values, [9, 'slime', true])
+  assert.deepEqual(entry.params.map(p => p.type), ['Int', 'String', 'Bool'])
+  assert.equal(server.inbound().length, 1)
   assert.deepEqual(changed, ['PlayerSelf.Gold', 'Level.LastReward'])
   assert.deepEqual(received, [{ name: 'GoldChanged', params: [9, 'ok'] }])
+  assert.equal(server.outbound()[0].delivered, true)
   assert.deepEqual(server.outbound()[0].params, [{ type: 'Int', value: 9 }, { type: 'String', value: 'ok' }])
-  assert.equal(server.outbound()[0].target, 'PlayerSelf')
   assert.equal(server.snapshot().logic.rules[0].actions[2].target, 'PlayerSelf')
-  assert.throws(() => server.sendToClient('BadTarget', [], { target: 'AvatarSelf' }), /PlayerSelf, AllPlayers, or Player1-16/)
-  assert.throws(() => createServer({
-    logic: { rules: [{ signalName: 'Bad', actions: [{ kind: 'setCustomVariable', entityType: 'AvatarSelf', name: 'Hp', value: 1 }] }] },
-  }), /must be Level, PlayerSelf, or Player1-16/)
 })
 
 test('explicit action types validate literals at edit time and signal values before dispatching a change', () => {
@@ -199,14 +222,12 @@ test('multiplayer PlayerSelf belongs to the listener even when a different playe
       })),
     },
   })
-  server.attachRuntime({
-    notifyVarHandlers(entityType, name) { changed[1].push(`${entityType}.${name}`) },
-    sendClientSignal(name, params) { received[1].push({ name, params }) },
-  }, { playerIndex: 1 })
-  server.attachRuntime({
-    notifyVarHandlers(entityType, name) { changed[2].push(`${entityType}.${name}`) },
-    sendClientSignal(name, params) { received[2].push({ name, params }) },
-  }, { playerIndex: 2 })
+  for (const playerIndex of [1, 2]) {
+    server.attachRuntime({
+      notifyVarHandlers(entityType, name) { changed[playerIndex].push(`${entityType}.${name}`) },
+      sendClientSignal(name, params) { received[playerIndex].push({ name, params }) },
+    }, { playerIndex })
+  }
 
   server.receiveFromClient('Earn1', [{ type: 'Int', value: 5 }], { playerIndex: 2 })
   server.receiveFromClient('Earn2', [{ type: 'Int', value: 9 }], { playerIndex: 1 })
@@ -273,7 +294,7 @@ test('entity creation initializes Level once and participating seats in order, i
   assert.equal(server.getVar('Player2', 'Gold'), 20)
   assert.equal(server.getVar('Player3', 'Gold'), undefined)
   assert.equal(server.getVar('Level', 'AbsentRan'), undefined)
-  assert.deepEqual(server.snapshot().logs.filter(row => row.level === 'info').map(row => row.text), [
+  assert.deepEqual(server.snapshot().logs.filter(row => row.text.includes(': set ')).map(row => row.text), [
     'logic level: set Level.Phase',
     'logic players: set PlayerSelf.Gold',
     'logic players: set PlayerSelf.Items',
@@ -345,7 +366,10 @@ test('logic and rule enable switches gate initialization and signals without del
     assert.deepEqual(received, enabled ? ['Ack'] : [])
     assert.equal(server.inbound().length, 1, 'disabled logic still records incoming signals')
     assert.equal(server.outbound().length, enabled ? 1 : 0)
-    assert.equal(server.snapshot().logs.length, enabled ? 3 : 0)
+    const trace = server.snapshot().logs.map(row => row.text)
+    assert.ok(trace.includes('Player1 → Server Earn(99)'))
+    assert.equal(trace.filter(text => /^logic .*: /.test(text)).length, enabled ? 3 : 0)
+    assert.equal(trace.includes('Player1.Gold 10 → 99'), enabled)
     assert.deepEqual(server.getLogic(), { version: 1, enabled, rules })
     server.setVar('PlayerSelf', 'Manual', 7)
     server.sendToClient('ManualAck')
@@ -386,6 +410,16 @@ test('schema references are checked at authoring; matching argument names surviv
   assert.throws(check({}), /type mismatch/)
   schema.params[0].type = 'Dict'
   assert.throws(check({}), /unsupported signal type/)
+})
+
+test('declared credentials retain their parameter types across signal forwarding', () => {
+  const params = [{ name: 'owner', type: 'PlayerCredential' }, { name: 'others', type: 'PlayerCredentialList' }]
+  const server = createServer({ logic: { signalSchemas: ['Ask', 'Reply'].map(name => ({ name, params })),
+    rules: [{ signalName: 'Ask', actions: [{ kind: 'sendClientScriptSignal', signalName: 'Reply', target: 'AllPlayers',
+      params: params.map(p => ({ fromSignalParam: p.name })) }] }] } })
+  server.receiveFromClient('Ask', [{ type: 'PlayerCredential', value: 'P001' }, { type: 'PlayerCredentialList', value: ['P002'] }])
+  assert.deepEqual(server.outbound()[0].values, ['P001', ['P002']])
+  assert.throws(() => server.sendToClient('Reply', [{ type: 'String', value: 'P001' }, []]), /expected PlayerCredential/)
 })
 
 test('declared signal lists preserve empty Lua lists and integer precision', () => {

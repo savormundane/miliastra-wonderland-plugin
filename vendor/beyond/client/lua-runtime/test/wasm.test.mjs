@@ -9,6 +9,29 @@ function mount(rt, name, source) {
   return script
 }
 
+test('JOINT73D/E: script keys survive frame rebinding and a second destroy fails immediately', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  mount(rt, 'identity', `
+    local saved, keys
+    function OnStart()
+      saved, keys = script, {[script]='hit'}
+      script:EnableUpdate(true)
+    end
+    function OnUpdate()
+      local peer = script.object:GetScripts()[1]
+      assert(rawequal(saved, script) and rawequal(saved, peer))
+      assert(keys[script]=='hit' and keys[peer]=='hit')
+      assert(not pcall(function() saved.marker = 73 end))
+      local c = script.object
+      assert(pcall(game.DestroyClientUIControl, c))
+      assert(not c.alive and not saved.alive and not pcall(game.DestroyClientUIControl, c))
+      print('removed')
+    end`)
+  rt.step()
+  assert.deepEqual(rt.logs.map(row => row.text), ['removed'])
+})
+
 test('a key callback can destroy its script without invalidating another Lua state', t => {
   const rt = createRuntime()
   t.after(() => rt.destroy())
@@ -37,6 +60,60 @@ test('a key callback can destroy its script without invalidating another Lua sta
   assert.deepEqual(rt.logs.map(row => row.text), ['released'])
   assert.equal(rt.luaStates.size, 2)
   assert.equal(rt.luaFunctions.size, 0)
+})
+
+test('cross-script Invoke shares references and modules while keeping script globals isolated', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  rt.registerScriptFile('state', 'return { count=0 }')
+  mount(rt, 'peer', `
+    private = 'peer'
+    math.peer = true
+    function Echo(box, ...)
+      assert(private == 'peer' and script.path == 'peer' and _G.private == private)
+      assert(box.self == box and box.missing == 42)
+      box.changed = true
+      require('state').count = 7
+      return box, nil, ...
+    end
+    function Fail(v) error(v) end
+    function Count() return require('state').count end
+    function Export() return Count end
+  `)
+  mount(rt, 'caller', `
+    private = 'caller'
+    local peer = game.FindClientUIRoot('peer'):GetScriptByPath('peer')
+    local box = setmetatable({}, {__index={missing=42}})
+    box.self = box
+    local values = {script.object, game.TweenSequence(), game.ServerSignal('Ping'),
+      game.Tween(script.object, {anchoredPositionX=1}, 1), function() return script.path end}
+    for _, v in ipairs(values) do
+      local result = table.pack(peer:Invoke('Echo', box, v, nil))
+      assert(result.n == 4 and rawequal(result[1], box) and rawequal(result[3], v))
+    end
+    assert(box.changed and math.peer == nil and private == 'caller')
+    local ok, err = pcall(function() peer:Invoke('Fail', box) end)
+    assert(not ok and rawequal(err, box))
+    local count = peer:Invoke('Export')
+    assert(peer:Invoke('Count') == 7 and count() == 7 and require('state').count == 7)
+  `)
+})
+
+test('MODULE74: nested child destruction is accepted but deferred until the parent callback returns', t => {
+  const rt = createRuntime()
+  t.after(() => rt.destroy())
+  const parent = rt.addRoot({active:true, children:[{name:'child', active:true}]})
+  const child = parent.GetChild('child')
+  rt.mountScript({control:parent,path:'parent',source:`
+    function OnDestroy()
+      local child=script.object:GetChild('child')
+      local ok=pcall(game.DestroyClientUIControl,child)
+      print(ok,child.alive)
+    end`})
+  rt.destroyControl(parent)
+  assert.deepEqual(rt.logs.map(x=>x.text),['true\ttrue'])
+  assert.equal(child.alive,false)
+  assert.equal(rt.controlsById.has(child.Id),false)
 })
 
 test('nested Invoke preserves return values when the target destroys itself', t => {
@@ -90,6 +167,7 @@ test('global metamethods run inside pcall and cannot intercept host rebinding', 
   t.after(() => rt.destroy())
   const s = mount(rt, 'meta', `
     function OnStart()
+      script:EnableUpdate(true)
       script = nil
       setmetatable(_G, {
         __index = function(_, k)
@@ -165,5 +243,9 @@ test('temporary control handles and JS function arguments are released before st
   for (let i = 0; i < 1000; i++) assert.equal(s.invoke('Check', [x => x]), 'gc')
   assert.equal(collect(), before)
   rt.destroyControl(s.object)
-  assert.equal(L.refs.size, 0)
+  assert.equal(L.ptr, 0)
+  const root = rt.L
+  root.w.qx_collect(root.ptr)
+  root.w.qx_collect(root.ptr)
+  assert.ok(root.refs.size < before, 'unmounted script handles were released from the shared registry')
 })

@@ -72,6 +72,9 @@ function evaluate(code) {
   return withLuaStack(L, () => {
     const error = loadChunk(L, code, '=query');
     if (error) throw new Error(error);
+    // Each mounted script has globals of its own, which a chunk reads through its first upvalue.
+    lua.lua_rawgeti(L, lua.LUA_REGISTRYINDEX, L.environment);
+    lua.lua_setupvalue(L, -2, 1);
     if (lua.lua_pcall(L, 0, 1, 0) !== 0) throw new Error(luaString(L, -1));
     return plain(toJs(L, rt, -1));
   });

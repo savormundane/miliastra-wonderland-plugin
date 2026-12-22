@@ -364,7 +364,7 @@ SUPPORT = {
         },
         'studio': {
             'entry': 'simulate preview / play / review',
-            'commit': 'd2f0f4612f983043e466f99753d04bb03c493c38',
+            'commit': '2f88c2a5872d46fda3a48b924a037601d9fc2d7b',
             'dependency': 'bundled Windows x64 canvas; Node 22+',
             'gil_controls': ['container', 'text', 'area', 'button'],
             'rendering': 'software PNG',

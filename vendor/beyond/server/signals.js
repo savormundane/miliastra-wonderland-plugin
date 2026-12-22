@@ -2,7 +2,7 @@ import { luaValueFromJson } from './lua-value.js'
 import { MAX_LIST_LENGTH, validateValue } from './variables.js'
 
 // Only the types exposed by the client's Enum.ParamType are sent over the wire.
-export const SIGNAL_TYPES = Object.freeze(['Int', 'Float', 'Bool', 'String', 'Vector3', 'Entity', 'Guid', 'ConfigId', 'PrefabId']
+export const SIGNAL_TYPES = Object.freeze(['Int', 'Float', 'Bool', 'String', 'Vector3', 'Entity', 'Guid', 'ConfigId', 'PrefabId', 'PlayerCredential']
   .flatMap(type => [type, `${type}List`]))
 
 function namedRows(rows, path, normalize) {

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "name": "miliastra-lua-api",
-  "version": "4817bce",
-  "source": "https://github.com/haminpants/miliastra-lua-api/tree/4817bce32f11bad5f166af5d7edaffa670f3bb4c",
+  "version": "c326e33",
+  "source": "https://github.com/haminpants/miliastra-lua-api/tree/c326e339d96557fda15fd9c34346bf52714971ac",
   "license": "MIT",
   "files": {
     "LICENSE": {
@@ -17,13 +17,17 @@
       "sha256": "b3ef378248d05ecc668147b4b76dada9a11bb6bc7c53e5d296183e12b7fad0a3",
       "git_blob_sha1": "3a1785b0d81ff1f06da9576765ec560e54a3d529"
     },
+    "library/PlayerCredential.lua": {
+      "sha256": "69a69cbeb8f982cbfab3ffe80283f5e3e229fbacc3352890089994995cd4fccc",
+      "git_blob_sha1": "7a9962fe8e9e4f6d244260e173c0864aa38c41f6"
+    },
     "library/Script.d.lua": {
       "sha256": "a7595ae640a0698c66c001d75de76198b08687d3495587b8df597991e088be90",
       "git_blob_sha1": "4d2e5b43f66438e2bd0d5c0cea409043eac2b43f"
     },
     "library/ServerSignal.d.lua": {
-      "sha256": "9794ada015a818fb19517251eb3ba8a8eb4f331cd1eb502f4a3e69b42f380358",
-      "git_blob_sha1": "04b456523594e48fad3b6a8325372c121b148181"
+      "sha256": "2a75b5c42b5fb343529f9b1d3e2039dd1fca83d34575ff81ebb227d9d0b1b7a6",
+      "git_blob_sha1": "77c72226e5e3ce552f99fb72ab974a5ae89bf5b9"
     },
     "library/Tween.d.lua": {
       "sha256": "a211276ee550f25158f9ef567f6ec9e5576051c2c17248d4de943a3ca25afb50",
@@ -34,8 +38,8 @@
       "git_blob_sha1": "36980cc2bfba411243d66feb80128a2387b16856"
     },
     "library/addons/Aliases.d.lua": {
-      "sha256": "e225b5c8d0bb3d977e43ce6577e0c7f887f2749e43ce4c0a395578acba1a0b02",
-      "git_blob_sha1": "becd87148ebc1a664d2844884a77d9f14dafd9bb"
+      "sha256": "0398e5ca369e04cf2192b25fc8f8f4eb57a3ced0eeef31ccce964bab00bdca9c",
+      "git_blob_sha1": "f6320f04dea9f8ef49ba57fcd85e80a212d19537"
     },
     "library/addons/TweenTarget.d.lua": {
       "sha256": "bd8a8110ff097bde39e316be1f1699a0a125cfc47606476d3ab3bd8a8a24bb91",
@@ -74,8 +78,8 @@
       "git_blob_sha1": "bc93e1c8f51aea1df967e2360c28a378c9917eac"
     },
     "library/client_controls/ImageControl.d.lua": {
-      "sha256": "b226cb42210df94a9adb0cda81bbae704353344e19c86a7d1b1d0e1e2dff01eb",
-      "git_blob_sha1": "20ea6da0191413bf92f9ccc864c22d81aa4e7f49"
+      "sha256": "9ee5f452fe677c84f92d8f875d780163c0797cedb35a2adb40f478a6678157a0",
+      "git_blob_sha1": "d0112b202e8e7b4d524edf4dc6cc59239777d6eb"
     },
     "library/client_controls/KeyHintControl.d.lua": {
       "sha256": "635a3bfc89a20e3adfaae73ee351816236010225ca0096f7530211cb820aa6ca",
@@ -98,8 +102,8 @@
       "git_blob_sha1": "52dbdc1dbc56d8cd12d860c5f1949d8f101a7612"
     },
     "library/enums/Enum.d.lua": {
-      "sha256": "99d73b17a8b62ba06a9a87000f29ccc340ca3d50cf3a47c04c1104f15f6ea432",
-      "git_blob_sha1": "3c4d62588e9cda52d5ec974724fa68a23221830d"
+      "sha256": "87cc3ad41cfa82bac37cb75b2c4ea42d1c940b320cff0e558eab274bc619a76b",
+      "git_blob_sha1": "c6dafdeaeff8a886789613add190389cf37f20a2"
     },
     "library/enums/EnumItem.d.lua": {
       "sha256": "fbebd2034cc9f596c0e5f230b89958d689edce55bbdf4a37c13ef77639600b6c",

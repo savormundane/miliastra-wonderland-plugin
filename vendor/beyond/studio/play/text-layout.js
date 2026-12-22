@@ -61,8 +61,8 @@ function wrapRich(parsed, fontSize, textWidth, family, kind, height) {
   }
   finish()
   const lines = richLines.map(line => line.runs.map(run => run.text).join(''))
-  const largest = richLines.reduce((max, line) => Math.max(max, line.fontSize), 0)
-  const blockInset = kind === 'textbox' && parsed.text ? largest * 0.25 + 4 : 0
+  // TEXT76: explicit sizes affect their line height, not the block allowance.
+  const blockInset = kind === 'textbox' && parsed.text ? fontSize * 0.25 + 4 : 0
   const requiredHeight = parsed.text ? top + blockInset : 0
   return { fontSize, lines, lineHeight: fontSize * 1.2, contentHeight: top, blockInset, requiredHeight, textWidth,
     fits: requiredHeight <= height + 1e-6 && richLines.every(line => line.width <= textWidth + 1e-6), richLines }
@@ -125,8 +125,7 @@ export function textLayout(item, width, height) {
   // #19's reported textbox rule also governs drawing, not only autosizing:
   // keep the longest prefix of complete lines that fits with the block inset.
   // Retain full metrics for fitting/inspection; scroll windows still clip their
-  // full content continuously. Rich lines use their measured individual heights
-  // and the existing largest-size inset (a simulator extension of that rule).
+  // full content continuously. Rich lines use their individual heights.
   let visibleLineCount = value.lines.length, visibleContentHeight = value.contentHeight
   if (item.kind === 'textbox') {
     visibleLineCount = 0

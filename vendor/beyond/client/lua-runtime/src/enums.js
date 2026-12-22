@@ -24,6 +24,7 @@ const GROUPS = {
     'Entity', 'EntityList', 'Int', 'IntList', 'Bool', 'BoolList',
     'Float', 'FloatList', 'String', 'StringList', 'Vector3', 'Vector3List',
     'Guid', 'GuidList', 'ConfigId', 'PrefabId', 'ConfigIdList', 'PrefabIdList',
+    'PlayerCredential', 'PlayerCredentialList',
   ],
   CursorEventType: [
     'CursorDown', 'CursorUp', 'CursorEnter', 'CursorExit',

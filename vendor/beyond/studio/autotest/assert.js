@@ -68,6 +68,12 @@ function makeQuery(snap) {
 }
 
 function evalJsonAssert(assert, snap) {
+  if (assert.kind === 'hit') {
+    const { target, stack } = snap.probe
+    const actual = target?.targetName ?? null
+    const ok = actual === assert.equals && (assert.id === undefined || String(target?.targetId) === assert.id)
+    return { ok, actual, expected: assert.equals, message: ok ? '' : `(${assert.x}, ${assert.y}) ${stack.slice(0, 12).map(row => `${row.name}#${row.id} [${row.reason}]`).join(' → ')}` }
+  }
   if (assert.kind === 'log') {
     const logs = assert.source === 'server'
       ? (snap.server?.logs || snap.serverLogs || [])

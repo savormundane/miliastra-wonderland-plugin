@@ -24,29 +24,17 @@ import { createRuntime } from '../../client/lua-runtime/src/index.js'
 import { assertNoUndefined } from '../json.js'
 import { CANVAS_PRESETS, PLATFORMS } from '../constants.js'
 
-test('fullscreen stretch @1600×900 shows center 800,450 size 1600×900', () => {
+test('stretch and fixed-size center anchors share the canvas center but differ in size', () => {
   const parent = canvasBox('pc-16-9')
-  const rt = createRectTransform({ layout: 'stretch' })
-  const box = computeRect(parent, rt)
-  const vis = inspectorFromRect(box)
-  assert.equal(vis.posX, 800)
-  assert.equal(vis.posY, 450)
-  assert.equal(vis.width, 1600)
-  assert.equal(vis.height, 900)
-  assert.equal(classifyAnchor(rt), 'stretch')
-  assert.equal(rt.offset.x, 0)
-  assert.equal(rt.size.x, 0)
-})
-
-test('center 100×40 at default offset sits on canvas center', () => {
-  const parent = canvasBox('pc-16-9')
-  const rt = createRectTransform({ layout: 'center', size: [100, 40] })
-  const vis = inspectorFromRect(computeRect(parent, rt))
-  assert.equal(vis.posX, 800)
-  assert.equal(vis.posY, 450)
-  assert.equal(vis.width, 100)
-  assert.equal(vis.height, 40)
-  assert.equal(classifyAnchor(rt), 'center')
+  const stretch = createRectTransform({ layout: 'stretch' })
+  const center = createRectTransform({ layout: 'center', size: [100, 40] })
+  assert.equal(stretch.offset.x, 0)
+  assert.equal(stretch.size.x, 0)
+  for (const [rt, layout, w, h] of [[stretch, 'stretch', 1600, 900], [center, 'center', 100, 40]]) {
+    const { posX, posY, width, height } = inspectorFromRect(computeRect(parent, rt))
+    assert.equal(classifyAnchor(rt), layout)
+    assert.deepEqual([posX, posY, width, height], [800, 450, w, h], layout)
+  }
 })
 
 test('authoring preview and selection inherit parent scale while retaining local RectTransform values', () => {
@@ -120,7 +108,7 @@ test('sync projects between platforms while same-platform viewports share the pi
   assert.equal(mobile.posY, 688)
 })
 
-test('sync on projects position to canonical platform canvas ratios', () => {
+test('sync projects positions by platform ratio; disabling it preserves the other slots', () => {
   const source = createRectTransform({ layout: 'center', size: [80, 80], offset: [10, 20] })
   const map = syncPlatformTransforms({
     transformByPlatform: createNode('image').transformByPlatform,
@@ -134,24 +122,15 @@ test('sync on projects position to canonical platform canvas ratios', () => {
   assert.deepEqual(map.TOUCHSCREEN.offset, { x: 8, y: 16 })
   assert.deepEqual(map.CONTROLLER_MOBILE.offset, { x: 8, y: 16 })
   for (const p of PLATFORMS) assert.deepEqual(map[p].size, { x: 80, y: 80 })
-})
-
-test('sync off writes only the current platform slot', () => {
-  const initial = syncPlatformTransforms({
-    transformByPlatform: createNode('image').transformByPlatform,
-    source: createRectTransform({ layout: 'center', size: [80, 80], offset: [0, 0] }),
-    canvasId: 'pc-16-9',
-    syncAllDevices: true,
-  })
+  const before = structuredClone(map)
   const next = syncPlatformTransforms({
-    transformByPlatform: initial,
+    transformByPlatform: map,
     source: createRectTransform({ layout: 'center', size: [80, 80], offset: [40, 5] }),
     canvasId: 'pc-16-9',
     syncAllDevices: false,
   })
   assert.deepEqual(next.KEYBOARD.offset, { x: 40, y: 5 })
-  assert.deepEqual(next.TOUCHSCREEN.offset, { x: 0, y: 0 })
-  assert.deepEqual(next.CONTROLLER_CONSOLE.offset, { x: 0, y: 0 })
+  for (const p of PLATFORMS) if (p !== 'KEYBOARD') assert.deepEqual(next[p], before[p], p)
 })
 
 test('inspector pos/size invert then forward within 1e-4', () => {
@@ -206,52 +185,6 @@ test('textbox / image / button fields round-trip via patch', () => {
   assert.equal(image.enableMask, true)
   const button = snap.root.children[0].children.find((c) => c.id === 'n4')
   assert.equal(button.interactable, false)
-})
-
-test('compile GetUICanvasSize matches preset; instantiate stays out of authoring', () => {
-  const studio = createStudio()
-  studio.patch({ op: 'setCanvas', canvasId: 'mobile-4-3' })
-  const compiled = compileProject(studio._project)
-  assert.equal(compiled.canvasWidth, 1280)
-  assert.equal(compiled.canvasHeight, 960)
-  const rt = createRuntime({ canvasWidth: compiled.canvasWidth, canvasHeight: compiled.canvasHeight })
-  const root = rt.addRoot(compiled.root)
-  rt.registerTemplate(99, { kind: 'textbox', name: 'Dyn', text: 'x' })
-  rt.mountScript({
-    path: 't',
-    control: root,
-    source: `
-function OnStart()
-  local c = game.InstantiateClientUIControl(99, script.object)
-  print("dyn", c.name)
-end
-`,
-  })
-  assert.match(rt.logs.map((l) => l.text).join('\n'), /dyn\tDyn/)
-  assert.equal(studio.get().root.children[0].children.some((c) => c.name === 'Dyn'), false)
-  const [w, h] = [rt.canvasWidth, rt.canvasHeight]
-  assert.equal(w, 1280)
-  assert.equal(h, 960)
-})
-
-test('play with pasted lua source logs print', () => {
-  const studio = createStudio()
-  studio.patch({
-    op: 'addScript',
-    controlId: 'n1',
-    source: `
-function OnStart()
-  local w, h = game.GetUICanvasSize()
-  print("canvas", w, h)
-end
-`,
-    path: 'inline',
-  })
-  const snap = studio.playStart()
-  assert.equal(snap.canvasWidth, 1600)
-  assert.equal(snap.canvasHeight, 900)
-  assert.match(snap.logs.map((l) => l.text).join('\n'), /canvas\t1600\t900/)
-  studio.playStop()
 })
 
 test('changing pos syncs between platform parent rectangles', () => {
@@ -317,6 +250,11 @@ test('invalid numeric fields are rejected instead of becoming null', () => {
 
 test('play inherits a parent localScale for child paint and pointer hit testing without mutating child localScale', () => {
   const runtime = createRuntime({ canvasWidth: 1600, canvasHeight: 900 })
+  const childRect = {
+    active: true, anchorMinX: 0.5, anchorMinY: 0.5, anchorMaxX: 0.5, anchorMaxY: 0.5,
+    anchoredPositionX: 100, anchoredPositionY: 50, sizeDeltaX: 100, sizeDeltaY: 100,
+    pivotX: 0.5, pivotY: 0.5,
+  }
   const root = runtime.addRoot({
     active: true,
     kind: 'container',
@@ -330,37 +268,8 @@ test('play inherits a parent localScale for child paint and pointer hit testing 
     localScaleX: 2,
     localScaleY: 0.5,
     children: [
-      {
-        kind: 'image',
-        name: 'Visual',
-        active: true,
-        anchorMinX: 0.5,
-        anchorMinY: 0.5,
-        anchorMaxX: 0.5,
-        anchorMaxY: 0.5,
-        anchoredPositionX: 100,
-        anchoredPositionY: 50,
-        sizeDeltaX: 100,
-        sizeDeltaY: 100,
-        pivotX: 0.5,
-        pivotY: 0.5,
-        imageId: 100001,
-      },
-      {
-        kind: 'cursor',
-        name: 'Hit',
-        active: true,
-        anchorMinX: 0.5,
-        anchorMinY: 0.5,
-        anchorMaxX: 0.5,
-        anchorMaxY: 0.5,
-        anchoredPositionX: 100,
-        anchoredPositionY: 50,
-        sizeDeltaX: 100,
-        sizeDeltaY: 100,
-        pivotX: 0.5,
-        pivotY: 0.5,
-      },
+      { ...childRect, kind: 'image', name: 'Visual', imageId: 100001 },
+      { ...childRect, kind: 'cursor', name: 'Hit' },
     ],
   })
   const session = { runtime }
@@ -525,7 +434,7 @@ end
   studio.playStop()
 })
 
-test('play pointer does not reach a cursor nested under an image', () => {
+test('HIT74: play pointer reaches a cursor nested under an image', () => {
   const studio = createStudio()
   const panel = studio.patch({ op: 'add', kind: 'image', parentId: 'n1', name: 'Panel' })
   studio.patch({ op: 'set', id: panel.selectedId, key: 'width', value: 400 })
@@ -538,7 +447,13 @@ test('play pointer does not reach a cursor nested under an image', () => {
     source: `
 function OnStart()
   script.object.showCursor = true
-  local hit = script.object:FindChild("NestedHit")
+  local hit = assert(script.object:FindChild("Panel/NestedHit"))
+  hit.parent:SetAsLastSibling()
+  for _,c in ipairs({hit.parent,hit}) do
+    c:SetAnchorMin(0.5,0.5); c:SetAnchorMax(0.5,0.5)
+    c:SetAnchoredPosition(0,0); c:SetSizeDelta(100,100)
+  end
+  hit.raycastTarget=true
   hit:AddCursorEventListener(Enum.CursorEventType.CursorClick, function()
     print("nested-hit")
   end)
@@ -547,7 +462,7 @@ end
   })
   studio.playStart()
   const after = studio.playPointer('click', 800, 450)
-  assert.doesNotMatch(after.logs.map((entry) => entry.text).join('\n'), /nested-hit/)
+  assert.match(after.logs.map((entry) => entry.text).join('\n'), /nested-hit/)
   studio.playStop()
 })
 
@@ -600,26 +515,33 @@ end
   studio.playStop()
 })
 
-test('preset button resolves default, hover, pressed and unavailable child states', () => {
-  const studio = createStudio()
+const buttonStates = {
+  defaultChildId: '默认态', hoverChildId: '悬停态', pressedChildId: '按下态', unavailableChildId: '不可用态',
+}
+
+function addButtonStates(studio) {
   const stateIds = {}
-  for (const [key, name] of [
-    ['defaultChildId', '默认态'],
-    ['hoverChildId', '悬停态'],
-    ['pressedChildId', '按下态'],
-    ['unavailableChildId', '不可用态'],
-  ]) {
+  for (const [key, name] of Object.entries(buttonStates)) {
     const added = studio.patch({ op: 'add', kind: 'image', parentId: 'n6', name })
     stateIds[key] = added.selectedId
     studio.patch({ op: 'set', id: 'n6', key, value: added.selectedId })
   }
-  const visibleState = () => {
-    const snapshot = studio.playGet({ inspect: true })
-    const button = snapshot.tree[0].children.find((node) => node.authoringId === 'n6')
-    return button.children.filter((child) => child.visible).map((child) => child.authoringId)
-  }
+  return stateIds
+}
+
+function visibleButtonChildren(studio) {
+  const button = studio.playGet({ inspect: true }).tree[0].children.find(node => node.authoringId === 'n6')
+  return button.children.filter(child => child.visible).map(child => child.authoringId)
+}
+
+test('preset button resolves default, hover, pressed and unavailable child states', () => {
+  const studio = createStudio()
+  const stateIds = addButtonStates(studio)
+  const previewState = () => studio.get().boxes.filter(box => Object.values(stateIds).includes(box.id) && box.visibleInHierarchy).map(box => box.id)
+  const visibleState = () => visibleButtonChildren(studio)
   studio.playStart()
   assert.deepEqual(visibleState(), [stateIds.defaultChildId])
+  assert.deepEqual(previewState(), visibleState())
   studio.playPointer('move', 800, 450)
   assert.deepEqual(visibleState(), [stateIds.hoverChildId])
   studio.playPointer('down', 800, 450)
@@ -632,7 +554,13 @@ test('preset button resolves default, hover, pressed and unavailable child state
   studio.patch({ op: 'set', id: 'n6', key: 'interactable', value: false })
   studio.playStart()
   assert.deepEqual(visibleState(), [stateIds.unavailableChildId])
+  assert.deepEqual(previewState(), visibleState())
   studio.playStop()
+  studio.patch({ op: 'set', id: 'n1', key: 'active', value: false })
+  assert.deepEqual(previewState(), [])
+  assert.deepEqual(studio.playStart({ paint: true }).paint, [])
+  studio.playStop()
+  studio.patch({ op: 'set', id: 'n1', key: 'active', value: true })
   studio.patch({ op: 'set', id: 'n6', key: 'interactable', value: true })
   studio.patch({ op: 'set', id: 'n6', key: 'defaultChildId', value: null })
   studio.patch({ op: 'remove', id: stateIds.defaultChildId })
@@ -643,7 +571,7 @@ test('preset button resolves default, hover, pressed and unavailable child state
 
 test('preset button can share a node across any or all states without later slots hiding it', () => {
   const studio = createStudio()
-  const keys = ['defaultChildId', 'hoverChildId', 'pressedChildId', 'unavailableChildId']
+  const keys = Object.keys(buttonStates)
   const shared = studio.patch({ op: 'add', kind: 'image', parentId: 'n6', name: 'shared' }).selectedId
   const other = studio.patch({ op: 'add', kind: 'image', parentId: 'n6', name: 'other' }).selectedId
   const decoration = studio.patch({ op: 'add', kind: 'image', parentId: 'n6', name: 'decoration' }).selectedId
@@ -651,8 +579,7 @@ test('preset button can share a node across any or all states without later slot
   for (const mask of [3, 5, 6, 9, 10, 12, 15]) {
     for (const [i, key] of keys.entries()) studio.patch({ op: 'set', id: 'n6', key, value: mask & (1 << i) ? shared : other })
     const check = index => {
-      const button = studio.playGet({ inspect: true }).tree[0].children.find(node => node.authoringId === 'n6')
-      assert.deepEqual(button.children.filter(child => child.visible).map(child => child.authoringId).sort(),
+      assert.deepEqual(visibleButtonChildren(studio).sort(),
         [mask & (1 << index) ? shared : other, decoration, ...(mask === 15 ? [other] : [])].sort(), `mask=${mask}, state=${keys[index]}`)
     }
     studio.patch({ op: 'set', id: 'n6', key: 'interactable', value: true })
@@ -676,19 +603,14 @@ test('preset button can share a node across any or all states without later slot
 
 test('Lua interactable changes refresh button state without moving the pointer', () => {
   const studio = createStudio()
-  const ids = {}
-  for (const key of ['defaultChildId', 'hoverChildId', 'pressedChildId', 'unavailableChildId']) {
-    ids[key] = studio.patch({ op: 'add', kind: 'image', parentId: 'n6', name: key }).selectedId
-    studio.patch({ op: 'set', id: 'n6', key, value: ids[key] })
-  }
+  const ids = addButtonStates(studio)
   studio.patch({ op: 'addScript', controlId: 'n6', path: 'toggle-button.lua', source: `
 function OnStart() script:EnableUpdate(true) end
 function OnUpdate()
   script.object.interactable = not script.object.interactable
 end
 ` })
-  const visible = () => studio.playGet({ inspect: true }).tree[0].children.find(node => node.authoringId === 'n6')
-    .children.filter(child => child.visible).map(child => child.authoringId)
+  const visible = () => visibleButtonChildren(studio)
   studio.playStart()
   assert.deepEqual(visible(), [ids.defaultChildId])
   studio.playPointer('down', 800, 450)
@@ -768,33 +690,24 @@ test('business fields edit GIA slots while unknown values remain hidden and loss
   assert.equal(effectField.type, 'string')
   assert.equal(effectInspector.some((field) => field.key.startsWith('giaRaw.') || field.raw || field.wire), false)
 
-  const exported = source.exportData('gia')
-  const target = createStudio()
-  target.importData('gia', exported.data, exported.filename)
-  const nodes = new Map()
-  walk(target._project.root, (node) => nodes.set(node.kind, node))
-  assert.equal(nodes.get('animation').animationId, '10001017')
-  assert.equal(nodes.get('animation').giaRaw.effectSlot, '10001017')
-  assert.equal(nodes.get('reference').referencedPrefabId, 'template-index-2008')
-  assert.equal(nodes.get('grid').previewCount, 12)
-  assert.equal(nodes.get('animation').giaRaw.genericField501, 37)
-  assert.equal(nodes.get('animation').giaRaw.footerField505, 91)
-  assert.equal(nodes.get('grid').giaRaw.gridField507, 17)
-  assert.equal(nodes.get('keyhint').giaRaw.keyHintField502, 23)
-  assert.equal(nodes.get('image').giaRaw.imageFillType, 3)
-  assert.equal(nodes.get('textbox').giaRaw.textAlign, 9)
-
-  const exportedAgain = target.exportData('gia')
-  const verify = createStudio()
-  verify.importData('gia', exportedAgain.data, exportedAgain.filename)
-  const verifiedNodes = new Map()
-  walk(verify._project.root, (node) => verifiedNodes.set(node.kind, node))
-  assert.equal(verifiedNodes.get('animation').animationId, '10001017')
-  assert.equal(verifiedNodes.get('reference').referencedPrefabId, 'template-index-2008')
-  assert.equal(verifiedNodes.get('grid').previewCount, 12)
-  assert.equal(verifiedNodes.get('grid').giaRaw.gridField507, 17)
-  assert.equal(verifiedNodes.get('image').giaRaw.imageFillType, 3)
-  assert.equal(verifiedNodes.get('textbox').giaRaw.textAlign, 9)
+  let current = source
+  for (const pass of ['edited project', 're-exported import']) {
+    const exported = current.exportData('gia')
+    current = createStudio()
+    current.importData('gia', exported.data, exported.filename)
+    const nodes = new Map()
+    walk(current._project.root, node => nodes.set(node.kind, node))
+    assert.equal(nodes.get('animation').animationId, '10001017', pass)
+    assert.equal(nodes.get('animation').giaRaw.effectSlot, '10001017', pass)
+    assert.equal(nodes.get('reference').referencedPrefabId, 'template-index-2008', pass)
+    assert.equal(nodes.get('grid').previewCount, 12, pass)
+    assert.equal(nodes.get('animation').giaRaw.genericField501, 37, pass)
+    assert.equal(nodes.get('animation').giaRaw.footerField505, 91, pass)
+    assert.equal(nodes.get('grid').giaRaw.gridField507, 17, pass)
+    assert.equal(nodes.get('keyhint').giaRaw.keyHintField502, 23, pass)
+    assert.equal(nodes.get('image').giaRaw.imageFillType, 3, pass)
+    assert.equal(nodes.get('textbox').giaRaw.textAlign, 9, pass)
+  }
 })
 
 test('JSON and GIA export-import round-trip supported control kinds in-process', () => {
@@ -828,15 +741,7 @@ test('updated textbox, image and four-state button settings survive GIA export-i
   source.patch({ op: 'set', id: 'n9', key: 'reverseMaskArea', value: true })
   source.patch({ op: 'set', id: 'n6', key: 'interactable', value: false })
   source.patch({ op: 'set', id: 'n6', key: 'raycastTarget', value: false })
-  for (const [key, name] of [
-    ['defaultChildId', '导出默认态'],
-    ['hoverChildId', '导出悬停态'],
-    ['pressedChildId', '导出按下态'],
-    ['unavailableChildId', '导出不可用态'],
-  ]) {
-    const added = source.patch({ op: 'add', kind: 'image', parentId: 'n6', name })
-    source.patch({ op: 'set', id: 'n6', key, value: added.selectedId })
-  }
+  addButtonStates(source)
 
   const gia = createStudio(source.archiveData()).exportData('gia')
   const target = createStudio()
@@ -857,11 +762,9 @@ test('updated textbox, image and four-state button settings survive GIA export-i
   const button = nodes.find((node) => node.kind === 'button')
   assert.equal(button.interactable, false)
   assert.equal(button.raycastTarget, false)
-  for (const key of ['defaultChildId', 'hoverChildId', 'pressedChildId', 'unavailableChildId']) {
+  for (const [key, name] of Object.entries(buttonStates)) {
     assert.ok(button[key], key)
-    assert.equal(button.children.find(child => child.id === button[key]).name, {
-      defaultChildId: '导出默认态', hoverChildId: '导出悬停态', pressedChildId: '导出按下态', unavailableChildId: '导出不可用态',
-    }[key])
+    assert.equal(button.children.find(child => child.id === button[key]).name, name, key)
   }
   assertNoUndefined(target.get())
 })
@@ -892,8 +795,11 @@ test('server GIA writes image fill color and reverses sibling order to match off
   assert.equal(image[0].imageColor >>> 0, 0xff5cb0d6)
 })
 
-test('five canvas presets report GetUICanvasSize-matching sizes', () => {
+test('editor, play and Lua agree on the five canvas presets', t => {
   const studio = createStudio()
+  t.after(() => studio.playStop())
+  studio.patch({ op: 'addScript', controlId: 'n1', path: 'inline',
+    source: 'function OnStart() print("canvas", game.GetUICanvasSize()) end' })
   const expect = {
     'pc-16-9': [1600, 900],
     'pc-21-9': [2100, 900],
@@ -903,11 +809,12 @@ test('five canvas presets report GetUICanvasSize-matching sizes', () => {
   }
   for (const [id, wh] of Object.entries(expect)) {
     studio.patch({ op: 'setCanvas', canvasId: id })
-    const compiled = compileProject(studio._project)
-    assert.equal(compiled.canvasWidth, wh[0], id)
-    assert.equal(compiled.canvasHeight, wh[1], id)
-    assert.equal(studio.get().canvas.width, wh[0])
-    assert.equal(studio.get().canvas.height, wh[1])
+    const { canvas } = studio.get()
+    assert.deepEqual([canvas.width, canvas.height], wh, id)
+    const snap = studio.playStart()
+    assert.deepEqual([snap.canvasWidth, snap.canvasHeight], wh, id)
+    assert.ok(snap.logs.some(row => row.text === `canvas\t${wh.join('\t')}`), id)
+    studio.playStop()
   }
 })
 
@@ -940,6 +847,7 @@ test('new asset exports all eleven client controls as independently validated te
   assert.equal(compatibility.accessoryCount, 0)
   assert.deepEqual(compatibility.templates.map((item) => item.kind), kinds)
   assert.equal(compatibility.templates.every((item) => item.relatedPresent && item.relatedGuids.length === 0), true)
+  assert.equal(compatibility.units.length, kinds.length)
   assert.equal(compatibility.units.every((unit) => unit.template && unit.parent === 0 && unit.children.length === 0), true)
   assert.deepEqual(compatibility.explicitEmpty, { field17: 22, rectField508: 44 })
   const imported = createStudio().importData('gia', exported.data, exported.filename)
@@ -1074,6 +982,18 @@ test('setWorkspace retargets display only and never auto names', () => {
   assert.equal(studio.get().workspace.name, basename(outsideRepo))
 })
 
+function unassignedProject(...children) {
+  const server = createNode('server-container', { id: 'sc1', guid: 0, name: '客户端控件容器' })
+  const root = createNode('container', { id: 'n1', guid: 0, name: '容器节点', isRootContainer: true })
+  root.children.push(...children)
+  server.children.push(root)
+  return createProject({
+    version: 1, layoutSchemaVersion: 2, root: server,
+    meta: { name: 'guid-base', assetType: 'server-control-template' },
+    canvasId: 'pc-16-9', selectedId: children[0]?.id ?? root.id,
+  })
+}
+
 test('new and unassigned server containers prefer 1073741847 while client controls start at 1073741850', () => {
   const studio = createStudio()
   assert.equal(studio.get().root.guid, 1073741847)
@@ -1081,38 +1001,17 @@ test('new and unassigned server containers prefer 1073741847 while client contro
   studio.patch({ op: 'newAsset', assetType: 'server-control-template' })
   assert.equal(studio.get().root.guid, 1073741847)
   assert.equal(studio.archiveData().assets.client.root.guid, 0, 'the synthetic client holder has no assigned GUID')
-  const server = createNode('server-container', { id: 'sc1', guid: 0, name: '客户端控件容器' })
-  const root = createNode('container', { id: 'n1', guid: 0, name: '容器节点', isRootContainer: true })
-  server.children.push(root)
-  const project = createProject({
-    version: 1,
-    layoutSchemaVersion: 2,
-    meta: { name: 'guid-base', assetType: 'server-control-template' },
-    canvasId: 'pc-16-9',
-    selectedId: 'n1',
-    root: server,
-  })
-  const map = assignGuids(project)
+  const map = assignGuids(unassignedProject())
   assert.equal(map.get('sc1'), 1073741847)
   assert.equal(map.get('n1'), 1073741850)
   assert.equal(createStudio().importData('gia', studio.exportData('gia').data).snapshot.root.guid, 1073741847)
 })
 
-test('assignGuids keeps later stored ids instead of filling from 1073742000', () => {
-  const server = createNode('server-container', { id: 'sc1', guid: 0, name: '客户端控件容器' })
-  const root = createNode('container', { id: 'n1', guid: 0, name: '容器节点', isRootContainer: true })
-  const image = createNode('image', { id: 'n2', guid: 1073741889, name: '网格视窗模板' })
-  const text = createNode('textbox', { id: 'n3', guid: 0, name: '文本框' })
-  root.children.push(image, text)
-  server.children.push(root)
-  const project = createProject({
-    version: 1,
-    layoutSchemaVersion: 2,
-    meta: { name: 'guid-preserve', assetType: 'server-control-template' },
-    canvasId: 'pc-16-9',
-    selectedId: 'n2',
-    root: server,
-  })
+test('assignGuids preserves stored IDs and allocates above the highest occupied ID', () => {
+  const project = unassignedProject(
+    createNode('image', { id: 'n2', guid: 1073741889, name: '网格视窗模板' }),
+    createNode('textbox', { id: 'n3', guid: 0, name: '文本框' }),
+  )
   const map = assignGuids(project)
   assert.equal(map.get('n2'), 1073741889)
   assert.equal(project.root.children[0].children[0].guid, 1073741889)

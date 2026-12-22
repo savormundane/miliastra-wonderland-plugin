@@ -124,7 +124,8 @@ export function compileControl(node, canvasId, scriptsByNode = null) {
     spec.referencedPrefabIndex = /^\d+$/.test(target) && isStoredGuid(target) ? Number(target) : target
   }
   if (node.kind === 'grid') {
-    spec.itemPrefabIndex = node.itemPrefabId
+    const target = node.itemPrefabId
+    spec.itemPrefabIndex = /^\d+$/.test(target) && isStoredGuid(target) ? Number(target) : target
     spec.raycastTarget = node.raycastTarget !== false
     spec.interactable = node.interactable !== false
     spec.showScrollBar = node.showScrollBar !== false
