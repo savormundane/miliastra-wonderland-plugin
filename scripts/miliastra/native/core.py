@@ -1136,6 +1136,7 @@ def apply(data, spec, base, *, bindings=None):
     from miliastra.native.hud import HUD_EDITS
     from miliastra.native.components import COMPONENT_EDITS
     from miliastra.native.creatures import CREATURE_EDITS
+    from miliastra.native.instances import follow_templates
     from miliastra.native.level_rules import LEVEL_EDITS
     from miliastra.native.skills import SKILL_EDITS
     from miliastra.native.sky import SKY_EDITS
@@ -1199,7 +1200,10 @@ def apply(data, spec, base, *, bindings=None):
     authored_templates = {}
     authored_entities = {}
     layout_bindings = Bindings()
+    reached = data
     for op in spec['operations']:
+        # Units already placed get what the operation before this one gave their template.
+        data = reached = follow_templates(reached, data)
         kind = op['op']
         op = bind_operation(op, bindings)
         scene_edit = SCENE_EDITS.get(kind) or SETTINGS_EDITS.get(kind)
@@ -1531,9 +1535,15 @@ def apply(data, spec, base, *, bindings=None):
         else:
             raise ValueError('Unsupported native operation ' + str(kind))
         logs.append({'op': kind, **detail})
-    after = container(data)[1]
+    data = follow_templates(reached, data)
+    checked = container(data)[1]
+    if 5 not in allowed and unique(before, 4, default=b'') != unique(checked, 4, default=b''):
+        # A template edit reaches the units already placed, and nothing else may change them.
+        original = set_section(data, 5, unique(before, 5, default=b''))
+        if follow_templates(input_data, original) == data:
+            checked = container(original)[1]
     if [r for n, w, v, r in before if n not in allowed] != [
-        r for n, w, v, r in after if n not in allowed
+        r for n, w, v, r in checked if n not in allowed
     ]:
         raise DiagnosticError(
             'native.protected_bytes_changed',

@@ -624,8 +624,9 @@ def read_box_trigger(data, entity, trigger_id):
     if any(typed_record(target, 7, kind, strict=True) or typed_record(inherited, 8, kind, strict=True)
            for kind in (4, 9)):
         raise ValueError('Route coverage excludes owners with basic or follow movers')
+    # A placed object holds its own copy of its template's trigger; that one counts.
     carriers = [record for record in (typed_record(target, 7, 5, strict=True),
-                                      typed_record(inherited, 8, 5, strict=True)) if record is not None]
+                                      typed_record(inherited, 8, 5, strict=True)) if record is not None][:1]
     if len(carriers) != 1 or singular(fields(carriers[0]), 2, 0) != 1:
         raise ValueError('Route requires one enabled local or inherited trigger component')
     rows = fields(singular(fields(carriers[0]), 15, default=b''))

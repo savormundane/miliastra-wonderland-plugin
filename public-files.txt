@@ -315,6 +315,7 @@ scripts/miliastra/native/graph_variables.py
 scripts/miliastra/native/graph_words.py
 scripts/miliastra/native/hud.py
 scripts/miliastra/native/ids.py
+scripts/miliastra/native/instances.py
 scripts/miliastra/native/level_rules.py
 scripts/miliastra/native/lint.py
 scripts/miliastra/native/model.py
