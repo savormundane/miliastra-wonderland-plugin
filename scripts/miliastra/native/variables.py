@@ -175,7 +175,8 @@ def set_default(data,model,op):
 def audit_default_types(value,context,issues,unknown,expected=None):
     typ=get(value,1,0);descriptor=get(value,2,default=b'')
     if typ not in TYPES:unknown.append({**context,'error':'custom variable default type unresolved','type_id':typ})
-    if typ is None or get(descriptor,1,0)!=typ or(expected is not None and typ!=expected):
+    bare=get(value,2)is None and typ not in(25,26,27)   # saves of earlier editors leave out what the value says
+    if typ is None or not bare and get(descriptor,1,0)!=typ or(expected is not None and typ!=expected):
         issues.append({**context,'error':'custom variable default type mismatch'})
     payload=get(value,10+typ)if typ in TYPES else None
     if typ in TYPES and payload is None:issues.append({**context,'error':'custom variable value carrier absent','type_id':typ})
@@ -206,10 +207,11 @@ def audit(model,references=None):
         if not r['name']:issues.append({**context,'error':'custom variable name absent'})
         typ=r['type_id'];descriptor=r['descriptor'];value=r['value']
         if typ not in TYPES:unknown.append({**context,'error':'custom variable type unresolved','type_id':typ})
-        if descriptor is None or value is None:
-            issues.append({**context,'error':'custom variable descriptor/default absent'})
+        if value is None:
+            issues.append({**context,'error':'custom variable default absent'})
             continue
         embedded=get(value,2)
+        if descriptor is None:descriptor=embedded or integer(1,get(value,1,0) or 0)   # an earlier editor's save
         types=[typ,get(descriptor,1,0)]
         if None in types or len(set(types))!=1:
             issues.append({**context,'error':'custom variable type mismatch','types':types})

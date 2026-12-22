@@ -136,7 +136,9 @@ def native_hud(data, op):
         records = [layout,library]
     else:
         layouts = roots(section,7)
-        layout = one((l for l in layouts if 'layout_id' not in op or get(l,501,0)==op['layout_id']), 'Native HUD layout')
+        # Of several layouts the default one, unless the operation names another.
+        wanted = op.get('layout_id',1073741825 if len(layouts)>1 else get(layouts[0],501,0) if layouts else None)
+        layout = one((l for l in layouts if get(l,501,0)==wanted), 'Native HUD layout')
         library = one(roots(section,14), 'Native HUD control library')
         layout_id,library_id = get(layout,501,0),get(library,501,0)
         if not {layout_id,library_id}.issubset(stream(registered)):

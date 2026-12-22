@@ -219,7 +219,7 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 `from_m` 和 `to_m` 是地面上的 `[x, z]` 米，区域内格心落在范围里的格子都会改；区域窄到盖不住格心时，改它中间那一格。`top_m` 是地面顶部高度，`water_top_m` 是水面高度，都取 2.5 米的整数倍，水面要高于地面。`material` 可选 `grass`、`tile`、`sand`、`stone_wall`、`snow`，`path` 铺路，`slope` 设直线斜坡（`+x`、`-x`、`+z`、`-z` 或 `flat`，方向是下降的一侧）。后写的区域覆盖先写的。草图和 `preview.html` 画出整块地形，改过的格子按材质和水面上色，网页预览的初始视角对准布景而不是整块地形。物件的高度要和改过的地面对齐，比如地面抬到 5 米，摆在上面的物件 `position_m` 的 y 也从 5 开始。
 
-关卡的时间和灯光这一轮还写不进去：`produce` 新建关卡的天空记录了自己的太阳角度，这种天空的时间字段还没有对照样本，新关卡里也没有现成的点光源可改。
+天空和灯光写在游戏描述的 `scene.environment` 里：`sky` 设几点、星空、银河和云，`lights` 摆点光源。[写法](../workflows/game-systems.md#天空和灯光)
 
 ## 修改已有 GIL
 
@@ -245,9 +245,10 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 | `set_scene_point` | `point_id` 选择已有预设点或被出生点引用的预设点，给 `position_m` 或 `rotation_deg`。 | 11 |
 | `add_scene_points` | 为 `points` 的每项填写 `name`、`position_m`、可选 `rotation_deg` 和 `point_id`。添加后可绑定为复苏检查点。 | 11 |
 | `set_terrain_cells` | `terrain_id`、`version:"7.2"`、`mode:"beyond"`。`cells` 每项提供 `index:[x,z]` 和可选矩形另一角 `to:[x,z]`，以及要改的层数、材质、水体、路径或直线斜坡。 | 7 |
-| `set_fixed_environment_hour` | `environment_id`、`hour` 调整已有无曲线固定天空的时间项。 | 15 |
+| `native_sky` | 改关卡的天空，或用 `environment_id` 改指定的一个；写 `name` 时新建一个。可设 `hour`、`follow_clock`、`stars`、`milky_way`、`clouds`。 | 6、15 |
 | `set_point_light` | `light_id`，提供 `position_m`、`radius_m`、`range_m`、`intensity` 中要改的值。环境与光源的既有链接保留。 | 15 |
-| `add_point_light` | `environment_id`、`name`、`position_m` 创建点光源并登记到指定环境。可设 `radius_m`、`range_m`、`intensity`。 | 6、15 |
+| `add_point_light` | `name`、`position_m` 创建点光源，登记到关卡的天空或 `environment_id` 指定的环境。可设 `radius_m`、`range_m`、`intensity`。 | 6、15 |
+| `set_object_look` | `section`、`entity_id` 选择元件或摆放的物件，设 `color`、`opacity`、`blend` 和 `material`（`ice`、`stone`），盖住整个物件和它的装饰物。都不写时恢复原来的颜色。 | 4 或 5 |
 
 `set_entity_transform` 使用场景查询返回的 `spatial.transform`。向量均按原生 XYZ 顺序，Y 向上。位置单位为米，旋转为原生角度，缩放各轴为正数。只改指定向量，保留目标的其余组件。用 `native diff --allow-fields 5` 检查输出，`spatial_objects` 给出已识别的空间差异。动态物件写入的是初始布设，运行中节点图仍可更新它。
 

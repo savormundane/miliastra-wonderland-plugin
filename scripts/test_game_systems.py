@@ -95,6 +95,12 @@ class DescriptionTests(unittest.TestCase):
         self.assertIn('native_id("control:下一波")', player)      # the button does what its do says
         self.assertIn('on_卡牌选择器完成时', player)
 
+    def test_the_example_in_the_guide_is_a_working_description(self):
+        guide = (Path(__file__).resolve().parents[1] / 'references/workflows/game-systems.md').read_text(encoding='utf-8')
+        example = json.loads(guide.split('```json\n')[1].split('```')[0])
+        example['scene']['models'] = {'schema': 1, 'elements': [BOX('camp'), BOX('arrow')]}
+        self.expand(lambda value: (value.clear(), value.update(example)))
+
     def test_mistakes_name_the_place_and_what_there_is(self):
         def wrong(edit, message):
             with self.assertRaisesRegex(ValueError, message):
@@ -174,6 +180,36 @@ class LevelTests(unittest.TestCase):
         write_json(self.tmp / 'less.json', value)
         with self.assertRaisesRegex(UpdateRefused, '去掉了单位状态 减速'):
             update(self.tmp / 'less.json', self.tmp / 'first', self.tmp / 'fourth')
+
+    def test_enemies_and_buttons_go_into_a_level_made_elsewhere(self):
+        from game_read import read
+        from game_update import update
+
+        read(self.tmp / 'first' / 'level' / 'level.gil', self.tmp / 'read', name='别人的关卡')
+        path = self.tmp / 'read' / 'source' / 'game.json'
+        value = read_json(path)
+        value['creatures'] = [{'key': '守卫', 'creature': '打手丘丘人', 'health': 60, 'idle': {'wander_m': 4}, 'placed': [{'position_m': [3, 0, 3]}]}]
+        value['behaviors'] = [{'element': '守卫', 'on_defeated': [{'chance': 50, 'then': [{'heal': 20}]}]}]
+        value['ui'] = {'hud': [{'name': '求救', 'button': '求救', 'do': [{'heal': 100}]}]}
+        value['existing']['objects'][0]['color'] = '#FF0000'
+        write_json(path.with_name('more.json'), value)
+        report = update(path.with_name('more.json'), self.tmp / 'read', self.tmp / 'more')
+        said = '；'.join(report['changes'])
+        for part in ('新增造物 守卫', '新增界面控件 求救', '换颜色或材质'):
+            self.assertIn(part, said)
+        read(self.tmp / 'more' / 'level' / 'level.gil', self.tmp / 'again', name='改过的关卡')
+        self.assertEqual(read_json(self.tmp / 'again' / 'source' / 'game.json')['existing']['objects'][0]['color'], '#FF0000')
+
+
+class OlderSaveTests(unittest.TestCase):
+    def test_a_variable_whose_type_is_only_in_its_default_is_sound(self):
+        from level_authoring import integer, msg, text
+        from miliastra.native.variables import audit
+
+        raw = text(2, '开门') + integer(3, 4) + msg(4, integer(1, 4) + msg(14)) + integer(5, 1)
+        row = {'section': 4, 'entity_id': 1, 'name': '开门', 'type_id': 4, 'group_field': 8, 'group_index': 0, 'index': 0,
+               'raw': raw, 'descriptor': None, 'value': integer(1, 4) + msg(14)}
+        self.assertEqual(audit({'custom_variables': {'records': [row], 'issues': [], 'unresolved': []}, 'structs': []}), ([], []))
 
 
 if __name__ == '__main__':

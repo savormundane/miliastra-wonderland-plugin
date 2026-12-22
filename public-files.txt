@@ -137,6 +137,7 @@ references/platform/ugc-file-generate-utils-Apache-2.0.txt
 references/workflows/algorithms-experiments.md
 references/workflows/beyond-backend.md
 references/workflows/client-simulation.md
+references/workflows/game-systems.md
 references/workflows/game.md
 references/workflows/gameplay-components.md
 references/workflows/joint-simulation.md

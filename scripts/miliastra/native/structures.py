@@ -33,7 +33,7 @@ def audit_dictionary(value,context,known,issues,unknown,declared=None,references
     payload=get(value,37,default=b'')
     if not payload:return  # The bundled writer encodes empty defaults as bytes.
     payload_types=(get(payload,503,0),get(payload,504,0))
-    if payload_types!=(key_type,value_type):
+    if payload_types not in((key_type,value_type),(None,None)):
         issues.append({**context,'error':'dictionary payload type mismatch','actual':list(payload_types)})
     rows=fields(payload);keys=vals(rows,501);values=vals(rows,502);pairs=vals(rows,1)
     if len(keys)!=len(values):issues.append({**context,'error':'dictionary key/value count mismatch'})

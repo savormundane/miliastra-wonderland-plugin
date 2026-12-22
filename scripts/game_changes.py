@@ -201,9 +201,9 @@ def touched_since(changed: list[tuple[str, ...]], before: bytes, now: bytes, ide
 
 
 def resolved(value: Any, ident) -> Any:
-    """The operations with `replaces` and resource_id as numbers; the native stage resolves every other key itself."""
+    """The operations with `replaces`, and the resource_id of a resource written anew, as numbers; the native stage resolves every other key itself."""
     if isinstance(value, dict):
-        return {k: ident(v['ref']) if k in ('replaces', 'resource_id') and isinstance(v, dict) and set(v) == {'ref'} else resolved(v, ident) for k, v in value.items()}
+        return {k: ident(v['ref']) if (k == 'replaces' or k == 'resource_id' and 'kind' in value and 'key' in value) and isinstance(v, dict) and set(v) == {'ref'} else resolved(v, ident) for k, v in value.items()}
     return [resolved(v, ident) for v in value] if isinstance(value, list) else value
 
 

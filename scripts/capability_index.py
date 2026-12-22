@@ -20,7 +20,7 @@ SKILL_RULES = {
         '用[行为接口](../../references/workflows/gameplay-components.md#声明入口依赖与行为接口)核对必需实例、控件角色和下游关系。以脚本主动报告判断接受或拒绝，未观察的动作保留待验。从问题标记新增回归时由创作者确认预期。中断现场只作排查。',
         '复用客户端行为时在游戏描述的 ui.components 里写[玩法组件](../../references/workflows/gameplay-components.md)。多种行为可按版本组合，实例分别绑定控件。调参或恢复默认值后，重放同一局，核对目标成员、同组其他成员和其他实例。复盘页导出的参数修改和新用例用 game update --review 写回描述和关卡。',
         '创作者要的是一个能直接打开的关卡时，用 produce 把 level 和 scene（含白盒元件 models）做成同一个 GIL；只在他们要单独素材时才单独导出 GIA。',
-        '创作者要一个能玩的完整游戏时，写一份[游戏描述](../../references/workflows/game.md)交给 produce：场景、物件的触发区和规则、玩家变量、信号和界面写在一起，按名字互相引用，一次出一个 GIL。常见规则用 on_enter 动作写，规则写不出的逻辑再手写 Graph Code 挂上。',
+        '创作者要一个能玩的完整游戏时，写一份[游戏描述](../../references/workflows/game.md)交给 produce：场景、物件的触发区和规则、玩家变量、信号和界面写在一起，按名字互相引用，一次出一个 GIL。敌人、技能、状态、商店、按钮、选择、队伍、天空也写在里面，[写法](../../references/workflows/game-systems.md)。常见规则用动作写，规则写不出的逻辑再手写 Graph Code 挂上。',
         '游戏生成后要改，先改上次交付里的 source/game.json：关卡还没在编辑器里动过就重新 produce；已经导入并改过，就用 miliastra-game-update/v1 任务把改动写进创作者导出的关卡，不要推倒重来覆盖他们在编辑器里的修改。',
         '要改进创作者已有的关卡（编辑器做的、别人做的都算）时，先用 miliastra-game-read/v1 任务把关卡读回成游戏描述，改其中的 existing 物件和新增内容，再用 miliastra-game-update/v1 写回；已有节点图、信号和界面保持原样。',
         '用白盒零件建模或摆布景时，交付前先看 preview.png 四视图核对比例和穿插；物件目录里的模型尺寸来自第三方记录，导入后以编辑器为准。',
@@ -64,7 +64,7 @@ TASK_ENTRYPOINTS = {
         'domain': 'editor',
         'label': '组合制作玩法原型',
         'steps': [
-            '要整关可玩的游戏时，写一份游戏描述（场景、物件行为与规则、玩家变量、信号、界面）交给 produce，一次出 GIL',
+            '要整关可玩的游戏时，写一份游戏描述（场景、物件行为与规则、敌人、技能、商店、队伍、信号、界面）交给 produce，一次出 GIL',
             '只做屏幕上的玩法时游戏描述只写 ui；规则动作写不出的逻辑再手写节点和协议，挂进游戏描述',
             '用 produce 装配关卡，运行交付关卡中的脚本并试玩',
             '改上次交付里的 source/game.json，用 game update 写进关卡；接入已有 GIL 时先生成并审阅修改计划',
