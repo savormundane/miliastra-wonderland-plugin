@@ -124,6 +124,7 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 
 - `labels` 每项是一段文字：`name`、`text`、`size`（宽、高像素），可选 `anchor`（`center`、`top`、`bottom`、`left`、`right` 及四角，如 `top-left`）、`offset_px`、`font_size`。`on` 指定一个信号后，`text` 中的 `{字段名}` 随信号更新，开局显示同名玩家变量的初始值；`cases` 按字段的比较依次匹配，命中时显示对应文字。`countdown` 写秒数时，`text` 中的 `{left}` 显示剩余秒数，在玩家画面上从界面打开起计时，与服务端倒计时可能差几分之一秒。没写的外观沿用编辑器默认值。插件生成 `source/ui/screen.lua` 和所需的文字模板。
 - `script` 指向自己的 Lua，配合 `templates` 和 `templates_as` 声明控件模板，写法见[原生结构生成](../gil/native-authoring.md#lua按名称使用模板)。
+- `fullscreen` 设为 `true` 时，隐藏默认布局里的小地图、技能区、队伍信息、角色生命值条和摇杆，退出按钮、聊天和网络状态等保留。界面铺满画面、挡住键盘和鼠标对角色的操作，由脚本设置界面容器完成，写法见[月亮棋](../../samples/creator-demos/moon/moon.lua)的 `fillScreen`。
 
 写 `script` 时还可以加：
 
@@ -137,7 +138,7 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 
 `case`、`regressions` 和 `render_checks` 用界面预览运行，需要 Windows x64。
 
-超限模式关卡的界面由客户端 Lua 承载。生成的关卡没有原生 HUD 控件库，`native_hud` 不用于这类关卡。
+超限模式关卡的界面由客户端 Lua 承载。生成的关卡没有原生 HUD 控件库，`native_hud` 不用于这类关卡。生成的关卡按编辑器 7.2 的存档写法写出：版本号文本与编辑器版本一致，玩家模板、职业和资源树带齐编辑器新增的属性，默认布局带编辑器自带的系统控件，界面段写入五个层级根，根控件清单登记全部没有父级的控件。版本号和根控件清单在写完后核对。
 
 ## 交付目录
 

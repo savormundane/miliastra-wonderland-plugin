@@ -67,9 +67,9 @@ Node ports, the Lua API and the bundled rule notes can be looked up offline. Som
 
 Open an empty folder as the project and describe the gameplay and controls in one sentence to get a first version.
 
-> Make a tic-tac-toe game for two players taking turns on the same screen. Three in a row wins, a full board is a draw, and the players can start a new round afterwards. Let me play it, and keep an editable project.
+> Make Moon Chess. The computer opponent, the Damselette, and I take turns placing moons on a 3×3 night sky, and the first to line up three of their own moons wins. Each side keeps at most three moons; placing a fourth makes that side's oldest moon set. Fill the whole screen, keep score, and start a new round afterwards. Let me play it, and keep an editable project.
 
-[Start with your own gameplay](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [Play tic-tac-toe, change who goes first, add it to a lobby](samples/creator-demos/board/README.md)
+[Start with your own gameplay](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [Play Moon Chess, change a rule, add it to a lobby](samples/creator-demos/moon/README.md)
 
 ### Audit, understand and edit an existing project
 
@@ -93,7 +93,7 @@ Documentation is in Chinese.
 - **Getting started.** Step-by-step installation, follow-along tutorials, a glossary and a FAQ. [Getting-started site](https://savormundane.github.io/miliastra-wonderland-plugin/en/) · [FAQ](https://savormundane.github.io/miliastra-wonderland-plugin/en/faq.html)
 - **User documentation.** Installation, troubleshooting, project binding, MCP and terminal tools. [Documentation index](docs/README.md)
 - **How it works.** The plugin's parts, how level edits avoid damaging the original file, how far the tools can verify, and all 28 MCP tools. [How it works](docs/how-it-works.md)
-- **Tutorials and samples.** Tic-tac-toe, level review, Lua debugging and image-to-primitive conversion. [Tutorial index](samples/creator-demos/README.md)
+- **Tutorials and samples.** Moon Chess, level review, Lua debugging and image-to-primitive conversion. [Tutorial index](samples/creator-demos/README.md)
 - **Technical reference.** Platform sources, file formats, tool workflows and verification scope. [Reference index](references/README.md)
 
 ## Acknowledgements

@@ -65,9 +65,9 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 打开一个空文件夹作为工程，用一句话说清要做什么玩法、玩家怎么操作，就能做出第一版。
 
-> 做一个两个人在同一屏幕轮流下的井字棋。三子连线获胜，下满可平局，结束后能再来一局。给我试玩，并保留可编辑的工程。
+> 做一个月亮棋。我和电脑对手「少女」轮流在 3×3 的夜空里放月亮，自己的三轮先连成一线获胜；每方最多三轮，放第四轮时自己最早的那轮落下。界面铺满全屏，有比分，结束后能再来一局。给我试玩，并保留可编辑的工程。
 
-[用自己的玩法开始](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [试玩井字棋、改先手、接入大厅](samples/creator-demos/board/README.md)
+[用自己的玩法开始](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [试玩月亮棋、改规则、接入大厅](samples/creator-demos/moon/README.md)
 
 ### 审计、理解和修改已有项目
 
@@ -89,7 +89,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 - **新手入门**。一步一步的安装说明、跟做教程、名词解释和常见问题。[新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/) · [常见问题](https://savormundane.github.io/miliastra-wonderland-plugin/faq.html)
 - **使用文档**。安装、排错、工程绑定、MCP 和终端工具。[文档目录](docs/README.md)
 - **工作原理**。插件由哪几部分组成，改关卡时怎样避免写坏原文件，工具能验证到哪一层，28 个 MCP 工具一览。[工作原理](docs/how-it-works.md)
-- **教程与样例**。跟做井字棋、关卡审阅、Lua 排错或图片转图元。[教程目录](samples/creator-demos/README.md)
+- **教程与样例**。跟做月亮棋、关卡审阅、Lua 排错或图片转图元。[教程目录](samples/creator-demos/README.md)
 - **技术参考**。平台资料来源、文件格式、工具流程和验证范围。[参考目录](references/README.md)
 
 ## 致谢

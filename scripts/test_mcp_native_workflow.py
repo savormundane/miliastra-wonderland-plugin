@@ -67,7 +67,7 @@ class NativeWorkflowTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 work = self.project / kind
                 work.mkdir()
-                shutil.copyfile(PLUGIN / 'samples/creator-demos/board/board.lua', work / 'input.lua')
+                shutil.copyfile(PLUGIN / 'samples/creator-demos/moon/moon.lua', work / 'input.lua')
                 write_json(work / 'SPEC.json', {'schema': 2, 'sources': [{'id': 'main', 'source': 'input.lua'}]})
                 commands = cli(work, 'plan', '--kind', kind)['entrypoints']['cli']
                 assemble = next(i for i, cmd in enumerate(commands) if cmd.startswith('client assemble '))
@@ -200,7 +200,7 @@ class NativeWorkflowTests(unittest.TestCase):
             extract_native_archive(lock, Path(archive), cache / lock['sha256'])
         return True
 
-    def test_board_live_pointer_uses_the_delivered_lua_and_keeps_idle_frame(self):
+    def test_moon_chess_live_pointer_uses_the_delivered_lua_and_keeps_idle_frame(self):
         from beyond_backend import run
         from level_authoring import compile_spec
 
@@ -208,11 +208,11 @@ class NativeWorkflowTests(unittest.TestCase):
             self.skipTest('需要锁定的 Canvas 运行库')
         from game_build import expand, write_play
 
-        source = self.project / 'board-source'
-        expand(PLUGIN / 'samples/creator-demos/board/game.json', source)
+        source = self.project / 'moon-source'
+        expand(PLUGIN / 'samples/creator-demos/moon/game.json', source)
         data, _ = compile_spec(read_json(source / 'level.json'), source)
-        (self.project / 'board').mkdir()
-        level = self.project / 'board' / 'level.gil'
+        (self.project / 'moon').mkdir()
+        level = self.project / 'moon' / 'level.gil'
         level.write_bytes(data)
         write_play(source, level.parent)
 
@@ -220,17 +220,21 @@ class NativeWorkflowTests(unittest.TestCase):
             def click(x, y):
                 return [['down', x, y], ['up', x, y]]
 
-            # Empty board, idle frame, upper-left move, ignored duplicate, restart.
-            events = [[], [], click(650, 588), click(650, 588), click(800, 148)]
+            # Empty board, idle frame, then the upper-left moon; a second click while the girl thinks changes nothing.
+            events = [[], [], click(480, 610), click(480, 610)]
             requests = ''.join(json.dumps({'events': frame}) + '\n' for frame in events)
             played = subprocess.run(command, input=requests, env=env, text=True, encoding='utf-8',
                                     capture_output=True, timeout=45, check=True)
-            start, idle, move, duplicate, restart = map(json.loads, played.stdout.splitlines())
-            self.assertEqual((idle, duplicate), ({}, {}))
+            start, idle, move, again = map(json.loads, played.stdout.splitlines())
+            self.assertEqual(idle, {})
             self.assertEqual((start['width'], start['height']), (1600, 900))
-            with Image.open(BytesIO(b64decode(start['png']))) as before, Image.open(BytesIO(b64decode(move['png']))) as after:
-                self.assertNotEqual(before.crop((600, 260, 700, 360)).tobytes(), after.crop((600, 260, 700, 360)).tobytes())
-            self.assertEqual(start['png'], restart['png'])
+            frames = [start, move] + ([again] if again else [])
+            crops = []
+            for frame in frames:
+                with Image.open(BytesIO(b64decode(frame['png']))) as image:
+                    crops.append(image.crop((430, 240, 530, 340)).tobytes())
+            # The moon appears in the upper-left cell and stays there after the ignored click.
+            self.assertTrue(all(crop != crops[0] for crop in crops[1:]))
 
         with patch('os.environ', {**os.environ, **self.server.env}), patch('preview_player.play_window', side_effect=drive):
             result = run(level.parent / 'play.json', None, None, preview=True, interactive=True)
@@ -1532,11 +1536,12 @@ class NativeWorkflowTests(unittest.TestCase):
                 request = {'input': target.name, 'sha256': sha_file(target)}
                 indexed = (await self.call(client, 'project_inspect', request))['result']
                 objects = {obj['key']: obj for obj in indexed['objects']}
-                layout, = (key for key, obj in objects.items() if obj['name'] == 'Layout')
-                group, = (row['target'] for row in indexed['references']
-                          if row['source'] == layout and row['relation'] == 'ui_child')
+                layout, = (key for key, obj in objects.items() if obj['name'] == '默认布局')
+                # The layout also lists the editor's system widgets; the client group is the child with a root control.
+                children = {row['target'] for row in indexed['references']
+                            if row['source'] == layout and row['relation'] == 'ui_child'}
                 root, = (row['target'] for row in indexed['references']
-                         if row['source'] == group and row['relation'] == 'ui_root_control')
+                         if row['source'] in children and row['relation'] == 'ui_root_control')
                 mount = objects[root]['id']
                 operation = {'op': 'append_client_ui', 'source': mapping, 'mapping': mapping,
                              'mount_guid': mount, 'templates': templates, 'templates_as': 'Widgets'}

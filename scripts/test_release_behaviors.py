@@ -120,7 +120,67 @@ class ReleaseBehaviorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, '节点图'):
                 plan(target, write_receipt(), work, review)
 
-    def test_board_preview_resolves_templates_from_the_selected_level(self):
+    def test_client_ui_levels_match_editor_saves_in_version_and_root_registry(self):
+        from level_authoring import (HIERARCHY_ROOTS, check_editor_version, check_root_registry, compile_spec,
+                                     inspect_bindings, msg, set_section, stream, vi)
+        from level_inventory import container, fields, unique, vals
+
+        # 编辑器存下的关卡：根控件清单正好是所有没有父级的控件。
+        editor_levels = sorted((Path(__file__).resolve().parents[1] / 'vendor/ayaya').rglob('*.gil'))
+        checked = 0
+        for path in editor_levels:
+            section = unique(container(path.read_bytes())[1], 9, default=None)
+            if section and vals(fields(section), 501) and vals(container(path.read_bytes())[1], 41, 0):
+                check_root_registry(section)
+                checked += 1
+        self.assertGreater(checked, 5)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            (base / 'ui.lua').write_text('function OnStart() end\n', encoding='utf-8')
+            scripted, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'ui', 'root_script': 'ui.lua',
+                                        'scripts': [{'name': 'ui.lua', 'source': 'ui.lua'}]}, base)
+            plain, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'plain'}, base)
+            fullscreen, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'full', 'hide_hud': True}, base)
+        # 全屏界面：五个系统控件按编辑器写法标成隐藏（显示状态 502=1），其余照旧。
+        def shown(level):
+            out = {}
+            for row in vals(fields(unique(container(level)[1], 9)), 502):
+                for n, w, v, raw in fields(row):
+                    cf = fields(v) if n == 505 else []
+                    if unique(cf, 501, 0) == 4 and unique(cf, 502, 0) in (17, 18, 19, 20, 29):
+                        state = unique(fields(unique(cf, 503)), 14)
+                        out[unique(fields(row), 501, 0)] = unique(fields(state), 502, 0)
+            return out
+        hidden = {g for g, flag in shown(fullscreen).items() if flag == 1}
+        self.assertEqual(hidden, set(range(1073741826, 1073741831)))
+        self.assertEqual({g for g, flag in shown(plain).items() if flag == 1}, set())
+        # 版本号文本和编辑器版本一致，带客户端 Lua 的编辑器存档都是 7.1 以上。
+        for level in (scripted, plain):
+            check_editor_version(level)
+            self.assertEqual(vals(container(level)[1], 43), [b'7.2.0'])
+        with self.assertRaisesRegex(ValueError, '版本号不一致'):
+            check_editor_version(set_section(plain, 43, b''))
+        report = inspect_bindings(scripted)
+        layout = [row['name'] for row in report['controls'] if row['parent'] == 0x40000001]
+        self.assertIn('退出按钮', layout)
+        self.assertEqual(layout[-1], '客户端控件容器')
+        names = {row['name'] for row in report['controls'] if row['parent'] is None}
+        self.assertTrue({name for name, _ in HIERARCHY_ROOTS.values()} <= names)
+        section = unique(container(scripted)[1], 9)
+        check_root_registry(section)
+        registry = stream(unique(fields(section), 501))
+        mounts = {row['control_guid'] for row in report['script_bindings']}
+        self.assertEqual(len(mounts), 3)
+        self.assertTrue(mounts <= set(registry))
+        # 漏登记挂脚本的容器节点正是进游戏不显示界面的写法，写后检查必须拦下。
+        missing = msg(501, b''.join(vi(g) for g in registry if g not in mounts))
+        broken = missing + b''.join(raw for n, w, v, raw in fields(section) if n != 501)
+        with self.assertRaisesRegex(ValueError, '漏登记'):
+            check_root_registry(broken)
+        check_root_registry(unique(container(set_section(scripted, 9, section))[1], 9))
+
+    def test_moon_chess_preview_resolves_templates_from_the_selected_level(self):
         from beyond_gil import convert
         from level_authoring import bind_script, compile_spec, inspect_bindings
 
@@ -128,7 +188,7 @@ class ReleaseBehaviorTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             source, level = Path(temporary) / 'source', Path(temporary) / 'level'
-            expand(PLUGIN / 'samples/creator-demos/board/game.json', source)
+            expand(PLUGIN / 'samples/creator-demos/moon/game.json', source)
             data, _ = compile_spec(read_json(source / 'level.json'), source)
             level.mkdir()
             (level / 'level.gil').write_bytes(data)
@@ -140,10 +200,10 @@ class ReleaseBehaviorTests(unittest.TestCase):
                     if row['name'] in config['template_names']}
         self.assertEqual(converted['template_indices'], expected)
         self.assertTrue(converted['templates_envelope'])
-        for names in (['Missing'], ['BoardHit', 'BoardHit'], 'BoardLabel'):
+        for names in (['Missing'], ['MoonHit', 'MoonHit'], 'MoonLabel'):
             with self.subTest(names=names), self.assertRaises(ValueError):
                 convert(data, {**config, 'template_names': names})
-        scripted = bind_script(data, expected['BoardHit'], bindings['scripts'][0]['id'])
+        scripted = bind_script(data, expected['MoonHit'], bindings['scripts'][0]['id'])
         with self.assertRaisesRegex(ValueError, '动态模板挂有脚本'):
             convert(scripted, {**config, 'sha256': sha(scripted)})
 

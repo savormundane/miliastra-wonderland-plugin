@@ -360,7 +360,9 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                              'templates': []}
     if 'ui' in game:
         ui = game['ui']
-        schema(ui, ('script', 'templates', 'templates_as', 'labels', 'components', 'wiring', 'case', 'regressions', 'render_checks'), (), 'ui')
+        schema(ui, ('script', 'templates', 'templates_as', 'labels', 'components', 'wiring', 'fullscreen', 'case', 'regressions', 'render_checks'), (), 'ui')
+        if 'fullscreen' in ui and not isinstance(ui['fullscreen'], bool):
+            raise ValueError('ui.fullscreen 须为 true 或 false')
         if ('regressions' in ui or 'render_checks' in ui) and 'case' not in ui:
             raise ValueError('ui.regressions 和 ui.render_checks 配合 ui.case 使用：制作时先跑 case，再逐条跑回归用例')
         if 'case' in ui:
@@ -413,7 +415,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                 raise ValueError('界面模板种类须是 ' + '、'.join(CONTROL_KINDS))
         name = Path(script).name
         level.update(scripts=[{'name': name, 'source': script, 'templates_as': ui.get('templates_as', 'UI')}],
-                     root_script=name, templates=templates)
+                     root_script=name, templates=templates, **({'hide_hud': True} if ui.get('fullscreen') else {}))
         if 'components' in ui:
             # Playtest review reads each instance's parameters and controls from this map.
             from authoring_io import canonical

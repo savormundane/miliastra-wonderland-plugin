@@ -75,7 +75,7 @@ python scripts/qianxing.py level bind CURRENT.gil --control CONTROL_GUID --scrip
 {"schema": 2, "prototype": {"report": "原型制作目录/production-report.json", "sha256": "该报告的 SHA-256", "mount_guid": 12345}}
 ```
 
-把示例 GUID 换成目标文件里的实际值。计划复核已试玩的关卡和工程源，展示脚本、模板与挂载位置。确认后调用 `native_apply`，副本旁的 `play.json` 绑定本轮关卡。用 `result.play_arguments` 加新输出目录调用 `simulate`，检查移入的玩法和目标界面。目标已有脚本动态使用其他模板时，可用 `prototype.target_template_names` 补充实际名称。如果原型还包含服务端图、场景或存档，按各自的引用另行审阅。 [三轮制作实例](../../samples/creator-demos/board/README.md#接进另一个关卡)
+把示例 GUID 换成目标文件里的实际值。计划复核已试玩的关卡和工程源，展示脚本、模板与挂载位置。确认后调用 `native_apply`，副本旁的 `play.json` 绑定本轮关卡。用 `result.play_arguments` 加新输出目录调用 `simulate`，检查移入的玩法和目标界面。目标已有脚本动态使用其他模板时，可用 `prototype.target_template_names` 补充实际名称。如果原型还包含服务端图、场景或存档，按各自的引用另行审阅。 [三轮制作实例](../../samples/creator-demos/moon/README.md#接进另一个关卡)
 
 单独追加可编辑 Lua 时，也可将原型的 `templates`（具名容器、文字、图片或点击区域）和 `templates_as` 交给 `append_client_ui`，替换上例的 `container` 和 `button`。名称或脚本映射冲突会在审阅前指出。每个模板分配独立注册槽，与对应的库条目使用同一槽。此结构已对照原生样本；同一关卡追加多个文字模板的组合已通过软件试玩，编辑器和游戏内显示待核对。
 

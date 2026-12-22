@@ -3,7 +3,7 @@ from itertools import islice
 import json
 
 from authoring_io import resolve, schema, sha
-from level_authoring import (KINDS, bind_script, client_control_kind, control, inspect_bindings, integer, kind_meta, msg,
+from level_authoring import (KINDS, bind_script, check_root_registry, client_control_kind, control, inspect_bindings, integer, kind_meta, msg,
                              register_script, reverse_meta, set_section, stream, template_meta, vi, with_template_alias)
 from level_inventory import container, fields, unique, vals
 from miliastra.native.core import get, replace_message
@@ -109,6 +109,7 @@ def append_client_ui(data, op, base):
         asset_info = {'asset_data_sha256': sha(data_bytes), 'asset_alias': 'qx_assets'}
     result, script_id = register_script(set_section(data, 9, section), op['mapping'], code, script_id=ids[-1])
     result = bind_script(result, mount, script_id)
+    check_root_registry(unique(container(result)[1], 9))
     inspect = inspect_bindings(result)
     observed = {(row['kind'], row['template_guid'], row['entry_guid']) for row in inspect['templates']
                 if row['reciprocal_reference_verified']}
