@@ -5,11 +5,11 @@ unit; the units of a status are those all its effects work on. Effect numbers an
 from the editor's own levels.
 """
 from level_authoring import flt, integer, msg, set_section, text, vi
-from level_inventory import container, unique
+from level_inventory import container, fields, unique, vals
 from miliastra.native.components import ROOT_POINT, UNITS, Problem, flag, keys, listed, one_of, real, space, whole, words
 from miliastra.native.core import get
-from miliastra.native.gameplay import config_name, config_records, next_config_id, select_graph
-from miliastra.native.scene import encode_vector
+from miliastra.native.gameplay import config_name, config_record, config_records, next_config_id, put_config, select_graph
+from miliastra.native.scene import encode_vector, typed_record
 from miliastra.native.scene_edits import append_library_entries
 
 STATUS_ANCHOR, SHIELD_ANCHOR = 0x40400000, 0x45000000
@@ -144,30 +144,39 @@ EFFECTS = {
 SHIELD, ATTACHED, IMMUNITY = 640001, 400000, 350000
 
 
-def _shield(data, name, spec, where):
+def _shield(data, name, spec, where, held=None):
     """护盾配置: how much each layer of the status soaks up."""
     keys(spec, ('amount', 'share', 'ratio'), ('amount',), where)
     share, ratio = (real(spec.get(k, 1), f'{where}.{k}', 0, top, above=True) for k, top in (('share', 1), ('ratio', 1000)))
     amount = real(spec['amount'], where + '.amount', 0, above=True)
     _, root = container(data)
     section, library = unique(root, 15, default=b''), unique(root, 6, default=b'')
-    ident = next_config_id(section, SHIELD_ANCHOR)
+    ident = held or next_config_id(section, SHIELD_ANCHOR)
     body = (msg(1, text(1, '覆写标签_1') + flt(2, share)) + msg(2, text(1, '覆写标签_2') + flt(2, amount))
             + msg(4, text(1, '覆写标签_3') + flt(2, ratio)) + msg(10, ALL_ELEMENTS) + integer(11, 1) + integer(13, 1) + integer(501, 4))
     record = (integer(1, ident) + integer(2, 22) + msg(4, integer(1, 1) + msg(11, text(1, name)))
               + msg(4, integer(1, 51) + msg(61, msg(1, body))))
-    data = set_section(data, 15, section + msg(1, record))
+    data = set_section(data, 15, put_config(section, record))
     return set_section(data, 6, append_library_entries(library, 34, 4700, [ident], create=True)), ident
 
 
+def _shield_of(record):
+    """The 护盾配置 a status uses, if it has one."""
+    held = get(get(get(typed_record(record, 4, 6), 21), 1), 3, default=b'')
+    used = [get(p, 12) for row in vals(fields(held), 1) if get(row, 1, 0) == SHIELD for p in vals(fields(row), 2)]
+    return next((get(p, 2, 0) for p in used if p), None)
+
+
 def native_unit_status(data, op):
-    keys(op, ('op', 'key', 'name', 'seconds', 'stack_limit', 'effects', 'graph'), ('name', 'effects'), 'native_unit_status')
+    keys(op, ('op', 'key', 'replaces', 'name', 'seconds', 'stack_limit', 'effects', 'graph'), ('name', 'effects'), 'native_unit_status')
     name = words(op['name'], '单位状态 name')
     wanted = op['effects']
     if not isinstance(wanted, dict) or not wanted:
         raise Problem(f'单位状态 {name} 的 effects 至少写一项：' + '、'.join((*EFFECTS, 'shield', 'attach', 'immune')))
     _, root = container(data)
-    if any(get(row, 2, 0) == 1 and config_name(row) == name for row in config_records(unique(root, 15, default=b''))):
+    known = config_records(unique(root, 15, default=b''))
+    earlier = config_record(unique(root, 15, default=b''), op['replaces'], 1) if 'replaces' in op else None
+    if any(get(row, 2, 0) == 1 and config_name(row) == name and row != earlier for row in known):
         raise Problem(f'关卡里已经有叫 {name} 的单位状态')
     seconds = real(op['seconds'], f'单位状态 {name} 的 seconds', 0, 86400, above=True) if 'seconds' in op else None
     stacks = whole(op.get('stack_limit', 1), f'单位状态 {name} 的 stack_limit', 1, 9999)
@@ -175,7 +184,7 @@ def native_unit_status(data, op):
     for key, value in wanted.items():
         where = f'单位状态 {name} 的 {key}'
         if key == 'shield':
-            data, shield = _shield(data, name, value, where)
+            data, shield = _shield(data, name, value, where, _shield_of(earlier) if earlier else None)
             rows.append((SHIELD, [_filter(shield)]))
             continue
         if key in ('attach', 'immune'):
@@ -193,8 +202,8 @@ def native_unit_status(data, op):
     graph = select_graph(data, op['graph'], 20003)['id'] if 'graph' in op else None
     _, root = container(data)
     section, mirrors, library = (unique(root, n, default=b'') for n in (15, 16, 6))
-    ident = next_config_id(section, STATUS_ANCHOR)
-    if any(get(row, 1, 0) == ident for row in config_records(mirrors)):
+    ident = op.get('replaces') or next_config_id(section, STATUS_ANCHOR)
+    if earlier is None and any(get(row, 1, 0) == ident for row in config_records(mirrors)):
         raise Problem('单位状态编号和副本段不一致')
     head = (flt(1, 1 if seconds is None else seconds) + msg(2, (integer(1, 1) + integer(2, graph) if graph else b'') + integer(501, 20003))
             + (integer(4, 1) if seconds is None else b'') + integer(5, stacks) + integer(6, 1) + flt(9, 1))
@@ -202,8 +211,8 @@ def native_unit_status(data, op):
     held += msg(2, b''.join(vi(UNITS[unit]) for unit in UNITS if unit in units))
     body = msg(1, head) + msg(2, integer(1, 1) + integer(3, 1) + integer(4, 1)) + msg(3, held) + msg(4) + msg(5) + integer(6, 30001)
     blocks = [integer(1, 1) + msg(11, text(1, name)), integer(1, 6) + msg(21, msg(1, body))]
-    data = set_section(data, 15, section + msg(1, integer(1, ident) + integer(2, 1) + b''.join(msg(4, b) for b in blocks)))
-    data = set_section(data, 16, mirrors + msg(1, integer(1, ident) + integer(2, ident) + b''.join(msg(3, b) for b in blocks)))
+    data = set_section(data, 15, put_config(section, integer(1, ident) + integer(2, 1) + b''.join(msg(4, b) for b in blocks)))
+    data = set_section(data, 16, put_config(mirrors, integer(1, ident) + integer(2, ident) + b''.join(msg(3, b) for b in blocks)))
     data = set_section(data, 6, append_library_entries(library, 11, 1900, [ident], create=True))
     report = {'status_id': ident, 'name': name, 'units': [unit for unit in UNITS if unit in units], 'effects': list(wanted)}
     if shield:

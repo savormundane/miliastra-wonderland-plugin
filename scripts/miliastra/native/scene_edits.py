@@ -84,8 +84,12 @@ def next_object_ids(data, root):
 
 
 def append_library_entries(library, kind, code, identities, *, create=False):
-    entries = b''.join(msg(5, integer(1, code) + integer(2, ident)) for ident in identities)
     tabs = [tab for tab in vals(fields(library), 1) if get(tab, 1, 0) == kind]
+    # A record written anew under its old ID is listed already, maybe in a folder of the creator's.
+    listed = {(get(row, 1, 0), get(row, 2, 0)) for tab in tabs for folder in vals(fields(tab), 3) for row in vals(fields(folder), 5)}
+    entries = b''.join(msg(5, integer(1, code) + integer(2, ident)) for ident in identities if (code, ident) not in listed)
+    if not entries:
+        return library
     if not tabs and create:
         return library + msg(1, integer(1, kind) + msg(2, text(1, 'root') + integer(3, 1))
                              + msg(3, text(1, '未分类页签') + integer(3, 2) + entries))

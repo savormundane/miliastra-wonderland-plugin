@@ -1331,9 +1331,9 @@ def apply(data, spec, base, *, bindings=None):
             from miliastra.native.bindings import expand_graph
             from miliastra.native.new_graph import add_graph
 
-            schema(op, ('op', 'source', 'key'), ('op', 'source'))
+            schema(op, ('op', 'source', 'key', 'replaces'), ('op', 'source'))
             source = resolve(base, op['source'])
-            data, detail = add_graph(data, expand_graph(source.read_text(encoding='utf-8'), source, bindings))
+            data, detail = add_graph(data, expand_graph(source.read_text(encoding='utf-8'), source, bindings), op.get('replaces'))
             if 'key' in op:
                 bindings.add('graph', op['key'], detail['graph_id'])
             logs.append({'op': kind, **detail})

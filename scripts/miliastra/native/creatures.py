@@ -12,7 +12,7 @@ from level_authoring import flt, integer, msg, set_section, text, vi
 from level_inventory import container, fields, unique, vals
 from miliastra.native.components import Problem, keys, listed, real, space, whole, words
 from miliastra.native.core import get
-from miliastra.native.gameplay import config_name, config_record, select_graph
+from miliastra.native.gameplay import config_name, config_record, put_config, select_graph
 from miliastra.native.scene import encode_vector, typed_record
 from miliastra.native.scene_edits import CREATURE_ID_END, CREATURE_ID_START, append_library_entries, rename_transform_object, select_record
 
@@ -63,21 +63,23 @@ def animation_of(asset, value, label):
 
 def native_path(data, op):
     """路径: points a creature walks through one after another."""
-    keys(op, ('op', 'key', 'name', 'points'), ('name', 'points'), 'native_path')
+    keys(op, ('op', 'key', 'replaces', 'name', 'points'), ('name', 'points'), 'native_path')
     name, points = words(op['name'], '路径 name'), [space(p, f'路径的第 {n} 个点') for n, p in enumerate(listed(op['points'], '路径 points', 100), 1)]
     if len(points) < 2:
         raise Problem(f'路径 {name} 至少要两个点')
     _, root = container(data)
     held = vals(fields(unique(root, 32, default=b'')), 1)
-    if any(config_name(row) == name for row in held):
+    if 'replaces' in op and op['replaces'] not in {get(row, 1, 0) for row in held}:
+        raise Problem('关卡里没有要改的那条路径')
+    if any(config_name(row) == name and get(row, 1, 0) != op.get('replaces') for row in held):
         raise Problem(f'关卡里已经有叫 {name} 的路径')
-    ident = max((get(row, 1, 0) for row in held), default=FIRST_PATH - 1) + 1
+    ident = op.get('replaces') or max((get(row, 1, 0) for row in held), default=FIRST_PATH - 1) + 1
     body = integer(1, ident)
     for n, point in enumerate(points):
         body += msg(3, integer(1, n + 1) + msg(2, encode_vector(point)) + msg(3) + (integer(501, n) if n else b''))
     record = (integer(1, ident) + msg(4, integer(1, 1) + msg(11, text(1, name))) + msg(4, integer(1, 54) + msg(64, msg(1, body + integer(501, 1))))
               + msg(5, integer(1, 1) + msg(11, msg(1) + msg(2) + msg(3, encode_vector([1, 1, 1])) + integer(501, 0xffffffff))))
-    data = set_section(data, 32, unique(root, 32, default=b'') + msg(1, record))
+    data = set_section(data, 32, put_config(unique(root, 32, default=b''), record))
     data = set_section(data, 6, append_library_entries(unique(root, 6, default=b''), 36, 4900, [ident], create=True))
     return data, {'path_id': ident, 'name': name, 'points': len(points), **({'key': op['key']} if 'key' in op else {})}
 
@@ -101,8 +103,17 @@ def patrols(root, spec, label):
     return out
 
 
+def _keep_given(held, fresh):
+    """FRESH with what the creature got besides its own description: variables, graphs and components."""
+    blocks = lambda record: {(n, get(v, 1, 0)): raw for n, _, v, raw in fields(record) if n in (6, 7, 8)}
+    given, made = blocks(held), blocks(fresh)
+    made.update({at: raw for at, raw in given.items() if at not in made or at in ((8, 1), (8, 3))})
+    head = b''.join(row[3] for row in fields(fresh) if row[0] < 6)
+    return head + b''.join(raw for _, raw in sorted(made.items(), key=lambda row: row[0][0])) + b''.join(row[3] for row in fields(fresh) if row[0] > 8)
+
+
 def native_creature(data, op):
-    keys(op, ('op', 'key', 'name', 'creature', 'scale', 'health', 'attack', 'defence', 'decision_graph', 'skills', 'shared_cooldown_seconds',
+    keys(op, ('op', 'key', 'replaces', 'name', 'creature', 'scale', 'health', 'attack', 'defence', 'decision_graph', 'skills', 'shared_cooldown_seconds',
               'senses', 'patrols'), ('name', 'creature', 'decision_graph'), 'native_creature')
     name = words(op['name'], '造物 name')
     where = f'造物 {name} 的 '
@@ -110,11 +121,16 @@ def native_creature(data, op):
     _, root = container(data)
     section = unique(root, 4, default=b'')
     records = vals(fields(section), 1)
-    if any(get(get(typed_record(row, 6, 1) or b'', 11, default=b''), 1, default=b'').decode('utf-8') == name for row in records):
+    if any(get(get(typed_record(row, 6, 1) or b'', 11, default=b''), 1, default=b'').decode('utf-8') == name
+           and get(row, 1, 0) != op.get('replaces') for row in records):
         raise Problem(f'关卡里已经有叫 {name} 的元件')
     ident = max((get(row, 1, 0) for row in records if CREATURE_ID_START <= (get(row, 1, 0) or 0) <= CREATURE_ID_END), default=CREATURE_ID_START - 1) + 1
     while vi(ident) in data:
         ident += 1
+    if 'replaces' in op:
+        ident = op['replaces']
+        if get(select_record(section, 1, ident, 'Creature template'), 2, 0) != asset:
+            raise Problem(f'{where}creature 换了：换成另一种造物请新写一个')
     scale = real(op.get('scale', 1), where + 'scale', 0, 50, above=True)
     health, attack, defence = (real(op.get(key, default), where + key, 0, above=key == 'health')
                                for key, default in (('health', 100), ('attack', 10), ('defence', 0)))
@@ -163,7 +179,10 @@ def native_creature(data, op):
            + block(7, 19, 29, integer(1, 1)) + block(7, 20, 30, integer(1, 1)) + block(7, 21, 31, held)
            + record(18, 28, shine) + record(1, 11) + record(3, 13) + record(6, 16) + record(14, 24) + record(26, 37)
            + integer(9, 4) + integer(10, 1))
-    data = set_section(data, 4, section + msg(1, raw))
+    if 'replaces' in op:   # variables and graphs given to it since then stay on it
+        held = select_record(section, 1, ident, 'Creature template')
+        raw = _keep_given(held, raw)
+    data = set_section(data, 4, put_config(section, raw))
     data = set_section(data, 6, append_library_entries(unique(root, 6, default=b''), 18, 2700, [ident], create=True))
     return data, {'template_id': ident, 'name': name, 'creature': models()[asset], 'asset_id': asset, **({'key': op['key']} if 'key' in op else {})}
 
@@ -177,6 +196,15 @@ def place_creatures(data, op):
     ident = max((i for i in used if i and CREATURE_ID_START <= i <= CREATURE_ID_END), default=CREATURE_ID_START - 1)
     for n, item in enumerate(listed(op['instances'], 'instances', 200), 1):
         where = f'instances[{n}]'
+        if isinstance(item, dict) and 'replaces' in item:   # one that already stands there moves
+            keys(item, ('key', 'replaces', 'name', 'template_id', 'position_m', 'rotation_deg', 'scale'), ('key', 'name', 'template_id'), where)
+            target = select_record(section, 1, item['replaces'], 'Placed creature')
+            if get(get(target, 2, default=b''), 1, 0) != item['template_id']:
+                raise Problem(f'{where} 摆的是另一种造物，请新摆一个')
+            moved = rename_transform_object(target, words(item['name'], where + '.name'), {k: item[k] for k in ('position_m', 'rotation_deg', 'scale') if k in item})
+            section = put_config(section, moved)
+            placed.append({'key': item['key'], 'name': item['name'], 'entity_id': item['replaces'], 'template_id': item['template_id']})
+            continue
         keys(item, ('key', 'name', 'template_id', 'position_m', 'rotation_deg', 'scale'), ('key', 'name', 'template_id', 'position_m'), where)
         template = select_record(templates, 1, item['template_id'], 'Creature template')
         if get(template, 9, 0) != 4 or not CREATURE_ID_START <= item['template_id'] <= CREATURE_ID_END:

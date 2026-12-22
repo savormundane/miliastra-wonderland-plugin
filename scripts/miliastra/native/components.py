@@ -437,7 +437,8 @@ def put_record(target, carrier, kind, content, *, slot=None, marked=True):
 
 def native_components(data, op):
     """Give a dynamic element (section 4) or placed object (section 5) any of the components above."""
-    keys(op, ('op', 'section', 'entity_id', 'combat', 'abilities', *COMPONENTS), ('entity_id',), 'native_components')
+    keys(op, ('op', 'section', 'entity_id', 'replaces', 'combat', 'abilities', *COMPONENTS), ('entity_id',), 'native_components')
+    again = flag(op.get('replaces', False), 'replaces')   # write components it already has anew
     wanted = [name for name in COMPONENTS if name in op]
     if not wanted and not {'combat', 'abilities'} & set(op):
         raise Problem('native_components 至少要写一个组件')
@@ -451,7 +452,9 @@ def native_components(data, op):
     for name in wanted:
         kind, write = COMPONENTS[name]
         held = typed_record(target, carrier, kind)
-        if held is not None and get(held, tag(kind), default=b'') or get(typed_record(inherited, 8, kind) or b'', tag(kind), default=b''):
+        if again and held is None:
+            raise Problem(f'这个对象自己没有 {name} 组件，没有可以改的')
+        if not again and (held is not None and get(held, tag(kind), default=b'')) or get(typed_record(inherited, 8, kind) or b'', tag(kind), default=b''):
             raise Problem(f'这个对象已经有 {name} 组件（自己的或从元件继承的）')
         content = write(op[name], name)
         if isinstance(content, tuple):
@@ -469,7 +472,7 @@ def native_components(data, op):
         updated = replace_message(updated, 7 if number == 4 else 6, numbers, fresh)
     if 'abilities' in op:
         units = get(get(typed_record(target, properties, 14) or b'', 23, default=b''), 1, default=b'')
-        if vals(fields(units), 1):
+        if vals(fields(units), 1) and not again:
             raise Problem('这个对象已经有能力单元')
         updated = put_record(updated, properties, 14, abilities(op['abilities'], 'abilities'), marked=False, slot=23)
     return set_section(data, number, replace_message(section, 1, target, updated)), {

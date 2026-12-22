@@ -49,6 +49,15 @@ def next_config_id(section, anchor):
                          default=anchor) + 1, 'Gameplay resource ID', anchor + 1, anchor + 0x3fffff)
 
 
+def put_config(section, record):
+    """The section with this record in the place of the one that has its ID, or at the end."""
+    ident = get(record, 1, 0)
+    rows = [(number, value, raw) for number, _, value, raw in fields(section)]
+    if not any(number == 1 and get(value, 1, 0) == ident for number, value, _ in rows):
+        return section + msg(1, record)
+    return b''.join(msg(1, record) if number == 1 and get(value, 1, 0) == ident else raw for number, value, raw in rows)
+
+
 def config_payload(row, block_type, payload_field, *, carrier=4):
     block = typed_record(row, carrier, block_type, strict=True)
     wrapper = get(block or b'', payload_field)

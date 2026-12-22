@@ -8,7 +8,7 @@ from level_authoring import flt, integer, msg, set_section, text
 from level_inventory import container, unique
 from miliastra.native.components import ROOT_POINT, Problem, flag, keys, listed, on, real, whole, words
 from miliastra.native.core import get
-from miliastra.native.gameplay import config_name, config_records, next_config_id, select_graph
+from miliastra.native.gameplay import config_name, config_record, config_records, next_config_id, put_config, select_graph
 from miliastra.native.scene_edits import append_library_entries
 
 GRAPH_TRACK, STATE_TRACK, CLIP, EVENT, STEP = 0x30000001, 0x30000008, 0x10000001, 0x40000001, 7
@@ -100,20 +100,21 @@ def creature_blocks(data, op, name):
 
 def native_skill(data, op):
     creature = 'creature' in op
-    keys(op, ('op', 'key', 'name', 'graph', *TIMELINE, *(('creature', 'interrupts', 'face_target') if creature else
+    keys(op, ('op', 'key', 'replaces', 'name', 'graph', *TIMELINE, *(('creature', 'interrupts', 'face_target') if creature else
               ('cooldown_seconds', 'charges', 'total_uses', 'in_air', 'icon', 'note', 'target'))), ('name',), 'native_skill')
     name = words(op['name'], '技能 name', 60)
     kind, anchor, tab, code, _ = CREATURE if creature else CHARACTER
     _, root = container(data)
     section, mirrors, library = (unique(root, n, default=b'') for n in (15, 16, 6))
-    if any(get(row, 2, 0) == kind and config_name(row) == name for row in config_records(section)):
+    earlier = config_record(section, op['replaces'], kind) if 'replaces' in op else None
+    if any(get(row, 2, 0) == kind and config_name(row) == name and row != earlier for row in config_records(section)):
         raise Problem(f'关卡里已经有叫 {name} 的技能')
-    ident = next_config_id(section, anchor)
+    ident = op.get('replaces') or next_config_id(section, anchor)
     blocks = (creature_blocks if creature else character_blocks)(data, op, name)
     live = integer(1, ident) + integer(2, kind) + b''.join(msg(4, b) for b in (integer(1, 1) + msg(11, text(1, name)), *blocks))
     copy = integer(1, ident) + integer(2, ident) + b''.join(msg(3, b) for b in (integer(1, 1) + msg(11), *blocks))
-    data = set_section(data, 15, section + msg(1, live))
-    data = set_section(data, 16, mirrors + msg(1, copy))
+    data = set_section(data, 15, put_config(section, live))
+    data = set_section(data, 16, put_config(mirrors, copy))
     data = set_section(data, 6, append_library_entries(library, tab, code, [ident], create=True))
     return data, {'skill_id': ident, 'name': name, 'kind': 'creature' if creature else 'animated' if 'clips' in op else 'instant',
                   **({'key': op['key']} if 'key' in op else {})}

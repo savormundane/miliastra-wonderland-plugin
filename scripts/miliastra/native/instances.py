@@ -18,13 +18,18 @@ def _blocks(record, carriers):
 
 
 def _extended(own, old, new, payload, identity):
-    """The unit's own list with the entries the template gained."""
+    """The unit's own list with the entries the template gained, and those changed that the unit had as they were."""
     rows = lambda block: vals(fields(get(block or b'', payload, default=b'')), 1)
     known = {get(row, identity) for row in (*rows(old), *rows(own))}
     added = b''.join(msg(1, row) for row in rows(new) if get(row, identity) not in known)
+    now = {get(row, identity): row for row in rows(new)}
+    altered = {row: now[get(row, identity)] for row in rows(old) if get(row, identity) in now and now[get(row, identity)] != row}
+    held = get(own, payload)
+    if held is not None and altered:
+        held = b''.join(msg(1, altered[v]) if n == 1 and v in altered else raw for n, _, v, raw in fields(held))
+        own = b''.join(msg(payload, held) if n == payload else raw for n, _, _, raw in fields(own))
     if not added:
         return own
-    held = get(own, payload)
     if held is None:
         return own + msg(payload, added)
     return b''.join(msg(payload, held + added) if n == payload else raw for n, _, _, raw in fields(own))

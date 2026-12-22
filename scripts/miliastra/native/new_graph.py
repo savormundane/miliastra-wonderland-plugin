@@ -6,7 +6,7 @@ edited graph is written.
 from level_authoring import integer, msg, set_section, text
 from level_inventory import container, fields, unique
 from miliastra.native.components import Problem, one_of, words as short_text
-from miliastra.native.core import model
+from miliastra.native.core import get, model, put
 from miliastra.native.graph_edit import edit
 from miliastra.native.graph_file import heading_of
 from miliastra.native.graph_words import Words
@@ -30,24 +30,33 @@ def category_of(head):
     return kind
 
 
-def add_graph(data, code):
-    """The level with one more graph: (level, report). The code's first lines give its name and kind."""
+def category_id(raw):
+    return get(get(raw, 1, default=b''), 2, 0)
+
+
+def add_graph(data, code, replaces=None):
+    """The level with one more graph, or with the graph REPLACES written anew: (level, report). The code's first lines give its name and kind."""
     head = heading_of(code)
     kind = category_of(head)
     number, tab, library_code, client = CATEGORIES[kind]
     name = short_text(head.get('graph_name', ''), '节点图开头的 graph_name', 60)
     contents = model(data)
     used = {graph['id'] for graph in contents['graphs']}
-    if any(graph['name'] == name for graph in contents['graphs']):
+    if any(graph['name'] == name and graph['id'] != replaces for graph in contents['graphs']):
         raise Problem(f'关卡里已经有叫 {name} 的节点图')
     anchor = CLIENT if client else SERVER
-    ident = max((i for i in used if anchor < i < anchor + STEP), default=anchor) + 1
+    ident = replaces or max((i for i in used if anchor < i < anchor + STEP), default=anchor) + 1
+    if replaces and next((graph['raw'] for graph in contents['graphs'] if graph['id'] == replaces and category_id(graph['raw']) == number), None) is None:
+        raise Problem(f'关卡里没有要改的节点图 {name}，或者它的种类不同')
     locator = integer(1, 10000) + integer(2, number) + integer(3, 21001) + integer(5, ident)
     record = msg(1, locator) + text(2, name) + (integer(100, 1) if client else b'')
     record = {'kind': 'ordinary', 'id': ident, 'name': name, 'raw': record, 'nodes': {}}
     raw, report = edit(record, code, Words(contents), new=True)
     _, root = container(data)
     rows = fields(unique(root, 10, default=b''))
+    if replaces:
+        parts = [msg(1, put(row[2], 1, raw)) if row[0] == 1 and get(get(get(row[2], 1, default=b''), 1, default=b''), 5, 0) == ident else row[3] for row in rows]
+        return set_section(data, 10, b''.join(parts)), {'graph_id': ident, 'name': name, 'category': kind, 'nodes': report['added'], 'client': client}
     at = next((n for n, row in enumerate(rows) if row[0] > 1), len(rows))
     parts = [row[3] for row in rows]
     data = set_section(data, 10, b''.join([*parts[:at], msg(1, msg(1, raw)), *parts[at:]]))

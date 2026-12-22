@@ -234,6 +234,7 @@ scripts/dsh-runtime-check.mjs
 scripts/evidence_report.py
 scripts/experiments.py
 scripts/game_build.py
+scripts/game_changes.py
 scripts/game_read.py
 scripts/game_rules.py
 scripts/game_systems.py

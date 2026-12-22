@@ -399,6 +399,9 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
             f'添加角色技能(self.game, 目标实体=self.owner_entity, 技能配置ID=native_id({json.dumps("skill:" + skill, ensure_ascii=False)}), 技能槽位="{slot}", 原槽位技能处理="销毁")'])
     for n, rule in enumerate(listed_rules, 1):
         book.when(rule, f'rules[{n}]')
+    for n, item in enumerate(ui_spec.get('hud', []), 1):
+        if 'do' in item:
+            book.when({'when': {'button': item['name']}, 'do': item['do']}, f'ui.hud[{n}]')
     for item in chosen:
         book.choices(item['key'], item['cards'], item['label'])
     mounted.update({'timer': ('logic/rules/player-timer.py', 'game_timer', 4, 'template:player'), 'player': ('logic/rules/player.py', 'game_player', 4, 'template:player'),

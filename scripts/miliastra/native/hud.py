@@ -106,6 +106,17 @@ def custom_button(item):
     return ((35,52,44,36,44,press),(37,54,45,38,45,integer(501,1)+integer(502,1)+msg(504)+msg(505)),(33,50,43,34,43,face))
 
 
+def _control_ids(records, layout_copy):
+    """Template, library copy and layout copy of a control, from the copy that stands in the layout."""
+    held = {get(r,501,0): r for r in records}
+    for ident,record in held.items():
+        if get(record,504,0) is None:
+            copies = next((stream(get(get(b,14),501,default=b'')) for b in vals(fields(record),502) if get(b,502,0)==4 and get(b,14)), [])
+            if len(copies)==2 and copies[1]==layout_copy and set(copies)<=set(held):
+                return [ident,*copies]
+    raise ValueError('关卡里没有要改的界面控件')
+
+
 def native_hud(data, op):
     schema(op, ('op','layout_id','player_template_id','group_name','group_key','controls'), ('controls',))
     _, root = container(data)
@@ -130,7 +141,13 @@ def native_hud(data, op):
         layout_id,library_id = get(layout,501,0),get(library,501,0)
         if not {layout_id,library_id}.issubset(stream(registered)):
             raise ValueError('HUD layout and library must be registered')
-    names = {control_name(row) for row in records}
+    replaced = {}
+    for item in op['controls'] if isinstance(op['controls'],list) else ():
+        if isinstance(item,dict) and 'replaces' in item:
+            replaced[item['replaces']] = _control_ids(records,item['replaces'])
+    gone = {i for ids in replaced.values() for i in ids}
+    if replaced and 'group_name' in op:raise ValueError('改已有控件时不能同时编组')
+    names = {control_name(row) for row in records if get(row,501,0) not in gone}
     next_id = max(1073741826, *(get(r,501,0) for r in records))+1
     all_slots = [get(get(b,12,default=b''),501,0,0) for r in records for b in vals(fields(r),502)
                  if get(b,502,0)==6]
@@ -165,7 +182,7 @@ def native_hud(data, op):
             raise ValueError('Native control kind must be text, button, progress, timer, scoreboard or image')
         required = {'text': ('text',), 'button': (), 'progress': ('current','minimum','maximum'),
                     'timer': ('timer',), 'scoreboard': ('variable','player_count'), 'image': ()}[family]
-        schema(item, ('kind','key','name','anchor','position_px','size_px','hidden',*options[family]),
+        schema(item, ('kind','key','replaces','name','anchor','position_px','size_px','hidden',*options[family]),
                ('kind','name','position_px','size_px',*required))
         name = name_value(item['name'])
         if name in names:
@@ -217,10 +234,15 @@ def native_hud(data, op):
             payload += b''.join(msg(511,integer(501,i)+msg(502,integer(501,0xffffffffffffffff)))
                                 for i in range(1,9) if i>=count)
         kind, base_slot, override_slot, base_tag, override_tag, rect_kind = CONTROLS[family]
-        ids = [int_range(next_id+i,'HUD ID',1073741825) for i in range(3)]
-        next_id += len(ids)
+        earlier = replaced.get(item.get('replaces'))
+        ids = earlier or [int_range(next_id+i,'HUD ID',1073741825) for i in range(3)]
         template, library_copy, layout_copy = ids
-        slot += 1
+        if earlier:
+            own_slot = _slot(next(r for r in records if get(r,501,0)==template))
+        else:
+            next_id += len(ids)
+            slot += 1
+            own_slot = slot
         parts = ((base_slot,kind,base_tag,override_slot,override_tag,payload),)
         if payload is None:
             rect_kind, parts = 12, custom_button(item)
@@ -232,7 +254,7 @@ def native_hud(data, op):
         override_visible = visible + (integer(502,1) if item.get('hidden') else b'')
         parents = group_ids or (None,library_id,layout_id)
         for ident,parent in zip(ids,parents):
-            record = integer(501,ident)+msg(502,self_meta(ident))+msg(502,kind_meta(slot))
+            record = integer(501,ident)+msg(502,self_meta(ident))+msg(502,kind_meta(own_slot))
             if group_ids:
                 group_children[parent].append(ident)
             else:
@@ -246,7 +268,7 @@ def native_hud(data, op):
             for at,part_kind,tag,over_at,over_tag,body in parts:
                 record += msg(505,component(ident,at,part_kind,tag,b'',over_at,over_tag,body))
             generated.append(msg(502,record))
-        if not group_ids:
+        if not group_ids and not earlier:
             layout_additions.append(vi(layout_copy))
             library_additions.append(vi(library_copy))
             registered += vi(template)
@@ -270,12 +292,31 @@ def native_hud(data, op):
     for root_record, additions in ((layout,layout_additions),(library,library_additions)):
         children = get(root_record,503,default=b'')+b''.join(additions)
         section = replace_message(section,502,root_record,patch_fields(root_record,{503:(2,children)}))
-    section = patch_fields(section,{501:(2,registered)}) + b''.join(generated)
+    section = patch_fields(section,{501:(2,registered)})
+    section = _in_place(section,b''.join(generated)) + b''.join(row for row in generated if get(get(row,502),501,0) not in gone)
     report={'layout_id':layout_id,'library_id':library_id,'controls':created}
     if group_ids:
         report['group']={'template_id':group_template,'group_id':group_layout,'library_id':group_library}
         if 'group_key' in op:report['group']['key']=name_value(op['group_key'])
     return set_section(data,9,section), report
+
+
+def _slot(record):
+    return next(get(get(b,12,default=b''),501,0,0) for b in vals(fields(record),502) if get(b,502,0)==6)
+
+
+def _in_place(section, made):
+    """The section with each made record where the one with its ID was."""
+    fresh = {get(row,501,0): row for row in vals(fields(made),502)}
+    return b''.join(msg(502,fresh[get(v,501,0)]) if n==502 and get(v,501,0) in fresh else raw for n,_,v,raw in fields(section))
+
+
+def _selector_ids(records, first):
+    """The four records of a card selector that stands as it was made here or in the editor."""
+    held = {get(r,501,0): r for r in records}
+    if not {first,first+1,first+2,first+3}<=set(held) or get(held[first+1],504,0)!=first or get(held[first+3],504,0)!=first+2:
+        raise ValueError('关卡里没有要改的卡牌选择器')
+    return [first,first+1,first+2,first+3]
 
 
 def native_card_selector(data, op):
@@ -284,14 +325,15 @@ def native_card_selector(data, op):
     It is a control group of two records, the group and its panel, made twice: the template a graph
     names and the copy in the control library. It stands in no layout.
     """
-    schema(op, ('op','key','name','title','cards','seconds','warn_seconds','show_time','can_close','can_fold','pause_when_alone',
+    schema(op, ('op','key','replaces','name','title','cards','seconds','warn_seconds','show_time','can_close','can_fold','pause_when_alone',
                 'reveal_unknown'), ('name','cards'))
     _,root = container(data)
     section = unique(root,9,default=b'')
     records = vals(fields(section),502)
     library = one(roots(section,14),'Native HUD control library')
     name = name_value(op['name'])
-    if name in {control_name(row) for row in records}:
+    earlier = _selector_ids(records,op['replaces']) if 'replaces' in op else []
+    if name in {control_name(row) for row in records if get(row,501,0) not in earlier}:
         raise ValueError('HUD control name is already in use')
     if not isinstance(op['cards'],list) or not 1<=len(op['cards'])<=30:
         raise ValueError('卡牌须是 1–30 张的列表')
@@ -314,8 +356,9 @@ def native_card_selector(data, op):
         cards += msg(1,integer(1,n)+msg(4)+text(7,label) if unknown else
                      integer(1,n)+integer(2,1)+integer(3,int_range(card.get('icon',91001),'Platform icon ID'))
                      +msg(4,text(501,shown['description']))+text(5,shown['title'])+integer(6,1)+text(7,label))
-    first = int_range(max(1073741826,*(get(r,501,0) for r in records))+1,'HUD ID',1073741825)
+    first = earlier[0] if earlier else int_range(max(1073741826,*(get(r,501,0) for r in records))+1,'HUD ID',1073741825)
     slot = max((get(get(b,12,default=b''),501,0,0) for r in records for b in vals(fields(r),502) if get(b,502,0)==6),default=0)+1
+    if earlier:slot = _slot(next(r for r in records if get(r,501,0)==first))
     library_id = get(library,501,0)
     visible = msg(15)+integer(501,5)
     shown = lambda ident: msg(505,component(ident,4,23,14,visible,5,14,visible))
@@ -340,9 +383,12 @@ def native_card_selector(data, op):
                     +b''.join(msg(505,component(panel,at,kind,tag,b'',at+1,tag,body)) for at,kind,tag,body in (
                         (13,30,23,window),(14,31,24,ones(502,503,504)),(15,32,25,ones(502,503) if switches['reveal_unknown'] else b''),
                         (16,33,26,deck))))
-    children = get(library,503,default=b'')+vi(first+2)
-    section = replace_message(section,502,library,patch_fields(library,{503:(2,children)}))
-    section = patch_fields(section,{501:(2,get(section,501,default=b'')+vi(first))})+made
+    if earlier:
+        section = _in_place(section,made)
+    else:
+        children = get(library,503,default=b'')+vi(first+2)
+        section = replace_message(section,502,library,patch_fields(library,{503:(2,children)}))
+        section = patch_fields(section,{501:(2,get(section,501,default=b'')+vi(first))})+made
     report = {'selector_id':first,'name':name,'cards':len(op['cards']),'seconds':seconds}
     if 'key' in op:report['key'] = name_value(op['key'])
     return set_section(data,9,section),report
