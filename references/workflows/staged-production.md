@@ -47,7 +47,7 @@ python scripts/qianxing.py verify OUTPUT
 ```json
 {
   "schema": 1,
-  "domain": "genshin-qianxing-ugc",
+  "domain": "miliastra-wonderland",
   "kind": "fix",
   "goal": "修复当前奇域重开后的输入状态",
   "requirements": [{"id": "R1", "acceptance": "重开后的首个输入能执行"}],

@@ -43,7 +43,7 @@ python scripts/qianxing.py workflow playtest --report PLAYTEST.json
 ```json
 {
   "schema": 1,
-  "domain": "genshin-qianxing-ugc",
+  "domain": "miliastra-wonderland",
   "artifact": {"path": "level.gil", "sha256": "实际64位小写摘要"},
   "device": "mobile",
   "cases": [{

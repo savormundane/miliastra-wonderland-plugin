@@ -56,7 +56,6 @@
     "!vendor/beyond/node_modules/js-binary-schema-parser/example/**",
     "!runtime.json",
     "!public-files.txt",
-    "!.agents/plugins/marketplace.json",
     "!.claude-plugin/marketplace.json"
   ],
   "dsh": {

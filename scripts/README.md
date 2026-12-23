@@ -42,8 +42,6 @@ python scripts/qianxing.py mcp schema native_plan
 
 `runtime_*.lua` 是随产物装配进关卡的 Lua 运行时模块，包括界面、存档、会话、多人和算法。
 
-[`asset_core.py`](asset_core.py)、[`asset_pipeline.py`](asset_pipeline.py) 和 [`client_check.py`](client_check.py) 是旧入口，只为兼容已有调用而保留，新代码直接导入 `miliastra/` 下的模块。
-
 ## 安装、发行与仓库检查
 
 | 文件 | 负责 |

@@ -1,9 +1,9 @@
-"""Stage and evidence checks exclusively for Genshin Qianxing UGC production."""
+"""Stage and evidence checks exclusively for Miliastra Wonderland production."""
 from pathlib import Path
 import argparse,hashlib,json,re,sys
 from authoring_io import read_json, sha_file
 
-DOMAIN='genshin-qianxing-ugc'
+DOMAIN='miliastra-wonderland'
 PHASES={
  'feature':['inspect','design','plan','slice','implement','review','build','playtest','deliver'],
  'fix':['inspect','reproduce','diagnose','plan','implement','regression','review','build','playtest','deliver'],
@@ -76,7 +76,7 @@ def check_production_report(report_path):
 def check(plan_path,report_path=None):
  p=Path(plan_path).resolve();plan=json.loads(p.read_text(encoding='utf-8-sig'))
  if not isinstance(plan,dict) or set(plan)-{'schema','domain','kind','goal','requirements','steps'}:raise ValueError('Invalid workflow fields')
- if plan.get('schema')!=1 or type(plan.get('schema'))!=int or plan.get('domain')!=DOMAIN:raise ValueError('Workflow serves Genshin Qianxing UGC only')
+ if plan.get('schema')!=1 or type(plan.get('schema'))!=int or plan.get('domain')!=DOMAIN:raise ValueError('Workflow serves Miliastra Wonderland only')
  kind=plan.get('kind');guide(kind)
  if not isinstance(plan.get('goal'),str) or not plan['goal'].strip():raise ValueError('Missing Qianxing production goal')
  reqs=plan.get('requirements');steps=plan.get('steps')

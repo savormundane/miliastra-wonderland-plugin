@@ -1316,7 +1316,7 @@ class StaticDefinitionGraph:
             job = root / 'job.json'
             plan = root / 'plan.json'
             write_json(plan, {
-                'schema': 1, 'domain': 'genshin-qianxing-ugc', 'kind': 'delivery',
+                'schema': 1, 'domain': 'miliastra-wonderland', 'kind': 'delivery',
                 'goal': 'Deliver a Lua script',
                 'requirements': [{'id': 'lua', 'acceptance': 'Lua delivered'}],
                 'steps': [{

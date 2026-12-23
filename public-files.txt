@@ -1,17 +1,17 @@
-.agents/plugins/marketplace.json
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/mcp.json
 .codex-plugin/plugin.json
 .gitattributes
 .github/CODE_OF_CONDUCT.md
+.github/CONTRIBUTING.md
 .github/ISSUE_TEMPLATE/bug_report.yml
 .github/ISSUE_TEMPLATE/config.yml
 .github/ISSUE_TEMPLATE/feature_request.yml
 .github/PULL_REQUEST_TEMPLATE.md
+.github/SECURITY.md
 .github/ci_plan.py
 .github/dependabot.yml
-.github/plugin/marketplace.json
 .github/release.py
 .github/test_pipeline.py
 .github/workflows/ci.yml
@@ -20,12 +20,10 @@
 .gitignore
 .mcp.json
 CHANGELOG.md
-CONTRIBUTING.md
 LICENSE
 PUBLIC_SOURCES.json
 README.en.md
 README.md
-SECURITY.md
 THIRD_PARTY_NOTICES.md
 VISION.md
 assets/icon.png
@@ -202,8 +200,6 @@ samples/creator-demos/png/preview-original.png
 samples/protocol/ordered.json
 samples/protocol/snapshot.json
 scripts/README.md
-scripts/asset_core.py
-scripts/asset_pipeline.py
 scripts/assets_text.py
 scripts/authoring_io.py
 scripts/beyond-revision.json
@@ -219,7 +215,6 @@ scripts/check-install.ps1
 scripts/check_public_scope.py
 scripts/check_repository.py
 scripts/client_ast.cjs
-scripts/client_check.py
 scripts/client_diagnostics.lua
 scripts/client_simulator.py
 scripts/configure_runtime.py
@@ -391,7 +386,6 @@ scripts/qianxing.py
 scripts/qianxing_playtest.py
 scripts/qianxing_workflow.py
 scripts/resource_catalogue.py
-scripts/runtime-env-renames.json
 scripts/runtime-requirements.lock
 scripts/runtime_algorithms.lua
 scripts/runtime_assets.lua

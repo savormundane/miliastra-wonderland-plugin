@@ -408,35 +408,6 @@ child.spawnSync = (file, args, options) => {
             self.assertFalse((Path(temporary) / 'install').exists())
 
     @unittest.skipUnless(sys.platform == 'win32' and shutil.which('node'), 'Windows Node.js required')
-    def test_launcher_warns_without_reading_retired_environment(self):
-        renames = installer.read_json(ROOT / 'scripts/runtime-env-renames.json')
-        old = {key: 'retired-relative-path' for key in renames}
-        with tempfile.TemporaryDirectory(prefix='miliastra-env-') as temporary:
-            env = {key: value for key, value in os.environ.items()
-                   if not key.upper().startswith(('MILIASTRA_WONDERLAND_', 'UGC_'))}
-            env.update(old, MILIASTRA_WONDERLAND_INSTALL_ROOT=temporary, MILIASTRA_WONDERLAND_PYTHON='new-relative-path')
-            result = subprocess.run(['node', str(ROOT / 'scripts/mcp_launcher.cjs')],
-                                    env=env, capture_output=True, text=True, encoding='utf-8', timeout=10)
-            self.assertEqual((result.returncode, result.stdout), (2, ''))
-            self.assertEqual(result.stderr.count('[runtime.env.deprecated]'), len(old))
-            for name, replacement in renames.items():
-                self.assertIn(f'{name} 已停用，请使用 {replacement}', result.stderr)
-            self.assertIn('MILIASTRA_WONDERLAND_PYTHON 需使用绝对路径', result.stderr)
-            self.assertNotIn('retired-relative-path', result.stderr)
-
-    def test_direct_cli_does_not_bind_project_from_retired_environment(self):
-        renames = installer.read_json(ROOT / 'scripts/runtime-env-renames.json')
-        variable, = [old for old, new in renames.items() if new == 'MILIASTRA_WONDERLAND_PROJECT_ROOT']
-        with tempfile.TemporaryDirectory(prefix='miliastra-cli-env-') as temporary:
-            env = {key: value for key, value in os.environ.items()
-                   if not key.upper().startswith(('MILIASTRA_WONDERLAND_', 'UGC_'))}
-            env.update({variable: temporary, 'MILIASTRA_WONDERLAND_INSTALL_ROOT': temporary})
-            result = subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/qianxing.py'), 'doctor'],
-                                    env=env, capture_output=True, encoding='utf-8', timeout=15)
-            self.assertIn(f'{variable} 已停用，请使用 MILIASTRA_WONDERLAND_PROJECT_ROOT', result.stderr)
-            self.assertIsNone(json.loads(result.stdout)['project_context']['project_root'])
-
-    @unittest.skipUnless(sys.platform == 'win32' and shutil.which('node'), 'Windows Node.js required')
     def test_standalone_check_reports_incomplete_plugin(self):
         with tempfile.TemporaryDirectory(prefix='ugc 不完整插件 ') as temporary:
             scripts = Path(temporary) / 'scripts'
@@ -596,6 +567,7 @@ child.spawnSync = (file, args, options) => {
                         self.assertIsNone(market)
                         self.assertEqual(len(files), 1)
                     else:
+                        self.assertIn(Path('.claude-plugin/marketplace.json'), files)
                         overlay = files[Path('miliastra-wonderland/.codex-plugin/mcp.json')]
                         self.assertEqual(overlay['mcpServers'], {
                             installer.MCP_NAME: {**server, 'env_vars': installer.CODEX_MCP_ENV_VARS},

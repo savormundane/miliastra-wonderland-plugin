@@ -138,27 +138,21 @@ def marketplace_files(agent, version, node, config):
     server = {'type': 'stdio', 'command': 'node',
               'args': ['${PLUGIN_ROOT}/scripts/mcp_launcher.cjs'],
               'env': {'MILIASTRA_WONDERLAND_RUNTIME_CONFIG': str(config)}}
+    # Claude Code and Codex both read this marketplace file.
+    catalog = {Path('.claude-plugin/marketplace.json'): {
+        'name': market, 'owner': {'name': 'Miliastra Wonderland contributors'},
+        'plugins': [{'name': 'miliastra-wonderland', 'source': './miliastra-wonderland'}]}}
     if agent == 'claude-code':
         server.update(command=node, args=['${CLAUDE_PLUGIN_ROOT}/scripts/mcp_launcher.cjs'])
-        return market, {
-            Path('miliastra-wonderland/.mcp.json'): {'mcpServers': {MCP_NAME: server}},
-            Path('.claude-plugin/marketplace.json'): {
-                'name': market, 'owner': {'name': 'Miliastra Wonderland contributors'},
-                'plugins': [{'name': 'miliastra-wonderland', 'source': './miliastra-wonderland'}]},
-        }
+        return market, {Path('miliastra-wonderland/.mcp.json'): {'mcpServers': {MCP_NAME: server}}, **catalog}
     files = {Path('miliastra-wonderland/mcp.json'): {'$schema': MCP_SCHEMA, 'mcpServers': {MCP_NAME: server}}}
     if agent == 'agent-plugins':
         return None, files
-    # Codex reads this overlay while the Agent Plugins descriptor stays schema-compatible.
+    # Only this Codex overlay can forward host variables; the portable mcp.json cannot carry env_vars.
     files[Path('miliastra-wonderland/.codex-plugin/mcp.json')] = {
         'mcpServers': {MCP_NAME: {**server, 'env_vars': CODEX_MCP_ENV_VARS}},
     }
-    files[Path('.agents/plugins/marketplace.json')] = {
-        'name': market, 'interface': {'displayName': 'Miliastra Wonderland'},
-        'plugins': [{'name': 'miliastra-wonderland', 'source': {'source': 'local', 'path': './miliastra-wonderland'},
-                     'policy': {'installation': 'AVAILABLE', 'authentication': 'ON_INSTALL'}, 'category': 'Productivity'}],
-    }
-    return market, files
+    return market, {**files, **catalog}
 
 
 def linked(path):

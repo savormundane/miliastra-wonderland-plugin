@@ -335,7 +335,7 @@ class NativeWorkflowTests(unittest.TestCase):
         write_json(job, {"schema": 2, "level": {"spec": "level.json"}, "portable": {}})
         plan = self.root / "plan.json"
         write_json(plan, {
-            "schema": 1, "domain": "genshin-qianxing-ugc", "kind": "delivery",
+            "schema": 1, "domain": "miliastra-wonderland", "kind": "delivery",
             "goal": "Deliver a portable level",
             "requirements": [{"id": "level", "acceptance": "Level delivered"}],
             "steps": [{

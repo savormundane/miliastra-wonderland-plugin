@@ -1,8 +1,8 @@
 """千星奇域插件命令行：按做、改、查、试分组，各命令转给对应模块。"""
 from pathlib import Path
-import argparse,json,os,subprocess,sys
+import argparse,json,subprocess,sys
 from importlib import import_module
-from authoring_io import PLUGIN, missing_input, read_json
+from authoring_io import missing_input
 from capability_index import TASK_ENTRYPOINTS, route
 
 DELEGATED = {
@@ -114,10 +114,6 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     for stream in (sys.stdout,sys.stderr):
         if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8')
-    for old, current in read_json(PLUGIN / 'scripts/runtime-env-renames.json').items():
-        if old in os.environ:
-            print(f'[runtime.env.deprecated] {old} 已停用，请使用 {current}。', file=sys.stderr)
-            del os.environ[old]
     p, _ = command_parser()
     if not argv or argv in (['-h'], ['--help']):
         print(overview(), end='')

@@ -22,8 +22,8 @@ MANIFESTS = (
 REQUIRED_FILES = (
     "README.md",
     "LICENSE",
-    "CONTRIBUTING.md",
-    "SECURITY.md",
+    ".github/CONTRIBUTING.md",
+    ".github/SECURITY.md",
     "CHANGELOG.md",
     "docs/installation.md",
     "references/README.md",
@@ -309,7 +309,7 @@ def check(root: Path = ROOT) -> list[str]:
         if not (root / relative).is_file():
             errors.append(f"Missing required file: {relative}")
 
-    if (root / ".agents/plugins/marketplace.json").exists() or (root / "package.json").exists():
+    if (root / ".claude-plugin/marketplace.json").exists() or (root / "package.json").exists():
         from marketplace_release import check_marketplace
 
         try:

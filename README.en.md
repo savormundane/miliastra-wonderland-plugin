@@ -85,8 +85,8 @@ What the plugin aims to do, and what it doesn't, is described in the [vision](VI
 
 - Share techniques, project experience or new ideas. [Discussions](https://github.com/savormundane/miliastra-wonderland-plugin/discussions)
 - For errors, unexpected results or wrong reference material, include the plugin version and steps to reproduce. [Report an issue](https://github.com/savormundane/miliastra-wonderland-plugin/issues/new/choose)
-- Platform material, public samples, documentation fixes and code are all welcome. [Contributing guide](CONTRIBUTING.md)
-- Report security issues through the private channel. [Security policy](SECURITY.md)
+- Platform material, public samples, documentation fixes and code are all welcome. [Contributing guide](.github/CONTRIBUTING.md)
+- Report security issues through the private channel. [Security policy](.github/SECURITY.md)
 
 ## More documentation
 

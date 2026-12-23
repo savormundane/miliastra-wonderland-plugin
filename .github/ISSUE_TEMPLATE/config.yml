@@ -10,5 +10,5 @@ contact_links:
     url: https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/troubleshooting.md
     about: 按现象或报错代码查处理办法，先跑一次安装自检
   - name: 报告安全问题
-    url: https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/SECURITY.md
+    url: https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/SECURITY.md
     about: 获取私密报告渠道

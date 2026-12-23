@@ -2,7 +2,6 @@
 from contextlib import contextmanager
 
 ASSET_GENERATOR = 'miliastra-wonderland-assets'
-ASSET_GENERATORS = (ASSET_GENERATOR, 'genshin-ugc-assets')
 
 # 奇匠学院《编辑项范围限制》mh74ae9fsg8i. A dynamic parent is not an editor group.
 PLAYER_SCREEN_CONTROLS = 10_000

@@ -272,10 +272,6 @@ WORKFLOWS={
     'gil-assembly':{'domains':['gil','graph','client'],'capabilities':['native','production'],'guide':'references/gil/native-authoring.md'},
     'catalog-merge':{'domains':['client','assets'],'capabilities':['assembly','native_assets'],'guide':'references/editor/lua/client-assembly.md'},
     'diagnosis':{'domains':list(DOMAINS),'capabilities':['diagnosis','project','native_changes'],'guide':'references/workflows/project-diagnosis.md'}}
-LEGACY_OWNERS={
-    'qianxing-multiplayer':'multiplayer','qianxing-animation':'animation',
-    'qianxing-gil-assembly-pipeline':'gil-assembly','generated-lua-catalog-merge':'catalog-merge',
-    'qianxing-release-integrity-triage':'diagnosis'}
 
 def route(kind='game', interface='lua', multiplayer=False, output='gil', task_mode=None, target_domain=None):
     from qianxing_workflow import DOMAIN, guide
@@ -333,13 +329,9 @@ def route(kind='game', interface='lua', multiplayer=False, output='gil', task_mo
 
 
 def resolve_owner(owner):
-    if owner=='client-controls-lua':return {'kind':'domain','id':'client','skills':[DOMAINS['client']]}
-    # Saved workflow records can use the earlier domain owners.
-    skill = 'miliastra-' + owner.removeprefix('qianxing-') if isinstance(owner,str) and owner.startswith('qianxing-') else owner
-    if skill in DOMAINS.values():return {'kind':'domain','id':next(k for k,v in DOMAINS.items()if v==skill),'skills':[skill]}
-    workflow=LEGACY_OWNERS.get(owner,owner)
-    if workflow in WORKFLOWS:
-        return {'kind':'workflow','id':workflow,'skills':list(dict.fromkeys(DOMAINS[d] for d in WORKFLOWS[workflow]['domains']))}
+    if owner in DOMAINS.values():return {'kind':'domain','id':next(k for k,v in DOMAINS.items()if v==owner),'skills':[owner]}
+    if owner in WORKFLOWS:
+        return {'kind':'workflow','id':owner,'skills':list(dict.fromkeys(DOMAINS[d] for d in WORKFLOWS[owner]['domains']))}
     if owner in OWNERS:return {'kind':'capability','id':owner,'skills':list(dict.fromkeys(DOMAINS[d] for d in OWNERS[owner]))}
     raise ValueError('Unknown workflow owner: '+str(owner))
 
@@ -348,7 +340,7 @@ def describe():
     if set(CAPABILITIES)!=set(OWNERS):raise ValueError('Capability ownership registration differs')
     return {'schema':1,'domains':DOMAINS,'domain_tools':DOMAIN_TOOLS,'task_entrypoints':TASK_ENTRYPOINTS,
             'shared_tools':['knowledge','diagnose','logs','doctor','capabilities','produce','workflow','experiment','mcp'],
-            'workflows':WORKFLOWS,'legacy_owners':LEGACY_OWNERS,
+            'workflows':WORKFLOWS,
             'capabilities':{key:{'domains':list(OWNERS[key]),'entry':'scripts/'+entry,'guide':guide,
                                  'operations':SUPPORT[key].get('operations',[])}for key,(entry,guide)in CAPABILITIES.items()},
             'scope':'implementation and task ownership only; no execution or host evidence'}

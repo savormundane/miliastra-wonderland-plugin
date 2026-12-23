@@ -14,6 +14,6 @@
 
 ## 兼容与迁移
 
-既有配置、已交付的信号和存档按各自 schema 及项目规则读取。字段含义或必填项发生变化时，按目标版本设计显式选择或迁移，产物另存并附差异。 `plan` 继续识别当前任务名，历史工作流 `owner` 通过能力登记解析。 [能力登记](../../scripts/capability_index.py) · [旧配置的退出版本](development.md#旧配置的退出版本)
+既有配置、已交付的信号和存档按各自 schema 及项目规则读取。字段含义或必填项发生变化时，按目标版本设计显式选择或迁移，产物另存并附差异。 [能力登记](../../scripts/capability_index.py)
 
 原生文件读写须以匹配的版本、容器和实际对象为依据。迁移后核对要求保护的字段、引用关系及失败回滚。 [原生修改计划](../../references/gil/native-changes.md) · [存档迁移](../../references/workflows/storage-migration.md)

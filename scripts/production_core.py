@@ -11,7 +11,7 @@ from typing import Any
 from authoring_io import PLUGIN, read_json as load, require_fields as keys, sha
 from knowledge import search_api_text as api  # compatibility import
 from level_authoring import replace_lua
-from miliastra.assets.core import ASSET_GENERATORS
+from miliastra.assets.core import ASSET_GENERATOR
 from protocol_types import validate_protocol as protocol
 
 
@@ -47,7 +47,7 @@ def animation(spec, base):
             raise ValueError('anchor 写法不对')
         path = input_path(frame['asset'], base)
         asset = load(path)
-        if asset.get('schema') != 1 or asset.get('generator') not in ASSET_GENERATORS:
+        if asset.get('schema') != 1 or asset.get('generator') != ASSET_GENERATOR:
             raise ValueError('须是原生素材的 asset.json')
         size = asset.get('grid_size')
         if (

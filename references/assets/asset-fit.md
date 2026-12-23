@@ -58,7 +58,7 @@ schema 2 的制作配置可在 `assets` 中添加 `{"name":"icon","kind":"fit","
 
 ## Schema 2：交付预算与残差搜索
 
-拟合配置只接受 schema 2。旧检查点可用 `--initial` 将已有图元作为 schema 2 搜索的起点。 [旧配置的退出版本](../../docs/contributing/development.md#旧配置的退出版本)
+拟合配置只接受 schema 2。旧检查点可用 `--initial` 将已有图元作为 schema 2 搜索的起点。
 
 ```json
 {"schema":2,"shapes":["rect","ellipse","circle","line"],"budget":32,"max_controls":48,"max_total_controls":96,"work":4000,"seed":7,"target_error":0.001,"gia":true}

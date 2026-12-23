@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- 去掉改名前留下的兼容：不再识别旧的 `UGC_*` 环境变量；删除 `scripts/asset_core.py`、`scripts/asset_pipeline.py` 和 `scripts/client_check.py` 三个旧脚本入口，素材和 Lua 检查都走 `scripts/qianxing.py` 的 `assets` 和 `client` 命令。
+- 制作计划和试玩报告的 `domain` 改为 `miliastra-wonderland`，步骤的 `owner` 只认现在的 Skill、流程和能力名，素材清单的 `generator` 只认 `miliastra-wonderland-assets`，不再接受改名前的写法。
+
 ## 1.7.0
 
 - 修正 `ui.labels` 生成的文字在游戏里出不来：控件改在 `OnStart` 创建，`OnInit` 时客户端还给不出控件。

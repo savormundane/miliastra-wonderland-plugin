@@ -149,7 +149,6 @@ function start() {
   if (checking) console.log(`Miliastra Wonderland 安装自检\n插件目录 ${plugin}`);
   const startupFiles = [
     'plugin.json', 'pyproject.toml', 'uv.lock', 'scripts/runtime_policy.py', 'scripts/qianxing.py',
-    'scripts/runtime-env-renames.json',
     'scripts/node_build.py', 'scripts/level_inventory.py', 'scripts/graph_validation.py', 'scripts/authoring_io.py',
     'scripts/miliastra/mcp/service.py', 'scripts/miliastra/mcp/bridge.py', 'scripts/miliastra/mcp/workspace.py', 'scripts/mcp_worker.py',
   ];
@@ -173,14 +172,6 @@ function start() {
   const env = {...process.env, PYTHONNOUSERSITE: '1', PYTHONDONTWRITEBYTECODE: '1'};
   delete env.PYTHONPATH;
   delete env.PYTHONHOME;
-  const renames = require('./runtime-env-renames.json');
-  for (const name of Object.keys(env)) {
-    const current = renames[name.toUpperCase()];
-    if (current) {
-      console.error(`[runtime.env.deprecated] ${name} 已停用，请使用 ${current}。`);
-      delete env[name];
-    }
-  }
 
   const uv = checking ? probeUv(env) : null;
   if (checking) console.log(uv.status === 0 ? `PATH 上的 uv 可用（${uv.stdout.trim()}）。`
