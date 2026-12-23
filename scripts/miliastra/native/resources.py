@@ -120,31 +120,3 @@ def audit_resources(model,*,type_at=audited_port_type):
     return issues,unknown
 
 
-def composite_contracts(model):
-    """Compare independently allocated GIA/GIL IDs by unique declaration names.
-
-    Port UIDs are also allocated differently by the two backends. Each file's
-    own UID relationships are audited separately; compare typed interface slots,
-    internal nodes, constants and mappings across representations.
-    """
-    from level_inventory import graph_summary
-    definitions=model['definitions'];graphs={g['id']:g for g in model['composite_graphs']};result={}
-    for ident,d in definitions.items():
-        if get(get(d,107,default=b''),1,0)!=1000:continue
-        name=get(d,200,default=b'').decode('utf-8')
-        if not name or name in result:raise ValueError('Composite declaration name missing or ambiguous')
-        gid=ref(get(get(d,4,default=b''),4,default=b''));g=graphs.get(gid)
-        if g is None:raise ValueError('Composite graph dependency absent')
-        summary=graph_summary(g['raw'])
-        contract={key:summary[key]for key in('stored_nodes','connections','variables','literal_values')}
-        contract['ports']=[(key,get(p,1),get(get(p,4,default=b''),3,0))for key,p in sorted(declared_ports(d).items())]
-        contract['mappings']=sorted((slot(p),get(p,2,0),tuple((get(get(p,k,default=b''),1,0,0),get(get(p,k,default=b''),2,0,0))for k in(3,4)))for p in vals(fields(g['raw']),4))
-        contract['nodes']=[]
-        for index,n in sorted(g['nodes'].items()):
-            types=[]
-            for key in(2,3):
-                type_id=ref(get(n,key,default=b''))
-                types.append(('declaration',get(definitions[type_id],200))if type_id in definitions else('builtin',type_id))
-            contract['nodes'].append((index,types))
-        result[name]=contract
-    return result

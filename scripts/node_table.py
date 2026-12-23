@@ -55,12 +55,6 @@ def _option_names():
     return sorted(names | {name.rsplit('_', 1)[-1] for name in names})
 
 
-def named_option(text):
-    """A number that stands for an option's name until the enum of its port is known."""
-    names = _option_names()
-    return OPTION_NAMES + names.index(text) if text in names else None
-
-
 def option_number(token, value):
     """The stored number of an enum option given by name, by short name or already by number."""
     if isinstance(value, int):

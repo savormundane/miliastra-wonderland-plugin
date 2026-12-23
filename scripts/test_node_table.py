@@ -2,13 +2,17 @@
 
 from pathlib import Path
 import tempfile
+import textwrap
 import unittest
 
 from authoring_io import PLUGIN, write_json
 from graph_language import fill_ins, library, port_names
 from level_authoring import integer, msg, text
 from level_inventory import fields, vals
+from miliastra.client.signal_binding import bind_replies
 from miliastra.native import core
+from miliastra.native.graph_file import write
+from miliastra.native.graph_words import Words
 from node_build import build
 from node_contracts import catalog
 from node_table import enum_values, nodes, options, specialisations
@@ -253,6 +257,139 @@ class WritingTests(unittest.TestCase):
 """, '布尔过滤器节点图'), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, '清空指定实体的仇恨列表.*不能用在过滤器节点图里'):
             build(path, self.root / 'misuse')
+
+
+LANGUAGE = '''"""
+graph_id: language
+graph_name: 写法
+graph_type: server
+"""
+class 写法:
+    def __init__(self, game, owner_entity):
+        self.求和 = 整数求和(game, owner_entity)
+        self.检查 = 够不够(game, owner_entity)
+    def on_实体创建时(self, 事件源实体, 事件源GUID):
+{body}
+'''
+RESOURCES = {
+    '复合节点库/求和.py': '''"""
+composite_id: composite_sum
+node_name: 整数求和
+scope: server
+"""
+@composite_class
+class 整数求和:
+    @flow_entry()
+    def 计算(self, 左: "整数", 右: "整数"):
+        数据出("结果", pin_type="整数")
+        return 左 + 右
+''',
+    '复合节点库/检查.py': '''"""
+composite_id: composite_check
+node_name: 够不够
+scope: server
+"""
+@composite_class
+class 够不够:
+    @flow_entry()
+    def 判断(self, 数量: "整数"):
+        流程入("流程入")
+        流程出("够")
+        流程出("不够")
+        if 数量 >= 3:
+            流程出("够")
+        else:
+            流程出("不够")
+''',
+    '复合节点库/没用到.py': '"""\ncomposite_id: composite_unused\nnode_name: 没用到\nscope: server\n"""\nclass 没用到:\n    pass\n',
+    '管理配置/信号/得分.py': 'SIGNAL_ID = "score"\nSIGNAL_PAYLOAD = {"signal_name": "得分", "parameters": [{"name": "分数", "parameter_type": "整数"}]}\n',
+    '管理配置/结构体定义/基础结构体/背包.py': 'STRUCT_ID = "bag"\nSTRUCT_PAYLOAD = {"struct_name": "背包", "fields": ['
+        '{"field_name": "金币", "param_type": "整数", "default_value": {"value": 5}}, {"field_name": "物品", "param_type": "字符串-整数字典"}]}\n',
+}
+
+
+class LanguageTests(unittest.TestCase):
+    """What Graph Code may say, and how it ends up in a level."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix='写法 ')
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        for name, code in RESOURCES.items():
+            path = self.root / 'resources' / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(code, encoding='utf-8')
+        write_json(self.root / 'job.json', {'schema': 1, 'formats': ['gia', 'gil'], 'base_gil': str(BASE), 'graphs': [{'source': 'graph.py'}],
+                                            'project_resources': 'resources'})
+
+    def build(self, body):
+        (self.root / 'graph.py').write_text(LANGUAGE.format(body=textwrap.indent(textwrap.dedent(body).strip('\n'), ' ' * 8)), encoding='utf-8')
+        out = self.root / f'out{len(list(self.root.iterdir()))}'
+        build(self.root / 'job.json', out)
+        contents = core.model((out / 'level.gil').read_bytes())
+        self.assertEqual(core.audit((out / 'level.gil').read_bytes())['status'], 'passed')
+        words = Words(contents)
+        return write(next(graph for graph in contents['graphs'] if graph['name'] == '写法'), words)[0], words
+
+    def test_project_signals_structures_and_composites(self):
+        code, words = self.build('''
+            金币 = self.求和.计算(左=1, 右=2)
+            背包值 = 拼装结构体(self.game, 结构体名="背包", 金币=金币, 物品=拼装字典(self.game, "苹果", 1))
+            数量, 物品 = 拆分结构体(self.game, 结构体名="背包", 结构体=背包值)
+            match self.检查.判断(数量=数量):
+                case "够":
+                    发送信号(self.game, 信号名="得分", 分数=数量)
+                case "不够":
+                    发送信号(self.game, 信号名="得分", 分数=0)
+        ''')
+        for line in ('整数求和(self.game, 左=1, 右=2)', 'match 够不够(self.game, 数量=', 'case "不够":', '信号名="得分"'):
+            self.assertIn(line, code)
+        self.assertEqual({row['zh'] for ident, row in words.rows.items() if words.declaration_kind(ident) == 1000}, {'整数求和', '够不够'})
+        # The editor gives a signal four nodes: send, listen, send from a skill graph and send to client scripts.
+        self.assertEqual(sorted(words.declaration_kind(ident) for ident in words.definitions if words.subject(ident) == '得分'), [1001, 1001, 1002, 1006])
+
+    def test_shortcuts_become_nodes(self):
+        code, _ = self.build('''
+            表: "整数列表" = 获取自定义变量(self.game, 目标实体=事件源实体, 变量名="表")
+            表.append(3)
+            表[0] = max(表) % 4
+            if 3 not in 表 and 1 < len(表) != 5:
+                设置节点图变量(self.game, 变量名="x", 变量值=str(abs(-2)))
+        ''')
+        for line in ('对列表插入值(', '对列表设置值(', '取余运算(', '获取列表最大值(', '列表是否包含该值(', '数据类型转换(', '是否触发事件=True'):
+            self.assertIn(line, code)
+
+    def test_a_name_keeps_what_it_was_given(self):
+        code, _ = self.build('''
+            分数: "整数" = 获取自定义变量(self.game, 目标实体=事件源实体, 变量名="分数")
+            设置自定义变量(self.game, 目标实体=事件源实体, 变量名="分数", 变量值=0, 是否触发事件=False)
+            设置自定义变量(self.game, 目标实体=事件源实体, 变量名="上次", 变量值=分数, 是否触发事件=False)
+        ''')
+        self.assertIn('获取局部变量(', code)
+
+    def test_every_wrong_line_is_told_at_once(self):
+        with self.assertRaises(ValueError) as caught:
+            self.build('''
+                打印字符床(self.game, 字符串="一")
+                打印字符串(self.game, 文字="二")
+                打断当前技能(self.game)
+            ''')
+        rows = [(row['line'], row['message']) for row in caught.exception.diagnostics]
+        self.assertEqual([line for line, _ in rows], [11, 12, 13])
+        for (_, message), expected in zip(rows, ('相近的有：打印字符串', '没有输入「文字」', '它是技能节点图的节点')):
+            self.assertIn(expected, message)
+
+    def test_replies_go_to_the_client_that_asked(self):
+        (self.root / 'graph.py').write_text(LANGUAGE.format(body='        pass') + '''
+    def on_score(self, 事件源实体, 事件源GUID, 信号来源实体, 分数):
+        发送信号(self.game, 信号名="得分", 分数=分数)
+''', encoding='utf-8')
+        build(self.root / 'job.json', self.root / 'reply')
+        data, rows = bind_replies((self.root / 'reply/level.gil').read_bytes(), ['得分'])
+        contents = core.model(data)
+        self.assertEqual((rows[0]['name'], core.audit(data)['status']), ('得分', 'passed'))
+        code = write(next(graph for graph in contents['graphs'] if graph['name'] == '写法'), Words(contents))[0]
+        self.assertIn('发送客户端脚本信号(self.game, 信号名="得分", 目标玩家=信号来源实体, 分数=分数)', code)
 
 
 if __name__ == '__main__':

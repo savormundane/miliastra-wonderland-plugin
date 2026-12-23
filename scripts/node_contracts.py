@@ -109,10 +109,6 @@ def _matches(query, scope):
     return sorted(direct or embedded, key=lambda row: row[0])
 
 
-def node_definitions(query='', scope='all'):
-    return [deepcopy(entry) for _, entry, _ in _matches(query, scope)]
-
-
 def catalog(query='', scope='all', limit=20):
     if not isinstance(query, str) or scope not in ('all', 'client', 'server') or type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError('Node query requires a string, all/client/server scope and a limit from 1 to 100')

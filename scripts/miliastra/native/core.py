@@ -140,10 +140,6 @@ def node_records(n):
     return unique(rows, 2, default=b''), unique(rows, 3, default=b''), pins
 
 
-def graph_blobs(data):
-    return [raw for kind, raw in graph_records(data) if kind == 'ordinary']
-
-
 def model(data: bytes) -> dict[str, Any]:
     return model_from_container(*container(data))
 
@@ -352,24 +348,6 @@ def inspect(data: bytes) -> dict[str, Any]:
         'editor_tested': False,
         'host_tested': False,
     }
-
-
-def register_definitions(data):
-    """Keep the native declaration index complete before backend ID allocation.
-
-    The backend prioritises section10/5/2 over declaration bodies when that
-    index exists. Missing helper entries otherwise let new signal IDs overwrite
-    live struct definitions. Copy locators from actual declarations only.
-    """
-    m = model(data)
-    section = get(data[20:-4], 10, default=b'')
-    registry = get(section, 5, default=b'')
-    known = {ref(r) for r in vals(fields(registry), 2)}
-    for ident, d in m['definitions'].items():
-        if ident not in known:
-            registry += msg(2, get(get(d, 4, default=b''), 1))
-            known.add(ident)
-    return set_section(data, 10, put(section, 5, registry))
 
 
 class PortTypeMismatch(ValueError):
