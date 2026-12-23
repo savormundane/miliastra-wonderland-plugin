@@ -22,7 +22,7 @@ from level_inventory import (
 )
 from level_authoring import msg, integer, pack, set_section
 from authoring_io import sha, read_json, schema, resolve, write_json
-from ayaya_bridge import native_node_catalogue as node_catalog
+from node_table import SIDES, catalogue as node_catalog, fill, nodes, specialisations, type_number
 
 
 def get(b, n, w=2, default=None):
@@ -138,10 +138,6 @@ def node_records(n):
     for pin in vals(rows, 4):
         pins.setdefault(slot(pin), pin)
     return unique(rows, 2, default=b''), unique(rows, 3, default=b''), pins
-
-
-def graph_blobs(data):
-    return [raw for kind, raw in graph_records(data) if kind == 'ordinary']
 
 
 def model(data: bytes) -> dict[str, Any]:
@@ -354,168 +350,6 @@ def inspect(data: bytes) -> dict[str, Any]:
     }
 
 
-def register_definitions(data):
-    """Keep the native declaration index complete before backend ID allocation.
-
-    The backend prioritises section10/5/2 over declaration bodies when that
-    index exists. Missing helper entries otherwise let new signal IDs overwrite
-    live struct definitions. Copy locators from actual declarations only.
-    """
-    m = model(data)
-    section = get(data[20:-4], 10, default=b'')
-    registry = get(section, 5, default=b'')
-    known = {ref(r) for r in vals(fields(registry), 2)}
-    for ident, d in m['definitions'].items():
-        if ident not in known:
-            registry += msg(2, get(get(d, 4, default=b''), 1))
-            known.add(ident)
-    return set_section(data, 10, put(section, 5, registry))
-
-
-def bind_structures(data, bindings):
-    m = model(data)
-    section = get(data[20:-4], 10, default=b'')
-    for binding in bindings:
-        sid = binding['struct_id']
-        name = binding['graph_name']
-        selected = [g for g in m['graphs'] if g['name'] == name]
-        if len(selected) != 1:
-            raise ValueError('Structure binding requires one graph')
-        definitions = {}
-        for ident, d in m['definitions'].items():
-            title = get(d, 200, default=b'').decode('utf-8')
-            if title not in ('拼装结构体', '拆分结构体', '修改结构体'):
-                continue
-            ports = vals(fields(d), 102) + vals(fields(d), 103)
-            ids = {get(get(get(p, 4, default=b''), 104, default=b''), 2, 0) for p in ports}
-            if sid in ids:
-                if title in definitions:
-                    raise ValueError('Ambiguous structure helper declaration')
-                definitions[title] = (ident, d)
-
-        def patch_node(n):
-            builtin = ref(get(n, 2, default=b''))
-            if builtin in node_catalog()[0] and any(
-                get(p, 4, 0) in (25, 26) for p in vals(fields(n), 4)
-            ):
-
-                def bind_value(p):
-                    typ = get(p, 4, 0)
-                    if typ not in (25, 26):
-                        return p
-                    old = structure_id(n, *slot(p), m['definitions'])
-                    if old is not None and old != sid:
-                        raise ValueError('Existing structure identity conflicts')
-                    cls = 10001 if typ == 25 else 10002
-                    item = integer(1, 1) + msg(
-                        100, integer(1, typ) + integer(2, 1) + msg(100, integer(1, sid))
-                    )
-                    base = integer(1, cls) + msg(4, item) + msg(108 if typ == 25 else 109)
-                    wrapper = integer(1, cls) + (msg(100, integer(1, sid)) if typ == 25 else b'')
-                    concrete = (
-                        integer(1, 22 if builtin in (22, 50) else 10)
-                        + msg(2, base)
-                        + msg(5, integer(4, 1) + msg(100, msg(1, wrapper)))
-                    )
-                    return put(p, 3, integer(1, 10000) + integer(2, 1) + msg(110, concrete))
-
-                n = rewrite(n, 4, bind_value)
-                if builtin in (22, 50, 128, 142, 169):
-                    registration = (
-                        msg(1, get(n, 2))
-                        + integer(2, 175 if builtin in (22, 50) else 10)
-                        + integer(3, 1)
-                        + msg(100, integer(1, sid))
-                    )
-                    n = put(n, 10, registration)
-            title = {300002: '拼装结构体', 300003: '拆分结构体', 300004: '修改结构体'}.get(
-                ref(get(n, 2, default=b''))
-            )
-            if title is None:
-                d = m['definitions'].get(definition_id(n, m['definitions']))
-                if d and get(get(d, 107, default=b''), 1, 0) in (1003, 1004, 1005):
-
-                    def declared_pin(p):
-                        kind, index = slot(p)
-                        if kind not in (3, 4):
-                            return p
-                        ports = [
-                            dp
-                            for dp in vals(fields(d), 102 if kind == 3 else 103)
-                            if get(dp, 3) is not None and get(get(dp, 3), 2, 0, 0) == index
-                        ]
-                        if len(ports) != 1:
-                            raise ValueError('Generated declaration port missing')
-                        typ = get(get(ports[0], 4, default=b''), 3, 0)
-                        return put(p, 4, typ, 0) if typ is not None else p
-
-                    return rewrite(n, 4, declared_pin)
-                return n
-            if title not in definitions:
-                raise ValueError('Missing native helper ' + title + ' for structure ' + str(sid))
-            ident, d = definitions[title]
-            r = get(get(d, 4, default=b''), 1, default=b'')
-            new = put(put(n, 2, r), 3, r)
-            if title == '拆分结构体':
-                # Keyword placeholders establish output types in Graph Code;
-                # they are not native input ports on a split declaration.
-                new = b''.join(
-                    raw
-                    for key, w, v, raw in fields(new)
-                    if not (key == 4 and w == 2 and slot(v)[0] == 3 and slot(v)[1] > 0)
-                )
-
-            def bind_pin(p):
-                kind, index = slot(p)
-                key = {1: 100, 2: 101, 3: 102, 4: 103}.get(kind)
-                if key is None:
-                    return p
-                matches = [
-                    dp
-                    for dp in vals(fields(d), key)
-                    if get(dp, 3) is not None and get(get(dp, 3), 2, 0, 0) == index
-                ]
-                if len(matches) != 1:
-                    raise ValueError(
-                        'Unbound dynamic structure port '
-                        + str((title, kind, index))
-                        + ': expected '
-                        + str(
-                            [
-                                (get(p, 1), get(get(p, 3, default=b''), 2, 0, 0))
-                                for p in vals(fields(d), key)
-                            ]
-                        )
-                    )
-                p = put(p, 7, get(matches[0], 8, 0), 0)
-                typ = get(get(matches[0], 4, default=b''), 3, 0)
-                return put(p, 4, typ, 0) if typ is not None else p
-
-            return rewrite(new, 4, bind_pin)
-
-        old = selected[0]['raw']
-        new = rewrite(old, 3, patch_node)
-        if m['format'] == 'gia':
-
-            def unit(u):
-                wrapper = get(u, 13)
-                if wrapper is None:
-                    return u
-                inner = get(wrapper, 1, default=b'')
-                return (
-                    put(u, 13, put(wrapper, 1, put(inner, 1, new))) if get(inner, 1) == old else u
-                )
-
-            header, rows = container(data)
-            body = b''.join(r for _, _, _, r in rows)
-            for key in (1, 2):
-                body = rewrite(body, key, unit)
-            data = pack(body, header[1:4])
-        else:
-            section = rewrite(section, 1, lambda w: put(w, 1, new) if get(w, 1) == old else w)
-    return data if m['format'] == 'gia' else set_section(data, 10, section)
-
-
 class PortTypeMismatch(ValueError):
     def __init__(self, source, actual, expected, message=None):
         self.source = source
@@ -528,20 +362,15 @@ class PortTypeMismatch(ValueError):
 
 def port_type(n, kind, index, definitions):
     from miliastra.native.ports import (
-        CLIENT_LOCAL_PORTS,
         EDITOR_LIST_CAPACITY,
-        SERVER_EXTRA_PORTS,
-        catalogue_type,
         client_contract,
         client_conversion,
-        client_local_type,
+        client_generic_type,
         client_node,
         client_value_type,
         declaration_type,
         editor_list_storage,
         instance_declared_port,
-        server_builtin,
-        server_enum_literal,
         struct_list_assembly,
     )
 
@@ -559,89 +388,56 @@ def port_type(n, kind, index, definitions):
         port = instance_declared_port(n, d, kind, index)
         declared = declaration_type(port) if port is not None else None
         return checked(declared, 'declaration') if declared is not None else explicit
-    client = client_node(n)
     contract = client_contract(n)
-    expected = contract.get((kind, index)) if contract is not None else None
-    if contract is not None and (kind, index) == CLIENT_LOCAL_PORTS.get((ident, concrete_id)):
-        expected = client_local_type(pins.get((kind, index), b''))
-        return (
-            checked(expected, 'client local variable descriptor') if expected is not None else None
-        )
-    if (
-        contract is not None
-        and (ident, concrete_id) == (200022, 130)
-        and (kind, index) in ((3, 1), (4, 0))
-    ):
-        expected = client_conversion(n, kind, index)
-        if expected is not None:
-            return checked(expected, 'client conversion selector')
-        # The legacy catalogue has several conversion variants with the same
-        # concrete ID. An unrecognized selector cannot use the first variant.
-        return None
-    if expected is not None:
+    if contract is not None:
+        expected = contract.get((kind, index))
+        if expected is None and kind in SIDES and (kind, index) in contract:
+            if ident == 200022:
+                # The selector constant names both types; without it neither is known.
+                expected = client_conversion(n, kind, index)
+                return checked(expected, 'client conversion selector') if expected is not None else None
+            expected = client_generic_type(n, kind, index)
+            return checked(expected, 'client generic value') if expected is not None else None
+        if expected is None:
+            return explicit
         # Specific-location hitboxes also exist with the older list-shaped box
-        # size and boolean radius toggle. Require the contextual typed value.
+        # size and boolean radius toggle. A stored value has to agree with them.
         legacy = {(3, 9): 12, (3, 10): 5}.get((kind, index))
         if (ident, concrete_id) == (200051, 2000) and legacy is not None:
             value = get(pins.get((kind, index), b''), 3, default=b'')
-            if client_value_type(value) == legacy:
+            if client_value_type(value) == legacy or explicit == legacy and get(value, 4) is None:
                 expected = legacy
         return checked(expected, 'client native port contract')
-    nodes, types = node_catalog()
-    entry = nodes.get(ident)
-    if entry:
-        supplemental = SERVER_EXTRA_PORTS.get((ident, kind, index))
-        if supplemental is not None and server_builtin(n, ident):
-            return checked(supplemental, 'calibrated server port')
-        if server_enum_literal(n, ident, kind, index):
-            return checked(14, 'calibrated server enum literal')
-        if entry['ID'] == 337 and kind == 3 and index == 0:
-            return checked(
-                6, 'calibrated graph variable port', 'Graph variable name input must be string'
-            )
-        if entry['ID'] == 128 and kind == 3 and index == 1:
-            return checked(3, 'calibrated list index port', 'List index input must be integer')
-        if ident == 169 and struct_list_assembly(n):
-            if kind == 3 and 1 <= index <= EDITOR_LIST_CAPACITY:
-                return checked(25, 'registered structure list item')
-            if kind == 4 and index == 0:
-                return checked(26, 'registered structure list output')
-        ports = entry['Inputs' if kind == 3 else 'Outputs']
-        editor_slot = (
-            ident == 169
-            and kind == 3
-            and len(ports) <= index <= EDITOR_LIST_CAPACITY
-            and editor_list_storage(n)
-        )
-        if index < len(ports) or editor_slot:
-            token = 'R<T>' if editor_slot else ports[index]
-            known = catalogue_type(token, types, client)
-            if known is not None:
-                return checked(known, 'catalogue')
-            # Struct specialisations use usingStruct/value identity descriptors,
-            # while the generic locator may retain the catalogue's default ID.
-            if (
-                explicit in ((22, 23) if client else (25, 26))
-                and structure_id(n, kind, index, definitions) is not None
-            ):
-                return explicit
-            mapping = next(
-                (x for x in entry.get('TypeMappings', []) if x['ConcreteId'] == concrete_id), None
-            )
-            if mapping:
-                rule = mapping['Type']
-                if rule.startswith('S<T:') and rule.endswith('>'):
-                    rule = rule[4:-1]
-                substitute = token.replace('R<T>', rule)
-                if rule.startswith('D<') and rule.endswith('>') and ',' in rule:
-                    key_type, value_type = rule[2:-1].split(',', 1)
-                    substitute = substitute.replace('R<K>', key_type).replace('R<V>', value_type)
-                if rule.startswith('S<K:') and ',V:' in rule and rule.endswith('>'):
-                    key_type, value_type = rule[4:-1].split(',V:', 1)
-                    substitute = substitute.replace('R<K>', key_type).replace('R<V>', value_type)
-                resolved = catalogue_type(substitute, types, client)
-                if resolved is not None:
-                    return checked(resolved, 'concrete')
+    row = nodes().get(ident)
+    if row is None or kind not in SIDES:
+        return explicit
+    client = client_node(n)
+    if ident == 169 and struct_list_assembly(n):
+        if kind == 3 and 1 <= index <= EDITOR_LIST_CAPACITY:
+            return checked(25, 'registered structure list item')
+        if kind == 4 and index == 0:
+            return checked(26, 'registered structure list output')
+    ports = row.get(SIDES[kind], ())
+    if index >= len(ports) and not (
+        ident == 169 and kind == 3 and index <= EDITOR_LIST_CAPACITY and editor_list_storage(n)
+    ):
+        return explicit
+    token = ports[index][1] if index < len(ports) else 'R<T>'
+    known = type_number(token, client)
+    if known is not None:
+        return checked(known, 'catalogue')
+    # Struct specialisations use usingStruct/value identity descriptors,
+    # while the generic locator may retain the catalogue's default ID.
+    if (
+        explicit in ((22, 23) if client else (25, 26))
+        and structure_id(n, kind, index, definitions) is not None
+    ):
+        return explicit
+    types = specialisations(ident).get(concrete_id)
+    if types:
+        resolved = type_number(fill(token, types), client)
+        if resolved is not None:
+            return checked(resolved, 'concrete')
     return explicit
 
 
@@ -803,23 +599,6 @@ def audit_model(m, digest, strict=True) -> dict[str, Any]:
             keys = [slot(p) for p in pins]
             if len(keys) != len(set(keys)):
                 issues.append({'graph': g['id'], 'node': ident, 'error': 'duplicate pin'})
-            if ref(get(n, 2, default=b'')) == 22:
-                # The bundled writer mirrors constant trigger input 3 at hidden input 4.
-                triggers = [next((p for p in pins if slot(p) == (3, i)), None) for i in (3, 4)]
-                if all(
-                    p is not None and get(p, 3) is not None and not vals(fields(p), 5)
-                    for p in triggers
-                ):
-                    from miliastra.native.model import constant
-
-                    if constant(get(triggers[0], 3)) != constant(get(triggers[1], 3)):
-                        issues.append(
-                            {
-                                'graph': g['id'],
-                                'node': ident,
-                                'error': 'variable event trigger mirror mismatch',
-                            }
-                        )
             definition = m['definitions'].get(definition_id(n, m['definitions']))
             if (
                 definition is None
@@ -835,8 +614,8 @@ def audit_model(m, digest, strict=True) -> dict[str, Any]:
                 )
             if definition:
                 expected = get(get(definition, 4, default=b''), 5, 0, 0)
-                actual = get(n, 9, 0, 0)
-                if expected != actual:
+                actual = get(n, 9, 0)
+                if actual is not None and expected != actual:  # Levels whose nodes name no version play.
                     issues.append(
                         {
                             'graph': g['id'],
@@ -1155,6 +934,12 @@ def optimize(graph, pure_ids, fanout_cap):
     return graph, aliases
 
 
+# What an operation makes: the kind of its binding and where its report holds the ID.
+MADE = {'native_unit_status': ('status', 'status_id'), 'native_skill': ('skill', 'skill_id'), 'native_path': ('path', 'path_id'),
+        'native_creature': ('template', 'template_id'), 'native_card_selector': ('card_selector', 'selector_id'),
+        'native_sky': ('environment', 'environment_id')}
+
+
 def apply(data, spec, base, *, bindings=None):
     from authoring_io import DiagnosticError
     from project_index import build as project_index, write_audit_error
@@ -1183,6 +968,13 @@ def apply(data, spec, base, *, bindings=None):
     from miliastra.native.gameplay import GAMEPLAY_EDITS
     from miliastra.native.economy import ECONOMY_EDITS
     from miliastra.native.hud import HUD_EDITS
+    from miliastra.native.components import COMPONENT_EDITS
+    from miliastra.native.creatures import CREATURE_EDITS
+    from miliastra.native.instances import follow_templates
+    from miliastra.native.level_rules import LEVEL_EDITS
+    from miliastra.native.skills import SKILL_EDITS
+    from miliastra.native.sky import SKY_EDITS
+    from miliastra.native.statuses import STATUS_EDITS
     from miliastra.native.variables import add_native_variables
 
     allowed = spec['allowed_top_level_fields']
@@ -1191,7 +983,8 @@ def apply(data, spec, base, *, bindings=None):
     input_data = data
     scene_ops = {op['op'] for op in spec['operations']}
     gameplay_edits = (
-        GAMEPLAY_EDITS | ECONOMY_EDITS | HUD_EDITS | {'add_native_variables': add_native_variables}
+        GAMEPLAY_EDITS | ECONOMY_EDITS | HUD_EDITS | COMPONENT_EDITS | CREATURE_EDITS | LEVEL_EDITS | SKILL_EDITS
+        | SKY_EDITS | STATUS_EDITS | {'add_native_variables': add_native_variables}
     )
     placement = bool(
         scene_ops
@@ -1241,7 +1034,10 @@ def apply(data, spec, base, *, bindings=None):
     authored_templates = {}
     authored_entities = {}
     layout_bindings = Bindings()
+    reached = data
     for op in spec['operations']:
+        # Units already placed get what the operation before this one gave their template.
+        data = reached = follow_templates(reached, data)
         kind = op['op']
         op = bind_operation(op, bindings)
         scene_edit = SCENE_EDITS.get(kind) or SETTINGS_EDITS.get(kind)
@@ -1253,7 +1049,7 @@ def apply(data, spec, base, *, bindings=None):
             'set_entity_transform',
             'mount',
             'native_economy_binding',
-            'native_combat',
+            'native_components',
         ):
             op = dict(op)
             key = op.pop('entity_key')
@@ -1261,7 +1057,7 @@ def apply(data, spec, base, *, bindings=None):
             if len(ids) != 1 or 'entity_id' in op or op.get('section', 5) != 5:
                 raise ValueError('Placed object key is missing or ambiguous: ' + repr(key))
             op['entity_id'] = ids[0]
-            if kind in ('native_economy_binding', 'native_combat'):
+            if kind in ('native_economy_binding', 'native_components'):
                 op['section'] = 5
         if gameplay_edit is not None:
             if kind == 'native_economy_binding' and 'drop_template_key' in op:
@@ -1286,12 +1082,15 @@ def apply(data, spec, base, *, bindings=None):
                 group = detail.get('group', {})
                 if 'key' in group:
                     bindings.add('control_group', group['key'], group['group_id'])
-            if kind == 'native_skill' and 'key' in detail:
-                bindings.add(
-                    'creature_skill' if 'creature_skill_witness' in op else 'skill',
-                    detail['key'],
-                    detail['skill_id'],
-                )
+            if kind == 'place_creatures':
+                for row in detail['instances']:
+                    authored_entities.setdefault(row['key'], []).append(row['entity_id'])
+                    bindings.add('entity', row['key'], row['entity_id'])
+            if kind in MADE and 'key' in detail:
+                family, ident = MADE[kind]
+                if detail.get('kind') == 'creature':
+                    family = 'creature_skill'
+                bindings.add(family, detail['key'], detail[ident])
             logs.append({'op': kind, **detail})
             continue
         if kind in OBJECT_CREATION:
@@ -1360,6 +1159,24 @@ def apply(data, spec, base, *, bindings=None):
             data, detail = set_sequence(
                 data, m, read_json(resolve(base, op['source'])), op['timer_id']
             )
+            logs.append({'op': kind, **detail})
+            continue
+        if kind == 'add_graph':
+            from miliastra.native.bindings import expand_graph
+            from miliastra.native.new_graph import add_graph
+
+            schema(op, ('op', 'source', 'key', 'replaces'), ('op', 'source'))
+            source = resolve(base, op['source'])
+            data, detail = add_graph(data, expand_graph(source.read_text(encoding='utf-8'), source, bindings), op.get('replaces'))
+            if 'key' in op:
+                bindings.add('graph', op['key'], detail['graph_id'])
+            logs.append({'op': kind, **detail})
+            continue
+        if kind == 'edit_graph':
+            from miliastra.native.graph_edit import apply_edit
+
+            schema(op, ('op', 'source'), ('op', 'source'))
+            data, detail = apply_edit(data, m, resolve(base, op['source']).read_text(encoding='utf-8'))
             logs.append({'op': kind, **detail})
             continue
         if kind in ('replace_graph', 'append_graph', 'rewire', 'optimize', 'remap_nodes'):
@@ -1552,9 +1369,15 @@ def apply(data, spec, base, *, bindings=None):
         else:
             raise ValueError('Unsupported native operation ' + str(kind))
         logs.append({'op': kind, **detail})
-    after = container(data)[1]
+    data = follow_templates(reached, data)
+    checked = container(data)[1]
+    if 5 not in allowed and unique(before, 4, default=b'') != unique(checked, 4, default=b''):
+        # A template edit reaches the units already placed, and nothing else may change them.
+        original = set_section(data, 5, unique(before, 5, default=b''))
+        if follow_templates(input_data, original) == data:
+            checked = container(original)[1]
     if [r for n, w, v, r in before if n not in allowed] != [
-        r for n, w, v, r in after if n not in allowed
+        r for n, w, v, r in checked if n not in allowed
     ]:
         raise DiagnosticError(
             'native.protected_bytes_changed',

@@ -26,7 +26,7 @@ python scripts/qianxing.py mcp schema native_plan
 | 领域 | 主要模块 |
 | --- | --- |
 | GIL 和 GIA 的读取、审计与修改 | [`miliastra/native/`](miliastra/native)：校准过的原生模型、修改计划与另存（`changes.py`）、交叉引用和上限审计（`lint.py`）。只读清点见 [`level_inventory.py`](level_inventory.py)，按结构化输入生成见 [`level_authoring.py`](level_authoring.py)。 |
-| 节点图 | [`node_build.py`](node_build.py) 隔离编译，[`graph_validation.py`](graph_validation.py) 接 Ayaya 的严格解析和校验，[`ayaya_bridge.py`](ayaya_bridge.py) 是随包 Ayaya 的离线入口，[`gia_backend_adapter.py`](gia_backend_adapter.py) 负责 schema 2 的 GIA 导出。端口合同在 [`node_contracts.py`](node_contracts.py) 和 `node-contracts.json`。 |
+| 节点图 | [`node_build.py`](node_build.py) 编译，[`graph_validation.py`](graph_validation.py) 检查，[`graph_project.py`](graph_project.py) 写入项目的信号、结构体和复合节点，[`graph_language.py`](graph_language.py) 决定节点和端口在代码里叫什么。代码与存储之间的转换在 `miliastra/native/`：读代码（`graph_source.py`）、写代码（`graph_text.py`）、存储节点（`graph_ir.py`）、改图（`graph_edit.py`）和单独导出（`graph_package.py`）。节点表是 `native-nodes.json`，由 [`node_table.py`](node_table.py) 读取，查询和官方端口合同在 [`node_contracts.py`](node_contracts.py)。 |
 | 客户端 Lua | [`miliastra/client/`](miliastra/client)：装配、静态检查、API 目录和信号绑定。[`client_ast.cjs`](client_ast.cjs) 用 luaparse 取语法树，[`lua_host.py`](lua_host.py) 和 [`lua_host.mjs`](lua_host.mjs) 在随包的官方 Lua 5.3.6（WASM）和 Beyond 宿主接口里运行客户端脚本，[`client_simulator.py`](client_simulator.py) 用它做启动检查。 |
 | 界面素材 | [`miliastra/assets/`](miliastra/assets)：图片转图元、整图预算拟合（`fit*.py`）、彩色文本行和素材检查。 |
 | 制作与存档 | [`miliastra/production/`](miliastra/production/__init__.py) 执行 schema 2 制作并做最终审计，按准备、客户端与素材、场景、原生改动、逻辑、检查和交付分成几个模块，[`production_core.py`](production_core.py) 组合各阶段并按 schema 分发。存档槽位和成就在 [`miliastra/storage.py`](miliastra/storage.py)，信号协议在 [`protocol_codegen.py`](protocol_codegen.py)。 |
@@ -54,6 +54,7 @@ python scripts/qianxing.py mcp schema native_plan
 | [`marketplace_release.py`](marketplace_release.py) | 生成市场条目、DSH Bundle 和 Skill 发现文件。 |
 | [`prepare_release.py`](prepare_release.py)、[`package_release.py`](package_release.py) | 同步版本号，从干净提交打包。不推送也不发布。 |
 | [`prepare_beyond_revision.py`](prepare_beyond_revision.py) | 准备 Beyond 本地修订的待审清单。 |
+| [`prepare_node_table.py`](prepare_node_table.py) | 从上游节点数据生成 `native-nodes.json`。 |
 | [`check_repository.py`](check_repository.py)、[`check_public_scope.py`](check_public_scope.py) | 仓库结构、链接和版本号检查，以及公开范围检查。 |
 
 测试文件以 `test_` 开头。按改动该跑哪些，见[按改动选检查](../docs/contributing/development.md#按改动选检查)。

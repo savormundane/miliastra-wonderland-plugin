@@ -1,5 +1,6 @@
 """Author editor-native HUD layouts and controls driven by nodes and level data."""
 import math
+import re
 
 from authoring_io import schema
 from level_authoring import (component, flt, integer, kind_meta, msg, reverse_meta, self_meta, set_section,
@@ -18,7 +19,12 @@ CONTROLS = {
     'progress': (26, 10, 11, 20, 20, 4),
     'timer': (27, 11, 12, 21, 21, 5),
     'scoreboard': (28, 12, 13, 22, 22, 6),
+    'image': (38, 21, 22, 31, 31, 9),
 }
+BAR_SHAPES = {'horizontal': 0, 'vertical': 1, 'ring': 2}
+BAR_SHOWS = {'percent': 0, 'nothing': 1, 'value': 2, 'ratio': 3}
+STYLE = ('shape','shows','color','back_color','back_opacity','text_color','font_size')
+PLAIN_IMAGE = 100001  # a plain rectangle: with a colour and an opacity it is a panel
 
 
 def roots(section, kind):
@@ -50,6 +56,67 @@ def rect_pair(values, label, limits, *, size=False):
     return b''.join(flt(axis,value) for axis,value in enumerate(values,501) if value)
 
 
+def argb(colour, opacity, label):
+    if not isinstance(colour,str) or not re.fullmatch('#[0-9a-fA-F]{6}',colour):
+        raise ValueError(label+' 须是 "#rrggbb"')
+    if type(opacity) not in (int,float) or not 0<=opacity<=1:
+        raise ValueError(label+' 的不透明度须在 0–1 之间')
+    return round(opacity*255)<<24 | int(colour[1:],16)
+
+
+def bar_style(item):
+    """How a bar looks. The editor takes a bar without these fields for one of the old form with default looks."""
+    shape,shows=item.get('shape','horizontal'),item.get('shows','percent')
+    if shape not in BAR_SHAPES or shows not in BAR_SHOWS:
+        raise ValueError('进度条 shape 写 '+'、'.join(BAR_SHAPES)+'，shows 写 '+'、'.join(BAR_SHOWS))
+    font=int_range(item.get('font_size',14),'HUD font size',1,200)
+    head=(integer(501,BAR_SHAPES[shape]) if BAR_SHAPES[shape] else b'')+(integer(502,BAR_SHOWS[shows]) if BAR_SHOWS[shows] else b'')
+    tail=(flt(509,360)+flt(510,85)+integer(511,argb(item.get('back_color','#111111'),item.get('back_opacity',.5),'back_color'))
+          +integer(512,argb(item.get('color','#99d720'),1,'color'))+(integer(513,4 if shape=='ring' else 2) if shape!='horizontal' else b'')
+          +integer(514,font)+integer(516,font)+integer(517,argb(item.get('text_color','#ffffff'),1,'text_color'))+integer(518,260326))
+    return head,tail
+
+
+# Where a control stands: corners and edges of the screen, as the client script's anchors.
+ANCHORS = {'center': (.5,.5), 'top': (.5,1), 'bottom': (.5,0), 'left': (0,.5), 'right': (1,.5),
+           'top-left': (0,1), 'top-right': (1,1), 'bottom-left': (0,0), 'bottom-right': (1,0)}
+LOOKS = {'plain': 300001, 'primary': 300003, 'tool': 300005, 'secondary': 300010}
+
+
+def custom_button(item):
+    """自定义按钮: a button with a text and an icon of its own. A press reaches the player's graph."""
+    look = item.get('look','primary')
+    if look not in LOOKS:
+        raise ValueError('按钮 look 写 '+'、'.join(LOOKS))
+    label = item.get('text','')
+    if not isinstance(label,str) or not label and 'image' not in item:
+        raise ValueError('按钮要有 text 或 image')
+    wait = item.get('cooldown_seconds',0)
+    if type(wait) not in (int,float) or not 0<=wait<=3600:
+        raise ValueError('按钮 cooldown_seconds 须是 0–3600 秒')
+    hint = flt(502,-26)
+    press = (integer(501,31)+integer(502,1)+integer(503,50888)+integer(504,2)+(flt(505,wait) if wait else b'')
+             +msg(507)+msg(508,hint)+msg(509,hint)+integer(510,60)+integer(511,1))
+    icon = (integer(501,1)+integer(502,int_range(item.get('image',101001),'Platform image ID'))
+            +integer(503,argb(item.get('color','#ffffff'),1,'color'))+integer(504,1))
+    words = (integer(501,1)+integer(502,int_range(item.get('font_size',20),'HUD font size',1,200))
+             +msg(505,text(501,label) if label else b'')+integer(506,1))
+    state = msg(501)+msg(502)+msg(503,flt(501,100)+flt(502,100))+msg(504,flt(501,1)+flt(502,1))+msg(505)
+    face = msg(502,msg(501,icon)+msg(502,words)+integer(503,LOOKS[look]))+msg(503,b''.join(msg(n,state) for n in (501,502,503,504)))+integer(504,260326)
+    return ((35,52,44,36,44,press),(37,54,45,38,45,integer(501,1)+integer(502,1)+msg(504)+msg(505)),(33,50,43,34,43,face))
+
+
+def _control_ids(records, layout_copy):
+    """Template, library copy and layout copy of a control, from the copy that stands in the layout."""
+    held = {get(r,501,0): r for r in records}
+    for ident,record in held.items():
+        if get(record,504,0) is None:
+            copies = next((stream(get(get(b,14),501,default=b'')) for b in vals(fields(record),502) if get(b,502,0)==4 and get(b,14)), [])
+            if len(copies)==2 and copies[1]==layout_copy and set(copies)<=set(held):
+                return [ident,*copies]
+    raise ValueError('关卡里没有要改的界面控件')
+
+
 def native_hud(data, op):
     schema(op, ('op','layout_id','player_template_id','group_name','group_key','controls'), ('controls',))
     _, root = container(data)
@@ -69,12 +136,20 @@ def native_hud(data, op):
         records = [layout,library]
     else:
         layouts = roots(section,7)
-        layout = one((l for l in layouts if 'layout_id' not in op or get(l,501,0)==op['layout_id']), 'Native HUD layout')
+        # Of several layouts the default one, unless the operation names another.
+        wanted = op.get('layout_id',1073741825 if len(layouts)>1 else get(layouts[0],501,0) if layouts else None)
+        layout = one((l for l in layouts if get(l,501,0)==wanted), 'Native HUD layout')
         library = one(roots(section,14), 'Native HUD control library')
         layout_id,library_id = get(layout,501,0),get(library,501,0)
         if not {layout_id,library_id}.issubset(stream(registered)):
             raise ValueError('HUD layout and library must be registered')
-    names = {control_name(row) for row in records}
+    replaced = {}
+    for item in op['controls'] if isinstance(op['controls'],list) else ():
+        if isinstance(item,dict) and 'replaces' in item:
+            replaced[item['replaces']] = _control_ids(records,item['replaces'])
+    gone = {i for ids in replaced.values() for i in ids}
+    if replaced and 'group_name' in op:raise ValueError('改已有控件时不能同时编组')
+    names = {control_name(row) for row in records if get(row,501,0) not in gone}
     next_id = max(1073741826, *(get(r,501,0) for r in records))+1
     all_slots = [get(get(b,12,default=b''),501,0,0) for r in records for b in vals(fields(r),502)
                  if get(b,502,0)==6]
@@ -103,13 +178,13 @@ def native_hud(data, op):
     timers = {get(r,1,default=b'').decode('utf-8') for r in vals(fields(unique(root,12,default=b'')),1)}
     for item in items:
         family = item.get('kind')
-        options = {'text': ('text','font_size'), 'button': ('key_index',), 'progress': ('current','minimum','maximum'),
-                   'timer': ('timer',), 'scoreboard': ('variable','player_count')}
+        options = {'text': ('text','font_size'), 'button': ('key_index','text','image','color','font_size','look','cooldown_seconds'), 'progress': ('current','minimum','maximum',*STYLE),
+                   'timer': ('timer',), 'scoreboard': ('variable','player_count'), 'image': ('image','color','opacity')}
         if family not in options:
-            raise ValueError('Native control kind must be text, button, progress, timer or scoreboard')
+            raise ValueError('Native control kind must be text, button, progress, timer, scoreboard or image')
         required = {'text': ('text',), 'button': (), 'progress': ('current','minimum','maximum'),
-                    'timer': ('timer',), 'scoreboard': ('variable','player_count')}[family]
-        schema(item, ('kind','key','name','position_px','size_px','hidden',*options[family]),
+                    'timer': ('timer',), 'scoreboard': ('variable','player_count'), 'image': ()}[family]
+        schema(item, ('kind','key','replaces','name','anchor','position_px','size_px','hidden',*options[family]),
                ('kind','name','position_px','size_px',*required))
         name = name_value(item['name'])
         if name in names:
@@ -117,21 +192,32 @@ def native_hud(data, op):
         names.add(name)
         if type(item.get('hidden',False)) is not bool:
             raise ValueError('HUD hidden must be boolean')
-        position = rect_pair(item['position_px'],'HUD position',[800,450])
+        if item.get('anchor','center') not in ANCHORS:
+            raise ValueError('HUD anchor 写 '+'、'.join(ANCHORS))
+        corner = b''.join(flt(n,v) for n,v in enumerate(ANCHORS[item.get('anchor','center')],501) if v)
+        position = rect_pair(item['position_px'],'HUD position',[1600,900] if 'anchor' in item else [800,450])
         size = rect_pair(item['size_px'],'HUD size',[1600,900],size=True)
         if family == 'text':
             if not isinstance(item['text'],str):
                 raise ValueError('HUD content must be text')
             font = int_range(item.get('font_size',24),'HUD font size',1,200)
             payload = integer(502,font)+integer(504,1)+msg(505,text(501,item['text']))
+        elif family == 'button' and 'key_index' not in item:
+            payload = None
         elif family == 'button':
+            if set(item)&{'text','image','color','font_size','look','cooldown_seconds'}:
+                raise ValueError('按钮写 key_index（平台的交互键）或 text、image（自己的按钮）')
             index = int_range(item.get('key_index',1),'Interaction key',1,8)
             payload = integer(501,index)+integer(502,1)+integer(503,2)+msg(509,integer(501,0xffffffffffffffff))
         elif family == 'progress':
             bound = [name_value(item[k]) for k in ('current','minimum','maximum')]
             if not set(bound).issubset(variables):
                 raise ValueError('Progress requires declared integer variables on the selected player template')
-            payload = b''.join(msg(n,integer(501,100)+text(502,var)) for n,var in enumerate(bound,504))
+            head,tail = bar_style(item) if set(STYLE)&set(item) else (b'',b'')
+            payload = head+b''.join(msg(n,integer(501,100)+text(502,var)) for n,var in enumerate(bound,504))+tail
+        elif family == 'image':
+            payload = (integer(2,int_range(item.get('image',PLAIN_IMAGE),'Platform image ID'))+msg(3,integer(501,0xffffffffffffffff))
+                       +integer(4,argb(item.get('color','#ffffff'),item.get('opacity',1),'color'))+msg(6)+msg(10))
         elif family == 'timer':
             timer = name_value(item['timer'])
             if timer not in timers:
@@ -150,20 +236,27 @@ def native_hud(data, op):
             payload += b''.join(msg(511,integer(501,i)+msg(502,integer(501,0xffffffffffffffff)))
                                 for i in range(1,9) if i>=count)
         kind, base_slot, override_slot, base_tag, override_tag, rect_kind = CONTROLS[family]
-        ids = [int_range(next_id+i,'HUD ID',1073741825) for i in range(3)]
-        next_id += len(ids)
+        earlier = replaced.get(item.get('replaces'))
+        ids = earlier or [int_range(next_id+i,'HUD ID',1073741825) for i in range(3)]
         template, library_copy, layout_copy = ids
-        slot += 1
-        half = flt(501,.5)+flt(502,.5)
-        frame = (msg(501,flt(1,1)+flt(2,1)+flt(3,1))+msg(502,half)+msg(503,half)
-                 +msg(504,position)+msg(505,size)+msg(506,half))
+        if earlier:
+            own_slot = _slot(next(r for r in records if get(r,501,0)==template))
+        else:
+            next_id += len(ids)
+            slot += 1
+            own_slot = slot
+        parts = ((base_slot,kind,base_tag,override_slot,override_tag,payload),)
+        if payload is None:
+            rect_kind, parts = 12, custom_button(item)
+        frame = (msg(501,flt(1,1)+flt(2,1)+flt(3,1))+msg(502,corner)+msg(503,corner)
+                 +msg(504,position)+msg(505,size)+msg(506,corner)+(msg(508) if len(parts)>1 else b''))
         rect = b''.join(msg(501,(integer(501,i) if i else b'')+msg(502,frame)) for i in range(4))
-        rect += integer(502,rect_kind)
+        rect += integer(502,rect_kind)+(integer(504,1) if len(parts)>1 else b'')
         visible = msg(15)+integer(501,5)
         override_visible = visible + (integer(502,1) if item.get('hidden') else b'')
         parents = group_ids or (None,library_id,layout_id)
         for ident,parent in zip(ids,parents):
-            record = integer(501,ident)+msg(502,self_meta(ident))+msg(502,kind_meta(slot))
+            record = integer(501,ident)+msg(502,self_meta(ident))+msg(502,kind_meta(own_slot))
             if group_ids:
                 group_children[parent].append(ident)
             else:
@@ -174,9 +267,10 @@ def native_hud(data, op):
             record += control_content(name)
             record += msg(505,component(ident,4,23,14,visible,5,14,override_visible))
             record += msg(505,component(ident,1,12,11,msg(12)+integer(501,2),4,13,msg(12,rect)+integer(501,2)))
-            record += msg(505,component(ident,base_slot,kind,base_tag,b'',override_slot,override_tag,payload))
+            for at,part_kind,tag,over_at,over_tag,body in parts:
+                record += msg(505,component(ident,at,part_kind,tag,b'',over_at,over_tag,body))
             generated.append(msg(502,record))
-        if not group_ids:
+        if not group_ids and not earlier:
             layout_additions.append(vi(layout_copy))
             library_additions.append(vi(library_copy))
             registered += vi(template)
@@ -200,12 +294,106 @@ def native_hud(data, op):
     for root_record, additions in ((layout,layout_additions),(library,library_additions)):
         children = get(root_record,503,default=b'')+b''.join(additions)
         section = replace_message(section,502,root_record,patch_fields(root_record,{503:(2,children)}))
-    section = patch_fields(section,{501:(2,registered)}) + b''.join(generated)
+    section = patch_fields(section,{501:(2,registered)})
+    section = _in_place(section,b''.join(generated)) + b''.join(row for row in generated if get(get(row,502),501,0) not in gone)
     report={'layout_id':layout_id,'library_id':library_id,'controls':created}
     if group_ids:
         report['group']={'template_id':group_template,'group_id':group_layout,'library_id':group_library}
         if 'group_key' in op:report['group']['key']=name_value(op['group_key'])
     return set_section(data,9,section), report
+
+
+def _slot(record):
+    return next(get(get(b,12,default=b''),501,0,0) for b in vals(fields(record),502) if get(b,502,0)==6)
+
+
+def _in_place(section, made):
+    """The section with each made record where the one with its ID was."""
+    fresh = {get(row,501,0): row for row in vals(fields(made),502)}
+    return b''.join(msg(502,fresh[get(v,501,0)]) if n==502 and get(v,501,0) in fresh else raw for n,_,v,raw in fields(section))
+
+
+def _selector_ids(records, first):
+    """The four records of a card selector that stands as it was made here or in the editor."""
+    held = {get(r,501,0): r for r in records}
+    if not {first,first+1,first+2,first+3}<=set(held) or get(held[first+1],504,0)!=first or get(held[first+3],504,0)!=first+2:
+        raise ValueError('关卡里没有要改的卡牌选择器')
+    return [first,first+1,first+2,first+3]
+
+
+def native_card_selector(data, op):
+    """卡牌选择器: the platform's own window for choosing among cards. A graph opens it for a player by its ID.
+
+    It is a control group of two records, the group and its panel, made twice: the template a graph
+    names and the copy in the control library. It stands in no layout.
+    """
+    schema(op, ('op','key','replaces','name','title','cards','seconds','warn_seconds','show_time','can_close','can_fold','pause_when_alone',
+                'reveal_unknown'), ('name','cards'))
+    _,root = container(data)
+    section = unique(root,9,default=b'')
+    records = vals(fields(section),502)
+    library = one(roots(section,14),'Native HUD control library')
+    name = name_value(op['name'])
+    earlier = _selector_ids(records,op['replaces']) if 'replaces' in op else []
+    if name in {control_name(row) for row in records if get(row,501,0) not in earlier}:
+        raise ValueError('HUD control name is already in use')
+    if not isinstance(op['cards'],list) or not 1<=len(op['cards'])<=30:
+        raise ValueError('卡牌须是 1–30 张的列表')
+    switches = {key: op.get(key,default) for key,default in (('show_time',True),('can_close',True),('can_fold',True),
+                                                             ('pause_when_alone',True),('reveal_unknown',False))}
+    if any(type(value) is not bool for value in switches.values()):
+        raise ValueError('、'.join(switches)+' 须是 true 或 false')
+    seconds = int_range(op.get('seconds',30),'卡牌选择时间',1,3600)
+    warn = int_range(op['warn_seconds'],'warn_seconds',1,seconds) if 'warn_seconds' in op else 0
+    cards = b''
+    for n,card in enumerate(op['cards'],1):
+        schema(card,('title','description','icon','button','unknown'),())
+        unknown = card.get('unknown',False)
+        if type(unknown) is not bool or unknown==('title' in card):
+            raise ValueError(f'第 {n} 张卡牌写 title，或写 "unknown": true')
+        label = card.get('button','')
+        shown = {'description':card.get('description',''),'button':label,'title':card.get('title','')}
+        if any(not isinstance(value,str) for value in shown.values()):
+            raise ValueError(f'第 {n} 张卡牌的文字须是字符串')
+        cards += msg(1,integer(1,n)+msg(4)+text(7,label) if unknown else
+                     integer(1,n)+integer(2,1)+integer(3,int_range(card.get('icon',91001),'Platform icon ID'))
+                     +msg(4,text(501,shown['description']))+text(5,shown['title'])+integer(6,1)+text(7,label))
+    first = earlier[0] if earlier else int_range(max(1073741826,*(get(r,501,0) for r in records))+1,'HUD ID',1073741825)
+    slot = max((get(get(b,12,default=b''),501,0,0) for r in records for b in vals(fields(r),502) if get(b,502,0)==6),default=0)+1
+    if earlier:slot = _slot(next(r for r in records if get(r,501,0)==first))
+    library_id = get(library,501,0)
+    visible = msg(15)+integer(501,5)
+    shown = lambda ident: msg(505,component(ident,4,23,14,visible,5,14,visible))
+    half,full = flt(501,.5)+flt(502,.5),flt(501,1)+flt(502,1)
+    frame = msg(501,flt(1,1)+flt(2,1)+flt(3,1))+msg(502)+msg(503,full)+msg(504)+msg(505)+msg(506,half)
+    frames = b''.join(msg(501,(integer(501,i) if i else b'')+msg(502,frame)) for i in range(4))+integer(502,7)
+    ones = lambda *numbers: b''.join(integer(n,1) for n in numbers)
+    window = (integer(502,1)+text(503,op.get('title',name))+ones(505,506)+integer(507,3)+ones(508,510,511)+integer(512,3)+ones(513,514)
+              +integer(515,seconds)+(ones(516) if switches['show_time'] else b'')+(integer(517,warn) if warn else b'')
+              +b''.join(ones(n) for n,key in ((518,'pause_when_alone'),(519,'can_fold'),(520,'can_close')) if switches[key]))
+    deck = b''.join(msg(503,integer(503,n)+integer(505,1)) for n in range(1,len(op['cards'])+1))+msg(504,cards)
+    made = b''
+    for group,panel,parent in ((first,first+1,None),(first+2,first+3,library_id)):
+        identity = msg(502,reverse_meta([first+2])) if parent is None else msg(502,template_meta(first))
+        folder = msg(502,component(group,6,13,16,b'',6,15,b''))
+        head = msg(502,self_meta(group))+msg(502,kind_meta(slot))+identity
+        made += msg(502,integer(501,group)+(folder+head if parent else head+folder)+msg(503,vi(panel))
+                    +(integer(504,parent) if parent else b'')+control_content(name)+shown(group))
+        made += msg(502,integer(501,panel)+msg(502,self_meta(panel))+msg(502,kind_meta(slot+1))+integer(504,group)
+                    +control_content('管理器面板')+shown(panel)
+                    +msg(505,component(panel,1,12,11,msg(12)+integer(501,2),4,13,msg(12,frames)+integer(501,2)))
+                    +b''.join(msg(505,component(panel,at,kind,tag,b'',at+1,tag,body)) for at,kind,tag,body in (
+                        (13,30,23,window),(14,31,24,ones(502,503,504)),(15,32,25,ones(502,503) if switches['reveal_unknown'] else b''),
+                        (16,33,26,deck))))
+    if earlier:
+        section = _in_place(section,made)
+    else:
+        children = get(library,503,default=b'')+vi(first+2)
+        section = replace_message(section,502,library,patch_fields(library,{503:(2,children)}))
+        section = patch_fields(section,{501:(2,get(section,501,default=b'')+vi(first))})+made
+    report = {'selector_id':first,'name':name,'cards':len(op['cards']),'seconds':seconds}
+    if 'key' in op:report['key'] = name_value(op['key'])
+    return set_section(data,9,section),report
 
 
 def set_native_hud_control(data, op):
@@ -324,4 +512,4 @@ def add_native_global_timer(data, op):
     return set_section(data,12,timers+msg(1,row)), {'name':label,'seconds':sec,'countdown':countdown,'entity_id':op['entity_id']}
 
 
-HUD_EDITS = {f.__name__: f for f in (native_hud,set_native_hud_control,add_native_global_timer)}
+HUD_EDITS = {f.__name__: f for f in (native_hud,native_card_selector,set_native_hud_control,add_native_global_timer)}

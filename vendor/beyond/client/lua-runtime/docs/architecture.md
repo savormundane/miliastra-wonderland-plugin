@@ -33,22 +33,22 @@ Runtime 管理逻辑状态；宿主提供画布、输入与素材能力。像素
 
 ## Lua WASM
 
-`wasm/index.js` 在首次创建 Runtime 时从同目录读取 `lua53.wasm`，每个 Node 线程只编译一次。每个玩家的 Runtime 各自实例化一份内存，各脚本在其中申请独立的 `lua_State`。宿主的挂载、步进和输入仍为同步调用。前端只接收场景和音效等数据。
+`wasm/index.js` 在首次创建 Runtime 时从同目录读取 `lua53.wasm`，每个 Node 线程只编译一次。每个玩家的 Runtime 独占内存和 `lua_State`，该玩家的挂载脚本共享 Lua 栈与 registry。宿主的挂载、步进和输入仍为同步调用。前端只接收场景和音效等数据。
 
 - Lua 的 `i64` 经 WebAssembly 边界传递为 `BigInt`，仅在安全范围内转为 `Number`。字符串按字节长度复制。脚本持有的控件引用和临时函数通过 `userdata` 绑定，Lua 回收时释放对应的 JS 引用。
-- 脚本在事件回调或 `Invoke` 中销毁自身时，先撤销对外注册。`withLuaStack` 等最外层调用取完返回值、清理栈后再执行 `lua_close`。失效脚本的旧引用不能调用后来在同一地址分配的脚本。
+- `withLuaScope` 在嵌套调用期间切换回调归属，退出时恢复；`withLuaStack` 另负责宿主调用的栈恢复。脚本在事件回调或 `Invoke` 中销毁自身时先撤销注册，退出该脚本的最外层调用时释放其 registry 引用。仅关闭 Runtime 时执行 `lua_close`。
 - `pcall` 捕获的脚本错误沿用 Lua 的异常处理。WASM 异常跳转只恢复匹配的保护帧。若运行时出现 WebAssembly trap，重启试玩可获得新的实例。WASI 不开放目录，模块由宿主加载，脚本入口只接受文本。
 
 分发入口见[分发设计](../../../DISTRIBUTION.md)。`test/wasm.test.mjs` 验证在回调中销毁脚本、跨脚本返回、异常恢复、内存增长及引用回收。
 
 ## 模块值与环境实现
 
-每个挂载脚本拥有一台 Lua VM；其 require 模块在同一 VM 中用独立 `_ENV` 执行。模块环境从挂载代码执行前的沙箱/宿主全局表复制，`_G` 指向模块自身，`script` 是该模块的独立身份。模块导出值直接放入所属 VM 的 registry，路径别名及嵌套 require 共用缓存；不得经 `toJs` / `pushValue` 往返，否则循环表、metatable 与函数 upvalue 会损坏。卸载挂载脚本时一起释放缓存和环境。跨脚本 VM 的身份限制见[生命周期与字段读回](observed-contract.md#tween-缓动生命周期边界与字段读回)。
+挂载脚本各有独立 `_ENV` 和库表。同一玩家的挂载共用按映射路径索引的 `require` 缓存（MODULE74）；卸载单个脚本不清除它。模块环境从 VM 启动时的沙箱/宿主全局表复制，`_G` 指向模块自身，`script` 是该模块的独立身份。模块导出值直接放入 registry，路径别名及嵌套 require 共用缓存。跨脚本 `Invoke` 在目标环境查函数，直接用 Lua 栈传参及返回，不经过 `toJs` / `pushValue`，以保留循环表、metatable、函数 upvalue 和宿主对象身份。
 
 <a id="2026-09-08-require-原生值回归"></a>
 ### require 原生值与验证边界
 
-[`test/require-native.test.mjs`](../test/require-native.test.mjs) 用独立合成模块验证自引用表、metatable、闭包 upvalue、多返回值、独立环境、路径别名及嵌套身份，并覆盖挂载 VM 缓存隔离、失败后重试和销毁。循环 require 报 `cyclic require` 是模拟器策略；同一 VM 内的标准库/宿主库表共用。检查属于 `observed / simulator / not_required`。
+[`test/require-native.test.mjs`](../test/require-native.test.mjs) 用独立合成模块验证自引用表、metatable、闭包 upvalue、多返回值、独立环境、路径别名及嵌套身份，并覆盖跨挂载共享、失败后重试和销毁。循环 require 报 `cyclic require` 是模拟器策略。检查属于 `observed / simulator / not_required`。
 
 ## 文件
 

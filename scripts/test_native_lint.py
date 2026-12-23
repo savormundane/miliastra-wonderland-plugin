@@ -11,7 +11,7 @@ from miliastra.native.lint import LIMITS, collect, findings
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / 'samples/creator-demos/gil/entrance.gil'
-SIGNALS = ROOT / 'vendor/ayaya/assets/gil-templates/server/05_signals_create_and_use_minimal.gil'
+SIGNALS = ROOT / 'scripts/test-levels/signals.gil'
 SEND_DEF, LISTEN_DEF, COMPOSITE_DEF = 0x40000001, 0x40000002, 0x40000003
 COMPOSITE = 0x60000001
 

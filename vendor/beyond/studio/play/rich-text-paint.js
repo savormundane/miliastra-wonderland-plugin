@@ -1,6 +1,7 @@
 import { DEFAULT_FONT } from '../fonts.js'
 import { richFont } from './rich-text.js'
 import { textAnchor } from './text-alignment.js'
+import { outlineWidth } from '../ui/visual-rules.js'
 
 function cssColor(value) {
   const color = Number(value) >>> 0
@@ -33,7 +34,7 @@ export function drawRichText(ctx, item, width, height, family = DEFAULT_FONT) {
       if (font !== activeFont) ctx.font = activeFont = font
       ctx.fillStyle = cssColor(run.color ?? item.fontColor ?? 0xffffffff)
       if (item.enableOutline) {
-        ctx.lineWidth = Math.max(2, run.fontSize * 0.12)
+        ctx.lineWidth = outlineWidth(run.fontSize)
         ctx.strokeText(run.text, left + run.x, y + line.baseline)
       }
       ctx.fillText(run.text, left + run.x, y + line.baseline)

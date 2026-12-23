@@ -28,9 +28,16 @@ for (const kind of ['textbox', 'textwindow']) {
             reject(nil, 'nil')
             c.${field} = math.floor(38 * .62 + .5)
             assert(c.${field} == 24)
-            -- Integer-valued floats remain accepted as a simulator policy;
-            -- the device report only establishes rejection of fractional values.
-            c.${field} = 20.0
+            reject(20.0, 'number')
+            for _, size in ipairs({0,1,9,128,256,257,512}) do
+              c.${field} = size
+              assert(c.${field} == math.max(10, size))
+            end
+            c.${field} = 1000
+            assert(c.${field} == 512)
+            c.${field} = -1
+            assert(c.${field} == 512)
+            c.${field} = 20
             assert(c.${field} == 20)
             c:SetSizeDelta(38.5, 40.25)
             local w, h = c:GetSizeDelta()
@@ -38,6 +45,7 @@ for (const kind of ['textbox', 'textwindow']) {
           end`,
         })
         assert.deepEqual(rt.mountErrors, [])
+        assert.deepEqual(rt.logs, [])
         assert.equal(control[field], 20)
       } finally { rt.destroy() }
     })

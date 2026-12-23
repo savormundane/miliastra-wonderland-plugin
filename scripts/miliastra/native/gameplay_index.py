@@ -91,6 +91,9 @@ def build_gameplay(data, namespace='level', *, record_hashes=None):
             group = any((get(meta, 501, 0), get(meta, 502, 0)) == (6, 13) for meta in vals(fields(row), 502))
             source = object_row('control', ident, control_name(row), serialized=row, layout=ident in layouts, group=group)
             controls.append((source, row))
+            if group and any(get(part, 502, 0) == 33 for panel in vals(fields(section), 502) if get(panel, 504, 0) == ident
+                             for part in vals(fields(panel), 505)) and not get(row, 504, 0):
+                object_row('card_selector', ident, control_name(row), serialized=row)
     for row in vals(fields(unique(root, 12, default=b'')), 1):
         name = get(row, 1, default=b'').decode('utf-8')
         if name:
@@ -99,6 +102,9 @@ def build_gameplay(data, namespace='level', *, record_hashes=None):
         ident = get(row, 1, 0)
         if ident:
             object_row('camera', ident)
+    for row in vals(fields(unique(root, 32, default=b'')), 1):
+        if get(row, 1, 0):
+            object_row('path', get(row, 1, 0), config_name(row), serialized=row)
     owners = []
     for section_id, kind in ((4, 'template'), (5, 'entity')):
         for row in vals(fields(unique(root, section_id, default=b'')), 1):

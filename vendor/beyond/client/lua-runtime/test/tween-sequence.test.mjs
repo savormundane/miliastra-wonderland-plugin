@@ -4,8 +4,7 @@ import { createRuntime } from '../src/index.js'
 
 // TWPAR (PC video, 2026-11-06): T03-T06, T15, T17-T20. Lane movement
 // and child callback counts come from the video, not the old PASS/DIFF oracle.
-// Exact boundaries/order retain TWSEM rules; excluding skipped Join spans
-// from completion is adopted policy (the video does not expose those times).
+// JOINT73G also measures completion with a longer skipped Join.
 // Full-workspace evidence: probes/tween-parallel-20261106/README.md.
 function scenario(t, build) {
   const rt = createRuntime()
@@ -35,6 +34,7 @@ function Command(name)
   elseif name == 'complete' then seq:Complete()
   elseif name == 'kill' then seq:Kill(false)
   elseif name == 'pause' then seq:Pause()
+  elseif name == 'play' then seq:Play()
   elseif name == 'resume' then seq:Resume() end
 end
 ` })
@@ -59,7 +59,7 @@ for (const { label, order, durations } of [
       "\nseq:AppendCallback(mark('tail'))")
     q.at(0.4)
     assert.deepEqual(q.positions(order), durations.map((duration, i) =>
-      i < 2 ? Number((100 * 0.4 / duration).toFixed(6)) : 0))
+      i < 2 ? Number(Math.fround(100 * 0.4 / duration).toFixed(6)) : 0))
     q.at(durations[0])
     const end = Math.max(durations[0], durations[1])
     q.at(end)
@@ -70,6 +70,80 @@ for (const { label, order, durations } of [
     assert.equal(q.events().length, 4, 'skipped joins never complete later')
   })
 }
+
+test('JOINT73J: Insert preserves the used Join slot and an infinite child runs once', t => {
+  const q = scenario(t, `seq:Append(X('A',0.5)):Join(X('B',0.3)):Insert(0.2,X('C',0.4))
+    :Join(X('D',0.9)):AppendCallback(mark('tail'))`)
+  for (const time of [0.3,0.5,0.6,1]) q.at(time)
+  assert.deepEqual(q.events(), [['B',0.3],['A',0.5],['tail',0.5],['C',0.6],['complete',0.6]])
+  const once = scenario(t, `seq:Append(X('A',0.3):SetLoops(-1):SetOnStepComplete(mark('step'))):AppendCallback(mark('tail'))`)
+  once.at(0.3); once.at(1)
+  assert.deepEqual(once.events(), [['step',0.3],['A',0.3],['tail',0.3],['complete',0.3]])
+})
+
+test('JOINT73J: cancellation inside an intermediate step or insert suppresses completion', t => {
+  const loop = scenario(t, `seq:Append(X('A',0.3)):SetLoops(3):SetOnStepComplete(function() print('step'); seq:Kill(false) end)`)
+  loop.at(0.3); loop.at(1)
+  assert.deepEqual(loop.events(), [['A',0.3],['step',0.3]])
+  const insert = scenario(t, `seq:Append(X('B',0.5)):InsertCallback(0.1,function() print('stop'); seq:Kill(false) end):AppendCallback(mark('tail'))`)
+  insert.at(0.1); insert.at(1)
+  assert.deepEqual(insert.events(), [['stop',0.1]])
+})
+
+test('JOINT73G: Play leaves paused sequences frozen and ignored joins do not delay completion', t => {
+  const q = scenario(t, `seq:Append(X('A',0.3)):Join(X('B',0.5)):Join(X('C',1.1)):AppendCallback(mark('k'))`)
+  q.at(0.1)
+  q.command('pause')
+  q.at(0.35)
+  q.command('play')
+  q.at(1.8)
+  assert.deepEqual(q.events(), [])
+  q.command('resume')
+  q.at(2)
+  q.at(2.2)
+  assert.deepEqual(q.events(), [['A',2],['B',2.2],['k',2.2],['complete',2.2]])
+})
+
+test('JOINT73D: Play does not unpause a standalone tween, Resume does', t => {
+  const q = scenario(t, `
+    local p = X('A', 1):Play()
+    seq:InsertCallback(0.2, function() p:Pause() end)
+    seq:InsertCallback(0.5, function() p:Play() end)
+    seq:InsertCallback(0.8, function() p:Resume() end)`)
+  q.at(0.2)
+  q.at(0.5)
+  q.at(0.75)
+  assert.deepEqual(q.positions('A'), [20])
+  q.at(0.8)
+  q.at(1)
+  assert.deepEqual(q.positions('A'), [40])
+})
+
+test('JOINT73F: Join uses the last append, including callbacks and intervals', t => {
+  const groups = scenario(t, `seq:Append(X('A',0.4)):Join(X('B',0.6)):Append(X('C',0.3)):Join(X('D',0.7))`)
+  const callback = scenario(t, `seq:Append(X('A',0.5)):AppendCallback(mark('k')):Join(X('B',0.3))`)
+  const interval = scenario(t, `seq:AppendInterval(0.5):Join(X('A',0.3))`)
+  const empty = scenario(t, `seq:Join(X('A',0.4))`)
+  for (const q of [groups, callback, interval, empty]) {
+    for (let i = 1; i <= 15; i++) q.at(i / 10)
+  }
+  assert.deepEqual(groups.events(), [['A',0.4],['B',0.6],['C',0.9],['D',1.3],['complete',1.3]])
+  assert.deepEqual(callback.events(), [['A',0.5],['k',0.5],['B',0.8],['complete',0.8]])
+  assert.deepEqual(interval.events(), [['A',0.3],['complete',0.5]])
+  assert.deepEqual(empty.events(), [['A',0.4],['complete',0.4]])
+})
+
+test('JOINT73F: final sequence step cannot double or cancel its pending completion', t => {
+  for (const action of ['Complete()', 'Kill(true)', 'Kill(false)']) {
+    const q = scenario(t, `local n=0
+      seq:AppendInterval(0.3):SetOnStepComplete(function()
+        n=n+1; print('step'); if n==1 then seq:${action} end
+      end)`)
+    q.at(0.3)
+    q.at(1)
+    assert.deepEqual(q.events(), [['step',0.3],['complete',0.3]], action)
+  }
+})
 
 test('sequence T15: Insert does not move the Append cursor; completion waits for both', (t) => {
   const q = scenario(t, `seq:Append(X('A', 0.8)):Insert(0, X('B', 2.4)):Append(X('C', 0.8))
@@ -138,7 +212,7 @@ for (const interval of [0, 1, 3]) {
     q.at(0)
     assert.deepEqual(q.events(), interval ? [] : [['tail', 0]])
     q.at(1)
-    assert.deepEqual(q.positions('ABC'), [41.666667, 41.666667, 41.666667])
+    assert.deepEqual(q.positions('ABC'), [41.666668, 41.666668, 41.666668])
     q.at(2.4)
     q.at(3)
     assert.deepEqual(q.events().filter(([tag]) => tag === 'tail' || tag === 'complete'),

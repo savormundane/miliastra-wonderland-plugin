@@ -37,8 +37,8 @@ export function replayCase(play, rawCase) {
   const end = Math.max(spec.duration ?? 0, lastEvent, lastAssert)
   let eventIndex = 0
   const results = []
-  let steps = 0
   let time = 0
+  let tick = 0
   const needsTree = asserts.some((row) => row.kind === 'control' || row.kind === 'tree' || row.kind === 'lua')
   let snap = play.snapshot({ inspect: needsTree })
 
@@ -54,7 +54,7 @@ export function replayCase(play, rawCase) {
     for (const row of asserts) {
       if (row._done) continue
       if (Number(row.at || 0) <= time + 1e-9) {
-        const item = judge(row, snap)
+        const item = judge(row, row.kind === 'hit' ? { probe: play.probe(row.x, row.y) } : snap)
         results.push(item)
         row._done = true
         if (!item.ok) {
@@ -77,8 +77,8 @@ export function replayCase(play, rawCase) {
 
   while (time + 1e-9 < end) {
     play.step(dt)
-    steps += 1
-    time = steps * dt
+    // Rounding every tick used to shift a t=1 event to frame 31 at 30 Hz.
+    time = ++tick * dt
     snap = play.snapshot({ inspect: needsTree })
     applyDueEvents()
     const failed = runDueAsserts()

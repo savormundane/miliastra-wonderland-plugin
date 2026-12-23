@@ -7,7 +7,7 @@
 | 查规则、Lua API 和资源 | [平台资料](platform/README.md) · [资源目录](platform/resource-catalogue.md) |
 | 读取工程并制作场景或界面 | [工程对象与引用](editor/project-index.md) · [对象标识](editor/id-registry.md) · [编辑器配置](editor/editor-configuration.md) · [原生场景](editor/native-scene.md) · [界面布局](editor/native-ui-layout.md) |
 | 编写或检查 Lua | [装配](editor/lua/client-assembly.md) · [静态检查](editor/lua/client-check.md) · [离线执行](workflows/client-simulation.md) |
-| 查询或编译节点图 | [节点图制作](graph-code/node-graph-workflow.md) · [Graph Code 语法](graph-code/graph-code-syntax.md) · [编译排障](graph-code/validation-fixes.md) |
+| 查询或编译节点图 | [节点图制作](graph-code/node-graph-workflow.md) · [Graph Code 语法](graph-code/graph-code-syntax.md) · [改已有节点图](graph-code/edit-graphs.md) · [编译排障](graph-code/validation-fixes.md) |
 | 检查、修改或另存 GIL / GIA | [GIL 工具](gil/gil-tooling.md) · [审阅并另存](gil/native-changes.md) · [原生维护](gil/native-maintenance.md) |
 | 把图片转成可用素材 | [图元转换](assets/image-to-primitives.md) · [分层拟合](assets/asset-fit.md) · [动画](assets/animation.md) |
 | 从玩法目标开始 | [阶段式制作](workflows/staged-production.md) · [任务路由](../scripts/capability_index.py) · [组合制作](workflows/produce.md) |

@@ -30,9 +30,11 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 | [Miliastra GIL](skills/miliastra-gil/SKILL.md) | 查看关卡 GIL 和资源 GIA 里的对象、变量和引用；审计类型、引用和编辑器上限；比较两个版本的差异；把节点图、脚本和界面接进已有关卡，审阅修改计划后另存副本并核对。 |
 | [Miliastra Assets](skills/miliastra-assets/SKILL.md) | 把 PNG 或 GEIMG 图层做成界面图标和拟 L2D 分层动画；按控件预算比较画质和控件数；预览效果，生成可挂载的 Lua。 |
 
-[![同一枚翠鸟胸针的三种做法。左为 3350 个矩形逐像素还原，中为 240 个矩形拟合，右为 115 个文本框运行挂载脚本的素材预览。下排放大同一处羽翼。](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针)
+| 二维：图片拼成界面图标 | 三维：白盒拼成机甲 |
+| --- | --- |
+| [![同一枚翠鸟胸针的三种做法。左为 3350 个矩形逐像素还原，中为 240 个矩形拟合，右为 115 个文本框运行挂载脚本的素材预览。下排放大同一处羽翼。](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针) | [![同一台原创机甲的三张插件三维预览。左为按部件拆开的 994 个白盒零件，中为拼成一个元件的整机，拄灯戟、举盾，右为头胸近景，斜面装甲由三棱柱和长方体拼出。](samples/creator-demos/mech/preview.png)](samples/creator-demos/mech/README.md) |
 
-[从翠鸟原图做到翼缘动画](samples/creator-demos/png/README.md#翠鸟胸针) · [审阅并另存 GIL](samples/creator-demos/gil/README.md#审阅并另存) · [排查 Lua 报错](samples/creator-demos/lua/README.md)
+[从翠鸟原图做到翼缘动画](samples/creator-demos/png/README.md#翠鸟胸针) · [用白盒拼一台机甲](samples/creator-demos/mech/README.md) · [审阅并另存 GIL](samples/creator-demos/gil/README.md#审阅并另存) · [排查 Lua 报错](samples/creator-demos/lua/README.md)
 
 ## 安装
 
@@ -48,7 +50,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 需要 Windows x64。 [运行要求](docs/installation.md#运行要求) · [安装自检](docs/installation.md#安装自检)
 
-**当前版本 `1.6.0`**。 [发行与下载](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.6.0) · [版本记录](CHANGELOG.md)
+**当前版本 `1.7.0`**。 [发行与下载](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.7.0) · [版本记录](CHANGELOG.md)
 
 ## 快速开始
 
@@ -65,9 +67,9 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 打开一个空文件夹作为工程，用一句话说清要做什么玩法、玩家怎么操作，就能做出第一版。
 
-> 做一个两个人在同一屏幕轮流下的井字棋。三子连线获胜，下满可平局，结束后能再来一局。给我试玩，并保留可编辑的工程。
+> 做一个月亮棋。我和电脑对手「少女」轮流在 3×3 的夜空里放月亮，自己的三轮先连成一线获胜；每方最多三轮，放第四轮时自己最早的那轮落下。界面铺满全屏，有比分，结束后能再来一局。给我试玩，并保留可编辑的工程。
 
-[用自己的玩法开始](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [试玩井字棋、改先手、接入大厅](samples/creator-demos/board/README.md)
+[用自己的玩法开始](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [试玩月亮棋、改规则、接入大厅](samples/creator-demos/moon/README.md)
 
 ### 审计、理解和修改已有项目
 
@@ -89,7 +91,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 - **新手入门**。一步一步的安装说明、跟做教程、名词解释和常见问题。[新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/) · [常见问题](https://savormundane.github.io/miliastra-wonderland-plugin/faq.html)
 - **使用文档**。安装、排错、工程绑定、MCP 和终端工具。[文档目录](docs/README.md)
 - **工作原理**。插件由哪几部分组成，改关卡时怎样避免写坏原文件，工具能验证到哪一层，28 个 MCP 工具一览。[工作原理](docs/how-it-works.md)
-- **教程与样例**。跟做井字棋、关卡审阅、Lua 排错或图片转图元。[教程目录](samples/creator-demos/README.md)
+- **教程与样例**。跟做月亮棋、关卡审阅、Lua 排错或图片转图元。[教程目录](samples/creator-demos/README.md)
 - **技术参考**。平台资料来源、文件格式、工具流程和验证范围。[参考目录](references/README.md)
 
 ## 致谢
@@ -98,6 +100,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 - 感谢 Ayaya_Miliastra_Editor 为节点图工具链提供了基础。[Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
 - 感谢 miliastra-beyond-simulator 提供离线模拟和界面预览。[miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
+- 感谢 miliastra-search 整理节点的编号、端口和枚举资料。[miliastra-search](https://github.com/klee-windtrace/miliastra-search)
 
 **平台资料与素材**
 

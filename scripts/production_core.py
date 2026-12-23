@@ -342,9 +342,6 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
                     'graph_resources',
                 )
                 graph_spec['project_resources'] = str(resources)
-                graph_spec['include_sections'] = list(
-                    dict.fromkeys(graph_spec.get('include_sections', ['graphs']) + ['signals'])
-                )
             for item in graph_spec['graphs']:
                 item['source'] = str(input_path(item['source'], p.parent))
             if graph_spec.get('base_gil'):
@@ -491,7 +488,7 @@ def produce_summary(report):
                     and name.endswith(('/mounted.lua', '/catalog.json')))
     inputs = report.get('inputs', report.get('source_sha256', {}))
     spec = report.get('specification')
-    checks = {name: {k: row[k] for k in ('status', 'layer', 'report', 'scope', 'cases') if k in row}
+    checks = {name: {k: row[k] for k in ('status', 'layer', 'report', 'scope', 'cases', 'spawn_notices') if k in row}
               for name, row in report['evidence'].items()}
     if 'wiring' in checks:
         wiring = report['evidence']['wiring']

@@ -918,10 +918,7 @@ child.spawnSync = (file, args, options) => {
         for agent in installer.MANUAL_AGENTS:
             with self.subTest(agent=agent), tempfile.TemporaryDirectory(prefix='ugc 准备 ') as temp:
                 root = Path(temp)
-                writeback_template = Path(
-                    'vendor/ayaya/assets/gil-templates/server/'
-                    'autowire_templates_test2_server_direct_export_v2.gil'
-                )
+                writeback_template = Path('scripts/native-nodes.json')
                 archive = self.installer_fixture(root, writeback_template.as_posix())
                 project = root / 'test project'
                 project.mkdir()

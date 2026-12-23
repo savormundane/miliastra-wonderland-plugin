@@ -13,6 +13,7 @@ from miliastra.native.scene import (
 )
 
 WHITEBOX = {10009001: '长方体', 10009002: '球体', 10009008: '圆柱', 10009009: '圆锥'}
+CREATURE_ID_START, CREATURE_ID_END = 0x40800001, 0x408FFFFF
 DECORATION_START = 0x40000001
 DECORATION_END = 0x400FFFFF
 
@@ -83,8 +84,12 @@ def next_object_ids(data, root):
 
 
 def append_library_entries(library, kind, code, identities, *, create=False):
-    entries = b''.join(msg(5, integer(1, code) + integer(2, ident)) for ident in identities)
     tabs = [tab for tab in vals(fields(library), 1) if get(tab, 1, 0) == kind]
+    # A record written anew under its old ID is listed already, maybe in a folder of the creator's.
+    listed = {(get(row, 1, 0), get(row, 2, 0)) for tab in tabs for folder in vals(fields(tab), 3) for row in vals(fields(folder), 5)}
+    entries = b''.join(msg(5, integer(1, code) + integer(2, ident)) for ident in identities if (code, ident) not in listed)
+    if not entries:
+        return library
     if not tabs and create:
         return library + msg(1, integer(1, kind) + msg(2, text(1, 'root') + integer(3, 1))
                              + msg(3, text(1, '未分类页签') + integer(3, 2) + entries))
@@ -430,10 +435,71 @@ def set_entity_transform(data, op):
     return result, {'section': 5, 'entity_id': ident, 'before': before, 'after': after}
 
 
+MATERIALS = {'ice': 6710, 'stone': 6711}   # 填充材质: 冰冻, 石化
+
+
 def colour_value(colour):
     if not isinstance(colour, str) or not re.fullmatch('#[a-fA-F0-9]{6}', colour):
         raise ValueError('颜色须写成 #RRGGBB')
     return int(colour[1:], 16)
+
+
+def set_object_look(data, op):
+    """颜色与材质 of an element (section 4) or a placed object (section 5), laid over the whole of it, decorations too.
+
+    Written without a colour the object has its own colours again.
+    """
+    from miliastra.native.model_gia import appearance, colour_record
+
+    schema(op, ('op', 'section', 'entity_id', 'color', 'opacity', 'blend', 'material'), ('op', 'section', 'entity_id'))
+    if op['section'] not in (4, 5):
+        raise ValueError('set_object_look 的 section 写 4（元件）或 5（摆放的物件）')
+    if op.get('material') not in (None, *MATERIALS):
+        raise ValueError('material 写 ' + '、'.join(MATERIALS))
+    _, root = container(data)
+    section = unique(root, op['section'], default=b'')
+    target = select_record(section, 1, op['entity_id'], 'Coloured object')
+    carrier = 7 if op['section'] == 4 else 6
+    if get(target, 2 if op['section'] == 4 else 8, 0) in (1000000, 1000001) or CREATURE_ID_START <= op['entity_id'] <= CREATURE_ID_END:
+        raise ValueError('角色和造物没有颜色与材质，物件才有')
+    record = appearance(colour_record(op, 'set_object_look'))
+    look = get(record, 32)
+    if 'color' in op:
+        look = patch_fields(look, {2: (0, 1)})
+    if 'material' in op:
+        look = patch_fields(look, {7: (0, 1), 8: (0, 1), 9: (0, MATERIALS[op['material']])})
+    look = b''.join(row[3] for row in sorted(fields(look), key=lambda row: row[0]))
+    held = typed_record(target, carrier, 22)
+    # What else the record holds (metal, smoothness) stays.
+    if held is not None:
+        look += b''.join(raw for number, _, _, raw in fields(get(held, 32, default=b'')) if number > 9)
+        newer = replace_message(target, carrier, held, patch_fields(held, {32: (2, look)}))
+    else:
+        rows = fields(target)
+        at = next((n for n, row in enumerate(rows) if row[0] > carrier), len(rows))
+        newer = b''.join(row[3] for row in rows[:at]) + msg(carrier, integer(1, 22) + msg(32, look)) + b''.join(row[3] for row in rows[at:])
+    data = set_section(data, op['section'], replace_message(section, 1, target, newer))
+    return data, {'entity_id': op['entity_id'], 'look': {k: op[k] for k in ('color', 'opacity', 'blend', 'material') if k in op}}
+
+
+def read_object_look(record, carrier):
+    """The custom colour and material laid over an object, in the words of set_object_look."""
+    from miliastra.native.model_gia import BLEND
+
+    look = get(typed_record(record, carrier, 22) or b'', 32, default=b'')
+    found = {}
+    if get(look, 1, 0, 0) == 1:
+        found['color'] = f'#{get(look, 5, 0, 0):06X}'
+        opacity = round(struct.unpack('<f', get(look, 4, 5))[0]) if get(look, 4, 5) else 100
+        if opacity != 100:
+            found['opacity'] = opacity
+        blend = {v: k for k, v in BLEND.items()}.get(get(look, 6, 0))
+        if blend and blend != 'cover':
+            found['blend'] = blend
+    material = {v: k for k, v in MATERIALS.items()}.get(get(look, 9, 0))
+    if material and get(look, 7, 0, 0) == 1:
+        found['material'] = material
+    return found
 
 
 def describe_decoration(record):
@@ -582,7 +648,7 @@ def dynamic_object(data, op):
     target = select_record(section, 1, op['entity_id'], 'Dynamic placed object')
     label = typed_record(target, 5, 1)
     ident = get(target, 1, 0)
-    if (not OBJECT_ID_START <= ident <= OBJECT_ID_END or label is None
+    if (not (OBJECT_ID_START <= ident <= OBJECT_ID_END or CREATURE_ID_START <= ident <= CREATURE_ID_END) or label is None
             or get(get(label, 11, default=b''), 2, 0, 0) != 0
             or typed_record(target, 6, 3) is None):
         raise ValueError('需要已有的、带节点图组件的普通动态物件')
@@ -597,7 +663,8 @@ def dynamic_target(data, op):
     if number == 4:
         section = unique(root,4,default=b'')
         target = select_record(section,1,op['entity_id'],'Ordinary object template')
-        if op['entity_id'] not in read_templates(root) or get(target,9,0,0) or typed_record(target,7,3) is None:
+        creature = CREATURE_ID_START <= op['entity_id'] <= CREATURE_ID_END and get(target,9,0,0) == 4
+        if not creature and (op['entity_id'] not in read_templates(root) or get(target,9,0,0)) or typed_record(target,7,3) is None:
             raise ValueError('请选有节点图组件的普通动态元件')
         inherited = b''
     else:
@@ -622,8 +689,9 @@ def read_box_trigger(data, entity, trigger_id):
     if any(typed_record(target, 7, kind, strict=True) or typed_record(inherited, 8, kind, strict=True)
            for kind in (4, 9)):
         raise ValueError('Route coverage excludes owners with basic or follow movers')
+    # A placed object holds its own copy of its template's trigger; that one counts.
     carriers = [record for record in (typed_record(target, 7, 5, strict=True),
-                                      typed_record(inherited, 8, 5, strict=True)) if record is not None]
+                                      typed_record(inherited, 8, 5, strict=True)) if record is not None][:1]
     if len(carriers) != 1 or singular(fields(carriers[0]), 2, 0) != 1:
         raise ValueError('Route requires one enabled local or inherited trigger component')
     rows = fields(singular(fields(carriers[0]), 15, default=b''))
@@ -670,17 +738,14 @@ def add_native_movers(data, op):
     from miliastra.native.gameplay import name_value, number
     from platform_profiles import CATALOGUE, check
     from scene_authoring import MODE, VERSION
-    schema(op, ('op','section','entity_id','version','mode','motions','follow'), ('entity_id','version','mode'))
+    schema(op, ('op','section','entity_id','version','mode','motions'), ('entity_id','version','mode','motions'))
     if (op['version'],op['mode'])!=(VERSION,MODE):
         raise ValueError('添加运动器需要 7.2 超限模式')
     section_id,section,target,inherited = dynamic_target(data,op)
     field = 8 if section_id==4 else 7
-    motions = op.get('motions',[])
-    follow = op.get('follow',False)
-    if not isinstance(motions,list) or type(follow) is not bool or not (motions or follow):
-        raise ValueError('请写运动，或挂跟随组件')
-    if follow and motions:
-        raise ValueError('请给这个对象写跟随组件或基础运动器列表')
+    motions = op['motions']
+    if not isinstance(motions,list) or not motions:
+        raise ValueError('请写运动；跟随组件用 native_components 的 follow')
     if any(typed_record(target,field,k) is not None or typed_record(inherited,8,k) is not None for k in (4,9)):
         raise ValueError('这个对象已经有运动器（自己的或从元件继承的）')
     loops = {'once':1000,'bounce':1001,'restart':1002}
@@ -729,19 +794,11 @@ def add_native_movers(data, op):
     checked = check({'schema':2,'version':op['version'],'mode':op['mode'],
                      'objects':[{'id':str(op['entity_id']),'kind':'movers','active':kinds}]})
     if checked['status']!='passed':raise ValueError('Platform mover compatibility did not pass')
-    if motions:
-        target_new = target+msg(field,integer(1,4)+integer(2,1)+msg(14,b''.join(records)+integer(505,1)))
-    else:
-        target_new = target
-    if follow:
-        # A graph assigns the runtime target and enables this attachment.
-        body = (text(2,'default')+msg(3,flt(1,1)+flt(3,1))+msg(4)+integer(5,1200)
-                +integer(6,1100)+msg(7,msg(11))+text(502,'完全跟随'))
-        target_new += msg(field,integer(1,9)+integer(2,1)+msg(19,body))
+    target_new = target+msg(field,integer(1,4)+integer(2,1)+msg(14,b''.join(records)+integer(505,1)))
     sources = {CATALOGUE.relative_to(PLUGIN).as_posix(): sha_file(CATALOGUE)}
     sources.update({info['path']:info['sha256'] for info in checked['sources'].values()})
     changed = set_section(data,section_id,replace_message(section,1,target,target_new))
-    return changed, {'section':section_id,'entity_id':op['entity_id'],'motions':details,'follow':follow,'platform_sources':sources}
+    return changed, {'section':section_id,'entity_id':op['entity_id'],'motions':details,'platform_sources':sources}
 
 
 def set_native_preset_state(data,op):
@@ -814,6 +871,6 @@ def set_linear_motion(data, op):
 
 
 SCENE_EDITS = {fn.__name__: fn for fn in (
-    duplicate_entities, set_object_transform, set_entity_transform, set_decoration, append_decorations,
+    duplicate_entities, set_object_look, set_object_transform, set_entity_transform, set_decoration, append_decorations,
     add_box_trigger, add_native_movers, set_linear_motion, set_native_preset_state,
 )}

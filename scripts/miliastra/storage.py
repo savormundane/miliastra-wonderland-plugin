@@ -6,8 +6,9 @@ import json
 import re
 from authoring_io import PLUGIN, finish, output_directory, read_json, schema, sha, write_json
 from protocol_types import TYPES, valid
-from miliastra.native.core import get, model, inspect as native_inspect, register_definitions
-from level_authoring import msg, integer, text, vi, pack, set_section
+from miliastra.native.core import get, model, inspect as native_inspect
+from miliastra.native.declarations import add_structures
+from level_authoring import msg, integer, text, set_section
 from level_inventory import fields, vals
 
 
@@ -156,35 +157,8 @@ def wire_fields(spec):
 
 
 def native_sections(spec):
-    """Calibrated field rules: no opaque full-level template is embedded."""
+    """The slots of the save data and the achievements, as the level keeps them."""
     s = validate(spec)
-    members = []
-    for index, f in enumerate(wire_fields(s), 1):
-        t = TYPES[f['type']][1]
-        descriptor = integer(1, t) + msg(2)
-        if t == 8:
-            default = msg(18, msg(1, b''.join(vi(x % 2**64) for x in f['default'])))
-        else:
-            default = msg(10 + t, integer(1, int(f['default']) % 2**64) if f['default'] else b'')
-        value = integer(1, t) + msg(2, descriptor) + default
-        member = (
-            msg(1, descriptor)
-            + msg(3, value)
-            + text(5, f['name'])
-            + text(501, f['name'])
-            + integer(502, t)
-            + integer(503, index)
-        )
-        members.append(msg(3, member))
-    body = (
-        integer(1, s['struct_id'])
-        + integer(2, 2)
-        + b''.join(members)
-        + text(501, s['name'])
-        + integer(502, 1)
-        + integer(503, 3)
-    )
-    wrapper = msg(1, body) + msg(2, body) + integer(3, 3) + integer(4, len(members)) + integer(5, 1)
     records = b''.join(
         msg(
             2,
@@ -206,112 +180,23 @@ def native_sections(spec):
             for a in s.get('achievements', [])
         )
     )
-    return wrapper, save, achievements
+    return save, achievements
 
 
 def attach(data, spec):
-    wrapper, save, achievements = native_sections(spec)
+    save, achievements = native_sections(spec)
     m = model(data)
     if any(get(get(d, 1, default=b''), 1, 0) == spec['struct_id'] for d in m['structs']):
         raise ValueError('Structure ID collision')
     current = get(data[20:-4], 31, default=b'')
     if any(get(t, 1, 0) == spec['template_id'] for t in vals(fields(current), 1)):
         raise ValueError('Save template ID collision')
-    section = get(data[20:-4], 10, default=b'') + msg(6, wrapper)
-    if not vals(fields(section), 2):
-        # The upstream struct importer requires assembly/split/update definition
-        # prototypes. Retain only its calibrated declarations, never seed graphs.
-        calibration = (
-            PLUGIN
-            / 'vendor/ayaya/private_extensions/ugc_file_tools/builtin_resources/seeds/ingame_save_structs_bootstrap.gil'
-        )
-        calibrated = model(calibration.read_bytes())
-        definitions = calibrated['definitions']
-        # These retained helper declarations reference their calibration types
-        # even when no graph instantiates them. Keep that dependency closure;
-        # never import the seed's graphs, entities or storage layouts.
-        existing_structs = {
-            get(get(d, 1, default=b''), 1, 0): d
-            for d in model(set_section(data, 10, section))['structs']
-        }
-        for structure in calibrated['structs']:
-            sid = get(get(structure, 1, default=b''), 1, 0)
-            if sid in existing_structs:
-                if existing_structs[sid] != structure:
-                    raise ValueError('Calibration structure identity collision ' + str(sid))
-            else:
-                section += msg(6, structure)
-        section += b''.join(msg(2, msg(1, d)) for d in definitions.values())
-    # Build exact field ports, not an all-fields prototype bound to another ID.
-    existing = model(set_section(data, 10, section))['definitions']
-    next_id = max([1610612739, *existing]) + 1
-    uid = (
-        max(
-            [
-                0,
-                *[
-                    get(p, 8, 0, 0)
-                    for d in existing.values()
-                    for key in (100, 101, 102, 103, 106)
-                    for p in vals(fields(d), key)
-                ],
-            ]
-        )
-        + 1
-    )
-    struct_desc = (
-        integer(1, 10001)
-        + integer(3, 25)
-        + integer(4, 25)
-        + msg(104, integer(2, spec['struct_id']))
-    )
-
-    def descriptor(kind):
-        if kind == 'integer':
-            return integer(1, 2) + integer(3, 3) + integer(4, 3)
-        if kind == 'boolean':
-            return integer(1, 6) + integer(3, 4) + integer(4, 4) + msg(101, integer(1, 1))
-        return (
-            integer(1, 10002)
-            + integer(3, 8)
-            + integer(4, 8)
-            + msg(102, msg(1, descriptor('integer')))
-        )
-
-    def port(name, kind, index, desc, struct=False):
-        nonlocal uid
-        raw = (
-            text(1, name)
-            + integer(2, 1)
-            + msg(3, integer(1, kind) + (integer(2, index) if index else b''))
-            + msg(4, desc)
-            + (msg(5, integer(1, 13)) if struct else b'')
-            + integer(8, uid)
-        )
-        uid += 1
-        return raw
-
-    for offset, title in enumerate(('拼装结构体', '拆分结构体')):
-        r = integer(1, 10001) + integer(2, 20000) + integer(3, 22001) + integer(5, next_id + offset)
-        d = msg(4, msg(1, r) + msg(2, r) + msg(4))
-        if offset == 0:
-            d += b''.join(
-                msg(102, port(f['name'], 3, i, descriptor(f['type'])))
-                for i, f in enumerate(wire_fields(spec))
-            ) + msg(103, port('结构体', 4, 0, struct_desc, True))
-        else:
-            d += msg(102, port('结构体', 3, 0, struct_desc, True)) + b''.join(
-                msg(103, port(f['name'], 4, i, descriptor(f['type'])))
-                for i, f in enumerate(wire_fields(spec))
-            )
-        d += (
-            msg(107, integer(1, 1003 + offset) + msg(104 + offset, integer(1, spec['struct_id'])))
-            + text(200, title)
-            + integer(203, 5)
-            + integer(204, 4)
-        )
-        section += msg(2, msg(1, d))
-    data = set_section(set_section(data, 10, section), 31, current + save)
+    kinds = {'integer': 'Int', 'boolean': 'Bol', 'integer_list': 'L<Int>'}
+    shape = [(f['name'], kinds[f['type']], f['default']) for f in wire_fields(spec)]
+    data, (ident,) = add_structures(data, [(spec['name'], spec['struct_id'], shape, True)])
+    if ident != spec['struct_id']:
+        raise ValueError('Structure ID ' + str(spec['struct_id']) + ' cannot be used')
+    data = set_section(data, 31, current + save)
     if spec.get('achievements'):
         settings = get(data[20:-4], 25, default=b'')
         old = get(settings, 3, default=b'')
@@ -323,7 +208,7 @@ def attach(data, spec):
         merged = old + b''.join(msg(4, a) for a in vals(fields(achievements), 4))
         merged = put(put(merged, 2, 1, 0), 5, 1, 0)
         data = set_section(data, 25, put(settings, 3, merged))
-    return register_definitions(data)
+    return data
 
 
 def generate(spec, stage, *, server_only=False):
@@ -350,8 +235,7 @@ def generate(spec, stage, *, server_only=False):
     }
     folder = stage / 'resources/管理配置/结构体定义/局内存档结构体'
     folder.mkdir(parents=True)
-    # Graph Code's semantic binder accepts basic field shapes; the ingame-save
-    # resource directory controls native persistence (native struct kind=2).
+    # This folder is what makes the structure save data.
     (folder / (name + '.py')).write_text(
         'STRUCT_ID = '
         + repr(str(s['struct_id']))
@@ -360,9 +244,6 @@ def generate(spec, stage, *, server_only=False):
         + '\n',
         encoding='utf-8',
     )
-    basic = stage / 'resources/管理配置/结构体定义/基础结构体'
-    basic.mkdir(parents=True)
-    (basic / (name + '.py')).write_bytes((folder / (name + '.py')).read_bytes())
     if s['schema'] == 3:
         from miliastra.storage_v3 import graph_methods
 
@@ -411,11 +292,6 @@ def generate(spec, stage, *, server_only=False):
                 )
                 for f in fs
             )
-            wire_defaults = ', '.join(
-                f['name'] + '=' + ('[0,0]' if f['type'] == 'integer_list' else repr(f['default']))
-                for f in wire
-            )
-
             def aliases(tag):
                 return {f['name']: f['name'] + '字段_' + tag for f in wire}
 
@@ -423,22 +299,11 @@ def generate(spec, stage, *, server_only=False):
                 names = aliases(tag)
                 return [
                     indent
-                    + names[f['name']]
-                    + ': '
-                    + repr(annotations[f['type']])
-                    + ' = '
-                    + repr(f['default'])
-                    for f in wire
-                    if f['type'] != 'integer_list'
-                ] + [
-                    indent
                     + ', '.join(names[f['name']] for f in wire)
                     + ' = 拆分结构体(self.game, 结构体='
                     + source
                     + ', 结构体名='
                     + repr(name)
-                    + ', '
-                    + wire_defaults
                     + ')'
                 ]
 

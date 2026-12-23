@@ -23,6 +23,28 @@ from authoring_io import (
 )
 
 
+def place_spawn(ctx):
+    """Put the player where the layout says, and keep the placed parts for the overlap notice."""
+    from miliastra.native.scene_settings import inspect_settings, set_scene_point
+    from model_preview import _rotate, compose
+
+    parts = [dict(obj, owner=obj['name']) for obj in getattr(ctx, 'objects', [])]
+    elements = {e['key']: e for e in getattr(ctx, 'elements', [])}
+    for item in getattr(ctx, 'instances', []):
+        for part in elements[item['model']]['parts']:
+            turned = _rotate(part['position_m'], item['rotation_deg'])
+            parts.append(dict(part, owner=item['name'],
+                              position_m=[a + b for a, b in zip(turned, item['position_m'])],
+                              rotation_deg=compose(item['rotation_deg'], part['rotation_deg'])))
+    ctx.spawn_parts = parts
+    named = read_json(ctx.scene_path).get('spawn')
+    if named is not None:
+        from level_inventory import container
+        schema(named, ('position_m', 'rotation_deg'), ('position_m',), 'spawn')
+        point = next(p for p in inspect_settings(container(ctx.raw)[1])['points'] if p['spawn'])
+        ctx.raw, _ = set_scene_point(ctx.raw, {'op': 'set_scene_point', 'point_id': point['point_id'], **named})
+
+
 def run(ctx):
     if 'level' in ctx.job:
         from level_authoring import compile_spec
@@ -74,7 +96,8 @@ def run(ctx):
                     ctx.model_spec = ctx.builder_spec(ctx.model_path)
                 else:
                     ctx.model_spec = read_json(ctx.model_path)
-                ctx.raw, ctx.elements_placed = ctx.add_elements_to_gil(ctx.raw, ctx.normalize(ctx.model_spec))
+                ctx.elements = ctx.normalize(ctx.model_spec)
+                ctx.raw, ctx.elements_placed = ctx.add_elements_to_gil(ctx.raw, ctx.elements)
                 ctx.instances = read_json(ctx.stage / 'scene/model-instances.json')['instances']
                 if ctx.instances:
                     ctx.raw, ctx.made = ctx.author_objects(ctx.raw, {'op': 'instantiate_object_templates', 'instances': [
@@ -89,11 +112,15 @@ def run(ctx):
                         ctx.mover = mover
                         from miliastra.native.scene_edits import add_native_movers
                         ctx.add_native_movers = add_native_movers
+                        from miliastra.native.instances import follow_templates
+                        ctx.unmoved = ctx.raw
                         for ctx.element, ctx.item in ctx.moving.items():
                             ctx.raw, ctx._ = ctx.add_native_movers(ctx.raw, {
                                 'op': 'add_native_movers', 'section': 4, 'entity_id': ctx.elements_placed[ctx.element],
                                 'version': '7.2', 'mode': 'beyond',
                                 'motions': [ctx.mover(ctx.item['motion'], ctx.item['name'], ctx.item['key'] + '.motion')]})
+                        # The placements are already in the level: each holds its own copy of the element's movers.
+                        ctx.raw = follow_templates(ctx.unmoved, ctx.raw)
                     ctx.placed += [{'key': m['key'], 'entity_id': m['entity_id'], 'name': m['name'],
                                 'element': ctx.model_of[m['key']]} for m in ctx.made['instances']]
             ctx.scene_spec_env = read_json(ctx.scene_path).get('environment')
@@ -120,6 +147,7 @@ def run(ctx):
                 ctx.bindings.add('entity', ctx.row['key'], ctx.row['entity_id'])
             for ctx.key, ctx.ident in ctx.elements_placed.items():
                 ctx.bindings.add('template', ctx.key, ctx.ident)
+            place_spawn(ctx)
             write_json(ctx.stage / 'scene/level-placement.json',
                        {'schema': 1, 'objects': ctx.placed, 'elements': ctx.elements_placed,
                         **({'environment': ctx.applied} if ctx.applied else {})})

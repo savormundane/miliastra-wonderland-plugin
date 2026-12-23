@@ -120,7 +120,79 @@ class ReleaseBehaviorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, '节点图'):
                 plan(target, write_receipt(), work, review)
 
-    def test_board_preview_resolves_templates_from_the_selected_level(self):
+    def test_client_ui_levels_match_editor_saves_in_version_and_root_registry(self):
+        from level_authoring import (HIERARCHY_ROOTS, check_editor_version, check_root_registry, compile_spec,
+                                     inspect_bindings, msg, set_section, stream, vi)
+        from level_inventory import container, fields, unique, vals
+
+        # 编辑器存下的关卡：根控件清单正好是所有没有父级的控件。
+        editor_levels = sorted((Path(__file__).resolve().parent / 'test-levels').glob('*.gil'))
+        checked = 0
+        for path in editor_levels:
+            section = unique(container(path.read_bytes())[1], 9, default=None)
+            if section and vals(fields(section), 501) and vals(container(path.read_bytes())[1], 41, 0):
+                check_root_registry(section)
+                checked += 1
+        self.assertGreater(checked, 3)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            (base / 'ui.lua').write_text('function OnStart() end\n', encoding='utf-8')
+            scripted, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'ui', 'root_script': 'ui.lua',
+                                        'scripts': [{'name': 'ui.lua', 'source': 'ui.lua'}]}, base)
+            plain, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'plain'}, base)
+            fullscreen, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'full', 'hide_hud': True,
+                                          'templates': [{'name': 'Dot', 'kind': 'image', 'image': 100002}]}, base)
+            with self.assertRaisesRegex(ValueError, '只用于图片模板'):
+                compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'bad',
+                              'templates': [{'name': 'Dot', 'kind': 'text', 'image': 100002}]}, base)
+        # 图片模板写入官方素材编号，写法同编辑器存下的圆形图片模板。
+        assets = []
+        for row in vals(fields(unique(container(fullscreen)[1], 9)), 502):
+            for n, w, v, raw in fields(row):
+                cf = fields(v) if n == 505 else []
+                if (unique(cf, 501, 0), unique(cf, 502, 0)) == (73, 96):
+                    assets.append(unique(fields(unique(fields(unique(cf, 503)), 84)), 503, 0))
+        self.assertEqual(assets, [100002, 100002])
+        # 全屏界面：五个系统控件按编辑器写法标成隐藏（显示状态 502=1），其余照旧。
+        def shown(level):
+            out = {}
+            for row in vals(fields(unique(container(level)[1], 9)), 502):
+                for n, w, v, raw in fields(row):
+                    cf = fields(v) if n == 505 else []
+                    if unique(cf, 501, 0) == 4 and unique(cf, 502, 0) in (17, 18, 19, 20, 29):
+                        state = unique(fields(unique(cf, 503)), 14)
+                        out[unique(fields(row), 501, 0)] = unique(fields(state), 502, 0)
+            return out
+        hidden = {g for g, flag in shown(fullscreen).items() if flag == 1}
+        self.assertEqual(hidden, set(range(1073741826, 1073741831)))
+        self.assertEqual({g for g, flag in shown(plain).items() if flag == 1}, set())
+        # 版本号文本和编辑器版本一致，带客户端 Lua 的编辑器存档都是 7.1 以上。
+        for level in (scripted, plain):
+            check_editor_version(level)
+            self.assertEqual(vals(container(level)[1], 43), [b'7.2.0'])
+        with self.assertRaisesRegex(ValueError, '版本号不一致'):
+            check_editor_version(set_section(plain, 43, b''))
+        report = inspect_bindings(scripted)
+        layout = [row['name'] for row in report['controls'] if row['parent'] == 0x40000001]
+        self.assertIn('退出按钮', layout)
+        self.assertEqual(layout[-1], '客户端控件容器')
+        names = {row['name'] for row in report['controls'] if row['parent'] is None}
+        self.assertTrue({name for name, _ in HIERARCHY_ROOTS.values()} <= names)
+        section = unique(container(scripted)[1], 9)
+        check_root_registry(section)
+        registry = stream(unique(fields(section), 501))
+        mounts = {row['control_guid'] for row in report['script_bindings']}
+        self.assertEqual(len(mounts), 3)
+        self.assertTrue(mounts <= set(registry))
+        # 漏登记挂脚本的容器节点正是进游戏不显示界面的写法，写后检查必须拦下。
+        missing = msg(501, b''.join(vi(g) for g in registry if g not in mounts))
+        broken = missing + b''.join(raw for n, w, v, raw in fields(section) if n != 501)
+        with self.assertRaisesRegex(ValueError, '漏登记'):
+            check_root_registry(broken)
+        check_root_registry(unique(container(set_section(scripted, 9, section))[1], 9))
+
+    def test_moon_chess_preview_resolves_templates_from_the_selected_level(self):
         from beyond_gil import convert
         from level_authoring import bind_script, compile_spec, inspect_bindings
 
@@ -128,7 +200,7 @@ class ReleaseBehaviorTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             source, level = Path(temporary) / 'source', Path(temporary) / 'level'
-            expand(PLUGIN / 'samples/creator-demos/board/game.json', source)
+            expand(PLUGIN / 'samples/creator-demos/moon/game.json', source)
             data, _ = compile_spec(read_json(source / 'level.json'), source)
             level.mkdir()
             (level / 'level.gil').write_bytes(data)
@@ -140,10 +212,10 @@ class ReleaseBehaviorTests(unittest.TestCase):
                     if row['name'] in config['template_names']}
         self.assertEqual(converted['template_indices'], expected)
         self.assertTrue(converted['templates_envelope'])
-        for names in (['Missing'], ['BoardHit', 'BoardHit'], 'BoardLabel'):
+        for names in (['Missing'], ['MoonHit', 'MoonHit'], 'MoonLabel'):
             with self.subTest(names=names), self.assertRaises(ValueError):
                 convert(data, {**config, 'template_names': names})
-        scripted = bind_script(data, expected['BoardHit'], bindings['scripts'][0]['id'])
+        scripted = bind_script(data, expected['MoonHit'], bindings['scripts'][0]['id'])
         with self.assertRaisesRegex(ValueError, '动态模板挂有脚本'):
             convert(scripted, {**config, 'sha256': sha(scripted)})
 
@@ -250,7 +322,6 @@ class TimerFixture:
             self.assertEqual(result['graphs'], 1)
             report = read_json(root / 'accepted/build-report.json')
             self.assertEqual(report['timer_sequences']['official_timer_test']['status'], 'passed')
-            self.assertTrue(read_json(root / 'accepted/models/model_0.json'))
             self.assertTrue(list((root / 'accepted/gia').glob('*.gia')))
 
     def test_shape_drawing_as_fit_input_and_animated_layer(self):
@@ -637,35 +708,12 @@ class TimerFixture:
                 generate(source, root / 'changed', from_preview=report_path, candidate='original')
             self.assertFalse((root / 'changed').exists())
 
-    def test_compiler_settings_load_without_loading_graph_validators(self):
-        probe = """
-import sys
-import engine
-from engine.configs.settings import settings
-
-assert "engine.validate.api" not in sys.modules
-assert engine.settings is settings
-assert set(engine.__all__).issubset(dir(engine))
-from engine import *
-from engine.validate.api import validate_files as implementation
-assert validate_files is implementation
-"""
-        result = subprocess.run(
-            [sys.executable, '-B', '-X', 'utf8', '-c', probe],
-            cwd=PLUGIN / 'vendor/ayaya', capture_output=True, text=True, encoding='utf-8',
-            timeout=30,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-
     def test_static_project_resources_compile_and_write_back(self):
         from miliastra.native.core import get, model
         from miliastra.native.signals import audit_gia_signals, declared_ports
         from node_build import build as compile_graphs
 
-        runtime = PLUGIN / 'vendor/ayaya'
-        extension_root = runtime / 'private_extensions'
-        seed = extension_root / 'ugc_file_tools/builtin_resources/seeds/ingame_save_structs_bootstrap.gil'
-        original_seed = seed.read_bytes()
+        base = PLUGIN / 'scripts/test-levels/minimal.gil'
         source = '''"""
 graph_id: static_definition_graph
 graph_name: StaticDefinitionGraph
@@ -714,77 +762,36 @@ class StaticDefinitionGraph:
             spec = root / 'build.json'
             write_json(spec, {
                 'schema': 1, 'graphs': [{'source': 'graph.py'}],
-                'formats': ['gia'], 'project_resources': 'resources',
+                'formats': ['gia', 'gil'], 'project_resources': 'resources', 'base_gil': str(base),
             })
             output = root / 'compiled'
-            runtime_before = inventory(runtime)
-            with patch('shutil.copytree', wraps=shutil.copytree) as copy:
+            with patch('runpy.run_path', side_effect=AssertionError('Resource definition executed as Python')):
                 self.assertEqual(compile_graphs(spec, output)['graphs'], 1)
-                self.assertFalse(any(Path(call.args[0]).resolve() == runtime
-                                     for call in copy.call_args_list))
-            self.assertEqual(inventory(runtime), runtime_before)
             artifact, = (output / 'gia').glob('*.gia')
             graph = model(artifact.read_bytes())
             issues, unknown, declarations = audit_gia_signals(graph)
             self.assertFalse(issues or unknown)
-            self.assertEqual({row['role'] for row in declarations.values()}, {1, 2, 7})
+            self.assertEqual({row['role'] for row in declarations.values()}, {1, 2, 7, 8})
             definition, = [key for key, row in declarations.items() if row['role'] == 1]
             self.assertEqual(declarations[definition]['name'], 'NeutralDefinitionSignal')
             ports = declared_ports(graph['definitions'][definition])
             self.assertEqual([get(ports[3, index], 1) for index in (0, 1)], [b'number', b'label'])
 
-            with patch.object(sys, 'path', [str(runtime), str(extension_root), *sys.path]), \
-                    patch('runpy.run_path', side_effect=AssertionError('Resource definition executed as Python')):
-                from ugc_file_tools.project_archive_importer import ingame_save_structs_importer as save_import
-                from ugc_file_tools.project_archive_importer.struct_definitions_importer_parts import importer as basic_import
-                from ugc_file_tools.signal_writeback import gia_export
+            bodies = [get(row, 1) for row in model((output / 'level.gil').read_bytes())['structs']]
+            kinds = {get(body, 501): get(body, 2, 0) for body in bodies}
+            self.assertNotEqual(kinds[b'StaticBasicFixture'], 2)
+            self.assertEqual(kinds[b'StaticSaveFixture'], 2)
+            self.assertEqual({path: path.read_bytes() for path in original_sources}, original_sources)
 
-                project = root / 'resources'
-                basic_output, final = root / 'basic.gil', root / 'final.gil'
-
-                def write_basic(destination):
-                    with patch.object(basic_import, 'resolve_output_file_path_in_out_dir', return_value=destination):
-                        return basic_import.import_struct_definitions_from_project_archive_to_gil(
-                            project_archive_path=project, input_gil_file_path=seed,
-                            output_gil_file_path=destination,
-                            options=basic_import.StructImportOptions(mode='merge', include_struct_ids=['200001']),
-                        )
-
-                def write_ingame(destination):
-                    with patch.object(save_import, 'resolve_output_file_path_in_out_dir', return_value=destination):
-                        return save_import.import_ingame_save_structs_from_project_archive_to_gil(
-                            project_archive_path=project, input_gil_file_path=basic_output,
-                            output_gil_file_path=destination,
-                            options=save_import.IngameSaveStructImportOptions(mode='merge', include_struct_ids=['200002']),
-                        )
-
-                self.assertEqual(len(write_basic(basic_output)['added_struct_ids']), 1)
-                self.assertEqual(write_ingame(final)['added_struct_names'], ['StaticSaveFixture'])
-                bodies = [get(row, 1) for row in model(final.read_bytes())['structs']]
-                definitions = {get(body, 501): get(body, 2, 0) for body in bodies}
-                self.assertIn(b'StaticBasicFixture', definitions)
-                self.assertNotEqual(definitions[b'StaticBasicFixture'], 2)
-                self.assertEqual(definitions[b'StaticSaveFixture'], 2)
-                self.assertEqual(seed.read_bytes(), original_seed)
-                self.assertEqual({path: path.read_bytes() for path in original_sources}, original_sources)
-
-                rejected = root / 'rejected.gil'
-                for path, field, action in (
-                    (signal, 'SIGNAL_PAYLOAD', lambda: gia_export.collect_basic_signal_py_records(
-                        project_archive_path=project
-                    )),
-                    (basic, 'STRUCT_PAYLOAD', lambda: write_basic(rejected)),
-                    (ingame, 'STRUCT_TYPE', lambda: write_ingame(rejected)),
-                ):
-                    with self.subTest(definition=path.name):
-                        lines = path.read_text(encoding='utf-8').splitlines()
-                        lines = [f'{field} = UNDEFINED_CONSTANT' if line.startswith(field + ' = ') else line
-                                 for line in lines]
-                        path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
-                        with self.assertRaisesRegex(ValueError, rf'{path.name}.*{field}'):
-                            action()
-                        self.assertFalse(rejected.exists())
-                        path.write_bytes(original_sources[path])
+            for path, field in ((signal, 'SIGNAL_PAYLOAD'), (basic, 'STRUCT_PAYLOAD'), (ingame, 'BODY')):
+                with self.subTest(definition=path.name):
+                    lines = path.read_text(encoding='utf-8').splitlines()
+                    lines = [f'{field} = UNDEFINED_CONSTANT' if line.startswith(field + ' = ') else line for line in lines]
+                    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+                    with self.assertRaisesRegex(ValueError, path.name):
+                        compile_graphs(spec, root / 'rejected')
+                    self.assertFalse((root / 'rejected').exists())
+                    path.write_bytes(original_sources[path])
 
     def test_gil_bound_fit_creates_reviewed_mount(self):
         from joint_simulator import script_from_gil

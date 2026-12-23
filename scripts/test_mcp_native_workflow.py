@@ -67,7 +67,7 @@ class NativeWorkflowTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 work = self.project / kind
                 work.mkdir()
-                shutil.copyfile(PLUGIN / 'samples/creator-demos/board/board.lua', work / 'input.lua')
+                shutil.copyfile(PLUGIN / 'samples/creator-demos/moon/moon.lua', work / 'input.lua')
                 write_json(work / 'SPEC.json', {'schema': 2, 'sources': [{'id': 'main', 'source': 'input.lua'}]})
                 commands = cli(work, 'plan', '--kind', kind)['entrypoints']['cli']
                 assemble = next(i for i, cmd in enumerate(commands) if cmd.startswith('client assemble '))
@@ -200,7 +200,7 @@ class NativeWorkflowTests(unittest.TestCase):
             extract_native_archive(lock, Path(archive), cache / lock['sha256'])
         return True
 
-    def test_board_live_pointer_uses_the_delivered_lua_and_keeps_idle_frame(self):
+    def test_moon_chess_live_pointer_uses_the_delivered_lua_and_keeps_idle_frame(self):
         from beyond_backend import run
         from level_authoring import compile_spec
 
@@ -208,11 +208,11 @@ class NativeWorkflowTests(unittest.TestCase):
             self.skipTest('需要锁定的 Canvas 运行库')
         from game_build import expand, write_play
 
-        source = self.project / 'board-source'
-        expand(PLUGIN / 'samples/creator-demos/board/game.json', source)
+        source = self.project / 'moon-source'
+        expand(PLUGIN / 'samples/creator-demos/moon/game.json', source)
         data, _ = compile_spec(read_json(source / 'level.json'), source)
-        (self.project / 'board').mkdir()
-        level = self.project / 'board' / 'level.gil'
+        (self.project / 'moon').mkdir()
+        level = self.project / 'moon' / 'level.gil'
         level.write_bytes(data)
         write_play(source, level.parent)
 
@@ -220,17 +220,21 @@ class NativeWorkflowTests(unittest.TestCase):
             def click(x, y):
                 return [['down', x, y], ['up', x, y]]
 
-            # Empty board, idle frame, upper-left move, ignored duplicate, restart.
-            events = [[], [], click(650, 588), click(650, 588), click(800, 148)]
+            # Empty board, idle frame, then the upper-left moon; a second click while the girl thinks changes nothing.
+            events = [[], [], click(400, 610), click(400, 610)]
             requests = ''.join(json.dumps({'events': frame}) + '\n' for frame in events)
             played = subprocess.run(command, input=requests, env=env, text=True, encoding='utf-8',
                                     capture_output=True, timeout=45, check=True)
-            start, idle, move, duplicate, restart = map(json.loads, played.stdout.splitlines())
-            self.assertEqual((idle, duplicate), ({}, {}))
+            start, idle, move, again = map(json.loads, played.stdout.splitlines())
+            self.assertEqual(idle, {})
             self.assertEqual((start['width'], start['height']), (1600, 900))
-            with Image.open(BytesIO(b64decode(start['png']))) as before, Image.open(BytesIO(b64decode(move['png']))) as after:
-                self.assertNotEqual(before.crop((600, 260, 700, 360)).tobytes(), after.crop((600, 260, 700, 360)).tobytes())
-            self.assertEqual(start['png'], restart['png'])
+            frames = [start, move] + ([again] if again else [])
+            crops = []
+            for frame in frames:
+                with Image.open(BytesIO(b64decode(frame['png']))) as image:
+                    crops.append(image.crop((350, 240, 450, 340)).tobytes())
+            # The moon appears in the upper-left cell and stays there after the ignored click.
+            self.assertTrue(all(crop != crops[0] for crop in crops[1:]))
 
         with patch('os.environ', {**os.environ, **self.server.env}), patch('preview_player.play_window', side_effect=drive):
             result = run(level.parent / 'play.json', None, None, preview=True, interactive=True)
@@ -1346,7 +1350,6 @@ class NativeWorkflowTests(unittest.TestCase):
         asyncio.run(run())
 
     def test_graph_compiles_with_default_output_and_continues_into_reviewed_gil_edit(self):
-        from ayaya_bridge import RUNTIME
         from level_inventory import inspect_file
         from miliastra.mcp.workspace import workspace_outputs
 
@@ -1362,9 +1365,6 @@ class NativeWorkflowTests(unittest.TestCase):
                 "TEMP": str(compiler_temp), "TMP": str(compiler_temp), "TMPDIR": str(compiler_temp),
             },
         )
-        template = (RUNTIME / "assets/gil-templates/server"
-                    / "autowire_templates_test2_server_direct_export_v2.gil")
-        template_digest = sha_file(template)
         source = self.project / 'graph.py'
         source.write_text(
             '"""\ngraph_id: server_mcp_delivery_test\ngraph_name: EntryLog\ngraph_type: server\n"""\n'
@@ -1398,7 +1398,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 failed = await self.call(client, "graph_build", {
                     "spec": "invalid-build.json", "output": "invalid",
                 }, "failed")
-                self.assertIn("validate-0 failed", failed["error"])
+                self.assertIn("不存在的节点", failed["error"])
                 self.assertIsNone(failed["output"])
                 self.assertEqual(list(output_root.iterdir()), [])
                 self.assertEqual(list(compiler_temp.iterdir()), [])
@@ -1418,11 +1418,6 @@ class NativeWorkflowTests(unittest.TestCase):
                 actual, = inspect_file(compiled_file)["graphs"]
                 self.assertEqual(graph, {key: actual[key] for key in ("name", "id", "stored_nodes")})
 
-                export_log = (compiled_file.parent.parent / "logs/gia-export.txt").read_text(encoding="utf-8")
-                log_prefix = "- output_dir: "
-                compiler_output, = (Path(line.removeprefix(log_prefix)) for line in export_log.splitlines()
-                                    if line.startswith(log_prefix))
-                self.assertTrue(compiler_output.is_relative_to(compiler_temp.resolve()))
                 self.assertEqual(list(compiler_temp.iterdir()), [])
                 self.assertEqual(list(output_root.iterdir()), [output_root / "compiled"])
 
@@ -1445,7 +1440,6 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertIn("EntryLog", {graph["name"] for graph in inventory["graphs"]})
                 self.assertEqual(sha_file(exported), applied["outputs_sha256"]["level.gil"])
                 self.assertEqual((self.project / "entrance.gil").read_bytes(), self.raw)
-                self.assertEqual(sha_file(template), template_digest)
 
         asyncio.run(run())
 
@@ -1459,7 +1453,7 @@ class NativeWorkflowTests(unittest.TestCase):
         source.write_text(composite, encoding="utf-8")
         timer = ('        启动定时器(self.game, 目标实体=self.owner_entity, 定时器名称="clock", '
                  '是否循环=False, 定时器序列=[0.1, 0.11])\n')
-        invalid_timer = composite.replace('        结果: ', timer + '        结果: ')
+        invalid_timer = composite.replace('        结果: ', '        流程入("流程入")\n        流程出("流程出")\n' + timer + '        结果: ')
         (library / 'unused.py').write_text(
             invalid_timer.replace('composite_add_integers', 'composite_unused').replace('整数求和', '未调用复合'),
             encoding='utf-8',
@@ -1532,11 +1526,12 @@ class NativeWorkflowTests(unittest.TestCase):
                 request = {'input': target.name, 'sha256': sha_file(target)}
                 indexed = (await self.call(client, 'project_inspect', request))['result']
                 objects = {obj['key']: obj for obj in indexed['objects']}
-                layout, = (key for key, obj in objects.items() if obj['name'] == 'Layout')
-                group, = (row['target'] for row in indexed['references']
-                          if row['source'] == layout and row['relation'] == 'ui_child')
+                layout, = (key for key, obj in objects.items() if obj['name'] == '默认布局')
+                # The layout also lists the editor's system widgets; the client group is the child with a root control.
+                children = {row['target'] for row in indexed['references']
+                            if row['source'] == layout and row['relation'] == 'ui_child'}
                 root, = (row['target'] for row in indexed['references']
-                         if row['source'] == group and row['relation'] == 'ui_root_control')
+                         if row['source'] in children and row['relation'] == 'ui_root_control')
                 mount = objects[root]['id']
                 operation = {'op': 'append_client_ui', 'source': mapping, 'mapping': mapping,
                              'mount_guid': mount, 'templates': templates, 'templates_as': 'Widgets'}

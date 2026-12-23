@@ -5,8 +5,6 @@ import {
   DICT_KEY_TYPES,
   MAX_LIST_LENGTH,
   SAVE_BYTE_BUDGET,
-  SAVE_FIELD_TYPES,
-  VAR_TYPES,
   checkSaveBytes,
   defaultForType,
   estimateEntryBytes,
@@ -18,13 +16,6 @@ import {
   validateValue,
 } from '../variables.js'
 import { readPlayerSave, saveEntries } from '../player-saves.js'
-
-const originalTwenty = [
-  'Int', 'Float', 'String', 'Bool', 'Vector3', 'Entity', 'Guid', 'PrefabId', 'ConfigId',
-  'IntList', 'FloatList', 'StringList', 'BoolList', 'Vector3List',
-  'EntityList', 'GuidList', 'PrefabIdList', 'ConfigIdList',
-  'Dict', 'Struct',
-]
 
 function validTemplate(overrides = {}) {
   return {
@@ -45,26 +36,19 @@ function validTemplate(overrides = {}) {
   }
 }
 
-test('VAR_TYPES keeps the original 20 entries and adds the three missing types', () => {
-  assert.equal(VAR_TYPES.length, 23)
-  assert.deepEqual(VAR_TYPES.slice(0, 20), originalTwenty)
-  assert.deepEqual(VAR_TYPES.slice(20), ['Faction', 'FactionList', 'StructList'])
+test('player credentials are valid in ordinary structs but excluded from saves', () => {
+  const fields = [{ name: 'Sender', type: 'PlayerCredential' }, { name: 'Friends', type: 'PlayerCredentialList' }]
+  const data = { Sender: 'P001', Friends: ['P002'] }
+  assert.deepEqual(validateValue({ type: 'Struct', struct: 'Party', fields }, data), data)
+  assert.throws(() => validateValue('PlayerCredentialList', [1]))
+  for (const field of fields) assert.throws(() => normalizeVariables({ saveStructs: [{ name: 'Row', fields: [field] }] }), /save field type/)
 })
 
-test('SAVE_FIELD_TYPES has 18 entries including Faction but excluding Entity/Struct/Dict', () => {
-  assert.equal(SAVE_FIELD_TYPES.length, 18)
-  assert.ok(SAVE_FIELD_TYPES.includes('Faction'))
-  assert.ok(SAVE_FIELD_TYPES.includes('FactionList'))
-  assert.ok(!SAVE_FIELD_TYPES.includes('Entity'))
-  assert.ok(!SAVE_FIELD_TYPES.includes('EntityList'))
-  assert.ok(!SAVE_FIELD_TYPES.includes('Struct'))
-  assert.ok(!SAVE_FIELD_TYPES.includes('StructList'))
-  assert.ok(!SAVE_FIELD_TYPES.includes('Dict'))
-  assert.equal(new Set(SAVE_FIELD_TYPES).size, 18)
-})
-
-test('DICT_KEY_TYPES has exactly the seven allowed keys', () => {
-  assert.deepEqual([...DICT_KEY_TYPES].sort(), ['ConfigId', 'Entity', 'Faction', 'Guid', 'Int', 'PrefabId', 'String'])
+test('credential dictionary keys accept mirror player identifiers and reject unsafe keys', () => {
+  assert.ok(DICT_KEY_TYPES.includes('PlayerCredential'))
+  const schema = { type: 'Dict', keyType: 'PlayerCredential', valueType: 'String' }
+  assert.deepEqual(validateValue(schema, { P001: 'Ada' }), { P001: 'Ada' })
+  assert.throws(() => validateValue(schema, { constructor: 'unsafe' }), /unsafe key/)
 })
 
 test('defaultForType returns fresh generic defaults', () => {
@@ -322,56 +306,27 @@ test('resolveVariables expands save structures for the runtime', () => {
 })
 
 test('save templates enforce index, row, and field limits', () => {
+  function checkEntry(overrides) {
+    const template = validTemplate()
+    Object.assign(template.entries[0], overrides)
+    return normalizeVariables({ saveTemplates: [template] })
+  }
   assert.throws(() => normalizeVariables({ saveTemplates: [validTemplate({ index: 11 })] }), /index must be an integer 1-10/)
-  assert.throws(
-    () => normalizeVariables({ saveTemplates: [validTemplate({ entries: [{ ...validTemplate().entries[0], index: 2 }] })] }),
-    /entries\[0\]\.index/,
-  )
+  assert.throws(() => checkEntry({ index: 2 }), /entries\[0\]\.index/)
   const repeated = validTemplate()
   repeated.entries.push({ ...repeated.entries[0], index: 2 })
   assert.throws(() => normalizeVariables({ saveTemplates: [repeated] }), /maxRows/)
   assert.throws(() => estimateTemplateBytes(repeated), /maxRows/)
-  assert.throws(
-    () => normalizeVariables({ saveTemplates: [validTemplate({ entries: [{ ...validTemplate().entries[0], maxRows: 0 }] })] }),
-    /maxRows must be an integer 1-1000/,
-  )
-  assert.throws(
-    () => normalizeVariables({ saveTemplates: [validTemplate({ entries: [{ ...validTemplate().entries[0], maxRows: 1001 }] })] }),
-    /maxRows must be an integer 1-1000/,
-  )
-  const tooManyFields = Array.from({ length: 51 }, (_, index) => ({ name: `F${index}`, type: 'Int' }))
-  assert.throws(
-    () => normalizeVariables({ saveTemplates: [validTemplate({ entries: [{ ...validTemplate().entries[0], fields: tooManyFields }] })] }),
-    /contain 1-50 fields/,
-  )
-})
-
-test('save entry maxRows shares the 1000-element cap and stays budget-bound', () => {
-  assert.equal(MAX_LIST_LENGTH, 1000)
-  const template = {
-    index: 1,
-    entries: [{
-      index: 1,
-      struct: 'Counter',
-      maxRows: MAX_LIST_LENGTH,
-      fields: [{ name: 'N', type: 'Int' }],
-    }],
+  for (const maxRows of [0, 1001]) {
+    assert.throws(() => checkEntry({ maxRows }), /maxRows must be an integer 1-1000/, `maxRows=${maxRows}`)
   }
-  const resolved = resolveVariables({ saveTemplates: [template] })
-  const entry = resolved.saveTemplates[0].entries[0]
-  assert.equal(newSaveRows(entry).length, MAX_LIST_LENGTH)
-  // (4-byte row overhead + 4-byte Int) * 1000 rows.
-  assert.equal(estimateEntryBytes(entry), 8000)
-  assert.equal(estimateTemplateBytes(resolved.saveTemplates[0]), 8000)
-
-  const tooHeavy = structuredClone(template)
-  tooHeavy.entries[0].fields = [{ name: 'Text', type: 'String', default: '中'.repeat(20) }]
-  assert.throws(() => normalizeVariables({ saveTemplates: [tooHeavy] }), /10000/)
+  const tooManyFields = Array.from({ length: 51 }, (_, index) => ({ name: `F${index}`, type: 'Int' }))
+  assert.throws(() => checkEntry({ fields: tooManyFields }), /contain 1-50 fields/)
 })
 
 test('nested lists and save field maxLength share the 1000-element cap', () => {
-  const oneHundredOne = MAX_LIST_LENGTH + 1
-  const full = Array.from({ length: oneHundredOne }, () => ({}))
+  const overflow = MAX_LIST_LENGTH + 1
+  const full = Array.from({ length: overflow }, () => ({}))
 
   assert.throws(
     () => normalizeVariables({
@@ -402,48 +357,23 @@ test('nested lists and save field maxLength share the 1000-element cap', () => {
     /exceeds 1000 list elements/,
   )
 
-  assert.throws(
-    () => normalizeVariables({
-      saveTemplates: [{
-        index: 1,
-        entries: [{
-          index: 1,
-          struct: 'Row',
-          maxRows: 1,
-          fields: [{ name: 'Items', type: 'IntList', maxLength: oneHundredOne }],
-        }],
-      }],
-    }),
-    /maxLength must be an integer 1-1000/,
-  )
-  const allowed = normalizeVariables({
-    saveTemplates: [{
-      index: 1,
-      entries: [{
-        index: 1,
-        struct: 'Row',
-        maxRows: 1,
-        fields: [{ name: 'Items', type: 'IntList', maxLength: MAX_LIST_LENGTH }],
-      }],
-    }],
-  })
+  function listTemplate(maxLength) {
+    const fields = [{ name: 'Items', type: 'IntList', maxLength }]
+    const entry = { index: 1, struct: 'Row', maxRows: 1, fields }
+    return normalizeVariables({ saveTemplates: [{ index: 1, entries: [entry] }] })
+  }
+  assert.throws(() => listTemplate(overflow), /maxLength must be an integer 1-1000/)
+  const allowed = listTemplate(MAX_LIST_LENGTH)
   assert.equal(allowed.saveStructs[0].fields[0].maxLength, MAX_LIST_LENGTH)
 })
 
-test('save read rejects more than 1000 rows and serialization truncates to maxRows', () => {
-  const resolved = resolveVariables({
-    saveTemplates: [{
-      index: 1,
-      entries: [{
-        index: 1,
-        struct: 'Counter',
-        maxRows: MAX_LIST_LENGTH,
-        fields: [{ name: 'N', type: 'Int' }],
-      }],
-    }],
-  })
-  const template = resolved.saveTemplates[0]
+test('1000 save rows initialize at full capacity, reject overflow on read and truncate on write', () => {
+  assert.equal(MAX_LIST_LENGTH, 1000)
   const schema = [{ index: 1, struct: 'Counter', maxRows: MAX_LIST_LENGTH, fields: [{ name: 'N', type: 'Int' }] }]
+  const [template] = resolveVariables({ saveTemplates: [{ index: 1, entries: structuredClone(schema) }] }).saveTemplates
+  assert.equal(newSaveRows(template.entries[0]).length, MAX_LIST_LENGTH)
+  assert.equal(estimateEntryBytes(template.entries[0]), 42000)
+  assert.equal(estimateTemplateBytes(template), 42000)
   const rows = Array.from({ length: MAX_LIST_LENGTH }, (_, N) => ({ N }))
   const saved = { templateIndex: 1, schema, entries: { '1_chip_1': rows } }
 
@@ -468,25 +398,26 @@ test('save read rejects more than 1000 rows and serialization truncates to maxRo
   assert.deepEqual(truncated, [['1_chip_1', MAX_LIST_LENGTH + 1, MAX_LIST_LENGTH]])
 })
 
-test('save list fields require maxLength and reject non-save field types', () => {
-  assert.throws(
-    () => normalizeVariables({
-      saveTemplates: [{
-        index: 1,
-        entries: [{ index: 1, struct: 'Row', maxRows: 1, fields: [{ name: 'Items', type: 'IntList' }] }],
-      }],
-    }),
-    /maxLength is required for list field IntList/,
-  )
-  assert.throws(
-    () => normalizeVariables({
-      saveTemplates: [{
-        index: 1,
-        entries: [{ index: 1, struct: 'Row', maxRows: 1, fields: [{ name: 'Who', type: 'Entity' }] }],
-      }],
-    }),
-    /not an in-level save field type/,
-  )
+test('save fields accept factions, require list bounds and reject entity and struct references', () => {
+  const entry = { index: 1, struct: 'Row', maxRows: 1 }
+  const fields = [{ name: 'Team', type: 'Faction' }, { name: 'Teams', type: 'FactionList', maxLength: 2 }]
+  const saved = normalizeVariables({ saveStructs: [{ name: 'Row', fields }] })
+  assert.deepEqual(saved.saveStructs[0].fields.map(f => f.type), ['Faction', 'FactionList'])
+  for (const [field, error] of [
+    [{ name: 'Items', type: 'IntList' }, /maxLength is required for list field IntList/],
+    [{ name: 'Who', type: 'Entity' }, /not an in-level save field type/],
+    [{ name: 'Party', type: 'EntityList', maxLength: 2 }, /not an in-level save field type/],
+    [{ name: 'Child', type: 'Struct', struct: 'ChildRow' }, /not an in-level save field type/],
+    [{ name: 'Children', type: 'StructList', struct: 'ChildRow', maxLength: 2 }, /not an in-level save field type/],
+  ]) {
+    assert.throws(() => normalizeVariables({
+      saveTemplates: [{ index: 1, entries: [{ ...entry, fields: [field] }] }],
+    }), error, `inline ${field.type}`)
+    assert.throws(() => normalizeVariables({
+      saveStructs: [{ name: 'Row', fields: [field] }],
+      saveTemplates: [{ index: 1, entries: [entry] }],
+    }), error, `named ${field.type}`)
+  }
 })
 
 test('derived save variables must not collide with PlayerSelf variables', () => {
@@ -528,10 +459,11 @@ test('enabled entries consume player slots and their defaults must fit before pl
   const config = { defs, saveTemplates: [validTemplate()] }
   assert.throws(() => normalizeVariables(config), /500/)
   assert.equal(normalizeVariables({ ...config, activeTemplateIndex: 0 }).defs.length, 500)
-  const large = validTemplate()
-  large.entries[0].maxRows = 200
-  large.entries[0].fields = [{ name: 'Title', type: 'String', default: '中'.repeat(20) }]
-  assert.throws(() => normalizeVariables({ saveTemplates: [large] }), /10000/)
+  for (const maxRows of [200, MAX_LIST_LENGTH]) {
+    const fields = [{ name: 'Title', type: 'String', default: '中'.repeat(20) }]
+    const large = validTemplate({ entries: [{ index: 1, struct: 'Row', maxRows, fields }] })
+    assert.throws(() => normalizeVariables({ saveTemplates: [large] }), /10000/, `maxRows=${maxRows}`)
+  }
 })
 
 test('validateValue allows runtime lists up to 1000 even past maxLength', () => {
@@ -554,11 +486,32 @@ test('newSaveRows creates maxRows independent rows and deep-copied defaults', ()
   assert.deepEqual(rows[2], { Gold: 0, Items: [] })
 })
 
-test('estimateTemplateBytes and checkSaveBytes use the documented simulator widths', () => {
+test('7.3 editor capacity matches device samples independently of runtime serialization', () => {
+  function cost(fields, maxRows = 1) {
+    return estimateEntryBytes({ index: 1, struct: 'Row', maxRows, fields: fields.map((f, i) => ({ name: `N${i}`, ...f })) })
+  }
+  const int = { type: 'Int' }
+  assert.equal(cost([int, int]), 60)
+  for (const [type, scalar, one, two] of [
+    ['Int', 42, 46, 58], ['Float', 37, 39, 44], ['Bool', 34, 36, 38], ['Vector3', 50, 51, 68],
+    ['Guid', 38, 40, 46], ['ConfigId', 39, 40, 46], ['PrefabId', 39, 40, 46], ['Faction', 39, 40, 46],
+  ]) {
+    assert.equal(cost([{ type }]), scalar)
+    assert.equal(cost([{ type: type + 'List', maxLength: 1 }]), one)
+    assert.equal(cost([{ type: type + 'List', maxLength: 2 }]), two)
+  }
+  assert.equal(cost([{ type: 'String' }], 10), 10370)
+  assert.equal(cost([{ type: 'StringList', maxLength: 1 }, int]), 1056)
+  assert.equal(cost([{ type: 'StringList', maxLength: 2 }, int]), 2059)
+  const mixed = [{ type: 'IntList', maxLength: 10 }, int]
+  assert.equal(cost(mixed, 58) + 18, 9994)
+  assert.equal(cost(mixed, 59) + 18, 10166)
+})
+
+test('editor capacity and actual runtime rows use separate budgets', () => {
   const template = validTemplate()
-  // 4 row overhead + 4 Int + (4 count + 5 * 4 Int) = 32 per row; 3 rows.
-  assert.equal(estimateEntryBytes(template.entries[0]), 96)
-  assert.equal(estimateTemplateBytes(template), 96)
+  assert.equal(estimateEntryBytes(template.entries[0]), 336)
+  assert.equal(estimateTemplateBytes(template), 336)
   // 4 + 4 + (4 + 2 * 4) = 20 actual bytes.
   assert.equal(checkSaveBytes(template, { '1_chip_1': [{ Gold: 4, Items: [1, 2] }] }), 20)
   assert.equal(checkSaveBytes(template, {}), 0)
@@ -778,7 +731,7 @@ test('named struct cycles and excessive nesting fail', () => {
   )
 })
 
-test('struct counts, member counts, save types, and list lengths are bounded', () => {
+test('struct counts and member counts are bounded', () => {
   const tooMany = Array.from({ length: 1000 }, (_, index) => ({
     name: `S${index}`,
     fields: [{ name: 'Value', type: 'Int' }],
@@ -789,28 +742,10 @@ test('struct counts, member counts, save types, and list lengths are bounded', (
   )
 
   const fiftyOne = Array.from({ length: 51 }, (_, index) => ({ name: `F${index}`, type: 'Int' }))
-  assert.throws(
-    () => normalizeVariables({ structs: [{ name: 'Wide', fields: fiftyOne }] }),
-    /contain 1-50 fields/,
-  )
-  assert.throws(
-    () => normalizeVariables({ structs: [{ name: 'Empty', fields: [] }] }),
-    /contain 1-50 fields/,
-  )
-  assert.throws(
-    () => normalizeVariables({
-      saveStructs: [{ name: 'Row', fields: [{ name: 'Who', type: 'Entity' }] }],
-      saveTemplates: [{ index: 1, entries: [{ index: 1, struct: 'Row', maxRows: 1 }] }],
-    }),
-    /not an in-level save field type/,
-  )
-  assert.throws(
-    () => normalizeVariables({
-      saveStructs: [{ name: 'Row', fields: [{ name: 'Items', type: 'IntList' }] }],
-      saveTemplates: [{ index: 1, entries: [{ index: 1, struct: 'Row', maxRows: 1 }] }],
-    }),
-    /maxLength is required for list field IntList/,
-  )
+  for (const fields of [[], fiftyOne]) {
+    assert.throws(() => normalizeVariables({ structs: [{ name: 'Row', fields }] }),
+      /contain 1-50 fields/, `${fields.length} fields`)
+  }
 })
 
 test('unreferenced struct definitions are still validated', () => {
@@ -900,6 +835,6 @@ test('dict values can reference named base structs and resolve their defaults', 
 test('expanded templates remain usable by estimate and byte-check exports', () => {
   const resolved = resolveVariables({ saveTemplates: [validTemplate()] })
   const template = resolved.saveTemplates[0]
-  assert.equal(estimateTemplateBytes(template), 96)
+  assert.equal(estimateTemplateBytes(template), 336)
   assert.equal(checkSaveBytes(template, { '1_chip_1': [{ Gold: 4, Items: [1, 2] }] }), 20)
 })

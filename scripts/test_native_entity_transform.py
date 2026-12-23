@@ -71,8 +71,8 @@ class EntityTransformTests(unittest.TestCase):
         # Golden file hashes of the calibrated baseline include field order, omitted
         # zeroes, player slots and all 200 levels of each built-in resource.
         for size, digest in [
-            ((1, 1), 'e5dc6609f30f771dbe5b09d5a4eff958b18b05dc2de451809396d7e4e627ce45'),
-            ((20, 20), '84cc0067ec6be11e8532efaa91998358a989d10afbe18364233a8d1015137b76'),
+            ((1, 1), '225f13ac8c1a7da87a30e9b14ca836a2c2e4e80236d6613b1c20c0ba6571daf1'),
+            ((20, 20), '267c98df48168dd549a4184a50463e2ebe40021cfb3c31e2260a556885b76139'),
         ]:
             with self.subTest(size=size):
                 data = initial_level('fixture', size)

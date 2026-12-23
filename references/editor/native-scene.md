@@ -108,7 +108,7 @@ python scripts/qianxing.py scene pixel-art picture.png --out pixel-output --widt
 python scripts/qianxing.py scene model bench.json --out bench-output
 ```
 
-- 零件用 `shape` 选白盒，或用 `template_id` 选官方模型。`position_m`、`rotation_deg` 和 `scale` 是相对元件原点的局部变换，Y 向上；白盒在缩放 1 时约 1 米，枢轴在形状中心。
+- 零件用 `shape` 选白盒，或用 `template_id` 选官方模型。`position_m`、`rotation_deg` 和 `scale` 是相对元件原点的局部变换，Y 向上；白盒在缩放 1 时约 1 米，枢轴在形状中心。三棱柱和三棱锥的截面是三角形，不旋转时尖角朝 -Z，枢轴在三角形的重心，沿 Z 从 -0.5 米到 0.25 米。
 - `color`、`opacity`、`blend`、`solid` 的写法同布局物件。省略 `color` 时保留模型原色。
 - 多个元件写在 `elements` 中，每项给 `key`、`name` 和 `parts`，输出到同一个 GIA。
 
@@ -149,6 +149,8 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 建模脚本用 Blender 的坐标：X 向右，Y 向前，Z 向上，颜色写 0–1 的 RGBA；生成时自动换算成编辑器坐标（Y 向上），并写出换算后的 `model.json`。超过 999 个零件时自动拆成多个元件，原点相同。布局的 `models` 也可以直接引用建模脚本，元件 key 取脚本文件名。
 
+斜面、梯形和任意凸多边形的板没有现成白盒，可以拆成长方体和等腰三棱柱：任意三角形都能分成直角三角形，每个直角三角形再分成两个等腰三角形。[守望者机甲](../../samples/creator-demos/mech/README.md)的建模脚本里有自动拆板、按两圈轮廓围装甲和按关节摆姿势的写法，可以照着改。
+
 建模方法看随包技能的说明：[道具和载具](../../vendor/miliastra-crazyworld/references/hero-props.md)先定轮廓和两三处辨识特征，[造型语言](../../vendor/miliastra-crazyworld/references/shape-language.md)从用途推形体，[白盒拼装和细节](../../vendor/miliastra-crazyworld/references/primitive-building-and-dressing.md)先拼一组代表件、核对后再重复。实测尺寸在 `vendor/miliastra-crazyworld/data/measured_bounds_seed.json`。
 
 整片场景也可以写成建模脚本。布局里写 `"builder": "garden.py"`，脚本生成的每个零件都成为独立的静态物件，`objects` 可以省略，写了就追加在脚本物件之后。官方模型用 `fit(...)` 放置：它按 `measured_bounds_seed.json` 里的实测包围盒把模型底面落到地面，不必自己换算枢轴。
@@ -188,6 +190,8 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 普通物件按编辑器保存静态布景时的组件写入摆放区，元件写入元件库并附带零件，实例的零件另存为实例装饰物。`scene/level-placement.json` 列出写入的实体 ID 和元件模板 ID，最终 GIL 仍经过原生审计。只要单独的 GIA 时，在 `scene` 中写 `"into_level": false`。`level.json` 的 `templates` 可以为空列表，需要界面时再声明控件模板。
 
+玩家默认在原点出生。布局可加 `"spawn": {"position_m": [0, 0.1, 12], "rotation_deg": [0, 180, 0]}` 指定位置和朝向，朝向 0 度面向 +Z。大件常摆在原点，容易和出生点重叠，玩家一进关卡就走不动。遇到这种情况 `produce` 在结果的 `native_static_scene.spawn_notices` 里说明和哪些物件重叠，并给一个空位置作参考；关卡照常按描述生成，换不换由创作者决定。这项检查只看白盒，官方模型看不出中间是不是空的。
+
 ### 让元件动起来
 
 元件实例可加 `motion`，写进关卡时在元件上挂一个开局就启动的路径运动器。四种写法：
@@ -215,7 +219,7 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 
 `from_m` 和 `to_m` 是地面上的 `[x, z]` 米，区域内格心落在范围里的格子都会改；区域窄到盖不住格心时，改它中间那一格。`top_m` 是地面顶部高度，`water_top_m` 是水面高度，都取 2.5 米的整数倍，水面要高于地面。`material` 可选 `grass`、`tile`、`sand`、`stone_wall`、`snow`，`path` 铺路，`slope` 设直线斜坡（`+x`、`-x`、`+z`、`-z` 或 `flat`，方向是下降的一侧）。后写的区域覆盖先写的。草图和 `preview.html` 画出整块地形，改过的格子按材质和水面上色，网页预览的初始视角对准布景而不是整块地形。物件的高度要和改过的地面对齐，比如地面抬到 5 米，摆在上面的物件 `position_m` 的 y 也从 5 开始。
 
-关卡的时间和灯光这一轮还写不进去：`produce` 新建关卡的天空记录了自己的太阳角度，这种天空的时间字段还没有对照样本，新关卡里也没有现成的点光源可改。
+天空和灯光写在游戏描述的 `scene.environment` 里：`sky` 设几点、星空、银河和云，`lights` 摆点光源。[写法](../workflows/game-systems.md#天空和灯光)
 
 ## 修改已有 GIL
 
@@ -234,16 +238,17 @@ python scripts/qianxing.py scene model tower.py --out tower-output
 | `append_decorations` | `section:4` 与 `entity_id` 选择已有装饰列表的动态白盒或空模型元件。`parts` 每项给 `shape_id`、`name`、局部 `position_m`，可选 `rotation_deg`、`scale`、`color_rgb`、`solid`。 | 4、27 |
 | `set_decoration` | `section`、`entity_id`、`decoration_id` 唯一定位现有零件，再给要改的局部变换或 `color_rgb`。 | 27 |
 | `add_box_trigger` | `entity_id` 选择已有图组件、尚无触发器的普通动态场景对象。可传 `section:4` 编辑模板。设置 `size_m` 和可选 `offset_m`。触发器 ID 为 1，匹配进入的角色实体。 | 4 或 5 |
-| `add_native_movers` | `entity_id` 与 `version:"7.2"`、`mode:"beyond"`。 `motions` 填有名称的直线运动或路径，路径项可给 `waypoints:[{position_m,rotation_deg,seconds}]` 和 `loop`。 `position_m` 为初始物件的相对偏移。独立使用 `follow:true` 加跟随组件并由节点图分配目标。 | 4 或 5 |
+| `add_native_movers` | `entity_id` 与 `version:"7.2"`、`mode:"beyond"`。 `motions` 填有名称的直线运动或路径，路径项可给 `waypoints:[{position_m,rotation_deg,seconds}]` 和 `loop`。 `position_m` 为初始物件的相对偏移。跟随组件用 `native_components` 的 `follow`，由节点图指定跟随谁。 | 4 或 5 |
 | `set_linear_motion` | `entity_id`、`motion_id` 选择已有的直线运动器，显式给 `version`、`mode`、`seconds` 与 `displacement_m`。保留运动器身份和启动设置。 | 5 |
 | `set_native_preset_state` | `section`、`entity_id` 与 `state_id` 选择模型已有的状态记录，写入对应模型的 `value`。取值以该模型预设为准。运行时可用实体创建图设置初始模型显示，并用同一组节点切换可见性。 | 4 或 5 |
 | `set_scene_camera` | `camera_id` 选择已有模板，给 `distance_m` 或 `fov_deg`。更新已校准的关联距离，保留镜头类型和安装关系。 | 18 |
 | `set_scene_point` | `point_id` 选择已有预设点或被出生点引用的预设点，给 `position_m` 或 `rotation_deg`。 | 11 |
 | `add_scene_points` | 为 `points` 的每项填写 `name`、`position_m`、可选 `rotation_deg` 和 `point_id`。添加后可绑定为复苏检查点。 | 11 |
 | `set_terrain_cells` | `terrain_id`、`version:"7.2"`、`mode:"beyond"`。`cells` 每项提供 `index:[x,z]` 和可选矩形另一角 `to:[x,z]`，以及要改的层数、材质、水体、路径或直线斜坡。 | 7 |
-| `set_fixed_environment_hour` | `environment_id`、`hour` 调整已有无曲线固定天空的时间项。 | 15 |
+| `native_sky` | 改关卡的天空，或用 `environment_id` 改指定的一个；写 `name` 时新建一个。可设 `hour`、`follow_clock`、`stars`、`milky_way`、`clouds`。 | 6、15 |
 | `set_point_light` | `light_id`，提供 `position_m`、`radius_m`、`range_m`、`intensity` 中要改的值。环境与光源的既有链接保留。 | 15 |
-| `add_point_light` | `environment_id`、`name`、`position_m` 创建点光源并登记到指定环境。可设 `radius_m`、`range_m`、`intensity`。 | 6、15 |
+| `add_point_light` | `name`、`position_m` 创建点光源，登记到关卡的天空或 `environment_id` 指定的环境。可设 `radius_m`、`range_m`、`intensity`。 | 6、15 |
+| `set_object_look` | `section`、`entity_id` 选择元件或摆放的物件，设 `color`、`opacity`、`blend` 和 `material`（`ice`、`stone`），盖住整个物件和它的装饰物。都不写时恢复原来的颜色。 | 4 或 5 |
 
 `set_entity_transform` 使用场景查询返回的 `spatial.transform`。向量均按原生 XYZ 顺序，Y 向上。位置单位为米，旋转为原生角度，缩放各轴为正数。只改指定向量，保留目标的其余组件。用 `native diff --allow-fields 5` 检查输出，`spatial_objects` 给出已识别的空间差异。动态物件写入的是初始布设，运行中节点图仍可更新它。
 

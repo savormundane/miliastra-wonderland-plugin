@@ -32,7 +32,7 @@ python scripts/qianxing.py simulate play samples/beyond-button/preview.json
 }
 ```
 
-脚本按模板创建控件时，在 `gil.template_names` 列出要加载的模板名。预览从同一份 GIL 核对模板的双向引用和实际索引，再将其注册给 Lua。仅支持能完整读取的控件类型，所选动态模板须无挂载脚本。 [井字棋游戏描述](../../samples/creator-demos/board/game.json)
+脚本按模板创建控件时，在 `gil.template_names` 列出要加载的模板名。预览从同一份 GIL 核对模板的双向引用和实际索引，再将其注册给 Lua。仅支持能完整读取的控件类型，所选动态模板须无挂载脚本。 [月亮棋游戏描述](../../samples/creator-demos/moon/game.json)
 
 用内置预览制作且界面和脚本都来自最终关卡时，成品目录中的 `play.json` 已绑定相邻的 `level.gil` 和它的 SHA-256。保留这两个文件即可在安装了插件的电脑上用 `node scripts/mcp_launcher.cjs --play 成品目录/play.json` 试玩。修改玩法时改交付目录里的 `source/game.json`，旧成品仍可单独回放。
 

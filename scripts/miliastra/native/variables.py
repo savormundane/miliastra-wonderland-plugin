@@ -77,14 +77,18 @@ def scalar_field(value, typ):
 def add_native_variables(data, op):
     from miliastra.native.scene import typed_record
     from miliastra.native.scene_edits import select_record
-    schema(op, ('op','template_id','variables'), ('template_id','variables'))
+    schema(op, ('op','template_id','entity_id','variables'), ('variables',))
+    if ('template_id' in op) == ('entity_id' in op):
+        raise ValueError('Variables go on a template_id, or on an entity_id such as the level')
+    # Where the owner stands, the field its components are in.
+    number, field, ident = (4, 8, op['template_id']) if 'template_id' in op else (5, 7, op['entity_id'])
     items = op['variables']
     if not isinstance(items,list) or not items:
         raise ValueError('Provide one or more native scalar defaults')
     _, root = container(data)
-    section = unique(root,4,default=b'')
-    target = select_record(section,1,op['template_id'],'Variable template')
-    carrier = typed_record(target,8,1,strict=True)
+    section = unique(root,number,default=b'')
+    target = select_record(section,1,ident,'Variable owner')
+    carrier = typed_record(target,field,1,strict=True)
     if carrier is not None and (get(carrier,2,0)!=1 or get(carrier,11) is None):
         raise ValueError('Existing variable group is outside the calibrated format')
     previous = get(carrier or b'',11,default=b'')
@@ -108,10 +112,14 @@ def add_native_variables(data, op):
         written.append({'name':name,'type':kind,'default':scalar_default(payload,typ)})
     updated = previous+b''.join(additions)
     if carrier is None:
-        new_target = target+msg(8,integer(1,1)+integer(2,1)+msg(11,updated))
+        rows = fields(target)
+        at = next((n for n,row in enumerate(rows) if row[0]>field), len(rows))
+        block = msg(field,integer(1,1)+integer(2,1)+msg(11,updated))
+        new_target = b''.join(row[3] for row in rows[:at])+block+b''.join(row[3] for row in rows[at:])
     else:
-        new_target = replace_message(target,8,carrier,replace_message(carrier,11,previous,updated))
-    return set_section(data,4,replace_message(section,1,target,new_target)), {'template_id':op['template_id'],'variables':written}
+        new_target = replace_message(target,field,carrier,replace_message(carrier,11,previous,updated))
+    return set_section(data,number,replace_message(section,1,target,new_target)), {
+        ('template_id' if number == 4 else 'entity_id'): ident, 'variables': written}
 
 
 def scalar_payload(record):
@@ -167,7 +175,8 @@ def set_default(data,model,op):
 def audit_default_types(value,context,issues,unknown,expected=None):
     typ=get(value,1,0);descriptor=get(value,2,default=b'')
     if typ not in TYPES:unknown.append({**context,'error':'custom variable default type unresolved','type_id':typ})
-    if typ is None or get(descriptor,1,0)!=typ or(expected is not None and typ!=expected):
+    bare=get(value,2)is None and typ not in(25,26,27)   # saves of earlier editors leave out what the value says
+    if typ is None or not bare and get(descriptor,1,0)!=typ or(expected is not None and typ!=expected):
         issues.append({**context,'error':'custom variable default type mismatch'})
     payload=get(value,10+typ)if typ in TYPES else None
     if typ in TYPES and payload is None:issues.append({**context,'error':'custom variable value carrier absent','type_id':typ})
@@ -198,10 +207,11 @@ def audit(model,references=None):
         if not r['name']:issues.append({**context,'error':'custom variable name absent'})
         typ=r['type_id'];descriptor=r['descriptor'];value=r['value']
         if typ not in TYPES:unknown.append({**context,'error':'custom variable type unresolved','type_id':typ})
-        if descriptor is None or value is None:
-            issues.append({**context,'error':'custom variable descriptor/default absent'})
+        if value is None:
+            issues.append({**context,'error':'custom variable default absent'})
             continue
         embedded=get(value,2)
+        if descriptor is None:descriptor=embedded or integer(1,get(value,1,0) or 0)   # an earlier editor's save
         types=[typ,get(descriptor,1,0)]
         if None in types or len(set(types))!=1:
             issues.append({**context,'error':'custom variable type mismatch','types':types})

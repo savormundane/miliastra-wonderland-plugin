@@ -1,17 +1,24 @@
-"""Write server Graph Code for the common rules of a game description.
+"""Write server Graph Code for the rules of a game description.
 
-A rule says what happens when something occurs: a character steps into an object's
-trigger, for now. Its actions change player variables, tell the player's screen,
-remove or hide objects, move the player, and end the round. Each rule becomes one
-ordinary Graph Code file that the usual checker and compiler handle, so a creator can
-open it, read it and keep editing it by hand.
+A rule says when something happens (a character steps into an object's trigger, a button is
+pressed, an enemy goes down, the clock strikes) and what follows: variables change, currency and
+items move, creatures appear, the round is settled. Every place rules run on gets ordinary Graph
+Code files that the usual checker and compiler handle, so a creator can open, read and keep
+editing them by hand.
 """
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
+import re
 from typing import Any
 
+from miliastra.native.hud import ANCHORS
+
 SEQUENCE = '信号序号'  # per-player counter that keeps snapshot signals strictly increasing
+TEAM = '队伍序号'     # which team of players.teams a player is in, counted from 1
+KIND = '元件名'        # what a unit is, read by the level when the unit is gone
 COMPARE = ('==', '>', '>=', '<', '<=')
 OUTCOMES = {'win': '胜利', 'lose': '失败'}
 
@@ -20,26 +27,266 @@ class RuleError(ValueError):
     pass
 
 
+class NoPlayer(RuleError):
+    """The action is about a player and the rule runs for nobody in particular."""
+
+
+class NoOwner(RuleError):
+    """The action says self and the graph runs on another unit."""
+
+
 def _num(value: Any, label: str) -> str:
     if type(value) is not int:
         raise RuleError(f'{label} 须是整数')
     return str(value)
 
 
+def _float(value: Any, label: str, low: float = 0, high: float = 1e6) -> str:
+    if type(value) not in (int, float) or not low <= value <= high:
+        raise RuleError(f'{label} 须是 {low:g}–{high:g} 的数')
+    return repr(float(value))
+
+
 def _vec(value: Any, label: str) -> str:
     if not isinstance(value, list) or len(value) != 3 or any(type(v) not in (int, float) for v in value):
         raise RuleError(f'{label} 须是三个数 [x, y, z]')
-    return '(' + ', '.join(repr(float(v)) for v in value) + ')'
+    return vector(value)
+
+
+def vector(value: Any) -> str:
+    x, y, z = (float(v) + 0.0 for v in value)
+    if min(x, y, z) >= 0:
+        return f'({x!r}, {y!r}, {z!r})'
+    # A vector constant takes no minus sign; the node that builds one from three numbers does.
+    return f'创建三维向量(self.game, X分量={x!r}, Y分量={y!r}, Z分量={z!r})'
+
+
+def _text(value: str) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+class World:
+    """The names rules may use. Everything else in a rule is a number or a text."""
+
+    def __init__(self, variables: dict[str, str], signals: dict[str, dict[str, Any]], objects: set[str], *,
+                 level: dict[str, str] | None = None, names: dict[str, set[str]] | None = None, look_up=None):
+        self.variables = dict(variables, **{SEQUENCE: 'integer', TEAM: 'integer'})   # player variable name -> type
+        self.level = level or {}                                    # level variable name -> type
+        self.signals, self.objects = signals, objects
+        self.names = names or {}        # currency, item, status, element, control, card_selector, environment -> keys
+        self.look_up = look_up or (lambda kind, value, label: value)
+        self.music_seconds = lambda ident: 600.0
+        self.watched: set[str] = set()  # variables whose changes some rule waits for
+        self.uses_sequence = False
+
+    def known(self, kind: str, value: Any, label: str, word: str) -> str:
+        if value not in self.names.get(kind, ()):
+            have = '、'.join(sorted(self.names.get(kind, ()))) or '还没有'
+            raise RuleError(f'{label}：没有叫 {value!r} 的{word}（{have}）')
+        return f'native_id({_text(kind + ":" + value)})'
+
+
+class Sheet:
+    """One Graph Code file: the events it answers, on one unit."""
+
+    def __init__(self, name: str, place: str):
+        self.name, self.place = name, place   # place: player, level, character or an element's key
+        self.events: dict[str, tuple[str, list[str], list[tuple[str | None, list[str]]]]] = {}
+        self.count = 0
+        self.graph_variables: list[tuple[str, str]] = []
+
+    def on(self, key: str, signature: str, opening: list[str], test: str | None, body: list[str]) -> None:
+        """Answer an event. Several answers to the same event follow each other, each under its own test."""
+        self.events.setdefault(key, (signature, opening, []))[2].append((test, body))
+
+    def code(self, graph_id: str) -> str:
+        head = ['"""', f'graph_id: {graph_id}', f'graph_name: {self.name}', 'graph_type: server',
+                'description: 由游戏描述的规则生成，可直接改写', '"""',
+                'from app.runtime.engine.graph_prelude_server import *', '']
+        if self.graph_variables:
+            head += ['GRAPH_VARIABLES: list[GraphVariableConfig] = [',
+                     *(f'    GraphVariableConfig(name={_text(name)}, variable_type={_text(kind)}),' for name, kind in self.graph_variables), ']', '']
+        head += ['', 'class Rule:', '    def __init__(self, game, owner_entity):', '        self.game = game',
+                 '        self.owner_entity = owner_entity', '']
+        blocks = []
+        for signature, opening, answers in self.events.values():
+            lines = ['    ' + signature]
+            lines += ['        ' + line for line in opening]
+            for test, body in answers:
+                if test is None:
+                    lines += ['        ' + line for line in body]
+                else:
+                    lines += [f'        if {test}:', *('            ' + line for line in body)]
+            blocks.append('\n'.join(lines))
+        return '\n'.join(head) + '\n' + '\n\n'.join(blocks) + '\n\n    def register_handlers(self):\n        return\n'
+
+
+ENTER = ('enter', 'def on_进入碰撞触发器时(self, 进入者实体, 进入者实体GUID, 触发器实体, 触发器实体GUID, 触发器序号):',
+         ['玩家 = 获取角色归属的玩家实体(self.game, 进入者实体)'])
+LEAVE = ('leave', 'def on_离开碰撞触发器时(self, 离开者实体, 离开者实体GUID, 触发器实体, 触发器实体GUID, 触发器序号):',
+         ['玩家 = 获取角色归属的玩家实体(self.game, 离开者实体)'])
+OPTION = ('option', 'def on_选项卡选中时(self, 事件源实体, 事件源GUID, 选项卡序号, 选择者实体):',
+          ['玩家 = 获取角色归属的玩家实体(self.game, 选择者实体)'])
+HIT = ('hit', 'def on_受到攻击时(self, 事件源实体, 事件源GUID, 攻击者实体, 伤害量, 攻击标签列表, 元素类型, 元素攻击强效):',
+       ['玩家 = 获取角色归属的玩家实体(self.game, 攻击者实体)'])
+CREATED = ('created', 'def on_实体创建时(self, 事件源实体, 事件源GUID):')
+TIMER = ('timer', 'def on_定时器触发时(self, 事件源实体, 事件源GUID, 定时器名称, 定时器序列序号, 循环次数):')
+COUNTDOWN = ('countdown', 'def on_全局计时器触发时(self, 事件源实体, 事件源GUID, 计时器名称):')
+BUTTON = ('button', 'def on_界面控件组触发时(self, 事件源实体, 事件源GUID, 界面控件组组合索引, 界面控件组索引):')
+CHOSEN = ('chosen', 'def on_卡牌选择器完成时(self, 目标玩家, 选择结果列表, 完成原因, 卡牌选择器索引):')
+DOWN = ('down', 'def on_玩家所有角色倒下时(self, 玩家实体, 原因):')
+REVIVED = ('revived', 'def on_玩家所有角色复苏时(self, 玩家实体):')
+CHANGED = ('changed', 'def on_自定义变量变化时(self, 事件源实体, 事件源GUID, 变量名, 变化前值: "整数", 变化后值: "整数"):')
+GONE = ('gone', 'def on_实体销毁时(self, 事件源实体, 事件源GUID, 位置, 朝向, 实体类型, 阵营, 伤害来源, 归属者实体, 自定义变量组件快照):')
+CAST = ('cast', 'def on_技能节点调用时(self, 调用者实体, 调用者GUID, 参数1, 参数2, 参数3):')
+MINE = ['玩家 = self.owner_entity']
+
+
+class Book:
+    """All rule graphs of a game. Rules are added one by one; blocks that run later find their own place."""
+
+    def __init__(self, world: World, fresh=lambda name: name):
+        self.world, self.fresh = world, fresh
+        self.sheets: dict[str, Sheet] = {}
+
+    def sheet(self, key: str, name: str, place: str) -> Sheet:
+        if key not in self.sheets:
+            self.sheets[key] = Sheet(self.fresh(name), place)
+        return self.sheets[key]
+
+    def player(self) -> Sheet:
+        return self.sheet('player', '玩家规则', 'player')
+
+    def level(self) -> Sheet:
+        return self.sheet('level', '关卡规则', 'level')
+
+    def character(self) -> Sheet:
+        return self.sheet('character', '角色规则', 'character')
+
+    def body(self, sheet: Sheet, actions: Any, label: str, *, player: bool = True, visitor: str | None = None) -> list[str]:
+        writer = Writer(self, sheet, player=player, visitor=visitor)
+        writer.actions(actions, 0, label)
+        return writer.lines
+
+    def add(self, sheet: Sheet, event: tuple, actions: Any, label: str, *, test: str | None = None, opening: list[str] | None = None,
+            player: bool = True, visitor: str | None = None) -> None:
+        key, signature, *rest = event
+        opening = opening if opening is not None else rest[0] if rest else []
+        sheet.on(key, signature, opening, test, self.body(sheet, actions, label, player=player, visitor=visitor))
+
+    def when(self, rule: dict[str, Any], label: str) -> None:
+        """A rule of the top-level list: {"when": …, "do": […]}."""
+        if not isinstance(rule, dict) or set(rule) != {'when', 'do'}:
+            raise RuleError(f'{label} 写 when（什么时候）和 do（做什么）')
+        when, do, world = rule['when'], rule['do'], self.world
+        if when == 'start':
+            return self.add(self.level(), CREATED, do, label + '.do', player=False)
+        if when in ('join', 'down', 'revived'):
+            return self.add(self.player(), {'join': CREATED, 'down': DOWN, 'revived': REVIVED}[when], do, label + '.do', opening=MINE)
+        kinds = {'button', 'every', 'var', 'defeated', 'skill'}
+        kind = next(iter(set(when) & kinds), None) if isinstance(when, dict) else None
+        if kind is None:
+            raise RuleError(f'{label}.when 写 "start"、"join"、"down"、"revived"，或 {{"button": …}}、{{"every": 秒}}、{{"var": …, ">=": …}}、'
+                            '{"defeated": …}、{"skill": …}')
+        if kind != 'var' and set(when) != {kind}:
+            raise RuleError(f"{label}.when：{kind} 不认识 {'、'.join(sorted(set(when) - {kind}))}")
+        if kind == 'button':
+            control = world.known('control', when['button'], label + '.when', '按钮')
+            self.add(self.player(), BUTTON, do, label + '.do', test=f'界面控件组索引 == {control}', opening=MINE)
+        elif kind == 'every':
+            seconds, sheet = _float(when['every'], label + '.when.every', .1, 86400), self.level()
+            sheet.count += 1
+            name = _text(f'每隔{sheet.count}')
+            sheet.on(*CREATED, [], None, [f'启动定时器(self.game, 目标实体=self.owner_entity, 定时器名称={name}, 是否循环=True, 定时器序列=[{seconds}])'])
+            self.add(sheet, TIMER, do, label + '.do', test=f'定时器名称 == {name}', player=False)
+        elif kind == 'defeated':
+            who = when['defeated']
+            world.known('element', who, label + '.when', '元件或造物')
+            sheet = self.level()
+            if ('击败者', '实体') not in sheet.graph_variables:
+                sheet.graph_variables += [('击败者', '实体'), ('空实体', '实体')]
+                # Whoever dealt the last blow; when no character did (a tower, a trap), the first player.
+                sheet.on(*GONE, [f'种类: "字符串" = 查询自定义变量快照(self.game, 自定义变量组件快照=自定义变量组件快照, 变量名={_text(KIND)})'], None, [
+                    '在场玩家: "实体列表" = 获取在场玩家实体列表(self.game)', '出手玩家: "实体" = 获取角色归属的玩家实体(self.game, 伤害来源)',
+                    '第一名玩家: "实体" = 获取列表对应值(self.game, 列表=在场玩家, 序号=0)',
+                    'if 列表是否包含该值(self.game, 列表=在场玩家, 值=出手玩家):',
+                    '    设置节点图变量(self.game, 变量名="击败者", 变量值=出手玩家, 是否触发事件=False)',
+                    'else:',
+                    '    设置节点图变量(self.game, 变量名="击败者", 变量值=第一名玩家, 是否触发事件=False)'])
+            # A unit taken away by a graph has no source of damage: that is not a defeat.
+            body = self.body(sheet, do, label + '.do')
+            sheet.on(*GONE, [], f'种类 == {_text(who)}', [
+                '空实体: "实体" = 获取节点图变量(self.game, 变量名="空实体")', 'if 伤害来源 == 空实体:', '    pass', 'else:',
+                '    玩家: "实体" = 获取节点图变量(self.game, 变量名="击败者")', *('    ' + line for line in body)])
+        elif kind == 'skill':
+            world.known('skill', when['skill'], label + '.when', '技能')
+            self.add(self.character(), CAST, do, label + '.do', test=f'参数1 == {_text(when["skill"])}',
+                     opening=['玩家 = 获取角色归属的玩家实体(self.game, self.owner_entity)'])
+        else:
+            name = when['var']
+            sheet = self.level() if name in world.level else self.player()
+            writer = Writer(self, sheet, player=name not in world.level)
+            writer.scope(name, label + '.when')
+            world.watched.add(name)
+            now, before = (_compare(when, f'{value}', label + '.when', extra=('var',)) for value in ('变化后值', '变化前值'))
+            # Only the change that makes it true counts, not every later one.
+            body = [f'if {now}:', f'    if {before}:', '        pass', '    else:',
+                    *('        ' + line for line in self.body(sheet, do, label + '.do', player=name not in world.level))]
+            sheet.on(*CHANGED, [] if name in world.level else MINE, f'变量名 == {_text(name)}', body)
+
+    def choices(self, key: str, cards: list[Any], label: str) -> None:
+        """What each card of a card selector does for the player who took it."""
+        shown = self.world.known('card_selector', key, label, '选择')
+        body = []
+        for n, card in enumerate(cards, 1):
+            if 'do' in card:
+                body += [f'if 选择 == {n}:', *('    ' + line for line in self.body(self.player(), card['do'], f'{label}.cards[{n}].do'))]
+        if body:
+            self.player().on(*CHOSEN, MINE, f'卡牌选择器索引 == {shown}', [
+                'if 获取列表长度(self.game, 列表=选择结果列表) > 0:',
+                '    选择: "整数" = 获取列表对应值(self.game, 列表=选择结果列表, 序号=0)', *('    ' + line for line in body)])
+
+    def later(self, sheet: Sheet, seconds: str, actions: Any, label: str, player: bool) -> list[str]:
+        """Run ACTIONS some time on. The wait belongs to whoever they are about: the unit itself, or the player."""
+        problem: RuleError | None = None
+        for own in (True, False):
+            if not own and not player:
+                break
+            place = sheet if own else self.player()
+            about = place.place == 'player'
+            trial = copy.deepcopy(self)
+            try:
+                trial.body(trial._same(place), actions, label, player=about)
+            except (NoPlayer, NoOwner) as exc:
+                problem = problem or exc
+                continue
+            place.count += 1
+            name = _text(f'{place.name}·稍后{place.count}')
+            self.add(place, TIMER, actions, label, test=f'定时器名称 == {name}', opening=MINE if about else [], player=about)
+            return [f'启动定时器(self.game, 目标实体={"self.owner_entity" if own else "玩家"}, 定时器名称={name}, 是否循环=False, 定时器序列=[{seconds}])']
+        raise RuleError(f'{label}：等一会儿再做的事不能既用 self 又针对这名玩家，请拆成两段') from problem
+
+    def _same(self, sheet: Sheet) -> Sheet:
+        return next(s for s in self.sheets.values() if s.name == sheet.name)
+
+
+def _compare(rule: dict[str, Any], value: str, label: str, *, extra: tuple = ()) -> str:
+    ops = [op for op in COMPARE if op in rule]
+    if len(ops) != 1 or set(rule) - set(ops) - set(extra):
+        raise RuleError(f'{label}：条件须写一个比较 ' + ' '.join(COMPARE))
+    op = ops[0]
+    bound = int(_num(rule[op], label))
+    # Graph Code compares with == and >; integer bounds turn the rest into those two.
+    return {'==': f'{value} == {bound}', '>': f'{value} > {bound}', '>=': f'{value} > {bound - 1}',
+            '<': f'{bound} > {value}', '<=': f'{bound + 1} > {value}'}[op]
 
 
 class Writer:
-    def __init__(self, variables: dict[str, str], signals: dict[str, dict[str, Any]], objects: set[str]):
-        self.variables = variables  # player variable name -> type
-        self.signals = signals
-        self.objects = objects
+    def __init__(self, book: Book, sheet: Sheet, *, player: bool, visitor: str | None = None):
+        self.book, self.world, self.sheet, self.player = book, book.world, sheet, player
+        self.visitor = visitor          # who came, left, hit or chose: the unit itself, not its player
         self.lines: list[str] = []
         self.count = 0
-        self.uses_sequence = False
 
     def fresh(self, stem: str) -> str:
         self.count += 1
@@ -48,40 +295,94 @@ class Writer:
     def emit(self, depth: int, text: str) -> None:
         self.lines.append('    ' * depth + text)
 
-    def integer_var(self, name: Any, label: str) -> str:
-        if self.variables.get(name) != 'integer':
-            raise RuleError(f'{label}：玩家没有叫 {name!r} 的整数变量，请先在 players.variables 声明')
-        return name
+    def someone(self, label: str) -> str:
+        if not self.player:
+            raise NoPlayer(f'{label}：这条规则不针对某一名玩家，请放进 {{"each_player": […]}}')
+        return '玩家'
+
+    def scope(self, name: Any, label: str) -> str:
+        """The unit an integer variable is on: this player, or the level."""
+        if self.world.variables.get(name) == 'integer':
+            return self.someone(label)
+        if self.world.level.get(name) == 'integer':
+            return 'self.owner_entity' if self.sheet.place == 'level' else '以GUID查询实体(self.game, GUID=native_id("entity:level"))'
+        raise RuleError(f'{label}：玩家没有叫 {name!r} 的整数变量，请先在 players.variables 声明（整局共用的写在 level.variables）')
 
     def target(self, value: Any, depth: int, label: str) -> str:
         if value == 'self':
+            if self.sheet.place in ('player', 'level', 'character'):
+                raise NoOwner(f'{label}：这里没有 self，请写物件的 key')
             return 'self.owner_entity'
-        if value not in self.objects:
+        if value == 'visitor':
+            if self.visitor is None:
+                raise NoOwner(f'{label}：visitor（来的那个单位）只在 on_enter、on_leave、options、on_hit 里有')
+            return self.visitor
+        if value not in self.world.objects:
             raise RuleError(f'{label}：场景里没有叫 {value!r} 的物件（写 self 表示自己）')
         name = self.fresh('目标')
-        self.emit(depth, f'{name} = 以GUID查询实体(self.game, GUID=native_id({json.dumps("entity:" + value, ensure_ascii=False)}))')
+        self.emit(depth, f'{name} = 以GUID查询实体(self.game, GUID=native_id({_text("entity:" + value)}))')
         return name
 
-    def read(self, variable: str, depth: int) -> str:
+    def empty(self, kind: str) -> str:
+        """An empty list: Graph Code writes none as such, a list variable without a value is one."""
+        name = '空的' + kind
+        if (name, kind) not in self.sheet.graph_variables:
+            self.sheet.graph_variables.append((name, kind))
+        return f'获取节点图变量(self.game, 变量名="{name}")'
+
+    def everyone(self, depth: int) -> str:
+        name = self.fresh('在场玩家')
+        self.emit(depth, f'{name}: "实体列表" = 获取在场玩家实体列表(self.game)')
+        return name
+
+    def hero(self, depth: int, label: str) -> str:
+        """The player's character: it holds the health, the backpack and the statuses."""
+        name = self.fresh('角色')
+        self.emit(depth, f'{name}: "实体" = 获取列表对应值(self.game, 列表=获取指定玩家所有角色实体(self.game, 玩家实体={self.someone(label)}), 序号=0)')
+        return name
+
+    def unit(self, action: dict[str, Any], depth: int, label: str) -> str:
+        return self.target(action['on'], depth, label + '.on') if 'on' in action else self.hero(depth, label)
+
+    def read(self, variable: str, depth: int, label: str = '') -> str:
         name = self.fresh('值')
-        self.emit(depth, f'{name}: "整数" = 获取自定义变量(self.game, 目标实体=玩家, 变量名={json.dumps(variable, ensure_ascii=False)})')
+        self.emit(depth, f'{name}: "整数" = 获取自定义变量(self.game, 目标实体={self.scope(variable, label)}, 变量名={_text(variable)})')
         return name
 
-    def write(self, variable: str, expression: str, depth: int) -> None:
-        self.emit(depth, f'设置自定义变量(self.game, 目标实体=玩家, 变量名={json.dumps(variable, ensure_ascii=False)}, '
-                         f'变量值={expression}, 是否触发事件=False)')
+    def write(self, variable: str, expression: str, depth: int, label: str = '') -> None:
+        tell = variable in self.world.watched
+        self.emit(depth, f'设置自定义变量(self.game, 目标实体={self.scope(variable, label)}, 变量名={_text(variable)}, '
+                         f'变量值={expression}, 是否触发事件={tell})')
 
-    def condition(self, rule: dict[str, Any], depth: int, label: str) -> str:
-        variable = self.integer_var(rule.get('var'), label)
-        ops = [op for op in COMPARE if op in rule]
-        if len(ops) != 1:
-            raise RuleError(f'{label}：条件须写一个比较 ' + ' '.join(COMPARE))
-        op = ops[0]
-        bound = int(_num(rule[op], label))
-        value = self.read(variable, depth)
-        # Graph Code compares with == and >; integer bounds turn the rest into those two.
-        return {'==': f'{value} == {bound}', '>': f'{value} > {bound}', '>=': f'{value} > {bound - 1}',
-                '<': f'{bound} > {value}', '<=': f'{bound + 1} > {value}'}[op]
+    def value(self, spec: Any, depth: int, label: str) -> str:
+        """A whole number, the value of a variable, or a random whole number between two."""
+        if isinstance(spec, str):
+            return self.read(spec, depth, label)
+        if isinstance(spec, dict):
+            bounds = spec.get('random')
+            if set(spec) != {'random'} or not isinstance(bounds, list) or len(bounds) != 2 or any(type(v) is not int for v in bounds) or bounds[0] > bounds[1]:
+                raise RuleError(f'{label} 写整数、变量名或 {{"random": [最小, 最大]}}')
+            name = self.fresh('随机')
+            self.emit(depth, f'{name}: "整数" = 获取随机整数(self.game, 下限={bounds[0]}, 上限={bounds[1]})')
+            return name
+        return _num(spec, label)
+
+    def condition(self, rule: Any, depth: int, label: str) -> str:
+        if isinstance(rule, dict) and set(rule) == {'team'}:
+            return f'{self.read(TEAM, depth, label)} == {self.team(rule["team"], label)}'
+        if not isinstance(rule, dict) or len({'var', 'item', 'currency'} & set(rule)) != 1:
+            raise RuleError(f'{label}：条件写 var（变量）、item（道具）或 currency（货币）之一，再写一个比较；或只写 team（玩家在哪一队）')
+        if 'var' in rule:
+            return _compare(rule, self.read(rule['var'], depth, label), label, extra=('var',))
+        kind = 'item' if 'item' in rule else 'currency'
+        node, port, word = {'item': ('获取背包道具数量', '道具配置ID', '道具'), 'currency': ('获取背包货币数量', '货币配置ID', '货币')}[kind]
+        ident, holder, name = self.world.known(kind, rule[kind], label, word), self.hero(depth, label), self.fresh('数量')
+        self.emit(depth, f'{name}: "整数" = {node}(self.game, 背包持有者实体={holder}, {port}={ident})')
+        return _compare(rule, name, label, extra=(kind,))
+
+    def team(self, name: Any, label: str) -> int:
+        self.world.known('team', name, label, '队伍')
+        return self.world.names['team'][name]
 
     def actions(self, items: Any, depth: int, label: str) -> None:
         if not isinstance(items, list) or not items:
@@ -90,129 +391,267 @@ class Writer:
             self.action(action, depth, f'{label}[{i}]')
 
     def action(self, action: Any, depth: int, label: str) -> None:
-        if not isinstance(action, dict) or len(set(action) & ACTIONS) != 1:
+        if not isinstance(action, dict) or len(set(action) & set(ACTIONS)) != 1:
             raise RuleError(f'{label} 须是一个动作：' + '、'.join(sorted(ACTIONS)))
-        kind = next(iter(set(action) & ACTIONS))
-        extra = set(action) - {kind} - set(ACTION_OPTIONS.get(kind, ()))
+        kind = next(iter(set(action) & set(ACTIONS)))
+        extra = set(action) - {kind} - set(ACTIONS[kind])
         if extra:
             raise RuleError(f"{label}：{kind} 不认识 {'、'.join(sorted(extra))}")
-        value = action[kind]
-        if kind == 'add':
-            variable = self.integer_var(value, label)
-            current = self.read(variable, depth)
-            self.write(variable, f"{current} + {_num(action.get('by', 1), label + '.by')}", depth)
-        elif kind == 'set':
-            variable = self.integer_var(value, label)
-            self.write(variable, _num(action.get('to'), label + '.to'), depth)
-        elif kind == 'notify':
-            self.notify(value, depth, label)
-        elif kind == 'destroy':
-            target = self.target(value, depth, label)
-            self.emit(depth, f'销毁实体(self.game, 目标实体={target})')
-        elif kind in ('hide', 'show'):
-            target = self.target(value, depth, label)
-            flag = 'True' if kind == 'show' else 'False'
-            self.emit(depth, f'激活关闭模型显示(self.game, 目标实体={target}, 是否激活={flag})')
-            self.emit(depth, f'激活关闭原生碰撞(self.game, 目标实体={target}, 是否激活={flag})')
-        elif kind == 'trigger_off':
-            target = self.target(value, depth, label)
-            self.emit(depth, f'激活关闭碰撞触发器(self.game, 目标实体={target}, 触发器序号=1, 是否激活=False)')
-        elif kind == 'teleport':
-            rotation = _vec(action.get('rotation_deg', [0, 0, 0]), label + '.rotation_deg')
-            self.emit(depth, f'传送玩家(self.game, 玩家实体=玩家, 目标位置={_vec(value, label)}, 目标旋转={rotation})')
-        elif kind == 'finish':
-            if value not in OUTCOMES:
-                raise RuleError(f'{label}：finish 须是 win 或 lose')
-            self.emit(depth, f'设置玩家结算成功状态(self.game, 玩家实体=玩家, 结算状态="{OUTCOMES[value]}")')
-            self.emit(depth, '结算关卡(self.game)')
-        elif kind == 'if':
-            test = self.condition(value, depth, label)
-            self.emit(depth, f'if {test}:')
-            self.actions(action.get('then'), depth + 1, label + '.then')
-            if 'else' in action:
-                self.emit(depth, 'else:')
-                self.actions(action['else'], depth + 1, label + '.else')
+        getattr(self, 'do_' + kind)(action[kind], action, depth, label)
 
-    def notify(self, name: Any, depth: int, label: str) -> None:
-        signal = self.signals.get(name)
+    # ---- numbers and flow ----
+
+    def do_add(self, value, action, depth, label):
+        self.scope(value, label)
+        current = self.read(value, depth, label)
+        self.write(value, f"{current} + {self.value(action.get('by', 1), depth, label + '.by')}", depth, label)
+
+    def do_set(self, value, action, depth, label):
+        self.scope(value, label)
+        self.write(value, self.value(action.get('to'), depth, label + '.to'), depth, label)
+
+    def branch(self, test, action, depth, label):
+        self.emit(depth, f'if {test}:')
+        self.actions(action.get('then'), depth + 1, label + '.then')
+        if 'else' in action:
+            self.emit(depth, 'else:')
+            self.actions(action['else'], depth + 1, label + '.else')
+
+    def do_if(self, value, action, depth, label):
+        self.branch(self.condition(value, depth, label), action, depth, label)
+
+    def do_chance(self, value, action, depth, label):
+        percent = int(_num(value, label))
+        if not 1 <= percent <= 99:
+            raise RuleError(f'{label}：chance 写 1–99 的百分数')
+        self.branch(f'{percent + 1} > {self.value({"random": [1, 100]}, depth, label)}', action, depth, label)
+
+    def do_after(self, value, action, depth, label):
+        for line in self.book.later(self.sheet, _float(value, label + '.after', .1, 86400), action.get('do'), label + '.do', self.player):
+            self.emit(depth, line)
+
+    def do_each_player(self, value, action, depth, label):
+        if self.player:
+            raise RuleError(f'{label}：这条规则已经针对一名玩家，each_player 只写在不针对玩家的规则里；要影响所有人用 finish 的 others 或关卡变量')
+        self.emit(depth, f'for 玩家 in {self.everyone(depth)}:')
+        self.player = True
+        self.actions(value, depth + 1, label + '.each_player')
+        self.player = False
+
+    # ---- objects and places ----
+
+    def do_destroy(self, value, action, depth, label):
+        self.emit(depth, f'销毁实体(self.game, 目标实体={self.target(value, depth, label)})')
+
+    def seen(self, value, shown, depth, label):
+        target = self.target(value, depth, label)
+        self.emit(depth, f'激活关闭模型显示(self.game, 目标实体={target}, 是否激活={shown})')
+        self.emit(depth, f'激活关闭原生碰撞(self.game, 目标实体={target}, 是否激活={shown})')
+
+    def do_hide(self, value, action, depth, label):
+        self.seen(value, False, depth, label)
+
+    def do_show(self, value, action, depth, label):
+        self.seen(value, True, depth, label)
+
+    def do_trigger_off(self, value, action, depth, label):
+        self.emit(depth, f'激活关闭碰撞触发器(self.game, 目标实体={self.target(value, depth, label)}, 触发器序号=1, 是否激活=False)')
+
+    def do_trigger_on(self, value, action, depth, label):
+        self.emit(depth, f'激活关闭碰撞触发器(self.game, 目标实体={self.target(value, depth, label)}, 触发器序号=1, 是否激活=True)')
+
+    def do_teleport(self, value, action, depth, label):
+        rotation = _vec(action.get('rotation_deg', [0, 0, 0]), label + '.rotation_deg')
+        self.emit(depth, f'传送玩家(self.game, 玩家实体={self.someone(label)}, 目标位置={_vec(value, label)}, 目标旋转={rotation})')
+
+    def do_spawn(self, value, action, depth, label):
+        ident = self.world.known('template', value, label, '元件或造物')
+        count = int(_num(action.get('count', 1), label + '.count'))
+        if not 1 <= count <= 20 or 'at' not in action:
+            raise RuleError(f'{label}：spawn 要写 at（位置 [x, y, z] 或 "self"），count 写 1–20')
+        nothing = self.empty('整数列表')
+        spread, turn = float(_float(action.get('spread_m', 1.5), label + '.spread_m', 0, 100)), _vec(action.get('rotation_deg', [0, 0, 0]), label + '.rotation_deg')
+        here = None
+        if action['at'] == 'self':
+            here = self.fresh('位置')
+            self.emit(depth, f'{here}, _ = 获取实体位置与旋转(self.game, 目标实体={self.target("self", depth, label + ".at")})')
+        for n in range(count):
+            # Side by side, centred on the place.
+            shift = (n - (count - 1) / 2) * spread
+            if here:
+                at = here if not shift else f'三维向量加法(self.game, 三维向量1={here}, 三维向量2={vector([shift, 0, 0])})'
+            else:
+                _vec(action['at'], label + '.at')
+                x, y, z = action['at']
+                at = vector([x + shift, y, z])
+            self.emit(depth, f'创建元件(self.game, 元件ID={ident}, 位置={at}, 旋转={turn}, 拥有者实体=self.owner_entity, 是否覆写等级=False, 等级=1, 单位标签索引列表={nothing})')
+
+    # ---- health, things and choices ----
+
+    def do_heal(self, value, action, depth, label):
+        unit = self.unit(action, depth, label)
+        self.emit(depth, f'直接恢复生命(self.game, 恢复发起实体={unit}, 恢复目标实体={unit}, 恢复量={_float(value, label)}, 是否忽略恢复量调整=True, 产生仇恨的倍率=0.0, 产生仇恨的增量=0.0, 治疗标签列表={self.empty("字符串列表")})')
+
+    def do_hurt(self, value, action, depth, label):
+        self.emit(depth, f'损失生命(self.game, 目标实体={self.unit(action, depth, label)}, 生命损失量={_float(value, label)}, 是否致命=True, 是否可被无敌抵挡=True, 是否可被锁定生命值抵挡=True, 伤害跳字类型="普通跳字")')
+
+    def do_revive(self, value, action, depth, label):
+        if value is not True:
+            raise RuleError(f'{label}：写 {{"revive": true}}')
+        self.emit(depth, f'复苏玩家所有角色(self.game, 玩家实体={self.someone(label)}, 是否扣除复苏次数=False)')
+
+    def do_status(self, value, action, depth, label):
+        ident, unit = self.world.known('status', value, label, '状态'), self.unit(action, depth, label)
+        layers = _num(action.get('layers', 1), label + '.layers')
+        self.emit(depth, f'添加单位状态(self.game, 施加者实体={unit}, 施加目标实体={unit}, 单位状态配置ID={ident}, 施加层数={layers}, 单位状态参数字典=拼装字典(self.game, "占位", 0.0))')
+
+    def do_clear_status(self, value, action, depth, label):
+        ident, unit = self.world.known('status', value, label, '状态'), self.unit(action, depth, label)
+        self.emit(depth, f'移除单位状态(self.game, 移除目标实体={unit}, 单位状态配置ID={ident}, 移除方式="所有同名并存状态", 移除者实体={unit})')
+
+    def move(self, value, amount, sign, depth, label):
+        money, things = (self.world.names.get(kind, ()) for kind in ('currency', 'item'))
+        if value not in money and value not in things:
+            raise RuleError(f"{label}：没有叫 {value!r} 的货币或道具（{'、'.join(sorted({*money, *things})) or '还没有'}）")
+        kind = 'currency' if value in money else 'item'
+        ident = self.world.known(kind, value, label, '货币或道具')
+        holder, number = self.hero(depth, label), self.value(amount, depth, label + '.amount')
+        node, port = ('修改背包货币数量', '货币配置ID') if kind == 'currency' else ('修改背包道具数量', '道具配置ID')
+        self.emit(depth, f"{node}(self.game, 背包持有者实体={holder}, {port}={ident}, 变更值={number if sign > 0 else f'-{number}' if number.isdigit() else f'0 - {number}'})")
+
+    def do_give(self, value, action, depth, label):
+        self.move(value, action.get('amount', 1), 1, depth, label)
+
+    def do_take(self, value, action, depth, label):
+        self.move(value, action.get('amount', 1), -1, depth, label)
+
+    def do_open_shop(self, value, action, depth, label):
+        self.emit(depth, f'打开商店(self.game, 玩家实体={self.someone(label)}, 商店归属者实体={self.target(value, depth, label)}, 商店序号=1)')
+
+    def do_choose(self, value, action, depth, label):
+        ident = self.world.known('card_selector', value, label, '选择')
+        cards = self.world.names['card_selector'][value]
+        order = '[' + ', '.join(str(n) for n in range(1, cards['count'] + 1)) + ']'
+        self.emit(depth, f'唤起卡牌选择器(self.game, 目标玩家={self.someone(label)}, 卡牌选择器索引={ident}, 选择时长={float(cards["seconds"])!r}, 选择结果对应列表={order}, '
+                         f'选择显示对应列表={order}, 选择数量下限=1, 选择数量上限=1, 刷新方式="不可刷新", 刷新数量下限=0, 刷新数量上限=0, 默认返回选择={self.empty("整数列表")})')
+
+    # ---- what players see and hear ----
+
+    def ui(self, value, state, depth, label):
+        self.emit(depth, f'修改界面布局内界面控件状态(self.game, 目标玩家={self.someone(label)}, 界面控件索引={self.world.known("control", value, label, "界面控件")}, 显示状态="{state}")')
+
+    def do_show_ui(self, value, action, depth, label):
+        self.ui(value, '界面控件组状态_开启', depth, label)
+
+    def do_hide_ui(self, value, action, depth, label):
+        self.ui(value, '界面控件组状态_关闭', depth, label)
+
+    def do_sound(self, value, action, depth, label):
+        self.emit(depth, f'玩家播放单次2D音效(self.game, 目标实体={self.someone(label)}, 音效资产索引={self.world.look_up("sound", value, label)}, 音量=100, 播放速度=1.0)')
+
+    def do_music(self, value, action, depth, label):
+        ident = self.world.look_up('music', value, label)
+        self.emit(depth, f'修改玩家背景音乐(self.game, 目标实体={self.someone(label)}, 背景音乐索引={ident}, 开始时间=0.0, 结束时间={self.world.music_seconds(ident)!r}, 音量=100, 是否循环播放=True, 循环播放间隔=0.0, 播放速度=1.0, 是否允许渐入渐出=True)')
+
+    def do_effect(self, value, action, depth, label):
+        ident, unit = self.world.look_up('effect', value, label), self.unit(action, depth, label)
+        self.emit(depth, f'播放限时特效(self.game, 特效资产={ident}, 目标实体={unit}, 挂接点名称="GI_RootNode", 是否跟随目标运动=True, 是否跟随目标旋转=True, '
+                         f'位置偏移=(0.0, 0.0, 0.0), 旋转偏移=(0.0, 0.0, 0.0), 缩放倍率={_float(action.get("scale", 1), label + ".scale", .01, 50)}, 是否播放自带的音效=True)')
+
+    def do_sky(self, value, action, depth, label):
+        ident = self.world.known('environment', value, label, '天空')
+        self.emit(depth, f'修改环境配置(self.game, 环境配置索引={ident}, 目标玩家列表=获取在场玩家实体列表(self.game), 是否启用天气配置=False, 天气配置序号=1)')
+
+    def do_clock(self, value, action, depth, label):
+        self.emit(depth, f'设置当前环境时间(self.game, 环境时间={_float(value, label, 0, 24)})')
+
+    def do_notify(self, name, action, depth, label):
+        signal = self.world.signals.get(name)
         if signal is None:
             raise RuleError(f'{label}：没有叫 {name!r} 的信号，请先在 signals 声明')
         arguments = []
         for field in signal['fields']:
             if field['type'] == 'entity':
-                arguments.append(f"{field['name']}=玩家")
-            elif self.variables.get(field['name']) == field['type'] == 'integer':
-                arguments.append(f"{field['name']}={self.read(field['name'], depth)}")
+                arguments.append(f"{field['name']}={self.someone(label)}")
+            elif 'integer' == field['type'] and 'integer' in (self.world.variables.get(field['name']), self.world.level.get(field['name'])):
+                arguments.append(f"{field['name']}={self.read(field['name'], depth, label)}")
             else:
                 raise RuleError(f"{label}：信号 {name} 的字段 {field['name']} 须是实体，或同名的玩家整数变量")
-        self.uses_sequence = True
-        sequence = self.read(SEQUENCE, depth)
-        self.write(SEQUENCE, f'{sequence} + 1', depth)
-        self.emit(depth, f'发送信号(self.game, 信号名={json.dumps(name, ensure_ascii=False)}, '
-                         f'session_key={json.dumps(name, ensure_ascii=False)}, round_id=1, sequence_id={sequence} + 1, '
-                         + ', '.join(arguments) + ')')
+        self.world.uses_sequence = True
+        sequence = self.read(SEQUENCE, depth, label)
+        self.write(SEQUENCE, f'{sequence} + 1', depth, label)
+        self.emit(depth, f'发送信号(self.game, 信号名={_text(name)}, session_key={_text(name)}, round_id=1, sequence_id={sequence} + 1, ' + ', '.join(arguments) + ')')
+
+    # ---- settling the round ----
+
+    def outcome(self, value, label):
+        if value not in OUTCOMES:
+            raise RuleError(f'{label}：finish 须是 win 或 lose')
+        return OUTCOMES[value]
+
+    def do_rank(self, value, action, depth, label):
+        self.emit(depth, f'设置玩家结算排名数值(self.game, 玩家实体={self.someone(label)}, 排名数值={self.value(value, depth, label)})')
+
+    def do_result(self, value, action, depth, label):
+        """A line of the player's row on the final scoreboard."""
+        if not isinstance(value, str) or not value or 'value' not in action:
+            raise RuleError(f'{label}：写 {{"result": "名称", "value": 变量名或整数}}')
+        self.emit(depth, f"设置玩家结算计分板展示数据(self.game, 设置实体={self.someone(label)}, 数据顺序={_num(action.get('order', 1), label + '.order')}, 数据名称={_text(value)}, 数据值={self.value(action['value'], depth, label + '.value')})")
+
+    def finish_team(self, number: int, result: str, depth: int, label: str) -> None:
+        """One team by name has the result, every other team the opposite."""
+        if self.player:
+            raise RuleError(f'{label}：这条规则已经针对一名玩家，写 "team": true 按他的队伍结算')
+        self.emit(depth, f'for 每名玩家 in {self.everyone(depth)}:')
+        self.emit(depth + 1, f'所在队伍: "整数" = 获取自定义变量(self.game, 目标实体=每名玩家, 变量名={_text(TEAM)})')
+        for word, mark in ((f'if 所在队伍 == {number}:', result), ('else:', {'胜利': '失败', '失败': '胜利'}[result])):
+            self.emit(depth + 1, word)
+            self.emit(depth + 2, f'设置阵营结算成功状态(self.game, 阵营=查询实体阵营(self.game, 目标实体=每名玩家), 结算状态="{mark}")')
+            self.emit(depth + 2, f'设置玩家结算成功状态(self.game, 玩家实体=每名玩家, 结算状态="{mark}")')
+        self.emit(depth, '结算关卡(self.game)')
+
+    def do_finish(self, value, action, depth, label):
+        mine = self.outcome(value, label)
+        by_team = action.get('team', False)
+        if isinstance(by_team, str):
+            return self.finish_team(self.team(by_team, label + '.team'), mine, depth, label)
+        if type(by_team) is not bool:
+            raise RuleError(f'{label}.team 写 true（这名玩家的队伍）或队伍名')
+        rest = self.outcome(action['others'], label + '.others') if 'others' in action else None
+        settle = lambda who, result: ([f'设置阵营结算成功状态(self.game, 阵营=查询实体阵营(self.game, 目标实体={who}), 结算状态="{result}")'] if by_team else []) + [
+            f'设置玩家结算成功状态(self.game, 玩家实体={who}, 结算状态="{result}")']
+        if not self.player:
+            if rest or by_team:
+                raise NoPlayer(f'{label}：others 和 team 要从某名玩家出发')
+            self.emit(depth, f'for 每名玩家 in {self.everyone(depth)}:')
+            for line in settle('每名玩家', mine):
+                self.emit(depth + 1, line)
+        else:
+            if rest or by_team:
+                self.emit(depth, f'for 每名玩家 in {self.everyone(depth)}:')
+                if by_team:
+                    # The winner's own team shares the result.
+                    self.emit(depth + 1, 'if 查询实体阵营(self.game, 目标实体=每名玩家) == 查询实体阵营(self.game, 目标实体=玩家):')
+                    self.emit(depth + 2, settle('每名玩家', mine)[-1])
+                    self.emit(depth + 1, 'else:')
+                    for line in settle('每名玩家', rest or {'胜利': '失败', '失败': '胜利'}[mine]):
+                        self.emit(depth + 2, line)
+                else:
+                    self.emit(depth + 1, settle('每名玩家', rest)[-1])
+            for line in settle('玩家', mine):
+                self.emit(depth, line)
+        self.emit(depth, '结算关卡(self.game)')
 
 
-ACTIONS = {'add', 'set', 'notify', 'destroy', 'hide', 'show', 'trigger_off', 'teleport', 'finish', 'if'}
-ACTION_OPTIONS = {'add': ('by',), 'set': ('to',), 'teleport': ('rotation_deg',), 'if': ('then', 'else')}
+ACTIONS = {'add': ('by',), 'set': ('to',), 'if': ('then', 'else'), 'chance': ('then', 'else'), 'after': ('do',), 'each_player': (),
+           'destroy': (), 'hide': (), 'show': (), 'trigger_off': (), 'trigger_on': (), 'teleport': ('rotation_deg',),
+           'spawn': ('at', 'count', 'spread_m', 'rotation_deg'),
+           'heal': ('on',), 'hurt': ('on',), 'revive': (), 'status': ('on', 'layers'), 'clear_status': ('on',),
+           'give': ('amount',), 'take': ('amount',), 'open_shop': (), 'choose': (),
+           'show_ui': (), 'hide_ui': (), 'sound': (), 'music': (), 'effect': ('on', 'scale'), 'sky': (), 'clock': (), 'notify': (),
+           'rank': (), 'result': ('value', 'order'), 'finish': ('others', 'team')}
 
 
-def _graph(graph_id: str, graph_name: str, handlers: list[str]) -> str:
-    head = ['"""', f'graph_id: {graph_id}', f'graph_name: {graph_name}', 'graph_type: server',
-            'description: 由游戏描述的规则生成，可直接改写', '"""',
-            'from app.runtime.engine.graph_prelude_server import *', '', '', 'class Rule:',
-            '    def __init__(self, game, owner_entity):', '        self.game = game',
-            '        self.owner_entity = owner_entity', '']
-    tail = ['', '    def register_handlers(self):', '        return', '']
-    return '\n'.join(head + handlers + tail)
-
-
-def timer_rule(graph_id: str, graph_name: str, timer: str, actions: Any, *, variables: dict[str, str],
-               signals: dict[str, dict[str, Any]], objects: set[str], label: str) -> tuple[str, bool]:
-    """Graph Code on the player template: start the countdown when the player appears, act when it ends."""
-    writer = Writer(dict(variables, **{SEQUENCE: 'integer'}), signals, objects)
-    writer.actions(actions, 2, label)
-    name = json.dumps(timer, ensure_ascii=False)
-    handlers = ['    def on_实体创建时(self, 事件源实体, 事件源GUID):',
-                f'        启动全局计时器(self.game, 目标实体=self.owner_entity, 计时器名称={name})', '',
-                '    def on_全局计时器触发时(self, 事件源实体, 事件源GUID, 计时器名称):',
-                '        玩家 = self.owner_entity',
-                f'        if 计时器名称 == {name}:',
-                *['    ' + line for line in writer.lines]]
-    return _graph(graph_id, graph_name, handlers), writer.uses_sequence
-
-
-def enter_rule(graph_id: str, graph_name: str, actions: Any, *, variables: dict[str, str],
-               signals: dict[str, dict[str, Any]], objects: set[str], label: str) -> tuple[str, bool]:
-    """Graph Code for: a character enters this object's trigger, then the actions run for its player."""
-    writer = Writer(dict(variables, **{SEQUENCE: 'integer'}), signals, objects)
-    writer.actions(actions, 2, label)
-    head = [
-        '"""',
-        f'graph_id: {graph_id}',
-        f'graph_name: {graph_name}',
-        'graph_type: server',
-        'description: 由游戏描述的规则生成，可直接改写',
-        '"""',
-        'from app.runtime.engine.graph_prelude_server import *',
-        '',
-        '',
-        'class Rule:',
-        '    def __init__(self, game, owner_entity):',
-        '        self.game = game',
-        '        self.owner_entity = owner_entity',
-        '',
-        '    def on_进入碰撞触发器时(self, 进入者实体, 进入者实体GUID, 触发器实体, 触发器实体GUID, 触发器序号):',
-        '        玩家 = 获取角色归属的玩家实体(self.game, 进入者实体)',
-    ]
-    tail = ['', '    def register_handlers(self):', '        return', '']
-    return '\n'.join(head + writer.lines + tail), writer.uses_sequence
-
-
-ANCHORS = {
-    'center': (0.5, 0.5), 'top': (0.5, 1), 'bottom': (0.5, 0), 'left': (0, 0.5), 'right': (1, 0.5),
-    'top-left': (0, 1), 'top-right': (1, 1), 'bottom-left': (0, 0), 'bottom-right': (1, 0),
-}
 LABEL_KEYS = ('name', 'text', 'size', 'anchor', 'offset_px', 'font_size', 'on', 'cases', 'countdown')
 CASE_COMPARE = {'==': '==', '>': '>', '>=': '>=', '<': '<', '<=': '<='}
 
@@ -248,7 +687,8 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
               '    control.name = name', '    control:SetAnchorMin(ax, ay)', '    control:SetAnchorMax(ax, ay)',
               '    control:SetPivot(ax, ay)', '    control:SetSizeDelta(w, h)', '    control:SetAnchoredPosition(x, y)',
               '    control:SetActive(true)', '    control:SetVisible(true)', '    return control', 'end', '',
-              'function OnInit()']
+              # Controls exist from OnStart on: the client returns nothing for them during OnInit.
+              'function OnStart()']
     for i, label in enumerate(labels, 1):
         where = f'ui.labels[{i}]'
         if not isinstance(label, dict) or set(label) - set(LABEL_KEYS) or not {'name', 'text', 'size'} <= set(label):

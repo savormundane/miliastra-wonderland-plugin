@@ -4,7 +4,7 @@
   "version": "7047075",
   "source": "https://github.com/8itlab/genshin-miliastra-mcp/tree/70470757d6fcb319c5afec13b178c87f2d8d54b3",
   "license": "MIT",
-  "notes": "asset-catalog.json 的基础目录来自 hang-ZYM/qianxing-format-docs（CC BY 4.0），8itlab 补充了 7.1 国服编辑器观察；游戏素材权利归米哈游。",
+  "notes": "asset-catalog.json 的基础目录来自 hang-ZYM/qianxing-format-docs（CC BY 4.0），8itlab 补充了 7.1 国服编辑器观察；effects、sounds、music、creature-animations 是 8itlab 从国服编辑器的选择列表读出的编号和名称；游戏素材权利归米哈游。",
   "files": {
     "LICENSE": {
       "sha256": "b926533422d874117ca32f991c3164d589e0cd3e14a9c878e761eb6e6c913ee5",
@@ -15,6 +15,26 @@
       "sha256": "bdb8dbe75ecb726fc255bf3591f872ea33c2268beef8117b39641976027814ab",
       "git_blob_sha1": "10193ffaf633c5955828c292f685589f5fc69248",
       "upstream_path": "src/scene/asset-catalog.json"
+    },
+    "effects.json": {
+      "sha256": "f84c65047183ae500d3183fb0d116442f176f4fcef785652ba4495123f993def",
+      "git_blob_sha1": "0248803d707a2fbbc250848df4de42a0ad814938",
+      "upstream_path": "src/scene/media/effects.json"
+    },
+    "sounds.json": {
+      "sha256": "0b79b167db6a0ca80e622498987974b6b17424687e87730fb3e64b4684a30997",
+      "git_blob_sha1": "f91cc41bc7d5cc505700cecc0778724a043f5148",
+      "upstream_path": "src/scene/media/sounds.json"
+    },
+    "music.json": {
+      "sha256": "29fe676b0886548fee65b01a263560f3a8228cf4f43898e8f6b6ae7bceb83150",
+      "git_blob_sha1": "932a9e7e609a1c24437209cb725af81bdc64061a",
+      "upstream_path": "src/scene/media/music.json"
+    },
+    "creature-animations.json": {
+      "sha256": "148d3bf866df09edd4584a042abfeb86390fa47b83329f4e394c0b212cb88db5",
+      "git_blob_sha1": "2687d1b6584ddd64a1aa2ab75522f70c5ea96b27",
+      "upstream_path": "src/scene/media/creature-animations.json"
     }
   }
 }

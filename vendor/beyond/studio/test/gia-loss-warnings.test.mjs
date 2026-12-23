@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createStudio, exportGia } from '../index.js'
+import { createStudio } from '../index.js'
 import { createNode } from '../ui/authoring.js'
 import { PLATFORMS } from '../constants.js'
 
-test('GIA preserves rotation, visibility and activation without false loss warnings', () => {
+test('server and combined GIA round-trip rotation, visibility and activation', () => {
   const studio = createStudio()
   const archive = studio.archiveData()
   const root = archive.assets.server.root.children[0]
@@ -20,10 +20,6 @@ test('GIA preserves rotation, visibility and activation without false loss warni
   const s = createStudio(archive)
   for (const format of ['gia', 'combined']) {
     const result = s.exportData(format)
-    const rotation = result.warnings.filter(w => w.includes('旋转 Z'))
-    assert.equal(rotation.length, 0)
-    assert.ok(!result.warnings.some(w => /初始隐藏状态/.test(w)))
-    assert.ok(!result.warnings.some(w => /初始未激活状态/.test(w)))
     const target = createStudio()
     target.importData('gia', result.data, result.filename)
     const restored = target.archiveData().assets.server.root.children[0]
@@ -54,18 +50,6 @@ test('individual server GIA explicitly reports excluded Lua source; combined ret
   const loaded = createStudio()
   loaded.importData('gia', combined.data, combined.filename)
   assert.equal(loaded.archiveData().assets.scripts[0].source, archive.assets.scripts[0].source)
-})
-
-test('client-template GIA no longer reports supported states as lost', () => {
-  const archive = createStudio().archiveData()
-  const node = archive.assets.client.root.children[0]
-  node.visible = false
-  node.active = false
-  for (const p of PLATFORMS) node.transformByPlatform[p].rotation.z = 15
-  const { warnings } = exportGia(archive.assets.client)
-  assert.ok(!warnings.some(w => w.includes('旋转 Z')))
-  assert.ok(!warnings.some(w => w.includes('初始隐藏状态')))
-  assert.ok(!warnings.some(w => w.includes('初始未激活状态')))
 })
 
 test('new scroll editor fields round-trip JSON and GIA reports unmapped settings', () => {

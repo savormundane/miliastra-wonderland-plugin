@@ -12,7 +12,7 @@ function variables() {
       { entityType: 'PlayerSelf', name: 'MirrorKey', type: 'Int', default: 0 },
       { entityType: 'PlayerSelf', name: 'MirrorGold', type: 'Int', default: 0 },
       { entityType: 'PlayerSelf', name: 'MirrorSuccess', type: 'Bool', default: false },
-      { entityType: 'PlayerSelf', name: 'Credentials', type: 'StringList', default: [] },
+      { entityType: 'PlayerSelf', name: 'Credentials', type: 'PlayerCredentialList', default: [] },
       { entityType: 'PlayerSelf', name: 'SelfHit', type: 'Int', default: 0 },
       { entityType: 'PlayerSelf', name: 'Seat3Hit', type: 'Int', default: 0 },
       { entityType: 'Level', name: 'LevelHit', type: 'Int', default: 0 },
@@ -21,7 +21,7 @@ function variables() {
       { entityType: 'Level', name: 'SentSuccess', type: 'Bool', default: false },
       { entityType: 'Level', name: 'NotifCount', type: 'Int', default: 0 },
       { entityType: 'Level', name: 'NotifText', type: 'String', default: '' },
-      { entityType: 'Level', name: 'NotifSenders', type: 'StringList', default: [] },
+      { entityType: 'Level', name: 'NotifSenders', type: 'PlayerCredentialList', default: [] },
       { entityType: 'Level', name: 'NotifConfig', type: 'Int', default: 0 },
     ],
     saveTemplates: [{
@@ -87,6 +87,39 @@ function mirrorHandler(actions, extra = {}) {
   }
 }
 
+test('random self lookup reads the trial fixture, independent of the per-game mirror variable', () => {
+  const server = createServer({ logic: logic([requestRule({ mode: 'random' })]) })
+  server.initializeEntities()
+  assert.equal(server.getVar('Player1', '2_mirror_1'), undefined)
+  assert.deepEqual(server.snapshot().centerResults[0].credentials, ['A'])
+  server.setVar('Player1', '2_mirror_1', { 主键: 9, 数据内容: [{ Gold: 42 }] })
+  server.setVar('Player1', '2_mirror_1', { 主键: 10 })
+  assert.deepEqual(server.getVar('Player1', '2_mirror_1'), { 主键: 10, 数据内容: [] })
+  server.reset()
+  server.initializeEntities()
+  assert.equal(server.getVar('Player1', '2_mirror_1'), undefined)
+  assert.equal(server.snapshot().centerResults[0].mirrors.A.key, 7)
+})
+
+test('mirror callbacks cap matching records at 20 across all three modes and include eligible self', () => {
+  const pool = center()
+  for (let i = 1; i <= 24; i++) {
+    const credential = `other${i}`
+    pool.players.push({ credential })
+    pool.mirrors.push({ credential, key: 7, rows: {} })
+  }
+  for (const query of [{ mode: 'random', count: 25 }, { mode: 'range', min: 7, max: 7, count: 25 },
+    { mode: 'players', credentials: ['B', ...pool.mirrors.map(m => m.credential)] }]) {
+    const server = createServer({ logic: logic([requestRule(query)], pool) })
+    server.initializeEntities()
+    const [result] = server.snapshot().centerResults
+    assert.equal(result.count, 20)
+    assert.deepEqual(Object.keys(result.mirrors), result.credentials)
+    assert.equal(new Set(result.credentials).size, 20)
+    if (query.mode === 'players') assert.equal(result.mirrors.A.key, 7)
+  }
+})
+
 test('a mirror center is normalized only when configured and never adds snapshot fields to old saves', () => {
   const plain = normalizeServerLogic({ variables: variables() })
   assert.equal(plain.mirrorCenter, undefined)
@@ -103,6 +136,25 @@ test('a mirror center is normalized only when configured and never adds snapshot
   const server = createServer({ logic: logic([requestRule()]) })
   assert.ok(server.getLogic().mirrorCenter)
   assert.deepEqual(server.snapshot().centerResults, [])
+})
+
+test('mirror member pins preserve integral-valued floats and reject wrong entry, field or destination', () => {
+  const value = { fromResult: 'mirrors', index: 0, entry: 2, row: 0, field: 'Ratio' }
+  const write = { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'RatioCopy', value }
+  const config = logic([requestRule(), mirrorHandler([write])])
+  config.variables.saveStructs[0].fields.push({ name: 'Ratio', type: 'Float', default: 0 })
+  config.mirrorCenter.mirrors[0].rows[2][0].Ratio = 2
+  const server = createServer({ logic: config })
+  server.initializeEntities()
+  const copy = server.listVars('Player1').find(v => v.name === 'RatioCopy')
+  assert.equal(copy.type, 'Float')
+  assert.equal(copy.value, 2)
+  write.name = 'MirrorGold'
+  assert.throws(() => normalizeServerLogic(config), /type mismatch/)
+  value.field = 'Missing'
+  assert.throws(() => normalizeServerLogic(config), /no field/)
+  value.entry = 9
+  assert.throws(() => normalizeServerLogic(config), /entry 9/)
 })
 
 test('entityCreated requests mirrors, delivers mirrorReceived after initialization, and reads every result shape', () => {
@@ -252,77 +304,118 @@ test('notification actions deliver notificationSent and notificationsReceived wi
   assert.equal(server.snapshot().centerResults[1].eventName, 'inboxReady')
 })
 
+test('unbound trial seats can query themselves without adding players to the project or using offline identities', () => {
+  const actions = ['credential', 'nickname'].map(field => ({ kind: 'setCustomVariable', entityType: 'PlayerSelf', name: field,
+    value: { fromPlayer: { entityType: 'PlayerSelf', field } } }))
+  const config = { playerCount: 2, rules: [{ event: 'entityCreated', entityType: 'PlayerSelf', actions }] }
+  const trial = createServer({ logic: config })
+  trial.initializeEntities()
+  const first = trial.getVar('Player1', 'credential')
+  assert.ok(first)
+  assert.notEqual(first, trial.getVar('Player2', 'credential'))
+  assert.equal(trial.getVar('Player2', 'nickname'), 'Player2')
+  assert.equal(trial.snapshot().mirrorCenter, undefined)
+  const players = [{ credential: first, nickname: 'offline' }]
+  const bound = createServer({ logic: { ...config, mirrorCenter: { players } } })
+  bound.initializeEntities()
+  assert.notEqual(bound.getVar('Player1', 'credential'), first)
+  assert.deepEqual(bound.snapshot().logic.mirrorCenter.players, players)
+  assert.equal(players.length, 1)
+})
+
+test('player queries use the initiating seat, nickname and mirror requests accept credential pins, trial friends are empty', () => {
+  const write = (name, value) => ({ kind: 'setCustomVariable', entityType: 'PlayerSelf', name, value })
+  const player = field => ({ fromPlayer: { entityType: 'PlayerSelf', field } })
+  const config = logic([
+    { event: 'entityCreated', entityType: 'PlayerSelf', actions: [
+      write('Owner', player('credential')),
+      { kind: 'requestPlayerNicknames', eventName: 'names', credentials: { fromVariable: { entityType: 'PlayerSelf', name: 'Credentials' } } },
+      { kind: 'requestFriendCredentials', eventName: 'friends', to: 'PlayerSelf' },
+    ] },
+    { event: 'playerNicknamesReceived', entityType: 'PlayerSelf', eventName: 'names', actions: [
+      write('Names', { fromResult: 'nicknames' }),
+      { ...write('Names', '本人'), key: player('credential') },
+      write('Label', { fromVariable: { entityType: 'PlayerSelf', name: 'Names', key: { fromVariable: { entityType: 'PlayerSelf', name: 'Owner' } } } }),
+    ] },
+    { event: 'friendCredentialsReceived', entityType: 'PlayerSelf', eventName: 'friends', actions: [
+      { kind: 'requestMirrors', eventName: 'empty', mode: 'players', credentials: { fromResult: 'credentials' } },
+    ] },
+  ])
+  config.playerCount = 2
+  config.variables.defs.find(d => d.name === 'Credentials').default = ['A', 'Z', 'A']
+  config.variables.defs.push(...[{ name: 'Owner', type: 'PlayerCredential' }, { name: 'Label', type: 'String' },
+    { name: 'Names', type: 'Dict', keyType: 'PlayerCredential', valueType: 'String' }].map(d => ({ ...d, entityType: 'PlayerSelf' })))
+  const server = createServer({ logic: normalizeServerLogic(config) })
+  server.initializeEntities()
+  assert.equal(server.getVar('Player1', 'Owner'), 'A')
+  assert.equal(server.getVar('Player2', 'Owner'), 'B')
+  assert.deepEqual(server.getVar('Player2', 'Names'), { A: '甲', Z: '', B: '本人' })
+  assert.equal(server.getVar('Player2', 'Label'), '本人')
+  const friends = server.snapshot().centerResults.filter(r => r.eventName === 'friends')
+  assert.deepEqual(friends.map(r => [r.success, r.credentials]), [[true, []], [true, []]])
+  assert.deepEqual(server.snapshot().centerResults.filter(r => r.eventName === 'empty').map(r => r.count), [0, 0])
+  config.rules[0].actions[0].name = 'Label'
+  assert.throws(() => normalizeServerLogic(config), /type mismatch/)
+})
+
+test('inbox consumption needs a live recipient and the first matching listener; send and claim use separate identities', () => {
+  const claim = (eventName, to) => ({ kind: 'requestNotifications', eventName, to, configId: 1 })
+  const listen = (name, field = 'count') => ({ event: 'notificationsReceived', entityType: 'Level', struct: 'Message', eventName: 'mail',
+    actions: [{ kind: 'setCustomVariable', entityType: 'Level', name, value: { fromResult: field } }] })
+  const first = listen('NotifCount')
+  delete first.eventName
+  first.actions.push(...listen('Recipient', 'recipient').actions)
+  first.actions.push(...listen('RequestName', 'eventName').actions)
+  const config = logic([
+    { signalName: 'Send', entityType: 'PlayerSelf', actions: [{ kind: 'sendNotification', from: 'PlayerSelf',
+      to: { fromPlayer: { entityType: 'PlayerSelf', field: 'credential' } }, eventName: 'sent', configId: 1, contentSource: { makeStruct: { Text: { fromSignalParam: 0 } } } }] },
+    { signalName: 'Skip', entityType: 'Player1', actions: [claim('unhandled', 'A')] },
+    { signalName: 'Skip', entityType: 'Level', actions: [claim('mail', 'B')] },
+    { signalName: 'Read', entityType: 'Level', actions: [claim('mail', 'A')] }, first, listen('LevelCount'),
+  ])
+  config.variables.defs.push({ name: 'Recipient', type: 'Entity', entityType: 'Level' })
+  config.mirrorCenter.notifications.push({ from: 'A', to: 'B', configId: 1, content: { Text: 'offline' } })
+  const server = createServer({ logic: config })
+  server.initializeEntities()
+  server.receiveFromClient('Send', ['new'])
+  assert.equal(server.snapshot().mirrorCenter.notifications.at(-1).content.Text, 'new')
+  server.receiveFromClient('Skip')
+  assert.equal(server.snapshot().mirrorCenter.notifications.length, 3)
+  assert.equal(server.getVar('Level', 'Recipient'), 0)
+  server.receiveFromClient('Read')
+  assert.equal(server.getVar('Level', 'Recipient'), 1)
+  assert.equal(server.getVar('Level', 'RequestName'), 'mail')
+  assert.equal(server.getVar('Level', 'NotifCount'), 2)
+  assert.equal(server.getVar('Level', 'LevelCount'), 0)
+  assert.deepEqual(server.snapshot().mirrorCenter.notifications.map(n => n.to), ['B'])
+  first.actions.push({ kind: 'setCustomVariable', entityType: 'Level', name: 'NotifCount', value: { fromResult: 'contents', index: 0, field: 'Text' } })
+  assert.throws(() => normalizeServerLogic(config), /type mismatch/)
+})
+
 test('callbacks only reach the initiating entity and match PlayerSelf, Level and PlayerN handlers', () => {
-  const server = createServer({
-    logic: {
-      ...logic([
-        {
-          id: 'ask-seat-3',
-          signalName: 'Ask',
-          entityType: 'Player3',
-          actions: [{
-            kind: 'requestMirrors',
-            eventName: 'seatThree',
-            mode: 'players',
-            credentials: ['C'],
-            count: 1,
-          }],
-        },
-        {
-          id: 'level-ask',
-          event: 'entityCreated',
-          entityType: 'Level',
-          actions: [{
-            kind: 'requestMirrors',
-            eventName: 'levelMirrors',
-            mode: 'players',
-            credentials: ['A'],
-            count: 1,
-          }],
-        },
-        {
-          id: 'level-hit',
-          event: 'mirrorReceived',
-          eventName: 'levelMirrors',
-          entityType: 'Level',
-          actions: [{ kind: 'setCustomVariable', entityType: 'Level', name: 'LevelHit', value: 1 }],
-        },
-        {
-          id: 'level-should-not-hit',
-          event: 'mirrorReceived',
-          eventName: 'levelMirrors',
-          entityType: 'PlayerSelf',
-          actions: [{ kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'SelfHit', value: 1 }],
-        },
-        {
-          id: 'seat-1-handler',
-          event: 'mirrorReceived',
-          eventName: 'seatThree',
-          entityType: 'Player1',
-          actions: [{ kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'SelfHit', value: 1 }],
-        },
-        {
-          id: 'self-handler',
-          event: 'mirrorReceived',
-          eventName: 'seatThree',
-          entityType: 'PlayerSelf',
-          actions: [{ kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'SelfHit', value: 1 }],
-        },
-        {
-          id: 'seat-3-handler',
-          event: 'mirrorReceived',
-          eventName: 'seatThree',
-          entityType: 'Player3',
-          actions: [{ kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Seat3Hit', value: 1 }],
-        },
-      ]),
-      playerCount: 3,
-      mirrorCenter: center(),
-    },
-  })
+  function listen(eventName, entityType, name) {
+    const target = entityType === 'Level' ? 'Level' : 'PlayerSelf'
+    return mirrorHandler([{ kind: 'setCustomVariable', entityType: target, name, value: 1 }],
+      { id: `${eventName}-${entityType}`, eventName, entityType })
+  }
+  const rules = [
+    { signalName: 'Ask', entityType: 'Player3', actions: [
+      { kind: 'requestMirrors', eventName: 'seatThree', mode: 'players', credentials: ['C'], count: 1 },
+    ] },
+    { ...requestRule({ eventName: 'levelMirrors' }), entityType: 'Level' },
+    listen('levelMirrors', 'Level', 'LevelHit'),
+    listen('levelMirrors', 'PlayerSelf', 'SelfHit'),
+    listen('seatThree', 'Level', 'LevelCount'),
+    listen('seatThree', 'Player1', 'SelfHit'),
+    listen('seatThree', 'PlayerSelf', 'SelfHit'),
+    listen('seatThree', 'Player3', 'Seat3Hit'),
+  ]
+  const server = createServer({ logic: { ...logic(rules), playerCount: 3 } })
   server.initializeEntities()
   assert.equal(server.getVar('Level', 'LevelHit'), 1, 'Level request is answered on Level')
-  assert.equal(server.getVar('Player1', 'SelfHit'), 0, 'PlayerSelf handlers never receive a Level callback')
+  for (const seat of ['Player1', 'Player2', 'Player3']) {
+    assert.equal(server.getVar(seat, 'SelfHit'), 0, `${seat} must not receive a Level callback`)
+  }
 
   server.receiveFromClient('Ask', [], { playerIndex: 3 })
   assert.equal(server.getVar('Player3', 'SelfHit'), 1, 'PlayerSelf handler runs relative to the initiating seat')
@@ -362,34 +455,19 @@ test('center actions validate eventName, result references and require a configu
     actions: [callbackAction('MirrorCount')],
   }])), /eventName/)
 
-  assert.throws(() => normalizeServerLogic(logic([{
-    event: 'mirrorReceived',
-    eventName: 'got',
-    entityType: 'PlayerSelf',
-    actions: [{ kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'MirrorKey',
-      value: { fromResult: 'mirrors', field: 'key' } }],
-  }])), /field requires/)
+  for (const [value, error] of [
+    [{ fromResult: 'mirrors', field: 'key' }, /field requires/],
+    [{ fromResult: 'bogus' }, /must be one of/],
+    [{ fromResult: 'count', index: 0 }, /index is only supported/],
+  ]) {
+    const rule = mirrorHandler([{ kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'MirrorKey', value }])
+    assert.throws(() => normalizeServerLogic(logic([rule])), error, JSON.stringify(value))
+  }
 
   assert.throws(() => normalizeServerLogic({
     variables: variables(),
     rules: [{ signalName: 'Ask', actions: [{ kind: 'requestMirrors', eventName: 'asked', mode: 'players', credentials: ['A'] }] }],
   }), /镜像存档中心/)
-
-  assert.throws(() => normalizeServerLogic(logic([{
-    event: 'mirrorReceived',
-    eventName: 'got',
-    entityType: 'PlayerSelf',
-    actions: [{ kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'MirrorKey',
-      value: { fromResult: 'bogus' } }],
-  }])), /must be one of/)
-
-  assert.throws(() => normalizeServerLogic(logic([{
-    event: 'mirrorReceived',
-    eventName: 'got',
-    entityType: 'PlayerSelf',
-    actions: [{ kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'MirrorKey',
-      value: { fromResult: 'count', index: 0 } }],
-  }])), /index is only supported/)
 
   // Level listeners have no sending player: notifications must use an explicit credential seat.
   assert.throws(() => normalizeServerLogic(logic([{

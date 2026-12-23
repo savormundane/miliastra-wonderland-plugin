@@ -116,8 +116,10 @@ footer .w{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-betwee
 .cmd code{flex:1;background:none;padding:0;font-size:13.5px}
 .cmd .copy{flex:none}
 .demo{padding:0;overflow:hidden}
+.grid.two{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
 .demo .media{display:grid;place-items:center;height:230px;background:#192B34;overflow:hidden}
 .demo .media img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;border:0;border-radius:0}
+.grid.two .media{height:242px;grid-template-rows:minmax(0,1fr)}
 .demo .body{display:flex;flex-direction:column;gap:6px;padding:18px 22px 22px}.demo .body span{color:var(--mut);font-size:15px;line-height:1.65}
 .demo pre{margin:0;width:100%;height:100%;border-radius:0;background:#192B34;font-size:13.5px;line-height:1.7;padding:22px 24px;color:#dfe6ea}
 .demo pre .c{color:#8fa3ad}.demo pre del{color:#ff9b8a;text-decoration:line-through}.demo pre ins{color:#7fe3b0;text-decoration:none}
@@ -516,22 +518,24 @@ hero = f'''<div class="hero"><div class="w"><div>
 <p>用中文告诉 AI 你想做什么，它帮你查资料、写节点图和脚本、检查和修改关卡文件。做好的文件导入千星奇域编辑器，就能进游戏试玩。不会写代码也能用。</p>
 <ul class="chips"><li class="lbl">可在这些客户端里用</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness（DSH）')]) + f'''<li class="more-c"><a href="install.html#更多">更多 →</a></li></ul>
 <div class="btns"><a class="btn" href="#安装">安装插件</a><a class="btn ghost" href="tutorials/">看教程</a><a class="btn ghost sub" href="{HUB}share.html"><span>分享 GIL、GIA</span><small>帮插件改进，也帮其他创作者</small></a></div>
-</div><figure class="shot"><img src="img/tic-tac-toe.png" width="1600" height="900" alt="用插件做出的同屏双人井字棋：X 在第一行获胜，棋盘下方有「再来一局」按钮。"><figcaption>一句话做出的井字棋，来自插件的软件回放截图。</figcaption></figure>
+</div><figure class="shot"><img src="img/moon-chess.png" width="1600" height="900" alt="用插件做出的月亮棋：铺满全屏的夜空棋盘，中间那轮金月调暗，写着「将落」。"><figcaption>一句话做出的月亮棋，来自插件的软件回放截图。</figcaption></figure>
 </div></div>'''
 def band(sid, title, intro, inner, cls=''):
     head = f'<div class="head"><h2 id="{sid}">{title}</h2>' + (f'<p>{intro}</p>' if intro else '') + '</div>'
     return f'<section class="band{cls}"><div class="w">{head}{inner}</div></section>'
 body = band('能做什么', '能做什么', '遇到不认识的词，比如 GIL、节点图、Lua，可以查<a href="glossary.html">名词解释</a>。', '''<div class="grid">
-<a class="card" href="tutorials/tic-tac-toe.html"><b>从一句话做出小游戏</b><span>说清怎么玩、怎么操作、什么时候算赢，AI 做出能试玩的第一版，之后接着改。</span></a>
+<a class="card" href="tutorials/moon-chess.html"><b>从一句话做出小游戏</b><span>说清怎么玩、怎么操作、什么时候算赢，AI 做出能试玩的第一版，之后接着改。</span></a>
 <a class="card" href="tutorials/node-graph.html"><b>写节点图</b><span>说出想要的效果，比如「踩到机关 3 秒后开门」。AI 查好要用的节点，连好图，转成能导入编辑器的文件。</span></a>
 <a class="card" href="tutorials/lua-errors.html"><b>修好脚本报错</b><span>脚本报错时，AI 告诉你是第几行、为什么错，改好后再检查一遍。</span></a>
 <a class="card" href="tutorials/gil-review.html"><b>改已有的关卡</b><span>AI 先读你的关卡，说清打算改哪里。你同意后，它把改好的版本存成新文件，原文件不动。</span></a>
 <a class="card" href="tutorials/png-assets.html"><b>把图片做成界面素材</b><span>把一张图片做成游戏界面里的图标或小动画，先看预览，满意了再用。</span></a>
 <a class="card" href="faq.html#知识库"><b>随时提问</b><span>节点怎么用、Lua 怎么写、平台有什么限制，直接问就行，不用先建工程。</span></a>
 </div>''')
-body += band('效果', '做出来的样子', '下面都是插件实际做出来的结果。点卡片可以看是怎么做的。', f'''<div class="grid">
+body += band('效果', '做出来的样子', '下面都是插件实际做出来的结果。点卡片可以看是怎么做的。', f'''<div class="grid two">
 <a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="img/kingfisher-comparison.png" width="668" height="309" alt="同为 96 × 96 的翠鸟三种做法：3350 个矩形逐像素重绘、240 个矩形拟合、115 个文本框挂载 Lua 实绘；下排放大同一处鸟翼。" loading="lazy"></div>
 <div class="body"><b>图片变成界面图标</b><span>一只翠鸟胸针，用 115 个文本框拼出来。翅膀上的金线和鸟嘴都还清楚，比用 240 个方块拼得更好。</span></div></a>
+<a class="card demo" href="tutorials/whitebox-model.html"><div class="media"><img src="img/mech-turntable.webp" width="480" height="460" alt="用白盒拼成的原创机甲「守望者」原地转一圈：右手拄着挂灯的长戟，左臂举盾，背后是推进器和两片翼板。" loading="lazy"></div>
+<div class="body"><b>白盒拼出三维模型</b><span>一台原创的守卫机甲，用 994 个编辑器自带的白盒零件拼成，导入后是一个能反复摆放的元件。</span></div></a>
 <a class="card demo" href="tutorials/png-assets.html#动画"><div class="media"><img src="img/kingfisher-motion.webp" width="492" height="221" alt="左侧为 96 × 96 的翠鸟，右侧四倍放大主翼。暖白高光沿金边滑向翼根，稍停后回到翼尖。" loading="lazy"></div>
 <div class="body"><b>给图标加动画</b><span>让一道高光沿着翅膀的金边来回滑动。</span></div></a>
 <a class="card demo" href="tutorials/lua-errors.html"><div class="media"><pre><code class="language-lua"><span class="c">-- 第 3 行：少了一个 end</span>
@@ -557,7 +561,7 @@ body += band('安装', '安装', f'选你用的 AI 客户端。装好后开一�
     f'<div class="itabs"><div class="tl" role="tablist" aria-label="选择 AI 客户端">{tabs}</div>{panels}</div>', ' alt')
 body += band('怎么开始', '三种开始方式', '装好之后，按你现在想做的事选一种。可以直接复制下面的话发给 AI，再改成你自己的情况。', f'''<div class="grid">
 <div class="card"><b>先问怎么做</b><span>还没建工程也能问：该用哪些节点、Lua 怎么写、有什么限制。</span>{q('我想让玩家踩到机关后过 3 秒再开门，节点图该怎么连？有哪些容易踩的坑？')}</div>
-<div class="card"><b>从零做一个小游戏</b><span>新建一个空文件夹，在 AI 客户端里打开它，再说清玩法和操作。</span>{q('做一个两个人在同一屏幕轮流下的井字棋。三子连线获胜，下满可平局，结束后能再来一局。给我试玩，并保留可编辑的工程。')}</div>
+<div class="card"><b>从零做一个小游戏</b><span>新建一个空文件夹，在 AI 客户端里打开它，再说清玩法和操作。</span>{q('做一个月亮棋。我和电脑对手「少女」轮流在 3×3 的夜空里放月亮，自己的三轮先连成一线获胜；每方最多三轮，放第四轮时自己最早的那轮落下。界面铺满全屏，有比分，结束后能再来一局。给我试玩，并保留可编辑的工程。')}</div>
 <div class="card"><b>改自己的关卡</b><span>打开关卡所在的文件夹，说想改哪里。AI 先给你看修改计划，你确认后它另存一份，原文件不动。</span>{q('我这关玩家走到终点有时候不算通关，帮我找找是哪里出了问题，改好后另存一份给我。')}</div>
 </div>''')
 body += band('常见问题', '还有疑问？', '会不会改坏关卡、支不支持 Mac、要不要联网、是不是官方插件……都在常见问题里。', '<div class="btns"><a class="btn" href="faq.html">看常见问题</a><a class="btn ghost" href="glossary.html">名词解释</a></div>', ' alt cta')
@@ -717,11 +721,12 @@ urls.append(page('dsh.html', 'DSH 千星奇域插件：在 DeepSeek Harness 中�
 
 # ---------- tutorials ----------
 TUT = [
- ('tic-tac-toe.html', '从一句话做出千星奇域井字棋', '一句话做出能试玩的双人井字棋，再改先手、放进别的关卡。', ['一个空文件夹', '接进大厅时：大厅的 GIL']),
+ ('moon-chess.html', '从一句话做出千星奇域月亮棋', '一句话做出铺满全屏、和电脑对手「少女」对弈的月亮棋，再改规则、放进别的关卡。', ['一个空文件夹', '接进大厅时：大厅的 GIL']),
  ('node-graph.html', '用 AI 写千星奇域节点图', '说出想要的效果，AI 查节点、连好图，转成能导入编辑器的文件。', ['想要的效果', '放进关卡时：你的 GIL']),
  ('lua-errors.html', '千星奇域 Lua 报错怎么修', '找到出错的那一行和原因，改好后再检查一遍。', ['报错的 Lua 文件，或两行示例代码']),
  ('gil-review.html', '安全地修改千星奇域关卡', '先看修改计划，同意后另存新文件，原文件一点不动。', ['示例关卡 entrance.gil（可下载）']),
  ('png-assets.html', '把图片做成千星奇域界面素材', '把图片做成界面图标或小动画，先看预览再决定。', ['一张 PNG 图片', '界面还能放多少个控件']),
+ ('whitebox-model.html', '用白盒拼千星奇域 3D 模型', '说出想要的造型，AI 用编辑器自带的白盒拼成模型，手机上就能转着看。', ['想要的造型、姿势和配色']),
 ]
 body = '''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek Harness（DSH）里的 AI 就能用你电脑上的工具：查千星奇域的资料，写节点图和脚本，检查和修改关卡文件。你用中文说想做什么，它来动手。下面每篇教程都告诉你两件事：发什么话给 AI，以及你应该看到什么。</p>
 <h2 id="教程">跟着做</h2>
@@ -734,11 +739,11 @@ body = '''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek 
 <li><b>安装插件</b>准备一台 64 位 Windows 电脑，装好 Node.js 和 uv，再在你的 AI 客户端里装上插件。ChatGPT/Codex、Claude 从插件市场装，DSH 按包名装，其他客户端填 GitHub 地址或导入 ZIP。 <a href="../install.html">安装步骤</a></li>
 <li><b>打开一个文件夹</b>从零开始做，就新建一个空文件夹；改已有的关卡，就打开放着关卡文件（GIL）的文件夹。AI 客户端会问你是否允许访问，选允许。</li>
 <li><b>用一句话说清玩法</b>写明谁来玩、怎么操作、什么时候算赢、结束后怎么办。说得越具体，第一版越接近你想要的。
-{q('帮我做一个同屏双人井字棋。X 先手，两个人用鼠标轮流落子。三子连线获胜，下满还没连线就平局。我要能再来一局，也要能接着改规则。')}</li>
+{q('帮我做一个月亮棋。3×3 的夜空棋盘，我和电脑对手「少女」轮流放月亮，自己的三轮月亮先连成一线获胜。每方最多三轮月亮，放第四轮时自己最早的那轮先落下。30 手没人连线算平局。界面铺满全屏，要有比分和再来一局，我也要能接着改规则。')}</li>
 <li><b>等 AI 做好并检查</b>节点图会先检查接线再转换，脚本会先查语法再核对用法。要改已有关卡时，它会先给你看修改计划，你同意后才另存新文件，原文件不动。</li>
 <li><b>导入编辑器试玩</b>把做好的 GIL 或 GIA 文件导入千星奇域编辑器，进游戏玩一遍。游戏里的显示效果和流畅度，要你自己看过才算数。</li>
 </ol>
-<figure class="shot"><img src="../img/tic-tac-toe.png" width="1600" height="900" alt="用插件做出的同屏双人井字棋：X 在第一行获胜，棋盘下方有「再来一局」按钮。" loading="lazy"><figcaption>上面那句话做出的井字棋，来自插件的软件回放截图。 <a href="tic-tac-toe.html">完整教程</a></figcaption></figure>
+<figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="用插件做出的月亮棋：铺满全屏的夜空棋盘，中间那轮金月调暗，写着「将落」。" loading="lazy"><figcaption>上面那句话做出的月亮棋，来自插件的软件回放截图。 <a href="moon-chess.html">完整教程</a></figcaption></figure>
 <h2 id="分工">AI 做什么，你做什么</h2>
 <div class="grid">
 <div class="card"><b>AI 负责</b><span>查节点和 Lua 的真实用法，写节点图和脚本，按报错修好；改关卡前先列出修改计划，你同意后另存新文件并自动核对；把图片做成界面素材；不开编辑器先给你看预览。</span></div>
@@ -753,12 +758,18 @@ body = '''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek 
 <h2 id="分享">做好了，分享出来</h2>
 <p>希望帮助插件改进和帮助其他创作者开发，欢迎分享你的关卡、资产和节点图（GIL、GIA文件）到<a href="{HUB}">资产中心</a>。 <a href="{HUB}share.html">分享作品</a></p>
 <div class="more">其他问题见<a href="../faq.html">常见问题</a>。想看更技术的版本（工具参数、命令行复现），见 GitHub 上的<a href="{BLOB}samples/creator-demos/README.md">创作者教程</a>。</div>'''
-urls.append(page('tutorials/index.html', '千星奇域开发教程：用 AI 制作关卡、写节点图、修 Lua', '用千星奇域插件让 AI 制作和开发原神千星奇域关卡：完整流程、AI 和你各自负责什么，以及从一句话做井字棋、写节点图、修 Lua 报错、安全地修改关卡、把图片做成界面素材五篇教程。', body, h1='用 AI 制作千星奇域关卡', crumbs=[('', '首页')]))
+urls.append(page('tutorials/index.html', '千星奇域开发教程：用 AI 制作关卡、写节点图、修 Lua', '用千星奇域插件让 AI 制作和开发原神千星奇域关卡：完整流程、AI 和你各自负责什么，以及从一句话做月亮棋、写节点图、修 Lua 报错、安全地修改关卡、把图片做成界面素材、用白盒拼 3D 模型六篇教程。', body, h1='用 AI 制作千星奇域关卡', crumbs=[('', '首页')]))
 # 旧的「AI 制作」页已并入教程，保留地址跳转，旧链接和锚点不失效。
 (OUT / 'ai.html').write_text(f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>已移到教程 · 千星奇域开发插件</title>
 <meta name="robots" content="noindex"><link rel="canonical" href="{BASE}tutorials/"><meta http-equiv="refresh" content="0; url=tutorials/">
 <script>location.replace('tutorials/' + location.hash)</script></head>
 <body><p>这一页已并入<a href="tutorials/">千星奇域开发教程</a>。</p></body></html>
+''', encoding='utf-8')
+# 井字棋教程已换成月亮棋，旧地址跳到新教程，搜索引擎收录的链接不失效。
+(OUT / 'tutorials').mkdir(parents=True, exist_ok=True)
+(OUT / 'tutorials' / 'tic-tac-toe.html').write_text(f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>井字棋教程已换成月亮棋</title>
+<meta name="robots" content="noindex"><link rel="canonical" href="{BASE}tutorials/moon-chess.html"><meta http-equiv="refresh" content="0; url=moon-chess.html">
+</head><body><p><a href="moon-chess.html">井字棋教程已换成月亮棋</a></p></body></html>
 ''', encoding='utf-8')
 TUT_WORDS = {
  'zh': dict(prev='← 上一篇', next='下一篇 →', pn='上一篇和下一篇', prep='准备：', sep='；', end='。', suffix=' · 千星奇域开发插件', home='首页', tut='教程',
@@ -779,19 +790,19 @@ def tut(fname, h1, desc, body, src):
     body += '<div class="more">' + w['more'].format(src=BLOB + src) + '</div>'
     urls.append(page('tutorials/' + fname, h1 + w['suffix'], desc, body, h1=h1, crumbs=[('', w['home']), ('tutorials/', w['tut'])]))
 
-tut('tic-tac-toe.html', '从一句话做出千星奇域井字棋', '用千星奇域开发插件，一句话做出能试玩的同屏双人井字棋关卡，再改先手、放进已有的大厅。', f'''
-<p class="lead">装好插件后，新建一个空文件夹，在 AI 客户端里打开它，然后用一句话说清玩法。</p>
+tut('moon-chess.html', '从一句话做出千星奇域月亮棋', '用千星奇域开发插件，一句话做出铺满全屏、和电脑对手「少女」对弈的月亮棋关卡，再改规则、放进已有的大厅。', f'''
+<p class="lead">月亮棋出自原神伴月纪闻「夜空中的月亮」，是加了一条规则的井字棋：每方最多三轮月亮，放第四轮时，自己最早放的那轮会落下。装好插件后，新建一个空文件夹，在 AI 客户端里打开它，然后用一句话说清玩法。</p>
 <h2>做出来给我玩</h2>
-{q('帮我做一个同屏双人井字棋。X 先手，两个人用鼠标轮流落子。三子连线获胜，下满还没连线就平局。我要能再来一局，也要能接着改规则。')}
-<p>AI 会先建好棋盘的工程，再生成关卡文件 <code>level.gil</code>。如果你的 AI 客户端能运行命令，还可以让它打开一个试玩窗口：点格子落子，已经下过的格子不能再下，赢的一方连成的三格会变色，点「再来一局」清空棋盘。</p>
-<figure class="shot"><img src="../img/tic-tac-toe.png" width="1600" height="900" alt="X 在第一行获胜，棋盘下方有「再来一局」按钮。" loading="lazy"><figcaption>第一版的软件回放截图。试玩窗口只能在 Windows 上打开。</figcaption></figure>
+{q('帮我做一个月亮棋。3×3 的夜空棋盘，我和电脑对手「少女」轮流放月亮，自己的三轮月亮先连成一线获胜。每方最多三轮月亮，放第四轮时自己最早的那轮先落下。30 手没人连线算平局。界面铺满全屏，要有比分和再来一局，我也要能接着改规则。')}
+<p>AI 会先建好棋盘的工程，再生成关卡文件 <code>level.gil</code>。如果你的 AI 客户端能运行命令，还可以让它打开一个试玩窗口：点空格放月亮；下一步就要落下的那轮月亮会变暗，标着「将落」；连成一线的三格会变亮，随后弹出结算卡片写明谁赢了，右边记着比分。点「再来一局」换另一方先手。整个画面都是棋盘和夜空，小地图、摇杆这些系统界面会隐藏。</p>
+<figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="第 3 局轮到你：棋盘中间那轮金月调暗，写着「将落」，比分 1 : 1。" loading="lazy"><figcaption>第一版的软件回放截图。试玩窗口只能在 Windows 上打开。</figcaption></figure>
 <h2>改一下，其他照旧</h2>
-{q('把先手换成 O。保留棋盘外观、配色、胜负规则和重开按钮。第一版留着，我想用同样的走法比较。')}
-<p>AI 只改「谁先下」这一处，另存成第二版。两版按同样的顺序落子：第一版显示「X 获胜」，第二版显示「O 获胜」，棋盘长得一模一样。</p>
+{q('把平局改成 20 手。棋盘外观、配色、胜负规则、少女和按钮都不变。第一版留着，我想用同样的走法比较。')}
+<p>AI 只改平局的手数，另存成第二版。两版按同样的顺序落子：第一版下到第 30 手才判平局，第二版到第 20 手就判平局。除了规则说明里的手数，两版的棋盘一模一样。</p>
 <h2>放进另一个关卡</h2>
-{q('把刚才 O 先手的棋盘接到这个大厅，保留大厅原来的标题和脚本。先告诉我准备挂在哪，等我确认再另存。')}
-<p>把大厅的关卡文件给 AI，它会找到界面里适合放棋盘的位置，写进修改计划给你看。你同意后，得到一份新的关卡文件，大厅原来的内容都还在。最后把它导入编辑器，进游戏下一局确认。</p>
-''', 'samples/creator-demos/board/README.md')
+{q('把刚才 20 手平局的棋盘接到这个大厅，保留大厅原来的标题和脚本。先告诉我准备挂在哪，等我确认再另存。')}
+<p>把大厅的关卡文件给 AI，它会找到界面里适合放棋盘的位置，写进修改计划给你看。你同意后，得到一份新的关卡文件，大厅原来的内容都还在，棋盘四周留出画面边缘，不挡住大厅顶部的标题。最后把它导入编辑器，进游戏下一局确认。</p>
+''', 'samples/creator-demos/moon/README.md')
 
 tut('node-graph.html', '用 AI 写千星奇域节点图', '用千星奇域开发插件让 AI 查节点、写节点图、检查接线，再转成能导入编辑器的 GIA 文件。', f'''
 <p class="lead">节点图是编辑器里用连线写游戏逻辑的方式。你只要说清想要什么效果，AI 会查好要用的节点、连好图，检查没问题后，转成能导入编辑器的 GIA 文件。</p>
@@ -861,6 +872,26 @@ tut('png-assets.html', '把图片做成千星奇域界面素材', '用千星奇�
 {q('保留这只翠鸟的喙尖、眼睛和羽翼细线，让一道珠光沿金边滑动。整屏最多 240 个控件，包含胸针的挂载根。给我挂载 Lua 和一段循环预览，告诉我播放时到底更新了什么。')}
 ''', 'samples/creator-demos/png/README.md')
 
+tut('whitebox-model.html', '用白盒拼千星奇域 3D 模型', '用千星奇域开发插件把一句话变成白盒拼的 3D 模型：先在手机或电脑上转着看，再作为元件导入编辑器，或者直接放进关卡。', f'''
+<p class="lead">千星奇域编辑器不能导入外面做好的 3D 模型，但自带一组可以改大小、改颜色的白盒：长方体、球、圆柱、圆锥、棱柱和棱锥。你说出想要的样子，AI 用这些白盒把它拼出来。</p>
+<h2>守望者机甲</h2>
+<p>目标：一台站在关卡入口当地标的守卫机甲，造型原创，拄着长戟、举着盾。</p>
+<figure><img src="../img/mech.png" width="1336" height="618" alt="同一台原创机甲的三张插件三维预览：左为按部件拆开的 994 个白盒零件，中为拼成一个元件的整机，右为头胸近景。" loading="lazy"><figcaption>左：按部件拆开，一共 994 个白盒；中：拼好的整机，是一个元件；右：头和胸的近景，斜面是用三棱柱和长方体拼的。</figcaption></figure>
+{q('用白盒拼一台守卫机甲，放在关卡入口当地标，高约 10 米。造型原创，不要照现成动画里的机体做。头部像一盏灯塔，右手拄长戟，左手举盾，站姿稳，两脚前后错开。象牙白为主，深青和黄铜点缀。一个元件装下，先给我看能转动的预览。')}
+<p>AI 会给你一个预览网页，手机和电脑都能打开，拖动就能转着看。</p>
+<figure><img src="../img/mech-turntable.webp" width="480" height="460" alt="守望者机甲原地转一圈，能看到正面的灯罩、侧面的裙甲和背后的推进器。" loading="lazy"><figcaption>插件三维预览转一圈。导入后造型和颜色一样，光照会不同。</figcaption></figure>
+<h2>怎么说，拼得更好看</h2>
+<ul><li><b>先说用途和轮廓</b>：放在哪、多高、远远看过去最显眼的是什么。</li>
+<li><b>再说姿势和配色</b>：站着还是走着，手里拿什么，主色和点缀色各是什么。</li>
+<li><b>最后按部位改</b>：看过预览，再说哪里要动、哪里别动。</li></ul>
+{q('盾再往正面转一点，别挡住左腿。肩甲下面多加一层，颜色和裙甲一致。其他都不动。')}
+<h2>放进自己的关卡</h2>
+<ol><li>只要模型：导入 AI 给的 GIA 文件，模型会出现在元件库里，可以反复摆放。</li>
+<li>要完整关卡：告诉 AI 放在哪、朝哪边，它把模型和场景一起写进一个 GIL。</li></ol>
+{q('把这台机甲放到关卡入口，朝向出生点，脚下加一个圆形展台。直接给我能导入的完整关卡。')}
+<p>一个元件最多装 999 个零件，更大的模型会自动拆成几个元件。零件越多越占关卡的额度，远处的模型可以让 AI 拼得简单一些。</p>
+''', 'samples/creator-demos/mech/README.md')
+
 
 # ================= English =================
 # 英文页和上面的中文页一一对应，写在 en/ 下。链接里的锚点用英文，图片多退一层目录。
@@ -898,19 +929,21 @@ hero = f'''<div class="hero"><div class="w"><div>
 <p>Tell the AI what you want to make. It looks things up, writes node graphs and scripts, and checks and edits your level files. Import the results into the Miliastra Wonderland editor and play them in the game. No coding required.</p>
 <ul class="chips"><li class="lbl">Works in</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness (DSH)')]) + f'''<li class="more-c"><a href="install.html#more">More →</a></li></ul>
 <div class="btns"><a class="btn" href="#install">Install the plugin</a><a class="btn ghost" href="tutorials/">Tutorials</a><a class="btn ghost sub" href="{HUB}en/share.html"><span>Share GIL / GIA</span><small>Help improve the plugin and other creators</small></a></div>
-</div><figure class="shot"><img src="../img/tic-tac-toe.png" width="1600" height="900" alt="Two-player tic-tac-toe made with the plugin: X wins on the top row, with a Play again button below the board."><figcaption>Tic-tac-toe made from one sentence, captured from the plugin's software replay.</figcaption></figure>
+</div><figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="Moon Chess made with the plugin: a full-screen night-sky board where the dimmed gold moon in the centre is marked as about to set."><figcaption>Moon Chess made from one sentence, captured from the plugin's software replay.</figcaption></figure>
 </div></div>'''
 body = band('what', 'What it can do', 'Not sure what GIL, node graph or Lua mean? See the <a href="glossary.html">glossary</a>.', '''<div class="grid">
-<a class="card" href="tutorials/tic-tac-toe.html"><b>Make a mini-game from one sentence</b><span>Describe how to play, the controls and when someone wins. The AI makes a playable first version, and you keep refining it.</span></a>
+<a class="card" href="tutorials/moon-chess.html"><b>Make a mini-game from one sentence</b><span>Describe how to play, the controls and when someone wins. The AI makes a playable first version, and you keep refining it.</span></a>
 <a class="card" href="tutorials/node-graph.html"><b>Write node graphs</b><span>Describe the effect, like "open the door 3 seconds after stepping on a trap". The AI looks up the nodes, wires the graph and turns it into a file the editor can import.</span></a>
 <a class="card" href="tutorials/lua-errors.html"><b>Fix script errors</b><span>When a script fails, the AI tells you which line and why, fixes it and checks it again.</span></a>
 <a class="card" href="tutorials/gil-review.html"><b>Edit an existing level</b><span>The AI reads your level first and says what it plans to change. Once you agree, it saves the edited version as a new file and leaves the original alone.</span></a>
 <a class="card" href="tutorials/png-assets.html"><b>Turn images into UI assets</b><span>Turn an image into an icon or small animation for the game UI. Preview it first and use it once you're happy.</span></a>
 <a class="card" href="faq.html#reference"><b>Ask anytime</b><span>How a node works, how to write some Lua, what the platform limits are: just ask, no project needed.</span></a>
 </div>''')
-body += band('results', 'What it makes', 'Everything below was actually made by the plugin. Click a card to see how.', '''<div class="grid">
+body += band('results', 'What it makes', 'Everything below was actually made by the plugin. Click a card to see how.', '''<div class="grid two">
 <a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="../img/kingfisher-comparison.png" width="668" height="309" alt="The same 96 × 96 kingfisher made three ways: 3350 rectangles redrawn pixel by pixel, 240 fitted rectangles, and 115 text boxes drawn by mounted Lua; the bottom row enlarges the same part of the wing." loading="lazy"></div>
 <div class="body"><b>Images become UI icons</b><span>A kingfisher brooch built from 115 text boxes. The gold lines on the wing and the beak stay sharp, better than with 240 rectangles.</span></div></a>
+<a class="card demo" href="tutorials/whitebox-model.html"><div class="media"><img src="../img/mech-turntable.webp" width="480" height="460" alt="The Watcher, an original mech built from whitebox shapes, turning once: a lantern halberd in the right hand, a shield on the left arm, thrusters and two hanging wing plates on the back." loading="lazy"></div>
+<div class="body"><b>Whitebox shapes become a 3D model</b><span>An original guard mech built from 994 of the editor's own whitebox shapes. Once imported, it is a single element you can place again and again.</span></div></a>
 <a class="card demo" href="tutorials/png-assets.html#animation"><div class="media"><img src="../img/kingfisher-motion.webp" width="492" height="221" alt="A 96 × 96 kingfisher on the left and its main wing enlarged four times on the right. A warm white highlight slides along the gold edge toward the wing root, pauses, then returns to the tip." loading="lazy"></div>
 <div class="body"><b>Animate an icon</b><span>A highlight slides back and forth along the gold edge of the wing.</span></div></a>
 <a class="card demo" href="tutorials/lua-errors.html"><div class="media"><pre><code class="language-lua"><span class="c">-- Line 3: missing an end</span>
@@ -935,7 +968,7 @@ body += band('install', 'Install', 'Choose your AI client. Once installed, start
     f'<div class="itabs"><div class="tl" role="tablist" aria-label="Choose an AI client">{tabs}</div>{panels}</div>', ' alt')
 body += band('start', 'Three ways to start', 'Once installed, pick the one that matches what you want to do. Copy a request below, send it to the AI, then adapt it to your own case.', f'''<div class="grid">
 <div class="card"><b>Ask how to do it</b><span>No project needed: which nodes to use, how to write the Lua, what the limits are.</span>{q('I want a door to open 3 seconds after the player steps on a trap. How should I wire the node graph, and what are the common pitfalls?')}</div>
-<div class="card"><b>Make a mini-game from scratch</b><span>Create an empty folder, open it in your AI client, then describe the gameplay and controls.</span>{q('Make a tic-tac-toe game for two players taking turns on the same screen. Three in a row wins, a full board is a draw, and the players can start a new round afterwards. Let me play it, and keep an editable project.')}</div>
+<div class="card"><b>Make a mini-game from scratch</b><span>Create an empty folder, open it in your AI client, then describe the gameplay and controls.</span>{q("Make Moon Chess. The computer opponent, the Damselette, and I take turns placing moons on a 3×3 night sky, and the first to line up three of their own moons wins. Each side keeps at most three moons; placing a fourth makes that side's oldest moon set. Fill the whole screen, keep score, and start a new round afterwards. Let me play it, and keep an editable project.")}</div>
 <div class="card"><b>Edit your own level</b><span>Open the folder with your level and say what to change. The AI shows you an edit plan first; after you confirm, it saves a copy and leaves the original alone.</span>{q("On my level, reaching the finish sometimes doesn't count as clearing it. Find out what's wrong, fix it and save a separate copy for me.")}</div>
 </div>''')
 body += band('questions', 'Still have questions?', 'Will it break my level, does it support Mac, does it need the internet, is it official… it\'s all in the FAQ.', '<div class="btns"><a class="btn" href="faq.html">Read the FAQ</a><a class="btn ghost" href="glossary.html">Glossary</a></div>', ' alt cta')
@@ -1084,11 +1117,12 @@ urls.append(page('dsh.html', 'Miliastra Wonderland plugin for DSH: install in De
 
 # ---------- en: tutorials ----------
 TUT_EN = [
- ('tic-tac-toe.html', 'Make tic-tac-toe from one sentence', 'Make a playable two-player tic-tac-toe from one sentence, then change who goes first and put it in another level.', ['An empty folder', 'To add it to a lobby: the lobby\'s GIL']),
+ ('moon-chess.html', 'Make Moon Chess from one sentence', 'Make a full-screen Moon Chess game against the computer opponent from one sentence, then change a rule and put it in another level.', ['An empty folder', 'To add it to a lobby: the lobby\'s GIL']),
  ('node-graph.html', 'Write node graphs with AI', 'Describe the effect; the AI looks up nodes, wires the graph and turns it into a file the editor can import.', ['The effect you want', 'To put it in a level: your GIL']),
  ('lua-errors.html', 'Fix Lua errors', 'Find the failing line and the reason, fix it and check it again.', ['The failing Lua file, or two lines of sample code']),
  ('gil-review.html', 'Edit a level safely', 'Review the edit plan first; after you agree, a new file is saved and the original is never touched.', ['The sample level entrance.gil (downloadable)']),
  ('png-assets.html', 'Turn images into UI assets', 'Turn an image into a UI icon or small animation, and preview it before deciding.', ['A PNG image', 'How many more controls the UI can hold']),
+ ('whitebox-model.html', 'Build 3D models from whitebox shapes', "Describe the shape you want; the AI builds it from the editor's own whitebox shapes, and you can turn it around on your phone.", ['The shape, pose and colors you want']),
 ]
 body = '''<p class="lead">With the plugin installed, the AI in ChatGPT/Codex, Claude or DeepSeek Harness (DSH) can use tools on your computer: look up Miliastra Wonderland material, write node graphs and scripts, and check and edit level files. You say what you want and it does the work. Each tutorial below tells you two things: what to send to the AI, and what you should see.</p>
 <h2 id="tutorials">Follow along</h2>
@@ -1101,11 +1135,11 @@ body = '''<p class="lead">With the plugin installed, the AI in ChatGPT/Codex, Cl
 <li><b>Install the plugin</b>Prepare a 64-bit Windows computer with Node.js and uv, then install the plugin in your AI client. ChatGPT/Codex and Claude install from the plugin marketplace, DSH by package name, and other clients by GitHub address or ZIP. <a href="../install.html">Installation steps</a></li>
 <li><b>Open a folder</b>To start from scratch, create an empty folder; to edit an existing level, open the folder that holds the level file (GIL). When your AI client asks whether to allow access, allow it.</li>
 <li><b>Describe the gameplay in one sentence</b>Say who plays, how they control it, when someone wins and what happens at the end. The more specific you are, the closer the first version gets.
-{q('Make me a two-player tic-tac-toe on the same screen. X goes first, and the two players take turns placing pieces with the mouse. Three in a row wins; a full board with no line is a draw. I want to be able to play again, and to keep changing the rules.')}</li>
+{q("Make me Moon Chess. A 3×3 night-sky board where the computer opponent, the Damselette, and I take turns placing moons, and the first to line up three of their own moons wins. Each side keeps at most three moons; placing a fourth makes that side's oldest moon set first. No line within 30 moves is a draw. Fill the whole screen, and give me a score and a play-again button; I want to keep changing the rules.")}</li>
 <li><b>Let the AI build and check it</b>Node graphs are checked for wiring before conversion, and scripts are checked for syntax and then for API usage. When editing an existing level, it shows you an edit plan first and only saves a new file after you agree; the original is never touched.</li>
 <li><b>Import into the editor and play</b>Import the GIL or GIA file into the Miliastra Wonderland editor and play it through in the game. How it looks and how smoothly it runs only counts once you've seen it yourself.</li>
 </ol>
-<figure class="shot"><img src="../../img/tic-tac-toe.png" width="1600" height="900" alt="Two-player tic-tac-toe made with the plugin: X wins on the top row, with a Play again button below the board." loading="lazy"><figcaption>Tic-tac-toe made from the sentence above, captured from the plugin's software replay. <a href="tic-tac-toe.html">Full tutorial</a></figcaption></figure>
+<figure class="shot"><img src="../../img/moon-chess.png" width="1600" height="900" alt="Moon Chess made with the plugin: a full-screen night-sky board where the dimmed gold moon in the centre is marked as about to set." loading="lazy"><figcaption>Moon Chess made from the sentence above, captured from the plugin's software replay. <a href="moon-chess.html">Full tutorial</a></figcaption></figure>
 <h2 id="roles">What the AI does, what you do</h2>
 <div class="grid">
 <div class="card"><b>The AI</b><span>Looks up how nodes and Lua actually work, writes node graphs and scripts, and fixes them from errors; lists an edit plan before changing a level, then saves a new file after you agree and checks it automatically; turns images into UI assets; shows you a preview without opening the editor.</span></div>
@@ -1120,21 +1154,26 @@ body = '''<p class="lead">With the plugin installed, the AI in ChatGPT/Codex, Cl
 <h2 id="share">Made something? Share it</h2>
 <p>To help improve the plugin and help other creators build, you are welcome to share your levels, assets and node graphs (GIL and GIA files) on the <a href="{HUB}en/">Asset Hub</a>. <a href="{HUB}en/share.html">Share your work</a></p>
 <div class="more">Other questions? See the <a href="../faq.html">FAQ</a>. For the technical version (tool arguments, command-line reproduction), see the <a href="{BLOB}samples/creator-demos/README.md">creator tutorials</a> on GitHub (in Chinese).</div>'''
-urls.append(page('tutorials/index.html', 'Miliastra Wonderland tutorials: make levels, write node graphs and fix Lua with AI', 'Have AI build Genshin Impact Miliastra Wonderland levels with the plugin: the whole workflow, who does what, and five tutorials: tic-tac-toe from one sentence, node graphs, Lua errors, safe level edits and UI assets from images.', body, h1='Build Miliastra Wonderland levels with AI', crumbs=[('', 'Home')]))
+urls.append(page('tutorials/index.html', 'Miliastra Wonderland tutorials: make levels, write node graphs and fix Lua with AI', 'Have AI build Genshin Impact Miliastra Wonderland levels with the plugin: the whole workflow, who does what, and six tutorials: Moon Chess from one sentence, node graphs, Lua errors, safe level edits, UI assets from images and 3D models from whitebox shapes.', body, h1='Build Miliastra Wonderland levels with AI', crumbs=[('', 'Home')]))
 
-tut('tic-tac-toe.html', 'Make tic-tac-toe from one sentence', 'Use the Miliastra Wonderland plugin to make a playable two-player tic-tac-toe level from one sentence, then change who goes first and add it to an existing lobby.', f'''
-<p class="lead">With the plugin installed, create an empty folder, open it in your AI client, and describe the gameplay in one sentence.</p>
+(OUT / 'en' / 'tutorials').mkdir(parents=True, exist_ok=True)
+(OUT / 'en' / 'tutorials' / 'tic-tac-toe.html').write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The tic-tac-toe tutorial is now Moon Chess</title>
+<meta name="robots" content="noindex"><link rel="canonical" href="{BASE}en/tutorials/moon-chess.html"><meta http-equiv="refresh" content="0; url=moon-chess.html">
+</head><body><p><a href="moon-chess.html">The tic-tac-toe tutorial is now Moon Chess</a></p></body></html>
+''', encoding='utf-8')
+tut('moon-chess.html', 'Make Moon Chess from one sentence', 'Use the Miliastra Wonderland plugin to make a full-screen Moon Chess level against the computer opponent from one sentence, then change a rule and add it to an existing lobby.', f'''
+<p class="lead">Moon Chess comes from the Genshin Impact quest "The Moon Adorning the Night". It is tic-tac-toe with one extra rule: each side keeps at most three moons, and placing a fourth makes that side's oldest moon set. With the plugin installed, create an empty folder, open it in your AI client, and describe the gameplay in one sentence.</p>
 <h2>Make it and let me play</h2>
-{q('Make me a two-player tic-tac-toe on the same screen. X goes first, and the two players take turns placing pieces with the mouse. Three in a row wins; a full board with no line is a draw. I want to be able to play again, and to keep changing the rules.')}
-<p>The AI first sets up the board's project, then generates the level file <code>level.gil</code>. If your AI client can run commands, you can also have it open a play window: click a square to place a piece, taken squares can't be used again, the winner's three squares change color, and "Play again" clears the board.</p>
-<figure class="shot"><img src="../../img/tic-tac-toe.png" width="1600" height="900" alt="X wins on the top row, with a Play again button below the board." loading="lazy"><figcaption>The first version, captured from the software replay. The play window only opens on Windows.</figcaption></figure>
+{q("Make me Moon Chess. A 3×3 night-sky board where the computer opponent, the Damselette, and I take turns placing moons, and the first to line up three of their own moons wins. Each side keeps at most three moons; placing a fourth makes that side's oldest moon set first. No line within 30 moves is a draw. Fill the whole screen, and give me a score and a play-again button; I want to keep changing the rules.")}
+<p>The AI first sets up the board's project, then generates the level file <code>level.gil</code>. If your AI client can run commands, you can also have it open a play window: click an empty square to place a moon; the moon that sets next turns dim and is marked; the three squares of a winning line light up, then a result card shows who won, and the score is kept on the right. "Play again" lets the other side move first. The board and night sky fill the whole screen, and system HUD such as the minimap and joystick is hidden.</p>
+<figure class="shot"><img src="../../img/moon-chess.png" width="1600" height="900" alt="Round 3, your turn: the dimmed gold moon in the centre is marked as about to set, and the score is 1 : 1." loading="lazy"><figcaption>The first version, captured from the software replay. The play window only opens on Windows.</figcaption></figure>
 <h2>Change one thing, keep the rest</h2>
-{q('Make O go first instead. Keep the board look, colors, win rules and restart button. Keep the first version too; I want to compare them with the same moves.')}
-<p>The AI changes only who moves first and saves it as a second version. Played with the same moves, the first version shows "X wins" and the second "O wins", and the boards look identical.</p>
+{q('Make it a draw after 20 moves instead. Keep the board look, colors, win rules, the Damselette and the buttons. Keep the first version too; I want to compare them with the same moves.')}
+<p>The AI changes only the move limit and saves it as a second version. Played with the same moves, the first version calls a draw at move 30 and the second at move 20. Apart from the move count in the rules text, the boards look identical.</p>
 <h2>Put it in another level</h2>
-{q("Connect the O-first board to this lobby, keeping the lobby's title and scripts. Tell me where you plan to mount it first, and wait for my confirmation before saving a copy.")}
-<p>Give the AI the lobby's level file. It finds a suitable place in the UI for the board and writes it into an edit plan for you. After you agree, you get a new level file with everything from the lobby still there. Finally, import it into the editor and play a round in the game to confirm.</p>
-''', 'samples/creator-demos/board/README.md')
+{q("Connect the 20-move board to this lobby, keeping the lobby's title and scripts. Tell me where you plan to mount it first, and wait for my confirmation before saving a copy.")}
+<p>Give the AI the lobby's level file. It finds a suitable place in the UI for the board and writes it into an edit plan for you. After you agree, you get a new level file with everything from the lobby still there; the board leaves the screen edges free, so the lobby's title at the top stays visible. Finally, import it into the editor and play a round in the game to confirm.</p>
+''', 'samples/creator-demos/moon/README.md')
 
 tut('node-graph.html', 'Write node graphs with AI', 'Use the Miliastra Wonderland plugin to have AI look up nodes, write a node graph, check the wiring and turn it into a GIA file the editor can import.', f'''
 <p class="lead">Node graphs are how you write game logic in the editor by connecting nodes. Just say what effect you want: the AI looks up the nodes, wires the graph, and once it checks out, turns it into a GIA file the editor can import.</p>
@@ -1203,6 +1242,26 @@ tut('png-assets.html', 'Turn images into UI assets', 'Use the Miliastra Wonderla
 <figure><img src="../../img/kingfisher-motion.webp" width="492" height="221" alt="A 96 × 96 kingfisher on the left and its main wing enlarged four times on the right. A warm white highlight slides along the gold edge toward the wing root, pauses, then returns to the tip." loading="lazy"><figcaption>A looping animation in the software preview. How it looks and how smoothly it runs in the game is still for you to confirm.</figcaption></figure>
 {q("Keep the kingfisher's beak tip, eye and fine wing lines, and make a pearly highlight slide along the gold edge. At most 240 controls on the screen, including the brooch's mount root. Give me the mount Lua and a looping preview, and tell me exactly what is updated during playback.")}
 ''', 'samples/creator-demos/png/README.md')
+
+tut('whitebox-model.html', 'Build 3D models from whitebox shapes', 'Use the Miliastra Wonderland plugin to turn a sentence into a 3D model made of whitebox shapes: turn it around on your phone or computer first, then import it as an element or put it straight into a level.', f'''
+<p class="lead">The Miliastra Wonderland editor can't import 3D models made elsewhere, but it comes with whitebox shapes you can resize and recolor: cuboids, spheres, cylinders, cones, prisms and pyramids. You describe what you want, and the AI builds it from these shapes.</p>
+<h2>The Watcher mech</h2>
+<p>Goal: an original guard mech that stands at the level entrance as a landmark, leaning on a halberd and holding a shield.</p>
+<figure><img src="../../img/mech.png" width="1336" height="618" alt="Three 3D previews of the same original mech: left, its 994 whitebox parts pulled apart by component; middle, the whole mech as one element; right, a close-up of the head and chest." loading="lazy"><figcaption>Left: pulled apart by component, 994 whitebox shapes in all. Middle: the finished mech, a single element. Right: the head and chest up close; the slopes are made of triangular prisms and cuboids.</figcaption></figure>
+{q("Build a guard mech from whitebox shapes as a landmark at the level entrance, about 10 meters tall. Make it original; don't copy a mech from an existing show. The head should look like a lighthouse, with a halberd in the right hand and a shield in the left, standing firmly with one foot ahead of the other. Mostly ivory, with dark teal and brass accents. Fit it in one element, and show me a preview I can turn around first.")}
+<p>The AI gives you a preview page that opens on phones and computers. Drag to turn the model around.</p>
+<figure><img src="../../img/mech-turntable.webp" width="480" height="460" alt="The Watcher mech turning once, showing the lantern visor at the front, the skirt armor at the side and the thrusters at the back." loading="lazy"><figcaption>One turn in the plugin's 3D preview. The shape and colors stay the same after importing; the lighting differs.</figcaption></figure>
+<h2>Asking for a better-looking model</h2>
+<ul><li><b>Purpose and outline first</b>: where it stands, how tall it is, and what should stand out from far away.</li>
+<li><b>Then pose and colors</b>: standing or walking, what it holds, the main color and the accents.</li>
+<li><b>Then change it part by part</b>: after the preview, say what should move and what should stay.</li></ul>
+{q('Turn the shield a little more to the front so it does not hide the left leg. Add one more layer under the shoulder armor, in the same color as the skirt armor. Leave everything else as it is.')}
+<h2>Put it in your own level</h2>
+<ol><li>Just the model: import the GIA file the AI gives you. The model appears in the element library, and you can place it as often as you like.</li>
+<li>A complete level: tell the AI where it goes and which way it faces, and it writes the model and the scene into one GIL.</li></ol>
+{q('Put this mech at the level entrance, facing the spawn point, with a round display base under its feet. Give me a complete level I can import.')}
+<p>One element holds at most 999 parts, and larger models are split into several elements automatically. More parts use more of the level's budget, so ask for a simpler build when a model is only seen from far away.</p>
+''', 'samples/creator-demos/mech/README.md')
 LANG = 'zh'
 
 # ---------- 404 ----------
@@ -1231,7 +1290,7 @@ RAW = 'https://raw.githubusercontent.com/savormundane/miliastra-wonderland-plugi
 - [首页]({BASE})：插件简介和安装
 - [English site]({BASE}en/)：英文版网站，页面和中文版一一对应
 - [安装]({BASE}install.html)：支持的客户端、准备 Node.js 和 uv、各客户端安装步骤、ZIP 安装、自检和排障
-- [千星奇域开发教程]({BASE}tutorials/)：用 AI 做关卡的完整流程、AI 和你各自负责什么，以及五篇跟做教程
+- [千星奇域开发教程]({BASE}tutorials/)：用 AI 做关卡的完整流程、AI 和你各自负责什么，以及六篇跟做教程
 - [DSH 千星奇域插件]({BASE}dsh.html)：在 DeepSeek Harness 中安装和使用，支持的 DSH 版本
 - [常见问题]({BASE}faq.html)
 - [名词解释]({BASE}glossary.html)：GIL、GIA、节点图、Lua、控件、修改计划等常用名词
@@ -1247,7 +1306,8 @@ RAW = 'https://raw.githubusercontent.com/savormundane/miliastra-wonderland-plugi
 ## 教程
 
 - [创作者教程目录]({RAW}samples/creator-demos/README.md)
-- [从一句话做井字棋]({RAW}samples/creator-demos/board/README.md)
+- [从一句话做月亮棋]({RAW}samples/creator-demos/moon/README.md)
+- [用白盒拼一台机甲]({RAW}samples/creator-demos/mech/README.md)
 - [节点图制作流程]({RAW}references/graph-code/node-graph-workflow.md)
 - [排查 Lua 报错]({RAW}samples/creator-demos/lua/README.md)
 - [审阅并另存 GIL]({RAW}samples/creator-demos/gil/README.md)
@@ -1270,7 +1330,9 @@ IMAGES = [('assets/icon.svg', 'icon.svg'), ('assets/icon.svg', 'favicon.svg'),
           ('site/icons/favicon-48.png', 'favicon-48.png'), ('site/icons/apple-touch-icon.png', 'apple-touch-icon.png'),
           ('site/icons/icon-192.png', 'icon-192.png'), ('site/icons/icon-512.png', 'icon-512.png'),
           ('assets/logo.png', 'logo.png'), ('site/social.png', 'social.png'), ('site/social-card.jpg', 'social-card.jpg'),
-          ('samples/creator-demos/board/preview.png', 'tic-tac-toe.png'),
+          ('samples/creator-demos/moon/preview.png', 'moon-chess.png'),
+          ('samples/creator-demos/mech/preview.png', 'mech.png'),
+          ('samples/creator-demos/mech/turntable.webp', 'mech-turntable.webp'),
           ('samples/creator-demos/png/kingfisher-comparison.png', 'kingfisher-comparison.png'),
           ('samples/creator-demos/png/kingfisher-motion/preview.webp', 'kingfisher-motion.webp')]
 (OUT / 'img').mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 
-// Compile once per JS thread. A runtime owns its instance and memory, while each
-// script owns a separate Lua state in that instance. Never retain runtimes in a
+// Compile once per JS thread. A runtime owns its instance, memory and Lua state.
+// Script scopes share the stack and registry. Never retain runtimes in a
 // module-level pointer map: a discarded preview must be collectible as a whole.
 let module
 const REGISTRY = -1001000 // LUA_REGISTRYINDEX, verified against the compiled ABI
@@ -61,13 +61,18 @@ function createVM() {
 }
 
 function newState(owner) {
-  const vm = owner?.vm ?? createVM()
+  if (owner) {
+    if (owner.vm.failed) throw new Error('Lua VM failed, restart play')
+    return { vm: owner.vm, w: owner.w, ptr: owner.ptr, root: owner, depth: 0, closing: false,
+      refs: owner.refs, ids: owner.ids, methods: owner.methods, scopeId: ++owner.nextScope }
+  }
+  const vm = createVM()
   const { w, states } = vm
   if (vm.failed) throw new Error('Lua VM failed, restart play')
   const ptr = w.luaL_newstate()
   if (!ptr) throw new Error('Cannot allocate a Lua state')
   const L = {
-    vm, w, ptr, depth: 0, closing: false,
+    vm, w, ptr, depth: 0, closing: false, scopeId: 0, nextScope: 0,
     refs: new Map(), ids: new WeakMap(), methods: new WeakMap(), nextId: 1,
   }
   states.set(ptr, L)
@@ -77,6 +82,13 @@ function newState(owner) {
 function closeState(L) {
   L.closing = true
   if (L.depth || !L.ptr) return
+  if (L.root) {
+    L.release?.()
+    L.release = null
+    L.ptr = 0
+    L.owner = L.refs = L.ids = L.methods = L.root = L.w = L.vm = null
+    return
+  }
   try {
     if (!L.vm.failed) L.w.lua_close(L.ptr)
   } finally {
@@ -89,24 +101,39 @@ function closeState(L) {
 
 // A key event, Tween or Invoke may destroy its own script. Keep its stack alive
 // until the outermost caller has read the return values and restored the top.
-export function withLuaStack(L, fn, extra = 0) {
+export function withLuaScope(L, fn) {
   if (!L?.ptr || L.closing) throw new Error('attempt to call a destroyed Lua script')
   if (L.vm.failed) throw new Error('Lua VM failed, restart play')
-  const top = L.w.lua_gettop(L.ptr)
+  const previous = L.vm.states.get(L.ptr)
+  L.vm.states.set(L.ptr, L)
   L.depth++
   try {
-    checkStack(L, extra + 8)
-    return fn(top)
+    return fn()
   } catch (error) {
     // A trap leaves the shadow stack in an unknown state. A subsequent play
     // session will get fresh memory even if its host reuses this Worker.
     if (error instanceof WebAssembly.RuntimeError) L.vm.failed = true
     throw error
   } finally {
-    if (!L.vm.failed) L.w.lua_settop(L.ptr, top)
+    L.vm.states.set(L.ptr, previous)
     L.depth--
     if (L.closing && !L.depth) closeState(L)
   }
+}
+
+export function withLuaStack(L, fn, extra = 0) {
+  return withLuaScope(L, () => {
+    const top = L.w.lua_gettop(L.ptr)
+    try {
+      checkStack(L, extra + 8)
+      return fn(top)
+    } catch (err) {
+      if (err instanceof WebAssembly.RuntimeError) L.vm.failed = true
+      throw err
+    } finally {
+      if (!L.vm.failed) L.w.lua_settop(L.ptr, top)
+    }
+  })
 }
 
 export function checkStack(L, n) {
@@ -134,7 +161,7 @@ function withString(L, bytes, fn) {
 function stableId(L, value) {
   let id = L.ids.get(value)
   if (id === undefined) {
-    id = L.nextId++
+    id = (L.root || L).nextId++
     L.ids.set(value, id)
     L.refs.set(id, value)
   }
@@ -142,7 +169,7 @@ function stableId(L, value) {
 }
 
 function ownedId(L, value) {
-  const id = L.nextId++
+  const id = (L.root || L).nextId++
   L.refs.set(id, value)
   L.w.qx_userdata(L.ptr, id)
   return id

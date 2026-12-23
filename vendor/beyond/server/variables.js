@@ -29,6 +29,7 @@ export const VAR_TYPES = Object.freeze([
   'EntityList', 'GuidList', 'PrefabIdList', 'ConfigIdList',
   'Dict', 'Struct',
   'Faction', 'FactionList', 'StructList',
+  'PlayerCredential', 'PlayerCredentialList',
 ])
 
 export const SAVE_FIELD_TYPES = Object.freeze([
@@ -38,7 +39,7 @@ export const SAVE_FIELD_TYPES = Object.freeze([
 ])
 
 export const DICT_KEY_TYPES = Object.freeze([
-  'Entity', 'Guid', 'Int', 'String', 'Faction', 'PrefabId', 'ConfigId',
+  'Entity', 'Guid', 'Int', 'String', 'Faction', 'PrefabId', 'ConfigId', 'PlayerCredential',
 ])
 
 export const SAVE_BYTE_BUDGET = 10000
@@ -177,6 +178,7 @@ function requireStringValue(value, path) {
 
 export function defaultForType(type) {
   switch (type) {
+    case 'PlayerCredential':
     case 'String': return ''
     case 'Int': return 0
     case 'Float': return 0
@@ -341,7 +343,7 @@ function coerceStruct(schema, value, path) {
 }
 
 function validateDictKey(keyType, key, path) {
-  if (keyType === 'String') {
+  if (keyType === 'String' || keyType === 'PlayerCredential') {
     const bytes = utf8ByteLength(key)
     if (bytes > MAX_STRING_BYTES) {
       throw new Error(`${path}: dictionary key exceeds ${MAX_STRING_BYTES} UTF-8 bytes (got ${bytes})`)
@@ -369,7 +371,7 @@ function validateDictKey(keyType, key, path) {
 
 export function dictionaryKey(schema, key, path) {
   if (schema?.type !== 'Dict') throw new Error(`${path}: expected a declared dictionary`)
-  if (typeof key !== 'string' && !(schema.keyType !== 'String' && Number.isSafeInteger(key))) {
+  if (typeof key !== 'string' && !(!['String', 'PlayerCredential'].includes(schema.keyType) && Number.isSafeInteger(key))) {
     throw new Error(`${path}: invalid ${schema.keyType} dictionary key`)
   }
   const text = String(key)
@@ -392,7 +394,7 @@ function coerceDict(schema, value, path) {
 
 function coerceValue(schema, value, path) {
   const type = schema.type
-  if (type === 'String') return requireStringValue(value, path)
+  if (type === 'String' || type === 'PlayerCredential') return requireStringValue(value, path)
   if (type === 'Int') return requireInt32(value, path)
   if (type === 'Float') return requireFloat(value, path)
   if (type === 'Bool') {
@@ -1214,21 +1216,19 @@ export function newSaveRows(entry) {
   return buildRows(normalized)
 }
 
-function estimateScalarBytes(type) {
-  if (type === 'String') return STRING_LENGTH_BYTES + MAX_STRING_BYTES
-  const width = FIXED_WIDTHS[type]
-  if (width === undefined) throw new Error(`cannot estimate save bytes for type ${type}`)
-  return width
-}
+// 7.3 editor data units inferred from single fields, list deltas and mixed rows.
+// These are not the runtime serialization widths used by checkSaveBytes.
+const SAVE_SCALAR_COST = { String: 1013, Int: 18, Float: 13, Bool: 10, Vector3: 26, Guid: 14, ConfigId: 15, PrefabId: 15, Faction: 15 }
+const SAVE_LIST_COST = { String: 1003, Int: 12, Float: 5, Bool: 2, Vector3: 17, Guid: 6, ConfigId: 6, PrefabId: 6, Faction: 6 }
 
 function estimateFieldBytes(field) {
   const base = LIST_BASE_TYPES.get(field.type)
-  if (base) return LIST_LENGTH_BYTES + field.maxLength * estimateScalarBytes(base)
-  return estimateScalarBytes(field.type)
+  if (base) return (base === 'String' ? 11 : 10) + field.maxLength * SAVE_LIST_COST[base]
+  return SAVE_SCALAR_COST[field.type]
 }
 
 function estimateRowBytes(fields) {
-  let rowBytes = STRUCT_ROW_OVERHEAD
+  let rowBytes = 24
   for (const field of fields) rowBytes += estimateFieldBytes(field)
   return rowBytes
 }

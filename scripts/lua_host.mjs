@@ -72,6 +72,9 @@ function evaluate(code) {
   return withLuaStack(L, () => {
     const error = loadChunk(L, code, '=query');
     if (error) throw new Error(error);
+    // Each mounted script has globals of its own, which a chunk reads through its first upvalue.
+    lua.lua_rawgeti(L, lua.LUA_REGISTRYINDEX, L.environment);
+    lua.lua_setupvalue(L, -2, 1);
     if (lua.lua_pcall(L, 0, 1, 0) !== 0) throw new Error(luaString(L, -1));
     return plain(toJs(L, rt, -1));
   });
@@ -100,9 +103,10 @@ const commands = {
   },
   tick({ dt }) { rt.step(dt); return {}; },
   lifecycle({ name }) {
-    if (name === 'OnEnable') rt.enableScript(script);
-    else if (name === 'OnDisable') rt.disableScript(script);
-    else if (name === 'OnDestroy') rt.unmountScript(script);
+    if (name === 'OnEnable' || name === 'OnDisable') {
+      script.enabled = name === 'OnEnable';
+      rt.syncScriptActivation(script);
+    } else if (name === 'OnDestroy') rt.unmountScript(script);
     else throw new Error('OnInit/OnStart 由启动调用；重开请 invoke 实际重置函数');
     return {};
   },

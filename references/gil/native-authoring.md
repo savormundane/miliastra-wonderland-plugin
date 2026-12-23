@@ -21,13 +21,13 @@ JOB.json 写 `{"schema": 2, "level": {"spec": "LEVEL.json"}}`。LEVEL.json：
   "templates": [
     {"name": "Rect", "kind": "container", "size": [100, 100]},
     {"name": "Label", "kind": "text", "size": [100, 40]},
-    {"name": "Image", "kind": "image", "size": [80, 80]},
+    {"name": "Image", "kind": "image", "size": [80, 80], "image": 100002},
     {"name": "HitArea", "kind": "area", "size": [100, 100]}
   ]
 }
 ```
 
-source相对配置文件。地图当前只允许已校准的1..20格范围，固定平台地图坐标；不把它称为自动地形/关卡内容生成器。id是顶层字段2的存档标识，不是游戏内显示名。关卡创建走 `produce` 的 `level` 阶段。scripts创建字段50的映射与正文；root_script挂到新建客户端根控件。templates创建可实例化模板，运行时代码依据回读结果取GUID。
+source相对配置文件。地图当前只允许已校准的1..20格范围，固定平台地图坐标；不把它称为自动地形/关卡内容生成器。id是顶层字段2的存档标识，不是游戏内显示名。关卡创建走 `produce` 的 `level` 阶段。scripts创建字段50的映射与正文；root_script挂到新建客户端根控件。templates创建可实例化模板，运行时代码依据回读结果取GUID。图片模板可写 `image`，填官方图片素材编号，例如方块100001、圆形100002，颜色在脚本里用 `imageColor` 设置；不写时不指定素材。
 
 统一制作配置可包含 `"level": {"spec": "LEVEL.json"}`。produce先生成新基底，随后graphs未显式指定base_gil时自动使用它；现有图写回仍按类型、字段保护和挂载合同验证。gil阶段的mapping仍是完整名称，不猜测。未声明任何图时，生成文件的字段10为空，不会残留完整游戏逻辑。完整新玩法仍须实际编写Lua/Graph Code并接入真实事件，结构生成不等于玩法实现。
 
@@ -75,7 +75,7 @@ python scripts/qianxing.py level bind CURRENT.gil --control CONTROL_GUID --scrip
 {"schema": 2, "prototype": {"report": "原型制作目录/production-report.json", "sha256": "该报告的 SHA-256", "mount_guid": 12345}}
 ```
 
-把示例 GUID 换成目标文件里的实际值。计划复核已试玩的关卡和工程源，展示脚本、模板与挂载位置。确认后调用 `native_apply`，副本旁的 `play.json` 绑定本轮关卡。用 `result.play_arguments` 加新输出目录调用 `simulate`，检查移入的玩法和目标界面。目标已有脚本动态使用其他模板时，可用 `prototype.target_template_names` 补充实际名称。如果原型还包含服务端图、场景或存档，按各自的引用另行审阅。 [三轮制作实例](../../samples/creator-demos/board/README.md#接进另一个关卡)
+把示例 GUID 换成目标文件里的实际值。计划复核已试玩的关卡和工程源，展示脚本、模板与挂载位置。确认后调用 `native_apply`，副本旁的 `play.json` 绑定本轮关卡。用 `result.play_arguments` 加新输出目录调用 `simulate`，检查移入的玩法和目标界面。目标已有脚本动态使用其他模板时，可用 `prototype.target_template_names` 补充实际名称。如果原型还包含服务端图、场景或存档，按各自的引用另行审阅。 [三轮制作实例](../../samples/creator-demos/moon/README.md#接进另一个关卡)
 
 单独追加可编辑 Lua 时，也可将原型的 `templates`（具名容器、文字、图片或点击区域）和 `templates_as` 交给 `append_client_ui`，替换上例的 `container` 和 `button`。名称或脚本映射冲突会在审阅前指出。每个模板分配独立注册槽，与对应的库条目使用同一槽。此结构已对照原生样本；同一关卡追加多个文字模板的组合已通过软件试玩，编辑器和游戏内显示待核对。
 
@@ -99,9 +99,9 @@ inspect单文件返回schema=miliastra-inspect/v2、file/graphs/client_bindings�
 
 ## 将图、信号和 Lua 写入同一份 GIL
 
-用 [produce](../workflows/produce.md) 从同一配置连接基底、图、信号、Lua 和最终回读。单独增补节点图时，用 [build](../graph-code/node-graph-workflow.md#构建描述-schema-1) 指定基底和允许写入的顶层字段。已有图、信号或界面资源需要一起导入时，明确选择本次写回范围。 [从已有项目写回 GIL](../graph-code/ayaya-offline-toolchain.md#项目写回-gil)
+用 [produce](../workflows/produce.md) 从同一配置连接基底、图、信号、Lua 和最终回读。单独增补节点图时，用 [build](../graph-code/node-graph-workflow.md#构建描述-schema-1) 指定基底。
 
-导入时先写信号定义，再写依赖它的节点图，使通用信号节点能引用该文件内的定义。一起读回信号参数名、顺序、类型及关联图的实际端口。找不到模板或信号定义时，先核对项目基底、当前声明和模板来源。需要查看 GraphModel JSON 中间结果时，见[编译诊断](../graph-code/ayaya-offline-toolchain.md#graph-code-到节点图)。
+信号和结构体写在 `project_resources` 里，编译时先写入声明，再写用到它们的节点图。一起读回信号参数名、顺序、类型及关联图的实际端口。找不到模板或信号定义时，先核对项目基底、当前声明和模板来源。
 
 回读最终文件的脚本映射、实体挂载以及[图数据流](../graph-code/native-dataflow-validation.md)。对 GIL 中同号的普通图、复合图、模板或实例，使用[对象索引](../editor/project-index.md)读取完整对象键，按目标范围核对引用。
 

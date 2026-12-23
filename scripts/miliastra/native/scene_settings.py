@@ -259,31 +259,6 @@ def environment_settings(record):
     }
 
 
-def set_fixed_environment_hour(data, op):
-    schema(op, ('op', 'environment_id', 'hour'), ('op', 'environment_id', 'hour'))
-    if type(op['hour']) is not int or not 0 <= op['hour'] <= 23:
-        raise ValueError('Environment hour must be an integer from 0 to 23')
-    _, root = container(data)
-    section = unique(root, 15, default=b'')
-    record = select_record(section, 1, op['environment_id'], 'Environment')
-    if get(record, 2, 0) != 26:
-        raise ValueError('Expected an environment configuration')
-    before = environment_settings(record)
-    block = typed_record(record, 4, 70)
-    wrapper = get(block or b'', 75, default=b'')
-    body = get(wrapper, 1, default=b'')
-    sky = get(body, 1, default=b'')
-    if before['curves'] or get(sky, 8) != b'' or get(sky, 3, 0, 0) != 0 or single_float(sky, 9) is None:
-        raise ValueError('Only the calibrated fixed, curve-free sky can change its hour')
-    sky = patch_fields(sky, {6: (0, op['hour'] or None)})
-    body = patch_fields(body, {1: (2, sky)})
-    wrapper = patch_fields(wrapper, {1: (2, body)})
-    newer = replace_message(record, 4, block, patch_fields(block, {75: (2, wrapper)}))
-    return set_section(data, 15, replace_message(section, 1, record, newer)), {
-        'before': before, 'after': environment_settings(newer),
-    }
-
-
 def light_payload(record):
     block = typed_record(record, 4, 69)
     wrapper = get(block or b'', 74, default=b'')
@@ -347,11 +322,13 @@ def add_point_light(data, op):
     from miliastra.native.gameplay import config_name,config_payload,config_record,config_records,name_value,next_config_id,number,replace_payload
     from miliastra.native.scene_edits import append_library_entries
     schema(op, ('op','environment_id','name','position_m','radius_m','range_m','intensity'),
-           ('op','environment_id','name','position_m'))
+           ('op','name','position_m'))
     _, root = container(data)
     section,library = unique(root,15,default=b''),unique(root,6)
     if library is None:raise ValueError('Light creation requires a native resource library')
-    sky = config_record(section,op['environment_id'],26)
+    skies = [r for r in config_records(section) if get(r,2,0)==26]
+    if not skies:raise ValueError('The level has no sky to put a light under')
+    sky = config_record(section,op['environment_id'],26) if 'environment_id' in op else skies[0]
     _,_,body = config_payload(sky,70,75)
     listing = get(body,2,default=b'')
     names = {config_name(r) for r in config_records(section) if get(r,2,0)==27}
@@ -373,7 +350,7 @@ def add_point_light(data, op):
     section = replace_message(section,1,sky,updated)+msg(1,new_light)
     data = set_section(data,15,section)
     return set_section(data,6,append_library_entries(library,55,5300,[ident],create=True)), {
-        'environment_id':op['environment_id'],'light':light_settings(new_light)}
+        'environment_id':get(sky,1,0),'light':light_settings(new_light)}
 
 
 def inspect_settings(root):
@@ -390,6 +367,6 @@ def inspect_settings(root):
 
 
 SETTINGS_EDITS = {fn.__name__: fn for fn in (
-    set_scene_camera, set_scene_point, add_scene_points, set_terrain_cells, set_fixed_environment_hour, set_point_light,
+    set_scene_camera, set_scene_point, add_scene_points, set_terrain_cells, set_point_light,
     add_point_light,
 )}

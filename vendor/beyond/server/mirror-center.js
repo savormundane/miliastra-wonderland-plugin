@@ -6,6 +6,23 @@ export function emptyMirrorCenter() {
   return { players: [], entries: [], mirrors: [], notificationTemplates: [], notifications: [] }
 }
 
+// The inbox cap is shared by all templates for one recipient, even with the per-template switch off.
+export const MAX_INBOX_LENGTH = 50
+export const MAX_NOTIFICATION_TEMPLATES = 50
+export const MAX_TRIAL_MIRRORS = 50
+// BV18FCvzGEvS (7.3 preview): limit returned records, not fixture size.
+const MAX_MIRROR_RESULTS = 20
+
+export function notificationQueueFull(center, to, template) {
+  let total = 0, matching = 0
+  for (const row of center.notifications) {
+    if (row.to !== to) continue
+    if (++total >= MAX_INBOX_LENGTH) return true
+    if (row.configId === template.id && template.limitEnabled !== false && ++matching >= (template.maxLength ?? MAX_INBOX_LENGTH)) return true
+  }
+  return false
+}
+
 export function acceptsNotification(schema) {
   return schema.fields.every(field => SAVE_FIELD_TYPES.includes(field.type))
 }
@@ -42,12 +59,15 @@ function player(center, value, path, self = false) {
   return lookup(center.players, 'credential', value, path).credential
 }
 
-function notification(raw, center, variables, path, self = false) {
+function notification(raw, center, variables, path, self = false, input) {
   const { id: configId, struct } = lookup(center.notificationTemplates, 'id', raw.configId, `${path}.configId`)
   const { fields } = lookup(variables?.structs, 'name', struct, path)
+  const schema = { type: 'Struct', struct, fields }
   return {
-    from: player(center, raw.from, `${path}.from`, self), to: player(center, raw.to, `${path}.to`), configId,
-    content: validateValue({ type: 'Struct', struct, fields }, raw.content, `${path}.content`),
+    from: player(center, raw.from, `${path}.from`, self), configId,
+    to: input && raw.to && typeof raw.to === 'object' ? input(raw.to, 'to', 'PlayerCredential') : player(center, raw.to, `${path}.to`),
+    ...(input && raw.contentSource !== undefined ? { contentSource: input(raw.contentSource, 'contentSource', schema) }
+      : { content: validateValue(schema, raw.content, `${path}.content`) }),
   }
 }
 
@@ -148,16 +168,27 @@ export function normalizeMirrorCenter(raw, variables) {
     center.entries = parsed.rows
     center.mirrors = parseMirrors(input.mirrors || [], center, parsed.rows, parsed.fields, 'mirrorCenter.mirrors')
   }
+  if (input.notificationTemplates?.length > MAX_NOTIFICATION_TEMPLATES) throw new Error(`mirrorCenter.notificationTemplates: 玩家通知模板最多 ${MAX_NOTIFICATION_TEMPLATES} 个`)
   for (const [i, item] of (input.notificationTemplates || []).entries()) {
     const path = `mirrorCenter.notificationTemplates[${i}]`
     const { id, name, struct } = object(item, path)
     unique(ids, number(id, 1, 2147483647, `${path}.id`), `${path}.id`)
-    if (!acceptsNotification(lookup(variables?.structs, 'name', struct, path))) throw new Error(`${path}: ${struct} 不能包含实体、字典或嵌套结构体`)
-    center.notificationTemplates.push({ id, name: text(name, `${path}.name`), struct })
+    if (!acceptsNotification(lookup(variables?.structs, 'name', struct, path))) throw new Error(`${path}: ${struct} 不能包含实体、字典、结构体、玩家凭证及其列表`)
+    if (item.limitEnabled !== undefined && typeof item.limitEnabled !== 'boolean') throw new Error(`${path}.limitEnabled: expected a boolean`)
+    const maxLength = item.maxLength === undefined ? MAX_INBOX_LENGTH : Math.min(MAX_INBOX_LENGTH, number(item.maxLength, 1, 2147483647, `${path}.maxLength`))
+    center.notificationTemplates.push({ id, name: text(name, `${path}.name`), struct, maxLength, ...(item.limitEnabled === false ? { limitEnabled: false } : {}) })
   }
+  const counts = new Map()
   center.notifications = (input.notifications || []).map((item, i) => {
     const path = `mirrorCenter.notifications[${i}]`
-    return notification(object(item, path), center, variables, path)
+    const row = notification(object(item, path), center, variables, path)
+    const key = `${row.configId}:${row.to}`
+    const count = (counts.get(key) || 0) + 1
+    const template = center.notificationTemplates.find(t => t.id === row.configId)
+    // Keep oversized legacy fixtures readable. New arrivals are blocked until the inbox drains.
+    if (template.limitEnabled !== false && template.maxLength < MAX_INBOX_LENGTH && count > template.maxLength) throw new Error(`${path}: 通知队列超过最大长度`)
+    counts.set(key, count)
+    return row
   })
   return center
 }
@@ -176,15 +207,20 @@ export function activeMirrorTemplate(center) {
   return templates.find(template => template.id === activeId)
 }
 
-export function normalizeCenterAction(raw, center, variables) {
+export function normalizeCenterAction(raw, center, variables, input) {
   if (!center) throw new Error('mirrorCenter: 请先配置镜像存档中心')
   const { kind, mode } = raw
   const base = { kind, eventName: text(raw.eventName, `${kind}.eventName`) }
+  function credentials() {
+    if (input && !Array.isArray(raw.credentials)) return input(raw.credentials, 'credentials', 'PlayerCredentialList')
+    if (!Array.isArray(raw.credentials) || !raw.credentials.length) throw new Error(`${kind}.credentials: 请选择玩家凭证`)
+    return [...new Set(raw.credentials.map(value => player(center, value, `${kind}.credentials`)))]
+  }
+  if (kind === 'requestPlayerNicknames') return { ...base, credentials: credentials() }
+  if (kind === 'requestFriendCredentials') return { ...base, to: player(center, raw.to, `${kind}.to`, true) }
   if (kind === 'requestMirrors') {
     if (mode === 'players') {
-      if (!Array.isArray(raw.credentials) || !raw.credentials.length) throw new Error('requestMirrors.credentials: 请选择玩家凭证')
-      const credentials = [...new Set(raw.credentials.map(value => player(center, value, 'requestMirrors.credentials')))]
-      return { ...base, mode, credentials }
+      return { ...base, mode, credentials: credentials() }
     }
     const count = number(raw.count, 1, MAX_LIST_LENGTH, 'requestMirrors.count')
     if (mode === 'random') return { ...base, mode, count }
@@ -193,7 +229,7 @@ export function normalizeCenterAction(raw, center, variables) {
     const max = number(raw.max, min, 2147483647, 'requestMirrors.max')
     return { ...base, mode, count, min, max }
   }
-  if (kind === 'sendNotification') return { ...base, ...notification(raw, center, variables, kind, true) }
+  if (kind === 'sendNotification') return { ...base, ...notification(raw, center, variables, kind, true, input) }
   if (kind === 'requestNotifications') {
     const configId = lookup(center.notificationTemplates, 'id', raw.configId, `${kind}.configId`).id
     return { ...base, to: player(center, raw.to, `${kind}.to`, true), configId }
@@ -205,10 +241,18 @@ function sample(center, action, random) {
   const mirrors = activeMirrorTemplate(center)?.mirrors || []
   if (action.mode === 'players') {
     const byId = new Map(mirrors.map(item => [item.credential, item]))
-    return action.credentials.map(id => byId.get(id)).filter(Boolean)
+    return action.credentials.map(id => byId.get(id)).filter(Boolean).slice(0, MAX_MIRROR_RESULTS)
   }
   const rows = mirrors.filter(({ key }) => action.mode === 'random' || (key >= action.min && key <= action.max))
-  const count = Math.min(action.count, rows.length)
+  const count = Math.min(action.count, rows.length, MAX_MIRROR_RESULTS)
+  if (action.mode === 'range' && count) {
+    // The guide specifies a random integer start followed by consecutive records.
+    // For sparse fixtures, wrap within the interval and keep input order for ties.
+    rows.sort((a, b) => a.key - b.key)
+    const start = action.min + Math.floor(random() * (action.max - action.min + 1))
+    const first = Math.max(0, rows.findIndex(row => row.key >= start))
+    return Array.from({ length: count }, (_, i) => rows[(first + i) % rows.length])
+  }
   for (let i = 0; i < count; i++) {
     const j = i + Math.floor(random() * (rows.length - i))
     ;[rows[i], rows[j]] = [rows[j], rows[i]]
@@ -217,6 +261,11 @@ function sample(center, action, random) {
 }
 
 export function executeCenterAction(center, action, playerIndex, random = Math.random) {
+  if (action.kind === 'requestPlayerNicknames') {
+    const names = new Map(center.players.map(row => [row.credential, row.nickname]))
+    const nicknames = Object.fromEntries(action.credentials.map(id => [id, names.get(id) ?? '']))
+    return { success: true, nicknames }
+  }
   if (action.kind === 'requestMirrors') {
     const hits = sample(center, action, random)
     const credentials = hits.map(row => row.credential)
@@ -230,9 +279,15 @@ export function executeCenterAction(center, action, playerIndex, random = Math.r
     if (!bound) throw new Error(`Player${playerIndex}: 尚未绑定玩家凭证`)
     return bound.credential
   }
-  const to = resolve(action.to)
+  const to = action.kind === 'sendNotification' ? action.to : resolve(action.to)
+  // 7.3 trial mode cannot return real friends with save data.
+  if (action.kind === 'requestFriendCredentials') return { success: true, credentials: [] }
   if (action.kind === 'sendNotification') {
-    center.notifications.push({ from: resolve(action.from), to, configId, content: structuredClone(action.content) })
+    if (!center.players.some(p => p.credential === to)) return { success: false, configId, reason: 'failed' }
+    const from = resolve(action.from)
+    const template = lookup(center.notificationTemplates, 'id', configId, 'sendNotification.configId')
+    if (notificationQueueFull(center, to, template)) return { success: false, configId, reason: 'queueFull' }
+    center.notifications.push({ from, to, configId, content: structuredClone(action.content) })
     return { success: true, configId }
   }
   if (action.kind !== 'requestNotifications') throw new Error(`Unknown mirror center action: ${action.kind}`)

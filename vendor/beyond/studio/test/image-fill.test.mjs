@@ -6,7 +6,7 @@ import { paintList, playSnapshot } from '../play/session.js'
 import { renderPaintPng, renderScenePng, renderEditorPng } from '../host-png.js'
 import { imageFillClip } from '../play/image-fill.js'
 
-function fixture(t, imageId = 100001, children = []) {
+function fixture(t, imageId = 100001, children = [], enableFill = true) {
   const runtime = createRuntime({ canvasWidth: 240, canvasHeight: 160 })
   t.after(() => runtime.destroy())
   const root = runtime.addRoot({
@@ -18,13 +18,14 @@ function fixture(t, imageId = 100001, children = []) {
       name: 'Image', kind: 'image', active: true, visible: true,
       sizeDeltaX: 100, sizeDeltaY: 80,
       anchorMinX: 0.5, anchorMaxX: 0.5, anchorMinY: 0.5, anchorMaxY: 0.5,
-      pivotX: 0.5, pivotY: 0.5, imageId, imageColor: 0xffffffff, children,
+      pivotX: 0.5, pivotY: 0.5, imageId, imageColor: 0xffffffff, children, enableFill,
     }],
   })
   const control = root.GetChild('Image')
   const session = { runtime, compiled: { canvasId: 'pc-16-9', platform: 'PC' }, history: [] }
   const script = runtime.mountScript({ path: 'fill-test', control: root, source: `
 local image = script.object:GetChild('Image')
+function ReadProgress() return image.fillAmount end
 function FillHorizontal(direction, amount)
   image:SetFillHorizontal(Enum.ImageFillHorizontalType[direction], amount)
   assert(image.fillHorizontalType == Enum.ImageFillHorizontalType[direction])
@@ -130,9 +131,39 @@ test('PNG horizontal and vertical fill obey independent quarter pixels for 0, ha
   assert.deepEqual(quarterPoints.map(([x, y]) => isWhite(at(x, y))), [true, true, true, true], 'Unused cancels clipping even after amount zero')
 })
 
+test('RAIN-LAYER: progress is readable but cannot clip a template with fill disabled', async t => {
+  const f = fixture(t, 100001, [], false)
+  f.setFill('Radial360', 'Top', 0.25)
+  assert.equal(f.invoke('ReadProgress'), 0.25)
+  for (const png of [renderScenePng(f.scene(), 240, 160), renderPaintPng(paintList(f.session), 240, 160)]) {
+    const at = await pixels(png)
+    assert.ok(quarterPoints.every(([x,y]) => isWhite(at(x,y))))
+  }
+  f.invoke('DirectFields')
+  assert.equal(f.node().fillType, 'Unused')
+})
+
+// Screen quadrants of a non-square rectangle, away from sector boundaries.
+// The cut is computed in normalized image coordinates and stretched afterward.
+const radialSamples = [[90, 50], [150, 50], [90, 110], [150, 110]]
+const radialCases = [
+  ['Radial90', 'BottomLeft', .5, [true, true, false, false]],
+  ['Radial90', 'TopLeft', .5, [true, true, false, false]],
+  ['Radial90', 'TopRight', .5, [false, false, true, true]],
+  ['Radial90', 'BottomRight', .5, [false, false, true, true]],
+  ['Radial180', 'Bottom', .5, [true, false, true, false]],
+  ['Radial180', 'Left', .5, [true, true, false, false]],
+  ['Radial180', 'Top', .5, [false, true, false, true]],
+  ['Radial180', 'Right', .5, [false, false, true, true]],
+  ['Radial360', 'Bottom', .25, [false, false, true, false]],
+  ['Radial360', 'Left', .25, [true, false, false, false]],
+  ['Radial360', 'Top', .25, [false, true, false, false]],
+  ['Radial360', 'Right', .25, [false, false, false, true]],
+  ['Radial360', 'Left', .75, [true, true, false, true]], // sweep wraps around 0°
+]
+
 test('radial fills match independent pixels in editor PNG and play PNG for all origins', async t => {
   const f = fixture(t)
-  assert.equal(f.control.enableFill, false, 'Lua fill does not require the authoring switch')
   for (const [mode, origin, amount, expected] of radialCases) {
     f.setFill(mode, origin, amount)
     const scene = f.scene()

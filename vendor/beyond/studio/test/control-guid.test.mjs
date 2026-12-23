@@ -115,6 +115,15 @@ test('explicit numeric template references follow GUID edits across both assets'
   assert.equal(node(studio, 'n5').itemPrefabId, '1073741902')
   assert.equal(node(studio, 'n10').animationId, String(oldGuid))
   assert.equal(studio.patch({ op: 'selectAsset', assetType: SERVER }).version, serverVersion + 1)
+  studio.patch({ op: 'addScript', controlAsset: SERVER, controlId: 'n5', path: 'grid-guid', source: `
+    function OnStart()
+      local id = script.object.itemPrefabIndex
+      assert(math.type(id) == 'integer' and id == 1073741902)
+      print('grid-index-ok')
+    end` })
+  try {
+    assert.ok(studio.playStart().logs.some(row => row.text === 'grid-index-ok'))
+  } finally { studio.playStop() }
 })
 
 test('duplicate previous GUID with references refuses ambiguous remapping', () => {

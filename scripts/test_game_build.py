@@ -6,7 +6,7 @@ from pathlib import Path
 
 from authoring_io import read_json, write_json
 from game_build import expand
-from game_rules import RuleError, enter_rule, screen_script
+from game_rules import ENTER, Book, RuleError, World, screen_script
 
 COIN = {'schema': 1, 'elements': [{'key': 'coin', 'name': '金币', 'parts': [
     {'name': '币面', 'shape': 'cylinder', 'position_m': [0, 1, 0], 'rotation_deg': [90, 0, 0],
@@ -94,8 +94,11 @@ class RuleTests(unittest.TestCase):
     signals = {'score_changed': SIGNAL}
 
     def rule(self, actions, variables=None):
-        return enter_rule('g', '规则', actions, variables=variables or {'score': 'integer'},
-                          signals=self.signals, objects={'gate'}, label='on_enter')
+        world = World(variables or {'score': 'integer'}, self.signals, {'gate'})
+        book = Book(world)
+        sheet = book.sheet('g', '规则', 'g')
+        book.add(sheet, ENTER, actions, 'on_enter', visitor='进入者实体')
+        return sheet.code('g'), world.uses_sequence
 
     def test_actions_become_ordinary_graph_code(self):
         code, uses = self.rule([{'add': 'score', 'by': 2}, {'notify': 'score_changed'},
@@ -144,7 +147,10 @@ class TimerAndSpawnTests(ExpandTests):
         self.assertIn({'graph_name': '倒计时结束规则', 'section': 4, 'entity_id': {'ref': 'template:player'}}, mounts)
 
     def test_trigger_off_closes_the_objects_own_trigger(self):
-        code, _ = enter_rule('g', '规则', [{'trigger_off': 'self'}], variables={}, signals={}, objects=set(), label='x')
+        value = game()
+        value['behaviors'][0]['on_enter'] = [{'trigger_off': 'self'}]
+        _, source = self.expand(value)
+        code = next((source / 'logic' / 'rules').glob('coin-*-enter.py')).read_text(encoding='utf-8')
         self.assertIn('激活关闭碰撞触发器(self.game, 目标实体=self.owner_entity, 触发器序号=1, 是否激活=False)', code)
 
 
@@ -170,6 +176,13 @@ class ScreenTests(unittest.TestCase):
         self.assertIn('place(SCREEN.Label1, "进度", 0, 1, 20, -20, 300, 60)', code)
         self.assertIn('script:UnregisterServerSignalHandler("score_changed")', code)
 
+    def test_labels_are_made_once_the_screen_has_started(self):
+        # The client gives no controls during OnInit; every playable script creates them in OnStart.
+        code, _ = screen_script([{'name': '标题', 'text': '收集金币', 'size': [300, 60]}], {}, {})
+        made = code.index('labels["标题"] = place(')
+        self.assertNotIn('OnInit', code)
+        self.assertLess(code.index('function OnStart()'), made)
+
     def test_changing_text_needs_a_signal(self):
         with self.assertRaisesRegex(RuleError, '须写 on'):
             screen_script([{'name': 'a', 'text': '{score}', 'size': [1, 1]}], {}, {})
@@ -187,7 +200,7 @@ class ProduceTests(unittest.TestCase):
         self.assertEqual(report['output_directory'], str((tmp / 'out' / 'level').resolve()))
         self.assertTrue((tmp / 'out' / 'level' / 'level.gil').is_file())
         evidence = report['evidence']
-        for name in ('native_apply', 'graphs', 'mounts', 'protocol_native', 'native_audit', 'client_check'):
+        for name in ('native_apply', 'graphs', 'mounts', 'protocol_native', 'native_audit', 'client_check', 'client_startup'):
             self.assertEqual(evidence[name]['status'], 'passed', name)
         self.assertEqual(evidence['mounts']['count'], 2)
         placement = read_json(tmp / 'out' / 'level' / 'scene' / 'level-placement.json')
@@ -203,6 +216,22 @@ class ProduceTests(unittest.TestCase):
         coins = [ids for template, ids in placed if graphs.get(template)]
         self.assertTrue(coins)
         self.assertTrue(all(ids == graphs[t] for t, ids in placed if graphs.get(t)))
+
+    def test_a_screen_that_fails_to_start_is_not_delivered(self):
+        from production_core import produce
+
+        tmp = Path(tempfile.mkdtemp())
+        write_json(tmp / 'models.json', COIN)
+        (tmp / 'screen.lua').write_text(
+            'function OnInit()\n'
+            '  assert(game.InstantiateClientUIControl(SCREEN.Tip, script.object))\n'
+            'end\n', encoding='utf-8')
+        ui = {'script': 'screen.lua', 'templates': [{'name': 'Tip', 'kind': 'text', 'size': [200, 80]}],
+              'templates_as': 'SCREEN'}
+        write_json(tmp / 'game.json', game(ui=ui))
+        with self.assertRaisesRegex(ValueError, '客户端 Lua 启动时出错：.*第 2 行'):
+            produce(tmp / 'game.json', tmp / 'out')
+        self.assertFalse((tmp / 'out').exists())  # the same folder can be used again after the fix
 
     def test_screen_components_keep_their_own_state_in_the_level(self):
         from client_simulator import check_startup
@@ -361,7 +390,7 @@ class ReadTests(unittest.TestCase):
         self.assertEqual({'element': '金币', 'position_m': [8.0, 0.0, 0.0]},
                          {k: next(o for o in existing['objects'] if o['position_m'][0] == 8.0)[k]
                           for k in ('element', 'position_m')})
-        self.assertIn('coin进入规则', existing['graphs'])
+        self.assertIn('coin进入规则', [g['name'] for g in existing['graphs']])
         self.assertEqual(['score', '信号序号'], [v['name'] for v in self.description['players']['variables']])
         self.assertTrue((self.tmp / 'read' / 'level' / 'protocol-graph-resources').is_dir())
         self.assertIn('score_changed', (self.tmp / 'read' / 'README.md').read_text(encoding='utf-8'))
@@ -384,8 +413,36 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(again['objects'], self.report['objects'] + 2)
         back = read_json(self.tmp / 'again' / 'source' / 'game.json')
         self.assertIn([9.0, 0.0, 0.0], [o['position_m'] for o in back['existing']['objects']])
-        self.assertIn('金币进入规则', back['existing']['graphs'])
+        self.assertIn('金币进入规则', [g['name'] for g in back['existing']['graphs']])
         self.assertIn('bonus', [v['name'] for v in back['players']['variables']])
+
+    def test_graphs_come_back_as_code_and_changes_go_into_the_level(self):
+        from game_read import read
+        from game_update import UpdateRefused, update
+
+        made = self.tmp / 'made' / 'level' / 'level.gil'
+        read(made, self.tmp / 'graphs')
+        description = self.tmp / 'graphs' / 'source' / 'game.json'
+        row = next(g for g in read_json(description)['existing']['graphs'] if g['name'] == 'coin进入规则')
+        code = self.tmp / 'graphs' / 'source' / row['source']
+        original = code.read_text(encoding='utf-8')
+        self.assertIn('变量名="score"', original)
+        self.assertIn(' + 1', original)
+        code.write_text(original.replace(' + 1', ' + 5', 1), encoding='utf-8')
+        report = update(description, self.tmp / 'graphs', self.tmp / 'five')
+        self.assertEqual(['改已有节点图 coin进入规则'], report['changes'])
+        self.assertEqual(['edit_graph'], report['native_operations'])
+        # The same file goes on working against the new result, and undoing the edit gives back the first level.
+        code.write_text(original, encoding='utf-8')
+        update(description, self.tmp / 'five', self.tmp / 'one')
+        self.assertEqual(made.read_bytes(), (self.tmp / 'one' / 'level' / 'level.gil').read_bytes())
+        # A graph changed in the editor since is not overwritten with old code.
+        code.write_text(original.replace(' + 1', ' + 7', 1), encoding='utf-8')
+        with self.assertRaisesRegex(UpdateRefused, '重新读回'):
+            update(description, self.tmp / 'graphs', self.tmp / 'seven', base=self.tmp / 'five' / 'level' / 'level.gil')
+        code.write_text(original.replace('def ', 'def 1', 1), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, '第 \\d+ 行'):
+            update(description, self.tmp / 'graphs', self.tmp / 'broken')
 
     def test_existing_content_is_not_built_again_or_removed(self):
         from game_build import build

@@ -1,12 +1,12 @@
-// Basic simulator policy, not device fidelity: zero-based items, row-major
-// vertical / column-major horizontal, progress 0=start and 1=end. Static children
+// GRID73/77: vertical starts at 1, horizontal at 0. Static children
 // are not list items. Keep this module independent of Studio and renderers.
 const number = (v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback
 const name = (v) => v?.Name || v
 export const clampProgress = (v) => Math.max(0, Math.min(1, number(v)))
 
 export function controlSize(control) {
-  const parent = control.parent ? controlSize(control.parent) : [control.runtime.canvasWidth, control.runtime.canvasHeight]
+  const cell = control._gridCell
+  const parent = cell ? [cell.width, cell.height] : control.parent ? controlSize(control.parent) : [control.runtime.canvasWidth, control.runtime.canvasHeight]
   return [
     Math.max(0, (control.anchorMaxX - control.anchorMinX) * parent[0] + number(control.sizeDeltaX)),
     Math.max(0, (control.anchorMaxY - control.anchorMinY) * parent[1] + number(control.sizeDeltaY)),
@@ -27,24 +27,37 @@ export function gridMetrics(control) {
     ? Math.max(1, Math.floor(number(control.layoutConstraintFixedCount, 1)))
     : Math.max(1, Math.floor((cross + gap) / (cell + gap)))
   const bands = Math.ceil(control.itemCount / lanes)
-  const length = bands ? (horizontal ? left + right + bands * cellW + (bands - 1) * gapX : top + bottom + bands * cellH + (bands - 1) * gapY) : 0
+  const length = Math.max(0, horizontal ? left + right + bands * cellW + (bands - 1) * gapX : top + bottom + bands * cellH + (bands - 1) * gapY)
   const viewport = horizontal ? width : height
   const max = Math.max(0, length - viewport)
-  return { width, height, horizontal, cellW, cellH, gapX, gapY, left, top, right, bottom, lanes, length, viewport, max, offset: clampProgress(control.scrollProgress) * max }
+  // GRID86: a non-scrollable viewport reports zero even after writing 0.5 or 1.
+  const progress = max ? clampProgress(control._scrollProgress) : 0
+  return { width, height, horizontal, cellW, cellH, gapX, gapY, left, top, right, bottom, lanes, length, viewport, max, progress, offset: (horizontal ? progress : 1 - progress) * max }
 }
 
-export function layoutGrid(control) {
-  const m = gridMetrics(control)
-  for (let index = 0; index < (control._gridItems?.length || 0); index += 1) {
-    const item = control._gridItems[index]
+// GRID73-77: two additional bands; keep the pool full at the end.
+export function visibleRange(m, count) {
+  if (!m.width || !m.height || !count) return [0, 0]
+  const stride = m.horizontal ? m.cellW + m.gapX : m.cellH + m.gapY
+  const capacity = Math.ceil(m.viewport / stride) + 2
+  const band = Math.floor(m.offset / stride + 1e-9)
+  const first = Math.max(0, Math.min(band, Math.ceil(count / m.lanes) - capacity)) * m.lanes
+  return [first, Math.min(count, first + capacity * m.lanes)]
+}
+
+export function layoutGrid(control, m = gridMetrics(control)) {
+  for (let slot = 0; slot < (control._gridItems?.length || 0); slot += 1) {
+    const index = control._gridFirst + slot
+    const item = control._gridItems[slot]
     if (!item.alive || item.parent !== control) continue
     const band = Math.floor(index / m.lanes), lane = index % m.lanes
     const col = m.horizontal ? band : lane, row = m.horizontal ? lane : band
     const x = m.left + col * (m.cellW + m.gapX) + m.cellW / 2 - (m.horizontal ? m.offset : 0)
     const y = -m.top - row * (m.cellH + m.gapY) - m.cellH / 2 + (m.horizontal ? 0 : m.offset)
-    const fields = { anchorMinX: 0, anchorMaxX: 0, anchorMinY: 1, anchorMaxY: 1, pivotX: 0.5, pivotY: 0.5, sizeDeltaX: m.cellW, sizeDeltaY: m.cellH, anchoredPositionX: x, anchoredPositionY: y }
-    if (Object.entries(fields).some(([key, value]) => item[key] !== value)) {
-      Object.assign(item, fields)
+    // GRID83: the cell moves, while Lua sees the template's local transform.
+    const cell = item._gridCell
+    if (!cell || cell.x !== x || cell.y !== y || cell.width !== m.cellW || cell.height !== m.cellH) {
+      item._gridCell = { x, y, width: m.cellW, height: m.cellH }
       item.markPlayDirty(true)
     }
   }

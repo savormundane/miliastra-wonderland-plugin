@@ -44,8 +44,14 @@ def check_startup(path, mapping=None, timeout=10):
   with LuaHost(source,mapping=mapping or 'main.lua',templates=templates,timeout=timeout) as host:
    startup=host.state()
  except LuaHostError as exc:
-  diagnostic={'code':'lua_model_failed','message':str(exc),'phase':'startup'}
-  if exc.line is not None:diagnostic['line']=exc.line
+  # The two lines of the generated template table come before the author's first line.
+  shift=2 if source.startswith('-- qianxing-template-alias:') else 0
+  message=str(exc)
+  if shift:
+   import re
+   message=re.sub(r'(\w+:)(\d+):',lambda m:f'{m.group(1)}{max(1,int(m.group(2))-shift)}:',message)
+  diagnostic={'code':'lua_model_failed','message':message,'phase':'startup'}
+  if exc.line is not None:diagnostic['line']=max(1,exc.line-shift)
   report.update(status='failed',diagnostics=[{**diagnostic,'source':str(path),'mapping':mapping}])
  else:
   report.update(status='passed',logs=startup['logs'],live_controls=startup['live_controls'])

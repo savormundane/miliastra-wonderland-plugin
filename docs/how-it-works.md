@@ -79,7 +79,6 @@ MCP 工具（[`scripts/miliastra/mcp`](../scripts/miliastra/mcp)）和 CLI（[`s
 
 | 组件 | 负责 | 接入点 |
 | --- | --- | --- |
-| Ayaya | 固定版本的 Graph Code 解析、节点定义、编译与内置样本 | [`ayaya_bridge.py`](../scripts/ayaya_bridge.py) |
 | Beyond | 在本地执行界面 Lua，回放控件和信号 | [`beyond_backend.py`](../scripts/beyond_backend.py) |
 | Canvas | 把 Beyond 的控件树画成软件预览图 | [`beyond_native.py`](../scripts/beyond_native.py) |
 | luaparse | Lua 语法树检查 | [`client_ast.cjs`](../scripts/client_ast.cjs) |

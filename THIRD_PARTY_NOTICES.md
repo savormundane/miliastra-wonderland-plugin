@@ -6,7 +6,7 @@
 
 | 内容 | 来源与许可 | 本项目中的使用 |
 | --- | --- | --- |
-| Ayaya | [上游](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)，[GPLv3](vendor/ayaya/LICENSE) | 选定的无界面子集；修改和文件摘要见 [NOTICE](vendor/ayaya/NOTICE.md)与 [VENDORED](vendor/ayaya/VENDORED.json) |
+| Ayaya_Miliastra_Editor | [上游](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)，[GPL-3.0](LICENSE) | 部分节点的旧名称、说明和漏写端口时的默认值，收入 [native-nodes.json](scripts/native-nodes.json)；测试用的小关卡，原样放在 [test-levels](scripts/test-levels/SOURCE.json) |
 | Beyond | [上游](https://github.com/1475505/miliastra-beyond-simulator)，[GPL-3.0-only](vendor/beyond/LICENSE) | 客户端 Lua 运行时（官方 Lua 5.3.6 编译的 WASM 和宿主接口）及无界面预览源码。上游提交见[修订锁](scripts/beyond-revision.json)，随包文件及其校验值见[bundle](vendor/beyond/bundle.json) |
 | luaparse | Oskar Schöldström，[MIT](vendor/luaparse/LICENSE) | Lua 语法解析器 |
 | miliastra-lua-api | haminpants，[上游](https://github.com/haminpants/miliastra-lua-api)，[MIT](vendor/miliastra-lua-api/LICENSE) | 客户端 Lua API 类型注解，供可选的 LuaLS 类型检查使用；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-lua-api/SOURCE.json) |
@@ -14,12 +14,9 @@
 | miliastra-2d-lua-skill | HarukaTea，[上游](https://github.com/HarukaTea/miliastra-2d-lua-skill)，[MIT](vendor/miliastra-2d-lua-skill/LICENSE) | 界面图片和音效索引（两份压缩表），原样随包，供资源搜索使用；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-2d-lua-skill/SOURCE.json) |
 | qianxing-pintu-algorithm | 幻萌，[上游](https://github.com/333zzz33364/qianxing-pintu-algorithm)，[MIT](vendor/qianxing-pintu-algorithm/LICENSE) | 圆角矩形、胶囊和多边形拆分成基础图形的几何脚本，原样随包；未打包其图标模板和配方。上游提交及文件校验值见 [SOURCE.json](vendor/qianxing-pintu-algorithm/SOURCE.json) |
 | UGC-File-Generate-Utils | luern0313，[上游](https://github.com/luern0313/UGC-File-Generate-Utils/tree/fba7c267a3752d3f0108b30020c46868d56acdd5)，[Apache-2.0](references/platform/ugc-file-generate-utils-Apache-2.0.txt) | 方块模板 ID、代表色和尺寸表，转为 [pixel-blocks.json](scripts/pixel-blocks.json) 随包，用于图片转像素方块；颜色匹配和缩放由本项目重写 |
-| genshin-miliastra-mcp 物件目录 | 8itlab，[上游](https://github.com/8itlab/genshin-miliastra-mcp)，[MIT](vendor/genshin-miliastra-mcp-models/LICENSE)；基础目录来自 qianxing-format-docs，CC BY 4.0 | 物件模板 ID、名称、分类和尺寸记录，原样随包，用于查找布景模型；上游提交及文件校验值见 [SOURCE.json](vendor/genshin-miliastra-mcp-models/SOURCE.json)，游戏素材权利归米哈游 |
+| genshin-miliastra-mcp 素材目录 | 8itlab，[上游](https://github.com/8itlab/genshin-miliastra-mcp)，[MIT](vendor/genshin-miliastra-mcp-models/LICENSE)；基础目录来自 qianxing-format-docs，CC BY 4.0 | 物件模板 ID、名称、分类和尺寸记录，用于查找布景模型；特效、音效、背景音乐和造物动作的编号与名称，供游戏描述按名字引用。均原样随包；上游提交及文件校验值见 [SOURCE.json](vendor/genshin-miliastra-mcp-models/SOURCE.json)，游戏素材权利归米哈游 |
 | miliastra-crazyworld-3d-modeling | FurinaWai77，[上游](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)，[GPL-3.0](vendor/miliastra-crazyworld/LICENSE)；内含 geometrize 的 [MIT 声明](vendor/miliastra-crazyworld/licenses) | 白盒建模技能：建模方法、设计指南、实测尺寸和不依赖 Blender 的场景搭建脚本，原样随包；未打包 README、测试和大部分展示图。上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-crazyworld/SOURCE.json) |
-| Genshin-Impact-UGC-File-Converter | にゃが，[MIT](vendor/ayaya/LICENSES/Genshin-Impact-UGC-File-Converter.MIT.txt) | Ayaya 保留的转换器版权声明 |
-| genshin-ts | josStorer，[MIT](vendor/ayaya/LICENSES/genshin-ts.MIT.txt) | Ayaya 定义与报告相关来源 |
-| NodeEditorPack | Wu-Yijun，[MIT](vendor/ayaya/LICENSES/NodeEditorPack.MIT.txt) | Ayaya 节点定义相关来源 |
-| perfectPixel | theAmusing，[MIT](vendor/ayaya/LICENSES/perfectPixel.MIT.txt) | Ayaya 保留的图像处理相关声明 |
+| miliastra-search 节点数据 | klee-windtrace，[上游](https://github.com/klee-windtrace/miliastra-search)，[0BSD，含 NodeEditorPack 与 genshin-ts 的 MIT 声明](references/platform/miliastra-search.LICENSE.txt) | 节点编号、名称、端口和枚举，转为 [native-nodes.json](scripts/native-nodes.json) 随包，供查询、编译和审计使用 |
 
 插件读取节点图布局时，字段位置参考了 azkbzxf 的 [miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit)（MIT）；读取代码由本项目重写，不再随包。
 

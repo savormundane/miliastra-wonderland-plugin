@@ -53,7 +53,7 @@ MCP 的 `produce` 接收同一配置的路径、SHA-256 校验值和新输出目
 
 工具核对输入与环境，生成源码和素材，再处理原生基底、严格编译与挂载、Lua 嵌入及最终检查。声明的模型和实验随后运行。任一必需阶段失败、输入变化或输出路径冲突都会阻止提交正式目录。
 
-生成最终 GIL 后，工程检查读取本轮 `level.gil` 的已校准引用。若声明了 `project.spec`，配置中应有且仅有一个 `@level` 输入。最终 Lua 语法检查覆盖 GIL 的全部映射和交付目录中的 Lua，结果写入 `client-check.json`。语法错误、非法正文编码或缺少必需的 Lua 5.3 编译器会阻止提交。额外 API 和引用检查由 `client_check` 声明。平台配置检查的 `artifact_verified=false` 表示只核对了声明，GIL 配置另做回读。
+生成最终 GIL 后，工程检查读取本轮 `level.gil` 的已校准引用。若声明了 `project.spec`，配置中应有且仅有一个 `@level` 输入。最终 Lua 语法检查覆盖 GIL 的全部映射和交付目录中的 Lua，结果写入 `client-check.json`；GIL 里的每个脚本再按模拟的启动流程运行 `OnInit` 和 `OnStart`，结果写入 `client-startup.json`，启动出错不交付。语法错误、非法正文编码或缺少必需的 Lua 5.3 编译器会阻止提交。额外 API 和引用检查由 `client_check` 声明。平台配置检查的 `artifact_verified=false` 表示只核对了声明，GIL 配置另做回读。
 
 `simulation` 与 `beyond` 可用 `@level` 指向最终 GIL，相关报告写明匹配的文件摘要和脚本映射。仅当所需参与者均与最终 GIL 同源时，场景的 `artifact_scope` 才为 `final_gil`。外部或混合输入的模型结果仍可查，相应最终产物状态保留为 `not_checked`。联合场景的 `simulation.json` 将本轮 `level.gil` 记录为相对交付目录的路径，外部输入仍记录实际绝对路径。
 

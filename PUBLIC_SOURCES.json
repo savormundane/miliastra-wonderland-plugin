@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "code_license": "GPL-3.0-only",
   "third_party_license_scope": "Original notices govern. Excluded source files and external executables are not relicensed.",
   "groups": {
@@ -3474,6 +3474,102 @@
         "vendor/beyond/node_modules/tmp/package.json": "58dddc0fa17fbd6f4329189ffcd66d7c4a6c0487896accaf4e9853ba7462df2c",
         "vendor/beyond/studio/test/show-cursor-default.test.mjs": "7b3b49c042c75bf5ebb236fb829483999e6ee0b6c6112aaa092c5ed594bb88aa"
       }
+    },
+    {
+      "path": "vendor/beyond/.gitattributes",
+      "source_sha256": "0853520233dd9a17c4577ef15bb35d0d8b133aacb724e308283a4155506804c0",
+      "sha256": "ba4a08b8e2fe7eb6aa33172f9bc0b3b07cdd8fc61226d33c510b653881567c82",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/index.js",
+      "source_sha256": "ef8d10950d0dda32440a10dbdbe6326231d78088aba569ab97eb79b59f079275",
+      "sha256": "79ed7088eeecc5f2816fd12d6a1e4479b208d476f4e953d81580c046fd096893",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/package.json",
+      "source_sha256": "66913ab5b5c7b3c6fafebfbb822783b433f00fba9b02c5bf1d0248644c13fc4f",
+      "sha256": "479224897119b899bcd7d7d5cad5044d233dca32578e23bc3a5b80b36c7b0f96",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/autotest/runner.js",
+      "source_sha256": "bcc73fd177a0bf8997e61c6890d00eeb7e8034732af0e933936702e8c2d242e8",
+      "sha256": "76dddea53e12487ea93486e2e1ef67814663ebf9b8dfef8a6488db917977a7c3",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/autotest/assert.js",
+      "source_sha256": "11612a4594d1547a17de1796be5062cdd3ef9fffc9706a1179975960aeeafad7",
+      "sha256": "c55bd1de315d801574e3147d4eca2ca3bc191708695bacc32dd76e2729b548d6",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/autotest/format.js",
+      "source_sha256": "e9fa22b43c945b47b645773689e46529bf7d88b9e6d76845bc77d343b4301e6c",
+      "sha256": "f42ca004f14466ba6b47a83d3e7cba104f15acc39982b373efe6de661ec79ad9",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/test/rich-text.test.mjs",
+      "source_sha256": "eda56ea42a49e4b0658c0d59b64677c0207c2cd4fd1b9a6eec8847591d4922a7",
+      "sha256": "29d34303b4adccef79fa910402ace24b6f166fc185c7a8d6b6f8f1512e7de8c8",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/test/text-alignment.test.mjs",
+      "source_sha256": "879370c33bdb0b8d60bb248551b386b21f2393858b50ed38fdc6f9c0350c11d3",
+      "sha256": "4d5d8249b39d2753a0fd3a19efebcc7508b4e3f10859d13ed1e8264327649c7b",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/test/image-mask.test.mjs",
+      "source_sha256": "1ff0427e34282b19b7fd5a26b4de196f39c10212cfc63b1b25f2fa63d1972d20",
+      "sha256": "775efde559c369564f285eb05b1b217d2c4a85b7c129bebe159713b4433fc9a2",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/test/autotest.test.mjs",
+      "source_sha256": "8186f5e61d8191a815be63cd56824ad9e9154dc38f1c7acb41888e1ee20fba65",
+      "sha256": "a0bae266be1917ba07d58ae39017d98f76a1a90cbf1c9e3eb2547c5812b61ef1",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/test/image-fill.test.mjs",
+      "source_sha256": "54b5ef08b61f405ce1abbc6558192282625c2c67c4ae98dab7f71ecd1a228612",
+      "sha256": "69ba1d7f478561c3881d5459cee55911745aafb0df43ac6cf254d5f2c5956f5e",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/gia/server-logic.js",
+      "source_sha256": "4fe61405090b331d3a8ce852531906053df84432d7afdd5504a3b8fdd9786431",
+      "sha256": "54abb874daf3874d18dce48e305866cf0abd2c9d44336d9618ab03aca90d52fb",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/play/text-layout.js",
+      "source_sha256": "6dbd3ed4c62e2194d2492e2f138a65b9020cb23fdf3db11013fc979be01fc875",
+      "sha256": "cd93f81e0c0bfa87b03fe05074800d2f32a2d3a9a3c5a136ffe9a8636a5be8e0",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/play/rich-text-paint.js",
+      "source_sha256": "6b6446153296f5aa5a1ea18c3f4c5c1e60d74bdb2b6f7656cf4807a2f124348e",
+      "sha256": "ea6731ff3b9ef5af5739777eec672f78dc1015cd2aaf82114f9d73ba48b53d39",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/studio/play/session.js",
+      "source_sha256": "4e7d94887e87e420f9b30a30b7e453cad888214a862a5bf918c67ecfcfdec6f7",
+      "sha256": "709ed5184fa82415ea1564b3a7f7499c5c57e5215816620cd30e0a9703b688bf",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/bundle.json",
+      "source_sha256": "7ad67bbe2bdd1c0c95634738e2339dffaf18c06ed5935361e1bc85ddfde5621d",
+      "sha256": "826db7a026261255b47af2c39e48522d99120f1675b4165902f5cf6c009fc4ba",
+      "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
     }
   ],
   "excluded_unverified_files": [

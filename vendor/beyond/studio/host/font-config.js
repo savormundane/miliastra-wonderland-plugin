@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { errorReason } from './diagnostics.js'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, join, win32 } from 'node:path'
@@ -36,9 +37,11 @@ export function normalizeFontConfig(value) {
 }
 
 export function readFontConfig(file = fontConfigPath()) {
-  if (!existsSync(file)) return { mode: 'auto', path: '', scope: 'all' }
   try { return normalizeFontConfig(JSON.parse(readFileSync(file, 'utf8'))) }
-  catch { throw new Error('本机字体设置无法读取，请在「字体设置」中重新保存') }
+  catch (cause) {
+    if (cause.code === 'ENOENT') return { mode: 'auto', path: '', scope: 'all' }
+    throw new Error(`本机字体设置无法读取：${errorReason(cause)}`, { cause })
+  }
 }
 
 export function writeFontConfig(config, file = fontConfigPath()) {
@@ -47,6 +50,10 @@ export function writeFontConfig(config, file = fontConfigPath()) {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(temporary, JSON.stringify(config, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
     renameSync(temporary, file)
-  } catch (cause) { throw new Error('无法保存本机字体设置，请检查配置目录的写入权限', { cause }) }
-  finally { rmSync(temporary, { force: true }) }
+  } catch (cause) {
+    try { rmSync(temporary, { force: true }) } catch (cleanup) {
+      console.warn('[font] Temporary file cleanup failed:', errorReason(cleanup))
+    }
+    throw new Error(`无法保存本机字体设置：${errorReason(cause)}`, { cause })
+  }
 }

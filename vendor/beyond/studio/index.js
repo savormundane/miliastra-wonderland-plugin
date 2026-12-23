@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { normalizeScriptSync } from './script-sync-config.js'
+import { errorReason } from './host/diagnostics.js'
 import { mergeLogicChanges } from './logic-patch.js'
+import { exportServerLogic, logicChoices } from './gia/server-logic.js'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { applyPatch, createProject, snapshotProject } from './ui/project.js'
@@ -244,6 +246,19 @@ function projectLogic(raw, previous) {
   return logic
 }
 
+export function migrateLegacySignalRules(logic, warnings = []) {
+  if ((logic?.playerCount ?? 1) !== 1 || !Array.isArray(logic?.rules)) return logic
+  // An implicit single-player listener ran once. Never fan out the write
+  // to every seat if the user overrides the play session's player count.
+  const rules = logic.rules.map(rule => {
+    if (!rule?.signalName || rule.entityType !== undefined || rule.event !== undefined ||
+        !Array.isArray(rule.actions) || !rule.actions.some(a => a?.kind === 'setCustomVariable' && a.entityType === 'PlayerSelf')) return rule
+    warnings.push(`旧单人信号 ${rule.signalName} 缺少监听实体，已自动迁移为 Player1`)
+    return { ...rule, entityType: 'Player1' }
+  })
+  return { ...logic, rules }
+}
+
 export function createStudio(seed, options = {}) {
   if (seed?.format === SAVE_FORMAT) assertSaveVersion(seed.version)
   let migrationWarnings = []
@@ -299,7 +314,8 @@ export function createStudio(seed, options = {}) {
     return { ...entry, guid, id: String(guid) }
   }
   absorbScripts(seedScriptList(seed))
-  let serverLogic = projectLogic(seed?.serverLogic)
+  let serverLogic = projectLogic(isSave && seed.version < 4
+    ? migrateLegacySignalRules(seed.serverLogic, migrationWarnings) : seed?.serverLogic)
   let play = null
   const localSaves = new Map()
   // 试玩侧设备画布：显式指定后粘性生效（隐式重启沿用），playStop 后回到跟随编辑器画布。
@@ -484,9 +500,15 @@ export function createStudio(seed, options = {}) {
     return authoringHash
   }
 
+  const { undo = [], redo = [] } = restoring && options.editHistory || {}
+  const historyStatus = () => ({ canUndo: undo.length > 0, canRedo: redo.length > 0 })
+  function checkpoint() {
+    return structuredClone({ projects, scripts, serverLogic, activeAssetType, explicitSaveName, scriptSync, controlGuidChanges })
+  }
   function get() {
     const project = currentProject()
     const snap = snapshotProject(project)
+    snap.editHistory = historyStatus()
     snap.workspace = describeWorkspace(workspacePath)
     snap.save = saveDescriptor()
     snap.scripts = describeScripts()
@@ -645,7 +667,35 @@ export function createStudio(seed, options = {}) {
 
   function patch(op) {
     if (!op || typeof op !== 'object') throw new Error('patch requires op')
-    if (!['select', 'pick', 'selectAsset', 'setCanvas', 'setKeyHintDevice'].includes(op.op)) authoringHash = undefined
+    if (['select', 'pick', 'selectAsset', 'setCanvas', 'setKeyHintDevice'].includes(op.op)) return applyEdit(op)
+    checkRevision(op)
+    if (op.op === 'undo' || op.op === 'redo') {
+      const [from, to] = op.op === 'undo' ? [undo, redo] : [redo, undo]
+      if (!from.length) return get()
+      to.push(checkpoint())
+      const saved = from.pop()
+      for (const key of ['server', 'client']) {
+        const { version, canvasId, keyHintDevice } = projects[key]
+        projects[key] = { ...saved.projects[key], version: version + 1, canvasId, keyHintDevice }
+      }
+      ;({ scripts, serverLogic, activeAssetType, explicitSaveName, scriptSync, controlGuidChanges } = saved)
+      authoringHash = undefined
+      return get()
+    }
+    const before = checkpoint()
+    const hash = contentHash()
+    authoringHash = undefined
+    const next = applyEdit(op)
+    if (hash !== contentHash()) {
+      undo.push(before)
+      if (undo.length > 50) undo.shift()
+      redo.length = 0
+    }
+    next.editHistory = historyStatus()
+    return next
+  }
+
+  function applyEdit(op) {
     if (op.op === 'setScriptSync') {
       const project = checkRevision(op)
       scriptSync = normalizeScriptSync(op.config)
@@ -698,6 +748,7 @@ export function createStudio(seed, options = {}) {
   }
 
   function exportChoices(options = {}) {
+    if (options.format === 'gia-server') return { assetType: 'server-node-graph', revision: currentProject().version, rows: logicChoices(serverLogic) }
     if (options.format === 'gia-changes') return changedChoices(archiveRecord(), options.baseline)
     return toJson({ assetType: CLIENT_ASSET, revision: projects.client.version,
       rows: clientExportChoices(projects.client, scriptsInProject(CLIENT_ASSET)) })
@@ -717,6 +768,10 @@ export function createStudio(seed, options = {}) {
   }
 
   function exportPreview(options = {}) {
+    if (options.format === 'gia-server') {
+      const { filename, selection, warnings } = exportData('gia-server', '', options)
+      return { filename, selection, warnings }
+    }
     if (options.format === 'gia-changes') return prepareChanges(archiveData(), options.baseline, options, true)
     const result = partialExport(options)
     return toJson({ snapshot: snapshotProject(result.project), selection: result.selection, warnings: result.warnings })
@@ -733,6 +788,10 @@ export function createStudio(seed, options = {}) {
 
   function exportDataRaw(format = 'json', requestedAssetType = '', options = {}) {
     const normalized = String(format).toLowerCase()
+    if (normalized === 'gia-server') {
+      checkRevision(options)
+      return exportServerLogic(serverLogic, safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME), options)
+    }
     if (normalized === 'gia-changes') {
       const result = prepareChanges(archiveData(), options.baseline, options)
       return { filename: `${safeFilePart(currentSaveName(), DEFAULT_SAVE_NAME)} - 已改动项.gia`,
@@ -908,6 +967,13 @@ export function createStudio(seed, options = {}) {
   }
 
   function importData(format, base64, filename = '') {
+    const result = loadImport(format, base64, filename)
+    undo.length = redo.length = 0
+    result.snapshot.editHistory = historyStatus()
+    return result
+  }
+
+  function loadImport(format, base64, filename) {
     authoringHash = undefined
     const normalized = String(format || '').toLowerCase()
     if (typeof base64 !== 'string' || !base64) throw new Error('import data is required')
@@ -919,8 +985,8 @@ export function createStudio(seed, options = {}) {
     if (normalized === 'json' || normalized === 'archive') {
       try {
         next = JSON.parse(bytes.toString('utf8'))
-      } catch {
-        throw new Error('JSON 文件无效')
+      } catch (cause) {
+        throw new Error(`JSON 文件无效，当前工程未修改：${errorReason(cause)}`, { cause })
       }
       if (next?.project) next = next.project
       if (next?.format === SAVE_FORMAT && next?.assets) {
@@ -1232,7 +1298,8 @@ export function createStudio(seed, options = {}) {
     const snap = playGet()
     return toJson({
       events: snap.history || [],
-      case: caseFromHistory(snap.history || [], { playerCount: snap.playerCount || 1, initialPlayerSaves: play?.initialPlayerSaves }),
+      case: caseFromHistory(snap.history || [], { playerCount: snap.playerCount || 1, initialPlayerSaves: play?.initialPlayerSaves,
+        initialViewPlayerIndex: play?.initialViewPlayerIndex, canvasId: snap.canvasId, language: play?.runtime.language }),
     })
   }
 
@@ -1240,8 +1307,11 @@ export function createStudio(seed, options = {}) {
     const snap = playGet()
     const spec = normalizeCase({
       name: raw.name || '',
+      canvasId: raw.canvasId || snap.canvasId,
       dt: raw.dt,
       playerCount: raw.playerCount || snap.playerCount || 1,
+      initialViewPlayerIndex: raw.initialViewPlayerIndex ?? play?.initialViewPlayerIndex,
+      language: raw.language || play?.runtime.language,
       initialPlayerSaves: raw.initialPlayerSaves ?? play?.initialPlayerSaves,
       events: raw.events || snap.history || [],
       asserts: raw.asserts || [],
@@ -1251,7 +1321,9 @@ export function createStudio(seed, options = {}) {
 
   function playRunCase(rawCase, options = {}) {
     const spec = normalizeCase(rawCase)
-    playStart({ ...options, playerCount: options.playerCount || spec.playerCount || 1, replay: true, playerSaves: spec.initialPlayerSaves })
+    playStart({ ...options, canvasId: options.canvasId || spec.canvasId, playerCount: options.playerCount || spec.playerCount || 1,
+      viewPlayerIndex: options.viewPlayerIndex ?? spec.initialViewPlayerIndex ?? 1, language: options.language || spec.language,
+      replay: true, playerSaves: spec.initialPlayerSaves })
     const session = requirePlay()
     session.recording = false
     try {
@@ -1308,6 +1380,7 @@ export function createStudio(seed, options = {}) {
     playSaveCase,
     playRunCase,
     archiveData,
+    sessionHistory: () => ({ undo, redo }),
     contentHash,
   }
   Object.defineProperty(api, '_project', { enumerable: false, get: currentProject })

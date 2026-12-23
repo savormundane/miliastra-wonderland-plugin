@@ -1,4 +1,4 @@
-import { clampProgress, gridMetrics, layoutGrid } from './grid.js'
+import { clampProgress, gridMetrics, layoutGrid, visibleRange } from './grid.js'
 
 const TYPEOF = {
   container: 'ClientUIContainerControl',
@@ -92,11 +92,17 @@ function multiplyQuaternion(a, b) {
   ]
 }
 
+export const FLOAT32_FIELDS = new Set(['anchoredPositionX', 'anchoredPositionY', 'sizeDeltaX', 'sizeDeltaY',
+  'anchorMinX', 'anchorMinY', 'anchorMaxX', 'anchorMaxY', 'pivotX', 'pivotY',
+  'fillAmount', 'softEdgeWidthX', 'softEdgeWidthY', 'horizontalSoftRange', 'verticalSoftRange',
+  'localScaleX', 'localScaleY', 'localScaleZ', 'localRotationX', 'localRotationY', 'localRotationZ'])
+
 function wrapDegrees(value) {
   if (Object.is(value, -0)) return value // device X=0 reads back as -0
   const wrapped = ((value % 360) + 360) % 360
   const rounded = Math.round(wrapped * 1e6) / 1e6
-  return rounded >= 360 ? 0 : rounded
+  const angle = Math.fround(rounded)
+  return angle >= 360 ? 0 : angle
 }
 
 // Device (TWSEM v1): rotation getters return Euler angles re-derived from the
@@ -105,7 +111,10 @@ function wrapDegrees(value) {
 // Z-X-Y (Unity-style) quaternion round trip. The stored value keeps what was
 // written; only reads are normalised.
 export function readbackEuler(x, y, z) {
-  const half = (deg) => [Math.sin(deg * DEG / 2), Math.cos(deg * DEG / 2)]
+  const half = (deg) => {
+    const angle = Math.fround(Math.fround(deg) * Math.fround(DEG)) / 2
+    return [Math.sin(angle), Math.cos(angle)]
+  }
   const [sx, cx] = half(x)
   const [sy, cy] = half(y)
   const [sz, cz] = half(z)
@@ -200,7 +209,10 @@ export class Control {
       this.runtime.uiAnimations.add(this)
       this.PlayAnimation()
     }
-    if (this.kind === 'grid') this.scrollProgress = spec.scrollProgress ?? 0
+    if (this.kind === 'grid') {
+      if (spec.scrollProgress == null) this.setGridOffset(0)
+      else this.scrollProgress = spec.scrollProgress
+    }
     if (spec.children) {
       for (const child of spec.children) {
         const c = child instanceof Control ? child : new Control(runtime, child, fromTemplate)
@@ -214,6 +226,10 @@ export class Control {
   }
 
   set parent(value) {
+    this.reparent(value, true)
+  }
+
+  reparent(value, onTop) {
     if (this._parent === value) return
     if (value !== null && !(value instanceof Control)) {
       throw new Error('parent must be a Control or nil')
@@ -221,12 +237,14 @@ export class Control {
     if (value && value.runtime !== this.runtime) {
       throw new Error('parent must belong to the same runtime')
     }
+    if (!this.alive || this._destroying || (value && (!value.alive || value._destroying))) throw new Error('cannot reparent a destroyed control')
     if (value === this) {
       throw new Error('cannot parent a control to itself or its descendant')
     }
     for (let ancestor = value; ancestor; ancestor = ancestor._parent) {
       if (ancestor === this) throw new Error('cannot parent a control to itself or its descendant')
     }
+    const wasActive = this.activeInHierarchy
     const oldParent = this._parent
     if (oldParent) {
       const i = oldParent.children.indexOf(this)
@@ -237,12 +255,19 @@ export class Control {
       if (rootIndex >= 0) this.runtime.roots.splice(rootIndex, 1)
     }
     this._parent = value
+    this._gridCell = null
     this.markPlayDirty(true)
     if (value && !value.children.includes(this)) {
-      value.children.push(this)
+      if (onTop) value.children.unshift(this)
+      else value.children.push(this)
       value.markPlayDirty(true)
     } else if (!value && this.alive && !this.runtime.roots.includes(this)) {
       this.runtime.roots.push(this)
+    }
+    if (wasActive !== this.activeInHierarchy) {
+      const affected = []
+      walk(this, child => affected.push(...child.scripts))
+      for (const script of affected) this.runtime.syncScriptActivation(script)
     }
   }
 
@@ -260,16 +285,19 @@ export class Control {
     return this._parent ? this._parent.activeInHierarchy : true
   }
 
-  get scrollProgress() { return this._scrollProgress ?? 0 }
+  get scrollProgress() { return this.kind === 'grid' ? gridMetrics(this).progress : 0 }
 
   set scrollProgress(value) {
     if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('scrollProgress must be a finite number')
     this._scrollProgress = clampProgress(value)
     this.markPlayDirty()
+    if (this._gridCallback && !this._refreshingGrid) this.runtime.safeCall(() => this.syncGrid())
   }
 
   addChild(child) {
-    child.parent = this
+    // Authoring children arrive front-first. Lua parent assignment instead
+    // places the child at the highest sibling index (JOINT73I).
+    child.reparent(this, false)
     return child
   }
 
@@ -278,7 +306,8 @@ export class Control {
   }
 
   GetChild(name) {
-    return this.children.find((c) => c.name === name) || null
+    // JOINT73L: duplicate names resolve to the lowest sibling index.
+    return this.children.findLast((c) => c.name === name) || null
   }
 
   FindChild(path) {
@@ -350,8 +379,9 @@ export class Control {
   }
 
   SetAnchoredPosition(x, y) {
-    this.anchoredPositionX = x
-    this.anchoredPositionY = y
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('SetAnchoredPosition requires two finite numbers')
+    this.anchoredPositionX = Math.fround(x)
+    this.anchoredPositionY = Math.fround(y)
     this.markPlayDirty()
   }
 
@@ -360,8 +390,8 @@ export class Control {
   }
 
   SetSizeDelta(x, y) {
-    this.sizeDeltaX = x
-    this.sizeDeltaY = y
+    this.sizeDeltaX = Math.fround(x)
+    this.sizeDeltaY = Math.fround(y)
     this.markPlayDirty(true)
   }
 
@@ -370,8 +400,8 @@ export class Control {
   }
 
   SetAnchorMin(x, y) {
-    this.anchorMinX = x
-    this.anchorMinY = y
+    this.anchorMinX = Math.fround(x)
+    this.anchorMinY = Math.fround(y)
     this.markPlayDirty(true)
   }
 
@@ -380,8 +410,8 @@ export class Control {
   }
 
   SetAnchorMax(x, y) {
-    this.anchorMaxX = x
-    this.anchorMaxY = y
+    this.anchorMaxX = Math.fround(x)
+    this.anchorMaxY = Math.fround(y)
     this.markPlayDirty(true)
   }
 
@@ -390,8 +420,8 @@ export class Control {
   }
 
   SetPivot(x, y) {
-    this.pivotX = x
-    this.pivotY = y
+    this.pivotX = Math.fround(x)
+    this.pivotY = Math.fround(y)
     this.markPlayDirty(true)
   }
 
@@ -400,9 +430,9 @@ export class Control {
   }
 
   SetLocalScale(x, y, z) {
-    this.localScaleX = x
-    this.localScaleY = y
-    this.localScaleZ = z
+    this.localScaleX = Math.fround(x)
+    this.localScaleY = Math.fround(y)
+    this.localScaleZ = Math.fround(z)
     this.markPlayDirty()
   }
 
@@ -413,6 +443,9 @@ export class Control {
   // The value a Lua read returns; rotation reads are normalised (see readbackEuler).
   luaFieldValue(key) {
     if (key === 'id') return this.Id
+    // GRID80/81: Lua sees binary32. Keep the layout offset independent of
+    // readback rounding so inspecting the field cannot move a boundary row.
+    if (key === 'scrollProgress') return Math.fround(this.scrollProgress)
     if (key === 'imageType') return this.imageType ?? 'Basic'
     const index = ROTATION_FIELDS.indexOf(key)
     if (index < 0) return this[key]
@@ -420,9 +453,9 @@ export class Control {
   }
 
   SetLocalRotation(x, y, z) {
-    this.localRotationX = x
-    this.localRotationY = y
-    this.localRotationZ = z
+    this.localRotationX = Math.fround(x)
+    this.localRotationY = Math.fround(y)
+    this.localRotationZ = Math.fround(z)
     this.markPlayDirty()
   }
 
@@ -439,6 +472,7 @@ export class Control {
   }
 
   _addListener(store, typeName, fn) {
+    if (typeof fn !== 'function') throw new TypeError('event listener requires a function')
     const list = store.get(typeName) || []
     list.push(fn)
     store.set(typeName, list)
@@ -490,9 +524,15 @@ export class Control {
   }
 
   emitCursor(typeName, data) {
-    if (!this.runtime.cursorEventsEnabled(this)) return
+    if (!this.alive || !this.runtime.cursorEventsEnabled(this)) return
+    if (this.kind === 'button' && typeName === 'CursorClick' && this.interactable && this.clickAudioId > 0) {
+      this.runtime.playAudio(this.clickAudioId)
+    }
     const list = this.cursorListeners.get(typeName) || []
-    for (const fn of list) fn(data)
+    for (const fn of list.slice()) {
+      if (!this.alive) break
+      if (this.cursorListeners.get(typeName)?.includes(fn) && this.runtime.listenerCanRun(fn)) this.runtime.safeCall(fn, data)
+    }
   }
 
   AddKeyEventListener(typeName, fn) {
@@ -513,8 +553,10 @@ export class Control {
 
   emitKey(typeName) {
     const list = this.keyListeners.get(typeName) || []
-    for (const fn of list) {
-      const ret = fn()
+    for (const fn of list.slice()) {
+      if (!this.alive || !this.activeInHierarchy) break
+      if (!this.keyListeners.get(typeName)?.includes(fn) || !this.runtime.listenerCanRun(fn)) continue
+      const ret = this.runtime.safeCall(fn)
       if (ret === true) return true
     }
     return false
@@ -542,7 +584,7 @@ export class Control {
 
   GetControllerNavigation(dir) {
     const v = this.navConfig.get(dir)
-    const pair = v ? [v.mode, v.target] : [null, null]
+    const pair = v ? [v.mode, v.target] : [this.runtime.enumTree.ControllerNavigationMode.NearestControl, null]
     pair.__multi = true
     return pair
   }
@@ -551,18 +593,17 @@ export class Control {
     const previous = this.imageSource?.Name || this.imageSource
     const next = source?.Name || source
     const changed = id !== this.imageId || previous !== next
-    // IMGGEOM verified readback when swapping from Basic. Keep an explicit
-    // Basic between supported images; leave other changed-asset resets as-is.
-    const keepBasic = changed && (this.imageType?.Name ?? this.imageType) === 'Basic' && luaFieldAccess(this, 'imageType')
+    // IMGGEOM and JOINT73G: both Basic and Stretch survive supported swaps.
+    const keepType = changed && luaFieldAccess(this, 'imageType')
     this.imageSource = source
     this.imageId = id
-    if (changed && !(keepBasic && luaFieldAccess(this, 'imageType'))) this.imageType = null
+    if (changed && !(keepType && luaFieldAccess(this, 'imageType'))) this.imageType = null
     this.markPlayDirty()
   }
 
   SetSoftEdgeWidth(x, y) {
-    this.softEdgeWidthX = x
-    this.softEdgeWidthY = y
+    this.softEdgeWidthX = Math.fround(x)
+    this.softEdgeWidthY = Math.fround(y)
     this.markPlayDirty()
   }
 
@@ -574,35 +615,35 @@ export class Control {
   SetFillHorizontal(t, a) {
     this.fillType = 'Horizontal'
     this.fillHorizontalType = t
-    this.fillAmount = a
+    this.fillAmount = Math.fround(a)
     this.markPlayDirty()
   }
 
   SetFillVertical(t, a) {
     this.fillType = 'Vertical'
     this.fillVerticalType = t
-    this.fillAmount = a
+    this.fillAmount = Math.fround(a)
     this.markPlayDirty()
   }
 
   SetFillRadial90(t, a) {
     this.fillType = 'Radial90'
     this.fillRadial90Type = t
-    this.fillAmount = a
+    this.fillAmount = Math.fround(a)
     this.markPlayDirty()
   }
 
   SetFillRadial180(t, a) {
     this.fillType = 'Radial180'
     this.fillRadialType = t
-    this.fillAmount = a
+    this.fillAmount = Math.fround(a)
     this.markPlayDirty()
   }
 
   SetFillRadial360(t, a) {
     this.fillType = 'Radial360'
     this.fillRadialType = t
-    this.fillAmount = a
+    this.fillAmount = Math.fround(a)
     this.markPlayDirty()
   }
 
@@ -618,7 +659,7 @@ export class Control {
     // Preview policy: configured effects auto-start; explicit Play restarts.
     // Pure logical state, with no media/network dependency inside the VM.
     this._uiAnimation = { generation: (this._uiAnimation?.generation || 0) + 1,
-      startedAt: this.runtime.clock.time, playing: true }
+      startedAt: this.runtime.clock.time, playing: true, startedVisible: this.visible !== false }
     this.markPlayDirty()
   }
 
@@ -633,32 +674,81 @@ export class Control {
     if (!this.alive || this._refreshingGrid) throw new Error('RefreshItems: destroyed control or recursive refresh')
     if (count && !this.runtime.templates.has(Number(this.itemPrefabIndex))) throw new Error('RefreshItems: item template not found')
     if (count && ['OnInit', 'OnDestroy'].includes(this.runtime.lifecyclePhase)) throw new Error('RefreshItems: items cannot be created during OnInit/OnDestroy')
+    if (count) this.runtime.retainLuaCallback(callback)
+    this.runtime.unrefLuaCallback(this._gridCallback)
+    this._gridCallback = count ? callback : null
+    this.itemCount = count
+    this._scrollProgress = gridMetrics(this).horizontal ? 0 : 1
+    this.syncGrid(true)
+  }
+
+  syncGrid(refresh = false) {
+    if (this._refreshingGrid || !this.alive) return
+    const m = gridMetrics(this)
+    const [first, end] = visibleRange(m, this.itemCount)
+    const old = this._gridItems || []
+    const previous = this._gridFirst ?? 0
+    if (!refresh && this.itemCount && !this.runtime.templates.has(Number(this.itemPrefabIndex))) return
+    if (!refresh && first === previous && end - first === old.length &&
+        old.every(item => item.alive && item.parent === this && item.prefabIndex === Number(this.itemPrefabIndex))) return layoutGrid(this, m)
     this._refreshingGrid = true
     try {
-      this._gridItems ||= []
-      const kept = []
-      for (const item of this._gridItems) {
-        if (item.alive && item.parent === this && item.prefabIndex === Number(this.itemPrefabIndex) && kept.length < count) kept.push(item)
-        else if (item.alive && item.parent === this) this.runtime.destroyControl(item)
+      const kept = new Array(end - first)
+      const pool = []
+      const changed = []
+      for (const [slot, item] of old.entries()) {
+        if (!item.alive || item.parent !== this) continue
+        const index = previous + slot
+        if (item.prefabIndex !== Number(this.itemPrefabIndex)) this.runtime.destroyControl(item)
+        else if (index >= first && index < end) kept[index - first] = item
+        else pool.push(item)
       }
+      this._gridFirst = first
       this._gridItems = kept
-      while (kept.length < count) {
-        const item = this.runtime.instantiate(this.itemPrefabIndex, this, this.runtime.lifecyclePhase)
-        if (!item) throw new Error('RefreshItems: could not instantiate item')
-        kept.push(item)
-        item.SetActive(true)
+      for (let i = 0; i < kept.length; i++) {
+        if (!kept[i]) {
+          const item = pool.shift() || this.runtime.instantiate(this.itemPrefabIndex, this, this.runtime.lifecyclePhase)
+          if (!item) throw new Error('RefreshItems: could not instantiate item')
+          kept[i] = item
+          item.SetActive(true)
+          changed.push(i)
+        } else if (refresh) changed.push(i)
       }
-      this.itemCount = count
-      layoutGrid(this)
+      for (const item of pool) this.runtime.destroyControl(item)
+      layoutGrid(this, m)
       this.markPlayDirty(true)
-      for (let index = 0; index < kept.length && this.alive; index += 1) callback(kept[index], index)
+      // A failed binding must not leave later reused rows displaying old data.
+      // Keep explicit RefreshItems errors catchable by the caller's pcall.
+      let bindingError
+      if (m.max && end === this.itemCount && first > previous) {
+        // GRID77–79: bind from the leading band to the end, then backfill.
+        const stride = m.horizontal ? m.cellW + m.gapX : m.cellH + m.gapY
+        const lead = !m.horizontal && m.offset === m.max ? kept.length : Math.floor(m.offset / stride) * m.lanes - first
+        const split = changed.findIndex(i => i >= lead)
+        if (split < 0) changed.reverse()
+        else changed.push(...changed.splice(0, split).reverse())
+      }
+      for (const i of changed) {
+        if (!this.alive || !this._gridCallback) break
+        if (kept[i].alive && kept[i].parent === this) {
+          kept[i]._gridBinding = {}
+          try {
+            this._gridCallback(kept[i], first + i)
+          } catch (error) {
+            if (error instanceof WebAssembly.RuntimeError) throw error
+            bindingError ??= error
+          }
+        }
+      }
+      if (bindingError) throw bindingError
     } finally {
       this._refreshingGrid = false
     }
   }
 
   GetItemIndex(control) {
-    return control?.alive && control.parent === this ? (this._gridItems?.indexOf(control) ?? -1) : -1
+    const slot = control?.alive && control.parent === this ? this._gridItems?.indexOf(control) : -1
+    return slot >= 0 ? this._gridFirst + slot : -1
   }
 
   GetItemSize() {
@@ -673,15 +763,31 @@ export class Control {
     return [this.padding1Y, this.padding2Y, this.padding1X, this.padding2X]
   }
 
+  setGridOffset(offset, m = gridMetrics(this)) {
+    const fraction = m.max ? clampProgress(offset / m.max) : 0
+    this.scrollProgress = m.horizontal ? fraction : 1 - fraction
+  }
+
   ScrollToItemAt(index, align) {
-    if (!Number.isInteger(index) || index < 0 || index >= this.itemCount) throw new Error('ScrollToItemAt: item index out of range')
+    if (!Number.isInteger(index)) throw new Error('ScrollToItemAt: integer index required')
     const m = gridMetrics(this)
     const size = m.horizontal ? m.cellW : m.cellH, gap = m.horizontal ? m.gapX : m.gapY
-    const start = (m.horizontal ? m.left : m.top) + Math.floor(index / m.lanes) * (size + gap)
+    const stride = size + gap
+    const start = Math.floor(index / m.lanes) * stride
     const alignment = align?.Name || align
     if (!['Top', 'Center', 'Bottom'].includes(alignment)) throw new Error('ScrollToItemAt: invalid alignment')
-    const offset = start - (alignment === 'Center' ? (m.viewport - size) / 2 : alignment === 'Bottom' ? m.viewport - size : 0)
-    this.scrollProgress = m.max ? clampProgress(offset / m.max) : 0
+    if (index < 0) return this.setGridOffset(0, m)
+    if (index >= this.itemCount) return this.setGridOffset(m.max, m)
+    const padding = m.horizontal ? m.left + m.right : m.top + m.bottom
+    const end = start + size + padding - m.viewport
+    if (alignment === 'Center') {
+      // GRID76: Center sets normalized progress directly, even vertically.
+      const middle = (Math.ceil(m.viewport / stride) + 1) / 2
+      this.scrollProgress = m.max ? (start - middle * stride) / m.max : 0
+    } else {
+      const trailing = (alignment === 'Top') === m.horizontal
+      this.setGridOffset(trailing ? Math.min(start, end) : Math.max(start, end), m)
+    }
     layoutGrid(this)
     this.markPlayDirty(true)
   }

@@ -11,6 +11,7 @@ import { rectClipPolygon, scrollBarGeometry } from './play/scroll-geometry.js'
 import { localFontStack } from './host/local-font.js'
 import { textLayout } from './play/text-layout.js'
 import { textAnchor } from './play/text-alignment.js'
+import { BUTTON_RADIUS, outlineWidth } from './ui/visual-rules.js'
 import { drawRichText } from './play/rich-text-paint.js'
 import { drawKeyHint } from './play/key-hint-paint.js'
 
@@ -139,7 +140,7 @@ function drawTextItem(ctx, item, width, height) {
   if (item.enableOutline) {
     const outline = argb(item.outlineColor, 0xff000000)
     ctx.strokeStyle = cssColor(outline)
-    ctx.lineWidth = Math.max(2, font * 0.12)
+    ctx.lineWidth = outlineWidth(font)
     ctx.lineJoin = 'round'
   }
   const x = scroll ? -width / 2 + 2 + horizontal * scroll.textWidth : horizontal === 0 ? -width / 2 + 2 : horizontal === 1 ? width / 2 - 2 : 0
@@ -168,7 +169,7 @@ function drawScrollBar(ctx, item, width, height) {
 
 function drawButtonItem(ctx, item, width, height) {
   ctx.beginPath()
-  roundRectPath(ctx, -width / 2, -height / 2, width, height, 6)
+  roundRectPath(ctx, -width / 2, -height / 2, width, height, BUTTON_RADIUS)
   // Simulator placeholder, not an exported native button skin.
   ctx.fillStyle = '#202020'
   ctx.fill()

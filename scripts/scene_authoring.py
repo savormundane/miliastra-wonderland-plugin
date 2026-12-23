@@ -22,7 +22,7 @@ def scene_spec(path, *, allow_whitebox=False):
                ('kind', 'version', 'mode', 'groups'), version=1)
     else:
         schema(spec, ('schema', 'name', 'version', 'mode', 'catalogues', 'offset_m', 'objects', 'models', 'builder',
-                      'environment'),
+                      'environment', 'spawn'),
                ('version', 'mode') + (() if 'builder' in spec else ('objects',)), version=1)
     if 'environment' in spec:
         from miliastra.native.atmosphere import normalize as environment
@@ -518,7 +518,7 @@ def _gil_elements(raw, template_id=None):
     """Empty-model elements of a level with their decorations, as normalized element dicts."""
     from level_inventory import container, fields, unique, vals
     from miliastra.native.core import get
-    from miliastra.native.model_gia import HOST, read_colour
+    from miliastra.native.model_gia import HOST, apply_host_scale, read_colour
     from miliastra.native.scene import read_templates, typed_record
     from miliastra.native.scene_edits import decoration_links, describe_decoration, select_record
 
@@ -548,7 +548,8 @@ def _gil_elements(raw, template_id=None):
                           'colour': read_colour(fields(get(comp, 32, default=b''))) if comp is not None else None,
                           'solid': unique(hit_fields, 1, 0) == 1 and unique(hit_fields, 2, 0) == 1 if hit else True})
         found.append({'record_id': ident, 'name': (templates.get(ident) or {}).get('name') or f'元件{ident}',
-                      'parts': parts})
+                      'parts': apply_host_scale(parts, templates[ident]['transform']['scale'] if ident in templates
+                                                else [1, 1, 1])})
     if template_id is not None and not found:
         raise ValueError(f'关卡里没有编号 {template_id} 的白盒元件（空模型主体加装饰物）')
     if not found:

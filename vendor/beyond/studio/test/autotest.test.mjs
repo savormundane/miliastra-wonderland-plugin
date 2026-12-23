@@ -4,45 +4,50 @@ import { createStudio } from '../index.js'
 import { normalizeCase } from '../autotest/format.js'
 import { evaluateAssert } from '../autotest/assert.js'
 
-test('play records pointer history and saves a reusable autotest case', () => {
+function addRootScript(studio, path, source) {
+  studio.patch({ op: 'addScript', controlId: 'n1', controlAsset: 'server-control-template', path, source })
+}
+
+test('replay restores the starting seat, language and canvas and fires second-boundary inputs on frame 30', t => {
   const studio = createStudio()
-  studio.patch({
-    op: 'addScript',
-    controlId: 'n1',
-    controlAsset: 'server-control-template',
-    path: 'main',
-    source: `
-function OnStart()
-  script.object.showCursor = true
-  local button = script.object:FindChild("预设按钮")
-  button:AddCursorEventListener(Enum.CursorEventType.CursorClick, function()
-    print("autotest-click")
-  end)
-end
-`,
-  })
+  t.after(() => studio.playStop())
+  addRootScript(studio, 'clock', `
+    local n = 0
+    function OnStart()
+      script:EnableUpdate(true)
+      game.PauseLevelTime(true)
+      script:RegisterServerSignalHandler('Check', function() print(n, game.GetLanguageType().Name, game.IsLevelTimePaused()) end)
+    end
+    function OnLevelUpdate() n = n + 1 end`)
+  studio.playStart({ playerCount: 2, viewPlayerIndex: 2, language: 'LanguageEng', canvasId: 'pc-16-9' })
+  studio.playServerSet('PlayerSelf', 'First', 123)
+  studio.playSetView(1)
+  const spec = studio.playHistory().case
+  assert.equal(spec.canvasId, 'pc-16-9')
+  spec.events.push({ t: 1, kind: 'serverSend', name: 'Check' })
+  spec.asserts.push({ kind: 'log', at: 1, contains: '30\tLanguageEng\tfalse' })
+  const report = studio.playRunCase(spec)
+  assert.equal(report.passed, true, JSON.stringify(report.results))
+  assert.equal(report.frame, 30)
+  assert.equal(studio.playGet().server.vars.Player2.First.value, 123)
+})
+
+test('hit replay probes the actual button without injecting a click and explains a mismatch', () => {
+  const studio = createStudio()
   studio.playStart()
-  studio.playPointer('click', 800, 450)
-  const history = studio.playHistory()
-  assert.ok(history.events.some((row) => row.kind === 'pointer' && row.payload.type === 'click'))
-  const spec = studio.playSaveCase({
-    name: 'click-button',
-    asserts: [{ kind: 'log', contains: 'autotest-click' }],
-  })
-  assert.equal(spec.format, 'qxqy-autotest')
-  assert.equal(spec.version, 1)
-  assert.ok(spec.events.length >= 1)
+  const hit = { kind: 'hit', x: 800, y: 450, equals: '预设按钮' }
+  const spec = studio.playSaveCase({ asserts: [hit] })
+  assert.equal(spec.events.length, 0)
+  assert.equal(studio.playRunCase(spec).passed, true)
+  const report = studio.playRunCase({ ...spec, asserts: [{ ...hit, equals: null }] })
+  assert.equal(report.passed, false)
+  assert.match(report.results[0].message, /预设按钮.*target/)
   studio.playStop()
 })
 
 test('server setVar reaches Lua handlers and SendSignal is recorded inbound', () => {
   const studio = createStudio()
-  studio.patch({
-    op: 'addScript',
-    controlId: 'n1',
-    controlAsset: 'server-control-template',
-    path: 'main',
-    source: `
+  addRootScript(studio, 'main', `
 function OnStart()
   script:RegisterCustomVariableChangedHandler(Enum.CustomVariableEntityType.PlayerSelf, "Gold", function(entityType, varName)
     print("gold", game.GetGlobalCustomVariableValue(entityType, varName))
@@ -54,8 +59,7 @@ function OnStart()
   sig:AddInt(3)
   sig:SendSignal()
 end
-`,
-  })
+`)
   const started = studio.playStart()
   assert.ok(started.server.inbound.some((row) => row.name === 'Battle_ReportKill' && row.values[0] === 3))
   studio.playServerSet('PlayerSelf', 'Gold', 42)
@@ -77,19 +81,13 @@ end
 
 test('client signals emitted during OnUpdate use the current runtime frame time', () => {
   const studio = createStudio()
-  studio.patch({
-    op: 'addScript',
-    controlId: 'n1',
-    controlAsset: 'server-control-template',
-    path: 'signal-clock',
-    source: `
+  addRootScript(studio, 'signal-clock', `
 function OnStart() script:EnableUpdate(true) end
 function OnUpdate()
   game.ServerSignal("FrameSignal"):SendSignal()
   script:EnableUpdate(false)
 end
-`,
-  })
+`)
   studio.playStart()
   const after = studio.playStep(0.25)
   const signal = after.server.inbound.find((entry) => entry.name === 'FrameSignal')
@@ -163,8 +161,7 @@ test('saved server logic reacts to a client signal with PlayerSelf/Level writes 
     },
   })
   assert.equal(configured.serverLogic.rules[0].actions[2].target, 'PlayerSelf')
-  studio.patch({
-    op: 'addScript', controlId: 'n1', controlAsset: 'server-control-template', path: 'server-logic.lua', source: `
+  addRootScript(studio, 'server-logic.lua', `
 function OnStart()
   script:RegisterCustomVariableChangedHandler(Enum.CustomVariableEntityType.PlayerSelf, "Gold", function(entityType, name)
     print("gold", game.GetGlobalCustomVariableValue(entityType, name))
@@ -176,8 +173,7 @@ function OnStart()
   signal:AddInt(7)
   signal:SendSignal()
 end
-`,
-  })
+`)
 
   const snap = studio.playStart()
   assert.equal(snap.server.vars.PlayerSelf.Gold.value, 7)
@@ -207,12 +203,12 @@ test('saved entity creation rules initialize all players before client OnStart a
     ] },
   ] }
   studio.patch({ op: 'setServerLogic', logic })
-  studio.patch({ op: 'addScript', controlId: 'n1', controlAsset: 'server-control-template', path: 'initialized.lua', source: `
+  addRootScript(studio, 'initialized.lua', `
 function OnStart()
   print("initial", game.GetGlobalCustomVariableValue(Enum.CustomVariableEntityType.Level, "Phase"),
     game.GetGlobalCustomVariableValue(Enum.CustomVariableEntityType.PlayerSelf, "Gold"))
 end
-` })
+`)
   const archive = JSON.parse(Buffer.from(studio.exportData('save').data, 'base64').toString('utf8'))
   const restored = createStudio(archive)
   assert.deepEqual(restored.get().serverLogic, studio.get().serverLogic)
@@ -256,11 +252,11 @@ test('logic enable settings survive archive round trips and are applied on the n
     ] },
   ]
   studio.patch({ op: 'setServerLogic', logic: { enabled: false, rules } })
-  studio.patch({ op: 'addScript', controlId: 'n1', controlAsset: 'server-control-template', path: 'earn.lua', source: `
+  addRootScript(studio, 'earn.lua', `
 function OnStart()
   game.ServerSignal("Earn"):SendSignal()
 end
-` })
+`)
   const restored = createStudio(studio.archiveData())
   assert.deepEqual(restored.get().serverLogic, { version: 1, enabled: false, rules })
   try {
@@ -280,6 +276,125 @@ end
   } finally { restored.playStop() }
 })
 
+test('VAR73: SendSignal returns before the player write, including repeated values', t => {
+  const studio = createStudio()
+  t.after(() => studio.playStop())
+  const entityType = 'PlayerSelf'
+  studio.patch({ op: 'setServerLogic', logic: {
+    variables: { defs: [{ entityType, name: 'Same', type: 'Int' }] },
+    rules: [{ entityType, signalName: 'Set', actions: [
+      { kind: 'setCustomVariable', entityType, name: 'Same', value: { fromSignalParam: 0 } },
+    ] }],
+  } })
+  addRootScript(studio, 'var73.lua', `
+    local et = Enum.CustomVariableEntityType.PlayerSelf
+    local values, i = {73,73,74}, 0
+    local function read() return game.GetGlobalCustomVariableValue(et,'Same') end
+    function OnStart()
+      script:RegisterCustomVariableChangedHandler(et,'Same',function() print('callback',read()) end)
+      script:EnableUpdate(true)
+    end
+    function OnUpdate()
+      i=i+1
+      local sig=game.ServerSignal('Set')
+      sig:AddInt(values[i]);sig:SendSignal();print('returned',read())
+    end`)
+  studio.playStart()
+  for (let i = 0; i < 3; i++) studio.playStep(1/30)
+  assert.deepEqual(studio.playGet().logs.map(row => row.text), [
+    'returned\t0','callback\t73','returned\t73','callback\t73','returned\t73','callback\t74',
+  ])
+})
+
+test('SIGNAL73: Lua Int, Vector3 and IntList survive typed server loopback with device conversions', t => {
+  const studio = createStudio()
+  t.after(() => studio.playStop())
+  const params = ['Int','Vector3','IntList'].map((type,i) => ({name:`p${i}`,type}))
+  studio.patch({ op:'setServerLogic', logic:{
+    signalSchemas:[{ name:'S73', params }],
+    rules:[{ entityType:'PlayerSelf', signalName:'S73', actions:[{
+      kind:'sendClientScriptSignal', target:'PlayerSelf', signalName:'S73',
+      params:params.map((_,fromSignalParam) => ({fromSignalParam})),
+    }] }],
+  } })
+  addRootScript(studio, 'loop.lua', `
+    function OnStart()
+      local inside = true
+      script:RegisterServerSignalHandler('S73',function(name,p)
+        assert(not inside and math.type(p[1])=='integer' and math.type(p[3][1])=='integer')
+        print(name,p[1],tostring(p[2].x),tostring(p[2].y),tostring(p[2].z),table.concat(p[3],','))
+      end)
+      local function send(i,v,l)
+        local s=game.ServerSignal('S73')
+        s:AddInt(i);s:AddVector3(v);s:AddIntList(l);s:SendSignal()
+      end
+      send(1.5,{},{1.5,-1.5})
+      send(73,{x=2,y=3,z=4},{73,-73})
+      send(2.0,{x=5,y=6},{2.0,-2.0})
+      send(-1.5,{x=1.25,y=-2.5,z=3.75},{1.5,73,-1.5})
+      inside=false
+    end`)
+  studio.playStart()
+  studio.playStep(0.1)
+  assert.deepEqual(studio.playGet().logs.map(row=>row.text), [
+    'S73\t0\t0.0\t0.0\t0.0\t0,0', 'S73\t73\t2.0\t3.0\t4.0\t73,-73',
+    'S73\t2\t5.0\t6.0\t0.0\t2,-2', 'S73\t0\t1.25\t-2.5\t3.75\t0,73,0',
+  ])
+})
+
+test('CRED73D: entity creation writes the player credential before the marker, repeated reads use fresh keys', t => {
+  const studio = createStudio()
+  t.after(() => studio.playStop())
+  const entityType = 'PlayerSelf'
+  studio.patch({ op: 'setServerLogic', logic: {
+    variables: { defs: ['Cred', 'Empty', 'Marker'].map(name => ({ entityType, name, type: name === 'Marker' ? 'Int' : 'PlayerCredential' })) },
+    rules: [{ event: 'entityCreated', entityType, actions: [
+      { kind: 'setCustomVariable', entityType, name: 'Cred', value: { fromPlayer: { entityType, field: 'credential' } } },
+      { kind: 'setCustomVariable', entityType, name: 'Marker', value: 73 },
+    ] }],
+  } })
+  addRootScript(studio, 'cred.lua', `
+    function OnStart()
+      local function read(k) return game.GetGlobalCustomVariableValue(Enum.CustomVariableEntityType.PlayerSelf,k) end
+      local a,b,empty = read('Cred'),read('Cred'),read('Empty')
+      print(read('Marker'),type(a),a==b,rawequal(a,b),({[a]=1})[b],a==empty,rawequal(a,empty))
+    end`)
+  studio.playStart()
+  const play = studio.playGet()
+  assert.ok(play.server.vars.PlayerSelf.Cred.value)
+  assert.ok(play.logs.some(row => row.text === '73\tuserdata\tfalse\tfalse\tnil\tfalse\tfalse'))
+})
+
+test('server player queries and callback credential lists cross into Lua as opaque values', t => {
+  const studio = createStudio()
+  t.after(() => studio.playStop())
+  studio.patch({ op: 'setServerLogic', logic: {
+    mirrorCenter: { players: [{ credential: 'A', seat: 1 }], mirrors: [{ credential: 'A', key: 1, rows: {} }] },
+    rules: [
+      { signalName: 'Ask', entityType: 'PlayerSelf', actions: [
+        { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Owner', value: { fromPlayer: { entityType: 'PlayerSelf', field: 'credential' } } },
+        { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Copy', value: { fromVariable: { entityType: 'PlayerSelf', name: 'Owner' } } },
+        { kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Ratio', value: { fromSignalParam: 0 } },
+        { kind: 'requestMirrors', mode: 'players', credentials: ['A'], eventName: 'me' }] },
+      { event: 'mirrorReceived', eventName: 'me', entityType: 'PlayerSelf', actions: [{ kind: 'sendClientScriptSignal', signalName: 'Reply', target: 'PlayerSelf',
+        params: [{ fromPlayer: { entityType: 'PlayerSelf', field: 'credential' } }, { fromResult: 'credentials' },
+          { fromVariable: { entityType: 'PlayerSelf', name: 'Ratio' } }] }] },
+    ],
+  } })
+  addRootScript(studio, 'credential.lua', `
+function OnStart()
+  script:RegisterServerSignalHandler('Reply', function(_, p)
+    local copy = game.GetGlobalCustomVariableValue(Enum.CustomVariableEntityType.PlayerSelf, 'Copy')
+    print('reply', type(p[1]), typeof(p[1]), typeof(p[2][1]), typeof(copy), math.type(p[3]))
+  end)
+  local ask = game.ServerSignal('Ask')
+  ask:AddFloat(1.0)
+  ask:SendSignal()
+end`)
+  studio.playStart()
+  assert.match(studio.playGet().logs.map(row => row.text).join('\n'), /reply\tuserdata\tPlayerCredential\tPlayerCredential\tPlayerCredential\tfloat/)
+})
+
 test('16 clients isolate PlayerSelf, receive targeted and broadcast signals, and replay the selected seat', t => {
   const studio = createStudio()
   t.after(() => studio.playStop())
@@ -297,12 +412,7 @@ test('16 clients isolate PlayerSelf, receive targeted and broadcast signals, and
       }],
     },
   })
-  studio.patch({
-    op: 'addScript',
-    controlId: 'n1',
-    controlAsset: 'server-control-template',
-    path: 'seat.lua',
-    source: `
+  addRootScript(studio, 'seat.lua', `
 function OnStart()
   script:RegisterCustomVariableChangedHandler(Enum.CustomVariableEntityType.PlayerSelf, "Gold", function(entityType, name)
     print("gold", game.GetGlobalCustomVariableValue(entityType, name))
@@ -311,8 +421,7 @@ function OnStart()
     print("ack", params[1])
   end)
 end
-`,
-  })
+`)
 
   const started = studio.playStart({ playerCount: 16 })
   assert.equal(started.playerCount, 16)
@@ -365,14 +474,9 @@ end
   assert.equal(queued.passed, true, JSON.stringify(queued.results))
 })
 
-test('replay of saved history plus JSON/lua asserts passes, and a failing assert keeps the snapshot', () => {
+test('pointer history saves a reusable case, replays JSON/Lua assertions and keeps failure snapshots', () => {
   const studio = createStudio()
-  studio.patch({
-    op: 'addScript',
-    controlId: 'n1',
-    controlAsset: 'server-control-template',
-    path: 'main',
-    source: `
+  addRootScript(studio, 'main', `
 function OnStart()
   script.object.showCursor = true
   local button = script.object:FindChild("预设按钮")
@@ -380,10 +484,11 @@ function OnStart()
     print("replay-hit")
   end)
 end
-`,
-  })
+`)
   studio.playStart()
   studio.playPointer('click', 800, 450)
+  const history = studio.playHistory()
+  assert.ok(history.events.some(row => row.kind === 'pointer' && row.payload.type === 'click'))
   const spec = studio.playSaveCase({
     name: 'replay-click',
     asserts: [
@@ -399,6 +504,9 @@ if button == nil then error("missing button") end
       },
     ],
   })
+  assert.equal(spec.format, 'qxqy-autotest')
+  assert.equal(spec.version, 1)
+  assert.ok(spec.events.length >= 1)
   const report = studio.playRunCase(spec)
   assert.equal(report.passed, true)
   assert.equal(report.results.length, 3)
@@ -440,7 +548,7 @@ test('64-bit signal values survive rule forwarding, JSON snapshots and recorded 
       { kind: 'sendClientScriptSignal', target: 'AllPlayers', signalName: 'WideReply', params: [{ fromSignalParam: 0 }, { fromSignalParam: 1 }] },
     ],
   }] } })
-  studio.patch({ op: 'addScript', controlId: 'n1', controlAsset: 'server-control-template', path: 'wide', source: `
+  addRootScript(studio, 'wide', `
 function OnStart()
   script:RegisterServerSignalHandler('WideStart', function(_, params)
     assert(params[1] == math.maxinteger and params[2] == '9223372036854775807')
@@ -457,7 +565,7 @@ function OnStart()
     print('wide round trip', params[1])
   end)
 end
-` })
+`)
   studio.playStart()
   studio.playServerSet('Level', 'Score', 7)
   assert.throws(() => studio.playServerSend('InvalidWide', [{ $int64: '9223372036854775808' }]), /outside the signed 64-bit range/)

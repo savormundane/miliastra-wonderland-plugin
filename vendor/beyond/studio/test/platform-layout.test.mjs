@@ -174,6 +174,23 @@ test('new layouts remain strict; failed archive imports leave both assets unchan
   assert.throws(() => createNode('container', { transformByCanvas: {} }), /不再支持 transformByCanvas/)
 })
 
+test('legacy implicit single-seat signal writes migrate once without broadening Level or multiplayer rules', () => {
+  const input = createStudio().archiveData()
+  input.version = 3
+  const rule = { signalName: 'Clear', actions: [{ kind: 'setCustomVariable', entityType: 'PlayerSelf', name: 'Done', value: { fromSignalParam: 0 } }] }
+  input.serverLogic = { version: 1, rules: [rule] }
+  const studio = createStudio(input)
+  const saved = studio.archiveData()
+  assert.equal(saved.serverLogic.rules[0].entityType, 'Player1')
+  assert.equal(rule.entityType, undefined)
+  assert.ok(studio.get().migrationWarnings.some(w => w.includes('Clear')))
+  assert.deepEqual(createStudio(saved).archiveData(), saved)
+  assert.throws(() => createStudio({ ...input, version: 4 }), /Level signal has no PlayerSelf/)
+  assert.throws(() => createStudio({ ...input, serverLogic: { ...input.serverLogic, playerCount: 2 } }), /Level signal has no PlayerSelf/)
+  rule.entityType = 'Level'
+  assert.throws(() => createStudio(input), /Level signal has no PlayerSelf/)
+})
+
 test('v1–v3 archives and legacy projects migrate at every read boundary without mutating input', () => {
   const original = createStudio().archiveData()
   for (const asset of ['server', 'client']) {

@@ -2,6 +2,8 @@
 from pathlib import Path
 import argparse, hashlib, json, sys, tempfile, os
 
+LIBRARY_ROOT = 1073741838    # the root of the control library, which is not a layout
+
 def image_info(path):
     from PIL import Image
     path=Path(path)
@@ -14,25 +16,20 @@ def layouts(path):
     path=Path(path)
     if path.suffix.lower()!='.gil':raise ValueError('layouts requires .gil')
     container(path.read_bytes())
-    runtime=Path(__file__).resolve().parents[1]/'vendor/ayaya'
-    sys.path[:0]=[str(runtime),str(runtime/'private_extensions')]
-    from ugc_file_tools.gil_dump_codec.dump_json_tree import load_gil_payload_as_dump_json_object
-    from ugc_file_tools.ui.readable_dump import extract_ui_record_list, extract_primary_guid, extract_primary_name
-    dump=load_gil_payload_as_dump_json_object(path.resolve(),max_depth=16)
-    payload=dump.get('4')
-    if not isinstance(payload,dict):raise ValueError('Unknown GIL payload schema')
-    records=extract_ui_record_list(dump) if payload.get('9') is not None else []
-    from ugc_file_tools.ui_patchers.layout.layout_templates_parts.shared_parts.models import DEFAULT_LIBRARY_ROOT_GUID
-    result=[]; seen=set()
-    for record in records:
-        if not isinstance(record,dict) or '504' in record:continue
-        guid=extract_primary_guid(record)
+    from level_inventory import fields, unique, vals
+    result=[];seen=set()
+    for record in vals(fields(unique(container(path.read_bytes())[1],9,default=b'')),502):
+        rows=fields(record)
+        if any(row[0]==504 for row in rows):continue
+        guid=unique(rows,501,0)
         if not isinstance(guid,int):raise ValueError('Layout root without GUID')
-        if guid==DEFAULT_LIBRARY_ROOT_GUID:continue
+        if guid==LIBRARY_ROOT:continue
         if guid in seen:raise ValueError('Duplicate layout root GUID')
-        seen.add(guid);result.append({'id':guid,'name':extract_primary_name(record)})
+        names=[unique(fields(part),12) for part in vals(rows,505)]
+        name=next((unique(fields(part),501) for part in names if part),None)
+        seen.add(guid);result.append({'id':guid,'name':name.decode('utf-8') if name else None})
     return {'layouts':result,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
-            'schema':'bundled Ayaya UI root records without parent field 504','read_only':True}
+            'schema':'root controls of the interface section','read_only':True}
 
 from miliastra.assets.core import compile_tiles
 

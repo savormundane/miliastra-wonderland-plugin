@@ -59,19 +59,63 @@ def rect(g,width,height,stretch=False,*,preset=25):
 def script_component(g,ids):
  value=integer(501,1)+msg(502,b''.join(msg(1,integer(1,i)) for i in ids)) if ids else b''
  return component(g,63,83,73,b'',65,74,value)
-def control(g,name,kind='container',width=100,height=100,scripts=(),stretch=False):
+def control(g,name,kind='container',width=100,height=100,scripts=(),stretch=False,image=None):
  if kind not in KINDS and kind!='button':raise ValueError('不支持的控件类型：'+str(kind))
  out=integer(501,g)+msg(502,self_meta(g))+msg(505,msg(12,text(501,name))+integer(501,2)+integer(502,15))
  out+=msg(505,component(g,4,86,14,msg(17)+integer(501,7),5,14,msg(17)+integer(501,7)))+msg(505,rect(g,width,height,stretch,preset=28 if kind=='button' else 25))+msg(505,script_component(g,scripts))
  if kind=='text':out+=msg(505,component(g,64,84,74,b'',66,75,integer(501,20)+integer(503,12)+integer(504,0xffffffff)+integer(505,0xffffff)+integer(507,858993459)+msg(510)+integer(512,20)+integer(513,20)))
  if kind=='image':
-  out+=msg(505,component(g,73,96,83,b'',75,84,integer(502,0xffffffff)))
+  out+=msg(505,component(g,73,96,83,b'',75,84,integer(502,0xffffffff)+(integer(503,image) if image else b'')))
   out+=msg(505,component(g,74,97,84,b'',76,85,integer(502,1)+integer(504,1)+integer(505,1)+integer(507,2)+integer(508,100)+integer(510,1)+msg(511,flt(501,8)+flt(502,8))+flt(512,85)+flt(513,85)+integer(515,1)))
  if kind=='area':out+=msg(505,component(g,65,85,75,b'',67,76,integer(501,1)))
  if kind=='button':out+=msg(505,component(g,70,93,80,b'',72,81,integer(505,1)+integer(507,1)))
  if kind=='container':out+=msg(505,component(g,68,91,78,b'',70,79,(integer(503,1)+integer(504,1)) if stretch else b''))
  out+=msg(505,component(g,67,90,77,b'',69,78,b''))
  return out
+
+# 编辑器关卡的五个层级根：(对象类型, 根类型) -> (名称, 元数据标签)。
+HIERARCHY_ROOTS={(7,14):('HierarchyRoot',17),(8,60):('HierarchyRoot',18),(9,80):('ExclusiveEleGroupHierarchyRoot',19),(10,87):('ClientUIRootHierarchyRoot',20),(11,88):('ClientUIPrototypeHierarchyRoot',21)}
+def hierarchy_root(g,key,children=()):
+ name,tag=HIERARCHY_ROOTS[key]
+ out=integer(501,g)+msg(502,msg(tag)+integer(501,key[0])+integer(502,key[1]))+msg(502,self_meta(g))
+ if children:out+=msg(503,b''.join(vi(c) for c in children))
+ return out+msg(505,msg(12,text(501,name))+integer(501,2)+integer(502,15))+msg(505,component(g,1,11,11,msg(11)+integer(501,1),4,13,msg(11)+integer(501,1)))
+
+HIDDEN_HUD=('小地图','技能区','队伍信息','角色生命值条','摇杆')
+
+def widget_name(record):
+ for n,w,v,raw in fields(record):
+  if n!=505:continue
+  for a,b,c,r in fields(v):
+   if a==12 and b==2 and c:
+    name=unique(fields(c),501)
+    if isinstance(name,bytes):return name.decode('utf-8','replace')
+ return ''
+
+def hidden_widget(record):
+ """全屏界面用：把小地图、技能区、队伍信息、生命值条、摇杆设为隐藏，写法同编辑器（显示状态字段 502=1）。"""
+ if widget_name(record) not in HIDDEN_HUD:return record
+ out=[]
+ for n,w,v,raw in fields(record):
+  cf=fields(v) if n==505 else None
+  value=unique(cf,503) if cf is not None and unique(cf,501,0)==4 else None
+  try:vf=fields(value) if value else None
+  except Exception:vf=None
+  state=unique(vf,14) if vf else None
+  if state is None:out.append(raw);continue
+  state=b''.join(r for a,b,c,r in fields(state) if a!=502)+integer(502,1)
+  value=b''.join(msg(14,state) if a==14 else r for a,b,c,r in vf)
+  out.append(msg(505,b''.join(msg(503,value) if a==503 else r for a,b,c,r in cf)))
+ return b''.join(out)
+
+def check_root_registry(section):
+ """编辑器从根控件清单找界面起点：清单必须正好是所有没有父级的控件。"""
+ fs=fields(section);records=[fields(r) for r in vals(fs,502)]
+ parentless=[unique(r,501,0) for r in records if unique(r,504,0) is None]
+ listed=stream(unique(fs,501,default=b''))
+ if len(listed)!=len(set(listed)) or set(listed)!=set(parentless):
+  missing=sorted(set(parentless)-set(listed));extra=sorted(set(listed)-set(parentless))
+  raise ValueError(f'界面段根控件清单和没有父级的控件不一致：漏登记 {missing}，多登记 {extra}')
 
 def client_control_kind(fs):
  signatures={(unique(row,501,0),unique(row,502,0)) for part in vals(fs,505) if (row:=fields(part))}
@@ -308,11 +352,26 @@ def _initial_level_fields(width, height):
     )
     map_record = integer(1, 0x40000001) + msg(2, text(1, 'Map')) + msg(3, origin) + cells
     sections[7] = msg(1, map_record)
-    field_order = (
+    sections[43] = platform.VERSION_TEXT
+    head = platform.EDITOR_HEADER
+    before = (
         3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-        25, 27, 29, 30, 31, 32, 33, 35, 36, 37, 38, 43, 44, 45, 46, 48, 49, 50,
+        25, 27, 29, 30, 31, 32, 33, 35, 36, 37, 38,
     )
-    return b''.join(msg(n, sections.get(n, b'')) for n in field_order) + integer(40, 0) + integer(41, 2)
+    after = (43, 44, 45, 46, 48, 49, 50)
+    # 字段顺序照编辑器存档；字段 41 照官方教学关卡写 5，它不是经典/超限模式的标记。
+    return (b''.join(msg(n, sections.get(n, b'')) for n in before) + integer(40, head[40]) + integer(41, 5)
+            + b''.join(msg(n, sections.get(n, b'')) for n in after), integer(52, head[52]) + integer(53, head[53]))
+
+
+def check_editor_version(data):
+    """字段 43 的版本号文本必须和字段 29 的编辑器版本一致，否则游戏会把关卡当成旧存档。"""
+    _, root = container(data)
+    build = fields(unique(root, 29, default=b''))
+    label = unique(build, 1, default=b'').decode('utf-8', 'replace')
+    version = unique(root, 43, default=b'').decode('utf-8', 'replace')
+    if not version or not label.endswith(version):
+        raise ValueError(f'关卡版本号不一致：字段 29 为 {label or "空"}，字段 43 为 {version or "空"}')
 
 
 def initial_level(identifier, map_size=(20, 20)):
@@ -322,7 +381,8 @@ def initial_level(identifier, map_size=(20, 20)):
         raise ValueError('map_size需要宽高两个整数')
     if any(type(value) != int or not 1 <= value <= 20 for value in map_size):
         raise ValueError('当前已校准地图范围为1..20格')
-    return pack(text(2, identifier) + _initial_level_fields(*map_size))
+    body, tail = _initial_level_fields(*map_size)
+    return pack(integer(1, platform.EDITOR_HEADER[1]) + text(2, identifier) + body + tail)
 
 LUA_KEYWORDS=set('and break do else elseif end false for function goto if in local nil not or repeat return then true until while'.split())
 def with_template_alias(code,alias,indices):
@@ -335,10 +395,10 @@ def with_template_alias(code,alias,indices):
  return prefix+code
 
 def compile_spec(spec,base):
- if not isinstance(spec,dict) or set(spec)-{'schema','id','scripts','root_script','templates','map_size'} or spec.get('schema') not in SCHEMAS:raise ValueError('需要miliastra-level-spec/v1，存在未知或缺失字段')
- data=initial_level(spec.get('id','qianxing_level'),spec.get('map_size',[20,20]));sources={};script_ids={};script_sources={};aliases={}
+ if not isinstance(spec,dict) or set(spec)-{'schema','id','scripts','root_script','templates','map_size','hide_hud'} or spec.get('schema') not in SCHEMAS:raise ValueError('需要miliastra-level-spec/v1，存在未知或缺失字段')
  scripts=spec.get('scripts',[])
  if not isinstance(scripts,list):raise ValueError('scripts须为列表')
+ data=initial_level(spec.get('id','qianxing_level'),spec.get('map_size',[20,20]));sources={};script_ids={};script_sources={};aliases={}
  for s in scripts:
   if not isinstance(s,dict) or set(s)-{'name','source','templates_as'} or not {'name','source'}<=set(s):raise ValueError('脚本项需要name/source，可选templates_as')
   src=(Path(base)/s['source']).resolve();code=src.read_bytes();sources[str(src)]=hashlib.sha256(code).hexdigest();data,sid=register_script(data,s['name'],code);script_ids[s['name']]=sid
@@ -352,47 +412,68 @@ def compile_spec(spec,base):
  def alloc():
   nonlocal next_id
   next_id+=1;return next_id
- def group_record(g,name,kind,width,height,metas=(),parent=None):
-  out=control(g,name,kind,width,height)
+ def group_record(g,name,kind,width,height,metas=(),parent=None,image=None):
+  out=control(g,name,kind,width,height,image=image)
   for meta in metas:out+=msg(502,meta)
   if parent is not None:out+=integer(504,parent)
   return out
  # Keep the calibrated default layout GUID; all application-owned GUIDs are allocated.
- layout=0x40000001;library=alloc();root_template=alloc();layout_group=alloc();root_actual=alloc();library_group=alloc();library_actual=alloc()
- root_control=control(root_actual,'Root','container',0,0,[script_ids[name]] if name else [],True)
- library_control=control(library_actual,'Root','container',0,0,[script_ids[name]] if name else [],True)
+ layout=0x40000001
+ # 编辑器关卡固定带五个层级根：(7,14) 放界面控件组的实例，(11,88) 放客户端控件模板。
+ hierarchy={key:alloc() for key in HIERARCHY_ROOTS}
+ library=hierarchy[(11,88)];group_root=hierarchy[(7,14)]
+ root_template=alloc();layout_group=alloc();library_group=alloc()
+ # 模板和它的两个实例各自指向一个没有父级的容器节点，三个都挂脚本，和编辑器写法一致。
+ template_actual=alloc();root_actual=alloc();library_actual=alloc()
+ bound=[script_ids[name]] if name else []
+ actual_controls=[control(g,'容器节点','container',0,0,bound,True) for g in (template_actual,root_actual,library_actual)]
  def client_group(g,actual,metas=(),parent=None):
-  # Client-UI group: kind 8, object type 23, component 62 refers to the actual root control.
-  out=integer(501,g)+msg(502,self_meta(g))+msg(505,msg(12,text(501,'ClientUI'))+integer(501,2)+integer(502,15))
+  # Client-UI group: kind 8, object type 23, component 62 refers to its own root control.
+  out=integer(501,g)+msg(502,self_meta(g))
   for meta in metas:out+=msg(502,meta)
   if parent is not None:out+=integer(504,parent)
-  out+=msg(505,component(g,4,23,14,msg(15)+integer(501,5),5,14,msg(15)+integer(501,5)))+msg(505,rect(g,0,0,True))+msg(505,component(g,62,82,72,b'',64,73,integer(501,actual)))
+  out+=msg(505,msg(12,text(501,'客户端控件容器'))+integer(501,2)+integer(502,15))
+  out+=msg(505,component(g,4,23,14,msg(15)+integer(501,5),5,14,msg(15)+integer(501,5)))+msg(505,rect(g,0,0,True,preset=24))+msg(505,component(g,62,82,72,b'',64,73,integer(501,actual)))
   return out
- layout_record=integer(501,layout)+msg(502,self_meta(layout))+msg(502,msg(15)+integer(501,5)+integer(502,7))+msg(503,vi(layout_group))+msg(505,msg(12,text(501,'Layout'))+integer(501,2)+integer(502,15))+msg(505,component(layout,1,11,11,msg(11)+integer(501,1),4,13,msg(11)+integer(501,1)))
- records += [layout_record,client_group(root_template,root_actual,[kind_meta(8),reverse_meta([layout_group,library_group])]),client_group(layout_group,root_actual,[kind_meta(8),template_meta(root_template)],layout),root_control,client_group(library_group,library_actual,[kind_meta(8),template_meta(root_template)],library),library_control]
- registry=[root_template,layout,library]
+ # 默认布局带编辑器自带的系统控件（小地图、退出按钮等），自定义界面排在它们后面。
+ hide=spec.get('hide_hud',False)
+ if type(hide) is not bool:raise ValueError('hide_hud须为布尔值')
+ system=[hidden_widget(w) if hide else w for w in platform.DEFAULT_LAYOUT_WIDGETS]
+ widgets=[unique(fields(w),501,0) for w in system]
+ layout_meta=msg(15)+integer(501,5)+integer(502,7)+msg(503,msg(17)+integer(501,8)+integer(502,7)+integer(503,1)+msg(504,locator(layout)))
+ layout_record=integer(501,layout)+msg(502,layout_meta)+msg(502,self_meta(layout))+msg(503,b''.join(vi(g) for g in widgets)+vi(layout_group))+msg(505,msg(12,text(501,'默认布局'))+integer(501,2)+integer(502,15))+msg(505,component(layout,1,11,11,msg(11)+integer(501,1),4,13,msg(11)+integer(501,1)))
+ client_template=client_group(root_template,template_actual,[kind_meta(8),reverse_meta([layout_group,library_group])])
+ layout_entry=client_group(layout_group,root_actual,[kind_meta(8),template_meta(root_template)],layout)
+ group_entry=client_group(library_group,library_actual,[kind_meta(8),template_meta(root_template)],group_root)
+ prototypes=[];members=[]
  used_slots = {8}  # The client root template and its entries share this registry slot.
  next_slot = max(8, *KINDS.values()) + 1
  for t in templates:
-  if not isinstance(t,dict) or set(t)-{'name','kind','size'} or not {'name','kind'}<=set(t):raise ValueError('模板项需要name/kind，可选size')
-  n=t['name'];k=t['kind'];size=t.get('size',[100,100])
+  if not isinstance(t,dict) or set(t)-{'name','kind','size','image'} or not {'name','kind'}<=set(t):raise ValueError('模板项需要name/kind，可选size和image')
+  n=t['name'];k=t['kind'];size=t.get('size',[100,100]);image=t.get('image')
+  if image is not None and (k!='image' or type(image) is not int or not 100001<=image<=0xffffffff):raise ValueError('image只用于图片模板，填官方图片素材编号（如方块100001、圆形100002）')
   if not isinstance(n,str) or not n.strip() or n in names or k not in KINDS:raise ValueError('模板名称重复或类型不支持')
   if not isinstance(size,list) or len(size)!=2 or any(type(x) not in (int,float) or not math.isfinite(x) or x<=0 for x in size):raise ValueError('模板size需要两个正数')
-  names.add(n);template=alloc();entry=alloc();registry.insert(0,template);indices[n]=template
+  names.add(n);template=alloc();entry=alloc();indices[n]=template
   slot = KINDS[k]
   if slot in used_slots:
    slot = next_slot
    next_slot += 1
   used_slots.add(slot)
-  records.append(group_record(template,n,k,*size,[kind_meta(slot),reverse_meta([entry])]))
-  records.append(group_record(entry,n,k,*size,[kind_meta(slot),template_meta(template)],library))
- # A prototype hierarchy root records entries; records hold actual GUID indices, never list ordinals.
- children=[unique(fields(rec),501,0) for rec in records if unique(fields(rec),504,0)==library]
- library_record=integer(501,library)+msg(502,self_meta(library))+msg(502,msg(21)+integer(501,11)+integer(502,88))+msg(503,b''.join(vi(g) for g in children))+msg(505,msg(12,text(501,'ClientUIPrototypeHierarchyRoot'))+integer(501,2)+integer(502,15))
- records.append(library_record)
- data=set_section(data,9,msg(501,b''.join(vi(i) for i in registry))+b''.join(msg(502,r) for r in records))
+  prototypes.append(group_record(template,n,k,*size,[kind_meta(slot),reverse_meta([entry])],image=image))
+  members.append(group_record(entry,n,k,*size,[kind_meta(slot),template_meta(template)],library,image=image))
+ # 记录顺序照编辑器：控件模板、界面控件组模板、默认布局和系统控件、各层级根及其下的实例、挂脚本的容器节点。
+ placed=[layout_entry,group_entry,*members]
+ def root_record(key):
+  g=hierarchy[key];children=[unique(fields(rec),501,0) for rec in placed if unique(fields(rec),504,0)==g]
+  return hierarchy_root(g,key,children)
+ records=[*prototypes,client_template,layout_record,*system,layout_entry,root_record((7,14)),group_entry,*(root_record(k) for k in HIERARCHY_ROOTS if k!=(7,14)),*members,*actual_controls]
+ # 根控件清单列出所有没有父级的控件：编辑器只从这里找界面和脚本的起点。
+ registry=[unique(fields(rec),501,0) for rec in records if unique(fields(rec),504,0) is None]
+ data=set_section(data,9,msg(501,b''.join(vi(i) for i in registry))+b''.join(msg(502,r) for r in records)+integer(503,1))
  for mapping,alias in aliases.items():
   data=replace_lua(data,mapping,with_template_alias(script_sources[mapping],alias,indices))
+ check_root_registry(unique(container(data)[1],9));check_editor_version(data)
  report=inspect_bindings(data)
  if report['diagnostics']:raise ValueError('生成关联不闭合：'+repr(report['diagnostics']))
  report.update(root_guid=root_actual,template_indices=indices,template_aliases=aliases)

@@ -1,5 +1,7 @@
 # 原生玩法制作
 
+做一个完整游戏时，敌人、技能、状态、商店、按钮和队伍直接写在[游戏描述](../workflows/game-systems.md)里，由插件生成本页的操作和节点图。只改已有关卡的某一处、或需要更细的控制时，再用本页的操作。`native_unit_status`、`native_skill`、`native_path`、`native_creature`、`native_card_selector`、`add_graph` 和界面控件写上 `replaces`（已有编号）时，在原位重写这一项。
+
 用 GIL 交付可以继续在编辑器中修改的物件、规则、职业、技能、经济和界面。Editor 选定对象及配置，Graph Code 编译事件与行为，GIL 维护身份、引用和文件交付。这里的原生场景生成面向千星奇域 7.2 超限模式。
 
 ## 组织一次工程修改
@@ -15,12 +17,14 @@
 | 操作 | 写入内容 | 顶层字段 |
 | --- | --- | --- |
 | `set_native_class` | 用 `class_id` 选择已有职业。按需给 `attributes` 中的 `health`、`attack`、`defence`、`stamina`，或给 `movement` 中的 `jump`、`sprint`、`climb`、`glide`。用明确的 `layout_id`、`camera_id` 关联现有资源。 | 15 |
-| `native_skill` | `name` 和 `graph` 创建瞬发角色技能。图以 ID 或唯一名称选择，角色技能图使用客户端作用域。可给已规划的 `skill_id` 供服务端图绑定。给定同关卡 `creature_skill_witness` 时，生成沿用其模型和动画轨道的造物技能，图须为造物技能类别。 | 6、15、16 |
-| `native_creature_graph` | `kind: "skill"` 和 `source_graph` 将已编译的「开始 → 通知服务器」图用于造物技能。先用 `kind: "status"` 与 `skill_slot` 创建执行指定技能序号的状态图，再用 `kind: "decision"` 与 `status_graph` 创建进入该状态的决策图。每项给 `name`。 | 6、10 |
-| `set_creature_skill_set` | 给已有配套组件的造物 `template_id` 配置 `decision_graph`、同模型的 `skills` 和可选 `cooldown_seconds`。序号按技能列表从 1 排列。 | 4 |
-| `native_combat` | 在 `section`、`entity_id` 上添加 `attack:{name,coefficient,added_damage}` 或 `hurtbox:{size_m,offset_m,health}`。攻击为直接攻击，受击盒为本地 XYZ 米制盒形。已有受击盒需另行保留和选择。 | 4 或 5 |
-| `native_unit_status` | 用 `name` 新建可由节点施加的单位状态。效果选 `outline:"green"`、`outline:"white"` 或 `speed_percent`。可给 `status_id`、`stack_limit`。 | 6、15、16 |
-| `set_native_faction_relations` | `faction_id`、`hostile_to` 设置一个已有阵营对其它阵营的关系。运行时可通过角色创建事件、玩家序号和「修改实体阵营」安排队伍。 | 11 |
+| `native_skill` | 新建技能：`name`，加上瞬发的 `graph`，或带动作的 `clips` 和 `events`（每项写 `graph` 与触发时刻 `at_ms`）。角色技能可设 `cooldown_seconds`、`charges`、`in_air`、`icon`、`note`；写 `creature` 时是这种造物的技能。技能图用 `add_graph` 先放进关卡。 | 6、15、16 |
+| `add_graph` | `source` 指向 Graph Code 文件，把一张新节点图放进关卡。服务端图、技能图、过滤器图和造物的决策、技能、状态图都可以。 | 6、10 |
+| `native_path` | `name`、`points`：造物巡逻用的路径。 | 6、32 |
+| `native_creature` | 新建造物元件：`name`、造物种类 `creature`、数值、`decision_graph`、`skills`、巡逻 `patrols` 和感知 `senses`。`place_creatures` 把它摆进场景。 | 4、5、6 |
+| `native_components` | 给 `section`、`entity_id` 指定的元件或物件加组件：受击范围 `hurtbox`、生命和攻防 `combat`、能力单元 `abilities`、命中检测、触发区、选项、铭牌、气泡、投射、弹射、力场、额外碰撞、跟随和小地图标识。 | 4 或 5 |
+| `native_unit_status` | 新建单位状态：`name`、`effects`，可选 `seconds`、`stack_limit` 和状态图 `graph`。效果的写法见[单位状态](../workflows/game-systems.md#单位状态)。 | 6、15、16 |
+| `set_native_faction_relations` | `faction_id`、`hostile_to` 设置一个已有阵营对其它阵营的关系。 | 11 |
+| `set_native_teams`、`set_level_settings` | 按玩家序号分队；设置开局时间、时间流速、结算方式和排名。 | 11 |
 
 角色模板上的「实体创建时」可用「添加角色技能」将已登记的技能配置 ID 放入 `技能1-E` 等槽位。技能图调用「通知服务器节点图」，角色模板上的「技能节点调用时」接收参数。攻击者须配置同名能力单元。对已有受击盒和生命配置的目标发起攻击后，在目标图的「受到攻击时」更新可见性或状态。已有 Graph Code 的布尔和整数筛选类别仍可通过构建描述中的 `category` 选择。 [职业](https://act.mihoyo.com/ys/ugc/tutorial/detail/mhodlcrpht3q) · [角色技能](https://act.mihoyo.com/ys/ugc/tutorial/detail/mho81frl33im) · [服务端执行节点](https://act.mihoyo.com/ys/ugc/tutorial/detail/mhw66orrrfkm)
 
@@ -34,7 +38,7 @@
 | 控件 `kind` | 专用参数与行为 |
 | --- | --- |
 | `text` | `text`，可选 `font_size`。 |
-| `button` | 可选 `key_index`，默认 1。在玩家模板监听「界面控件组触发时」。独立按钮使用 `control_id`，组内按钮使用操作返回的 `group_id`。 |
+| `button` | 写 `text` 或 `image` 是自己的按钮，可设 `color`、`font_size`、`look` 和 `cooldown_seconds`；写 `key_index` 是平台的交互键。在玩家模板监听「界面控件组触发时」。独立按钮使用 `control_id`，组内按钮使用操作返回的 `group_id`。 |
 | `progress` | `current`、`minimum`、`maximum` 均填写玩家模板已声明的整数变量名称。 |
 | `timer` | `timer` 填写已有全局计时器名称。 |
 | `scoreboard` | `variable` 填写玩家整数变量，`player_count` 指定显示的玩家槽数。 |
@@ -49,6 +53,8 @@
 
 配置 `storage:{spec,transport:"server",host_section:4}` 生成原生存档槽、信号和图。在同一个玩家模板上挂载业务图。图发送的请求按信号来源玩家路由。收到回复后，先核对玩家和请求号，再更新个人状态。存档确认之后再推进合作目标和结算。schema 3 的同字段布局升级可配置 `compatible_record_version`，保留结构、槽位 ID 和字典，打开新会话时回写记录版本。 [服务端存档和迁移](../workflows/storage-authoring.md#原生服务端存档)
 
+`native_card_selector` 新建卡牌选择器：`name`、`title`、`cards` 和 `seconds`，由节点「唤起卡牌选择器」打开。写入字段 9。
+
 ## 样本与覆盖范围
 
-形状、职业技能、原生按钮和计分板字段以随包节点资料、官方模板及 8itlab 的原生记录研究核对。当前造物状态图写入覆盖单入口的决策、执行指定技能、以及通过技能向服务端发通知。复杂动画时间轴、重组任意造物决策、更多原生控件或模式须以实际记录校准。保存并重新进入、匹配、伤害和控件显示均需在对应编辑器和游戏中核对。 [8itlab 原生记录参考](https://github.com/8itlab/genshin-miliastra-mcp/blob/70470757d6fcb319c5afec13b178c87f2d8d54b3/src/scene-save.mjs)
+形状、职业技能、原生按钮和计分板字段以随包节点资料、官方模板及 8itlab 的原生记录研究核对。技能、造物、单位状态、组件、卡牌选择器和按钮与官方教学存档、官方模板中的记录逐项对照。长按、连段和瞄准类技能的时间轴还不能新建，已有的保持原样。保存并重新进入、匹配、伤害和控件显示均需在对应编辑器和游戏中核对。 [8itlab 原生记录参考](https://github.com/8itlab/genshin-miliastra-mcp/blob/70470757d6fcb319c5afec13b178c87f2d8d54b3/src/scene-save.mjs)

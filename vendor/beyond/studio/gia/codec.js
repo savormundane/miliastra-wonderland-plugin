@@ -20,7 +20,8 @@ message Root { repeated GraphUnit graph = 1; repeated GraphUnit accessories = 2;
 message GraphUnit {
   message Id { int32 class = 2; int32 type = 3; int32 id = 4; }
   Id id = 1; repeated Id relatedIds = 2; string name = 3; int32 which = 5; UiControlGroup ui = 19;
-  ScriptMappingWrapper script = 35;
+  bytes serverGraph = 13; ScriptMappingWrapper script = 35;
+  bytes compositeDef = 14; bytes structureDef = 22; bytes mirrorTemplate = 36;
 }
 message ScriptMappingWrapper { ScriptMapping mapping = 1; }
 message ScriptMapping { uint32 id = 1; string name = 2; string file_path = 3; string source = 5; }
@@ -727,7 +728,7 @@ function scriptDisplayName(script) {
   return base.replace(/\.lua$/iu, '') || `脚本${script.id || ''}`
 }
 
-function encodeGiaEnvelope(rootObject) {
+export function encodeGiaEnvelope(rootObject) {
   const error = RootType.verify(rootObject)
   if (error) throw new Error(`GIA encode validation failed: ${error}`)
   const payload = RootType.encode(RootType.create(rootObject)).finish()
@@ -803,7 +804,7 @@ export function exportScriptGia(scripts) {
   return { buffer: out, warnings: [...new Set(extra.warnings)] }
 }
 
-function decodeRootObject(input) {
+export function decodeRootObject(input) {
   return RootType.toObject(RootType.decode(decodeEnvelope(input)), {
     longs: Number, enums: Number, bytes: Buffer, defaults: false, arrays: true, objects: true,
   })
@@ -1373,7 +1374,8 @@ export function inspectGia(input) {
     gameVersion: decoded.gameVersion || '',
     graphName: graphs[0]?.name || '',
     accessories: decoded.accessories?.length || 0,
-    assetType: graphs.some((graph) => graph.which === 21) ? 'server-control-template' : 'client-control-template',
+    assetType: graphs[0]?.which === 9 && graphs[0].serverGraph ? 'server-node-graph'
+      : graphs.some((graph) => graph.which === 21) ? 'server-control-template' : 'client-control-template',
     templateCount,
   }
 }

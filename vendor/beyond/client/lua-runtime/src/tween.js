@@ -1,6 +1,6 @@
 import { ease } from './ease.js'
 import { lerpColor } from './color.js'
-import { DEEP_DIRTY_FIELDS } from './scene.js'
+import { Control, DEEP_DIRTY_FIELDS, FLOAT32_FIELDS } from './scene.js'
 
 const COLOR_FIELDS = new Set(['fontColor', 'bgColor', 'outlineColor', 'imageColor'])
 // Device TWSEM v1: a fontSize tween writes truncated integers (20.99 -> 20).
@@ -69,16 +69,13 @@ export class Tween {
 
   Play() {
     if (this.dead) return this
-    if (this.playing) {
-      // Resuming a paused tween through Play() is simulator policy.
-      this.paused = false
-      return this
-    }
+    if (this.playing) return this // JOINT73D: even while paused; use Resume.
     return this._start(false)
   }
 
   // Values are captured when playback starts (device TWSEM v1 C1), not at creation.
   _begin(restart) {
+    this.runId = (this.runId || 0) + 1
     this.playing = true
     this.paused = false
     this.elapsed = 0
@@ -94,6 +91,10 @@ export class Tween {
   }
 
   _start(restart) {
+    if (this.object instanceof Control && !this.object.alive) {
+      this.Kill(false)
+      return this
+    }
     this._begin(restart)
     this.runtime.tweens.add(this)
     this.runtime.animations.add(this)
@@ -119,23 +120,42 @@ export class Tween {
 
   Complete() {
     if (this.dead || this.completed) return
+    if (this.object instanceof Control && !this.object.alive) return this.Kill(false)
     if (!this.initialFrom) this._begin(false)
+    const run = this.runId
     this.apply(1)
-    this.finish(true)
+    if (!this.killed && this.runId === run) this.finish(true)
   }
 
   Kill(complete) {
+    if (this.dead) return
+    // JOINT73B: an active sequence owns the running child. A standalone
+    // tween's final step already has its completion queued when Kill runs.
+    if (!complete && this.object?.alive !== false) {
+      if (this.sequenceOwner?.playing && this.playing) return
+      if (this.finalStepRun && this.finalStepRun === this.runId) {
+        this.killAfterStep = true
+        return
+      }
+    }
     if (complete) this.Complete()
-    else this.finish(false)
+    if (this.dead) return // OnComplete may have killed this tween already.
+    if (!complete || this.playing) this.finish(false)
     this.dead = true
+    this.runtime.unrefLuaCallback?.(this.onComplete)
+    this.runtime.unrefLuaCallback?.(this.onStepComplete)
   }
 
   SetOnComplete(fn) {
+    this.runtime.retainLuaCallback?.(fn)
+    this.runtime.unrefLuaCallback?.(this.onComplete)
     this.onComplete = fn
     return this
   }
 
   SetOnStepComplete(fn) {
+    this.runtime.retainLuaCallback?.(fn)
+    this.runtime.unrefLuaCallback?.(this.onStepComplete)
     this.onStepComplete = fn
     return this
   }
@@ -157,7 +177,8 @@ export class Tween {
         this.object[k] = lerpColor(a, b, e)
       } else if (typeof a === 'number' && typeof b === 'number') {
         const value = a + (b - a) * e
-        this.object[k] = TRUNCATED_FIELDS.has(k) ? Math.trunc(value) : value
+        this.object[k] = TRUNCATED_FIELDS.has(k) ? Math.min(512, Math.max(10, Math.trunc(value)))
+          : this.object instanceof Control && FLOAT32_FIELDS.has(k) ? Math.fround(value) : value
       } else {
         this.object[k] = e >= 1 ? b : a
       }
@@ -172,12 +193,15 @@ export class Tween {
   // dropping the overflow (device TWSEM v1 L1, TWALL v1 S1: relative loops do
   // not accumulate). Returns true when the final loop has been reached.
   _advance(dt, loops) {
+    const run = this.runId
     this.elapsed += dt
     const u = this.duration <= 0 ? 1 : Math.min(1, this.elapsed / this.duration)
     this.apply(u)
-    if (u < 1) return false
+    // Writing scrollProgress can synchronously rebind rows and cancel/restart us.
+    if (this.killed || this.runId !== run || u < 1) return false
     if (loops >= 0 && this.loopIndex + 1 >= loops) return true
     if (this.onStepComplete) this.runtime.safeCall(this.onStepComplete)
+    if (this.killed || this.runId !== run) return false
     this.loopIndex++
     this.elapsed = 0
     this.restoreInitial()
@@ -187,8 +211,14 @@ export class Tween {
   step(dt) {
     if (!this.playing || this.paused || this.killed) return
     if (!this._advance(dt, this.loops < 0 ? -1 : this.loopCount)) return
+    const run = this.runId
+    this.finalStepRun = run
     if (this.onStepComplete) this.runtime.safeCall(this.onStepComplete)
-    this.finish(true)
+    this.finalStepRun = null
+    const kill = this.killAfterStep
+    this.killAfterStep = false
+    if (!this.killed && this.runId === run) this.finish(true)
+    if (kill && this.runId === run) this.Kill(false)
   }
 
   finish(fireComplete) {
@@ -233,42 +263,46 @@ export class TweenSequence {
   }
 
   Append(tween) {
+    if (!(tween instanceof Tween)) throw new TypeError('Append requires a Tween')
     this.steps.push({ kind: 'tween', tween, parallel: false })
     return this
   }
 
   AppendInterval(sec) {
+    if (!Number.isFinite(sec)) throw new TypeError('AppendInterval requires a finite duration')
     this.steps.push({ kind: 'interval', duration: sec })
     return this
   }
 
   AppendCallback(fn) {
+    if (typeof fn !== 'function') throw new TypeError('AppendCallback requires a function')
+    this.runtime.retainLuaCallback?.(fn)
     this.steps.push({ kind: 'callback', fn })
     return this
   }
 
   Join(tween) {
+    if (!(tween instanceof Tween)) throw new TypeError('Join requires a Tween')
     this.steps.push({ kind: 'tween', tween, parallel: true })
     return this
   }
 
   Insert(time, tween) {
+    if (!Number.isFinite(time) || !(tween instanceof Tween)) throw new TypeError('Insert requires a finite time and a Tween')
     this.steps.push({ kind: 'insert', time, tween })
     return this
   }
 
   InsertCallback(time, fn) {
+    if (!Number.isFinite(time) || typeof fn !== 'function') throw new TypeError('InsertCallback requires a finite time and a function')
+    this.runtime.retainLuaCallback?.(fn)
     this.steps.push({ kind: 'insertCb', time, fn })
     return this
   }
 
-  // Play() on a playing sequence is a no-op, like a Tween (inferred).
+  // JOINT73G: Play does not resume a paused sequence.
   Play() {
-    if (this.dead) return this
-    if (this.playing) {
-      this.paused = false
-      return this
-    }
+    if (this.dead || this.playing) return this
     return this._play()
   }
 
@@ -299,8 +333,7 @@ export class TweenSequence {
     for (const s of this.steps) {
       if (s.kind === 'tween' && s.parallel) {
         // T03-T06: only the first Join in a group runs; later children never
-        // start or fire callbacks. A new appended tween/interval opens another
-        // Join slot (simulator policy; multiple groups are not device-tested).
+        // start or fire callbacks. JOINT73F: each Append opens a new slot.
         if (hasJoin) continue
         hasJoin = true
         const at = hasAppend ? lastAppendStart : appendEnd
@@ -319,6 +352,9 @@ export class TweenSequence {
         appendEnd += s.duration
       } else if (s.kind === 'callback') {
         entries.push({ at: appendEnd, fn: s.fn })
+        lastAppendStart = appendEnd
+        hasAppend = true
+        hasJoin = false
       } else if (s.kind === 'insert') {
         entries.push({ at: s.time, tween: s.tween })
         insertEnd = Math.max(insertEnd, s.time + span(s.tween))
@@ -341,14 +377,19 @@ export class TweenSequence {
 
   _startChild(entry) {
     entry.started = true
+    entry.tween.sequenceOwner = this
     entry.tween._begin(!!entry.tween.initialFrom)
   }
 
   _finishChild(entry) {
     entry.done = true
+    if (entry.tween.dead || entry.tween.object?.alive === false) return
+    const run = entry.tween.runId
+    const entries = this._entries
     entry.tween.apply(1)
+    if (this.killed || this._entries !== entries || entry.tween.killed || entry.tween.runId !== run || entry.tween.object?.alive === false) return
     if (entry.tween.onStepComplete) this.runtime.safeCall(entry.tween.onStepComplete)
-    entry.tween.finish(true)
+    if (!entry.tween.killed && entry.tween.runId === run && entry.tween.object?.alive !== false) entry.tween.finish(true)
   }
 
   // Run every child end, callback and child start due by `time` in time order,
@@ -368,18 +409,22 @@ export class TweenSequence {
         entry.started = true
         this.runtime.safeCall(entry.fn)
         if (!this.playing || this.killed || this._entries !== entries) return false
+      } else if (entry.tween.dead || entry.tween.object?.alive === false) {
+        entry.started = entry.done = true
       } else {
         if (!entry.started) {
           this._startChild(entry)
           startedNow.add(entry)
         }
         if (rank === 0 && !entry.done) this._finishChild(entry)
+        if (!this.playing || this.killed || this._entries !== entries) return false
       }
     }
     for (const entry of entries) {
-      if (!entry.tween || !entry.started || entry.done) continue
+      if (!entry.tween || !entry.started || entry.done || entry.tween.dead || entry.tween.object?.alive === false) continue
       if (startedNow.has(entry)) entry.tween._advance(time - entry.at, entry.tween.loopCount)
       else entry.tween._advance(dt, entry.tween.loopCount)
+      if (!this.playing || this.killed || this._entries !== entries) return false
     }
     return true
   }
@@ -389,7 +434,17 @@ export class TweenSequence {
     this.elapsed += dt
     if (!this._advanceTo(this.elapsed, dt)) return
     if (this.elapsed + TIME_EPSILON < this._end) return
-    if (this.onStepComplete) this.runtime.safeCall(this.onStepComplete)
+    const entries = this._entries
+    // JOINT73F: the final step and completion are already paired. Recursive
+    // Complete/Kill must neither repeat the step nor suppress completion.
+    const final = this.loops >= 0 && this.loopIndex + 1 >= this.loops
+    if (final) this.finalStepEntries = entries
+    try {
+      if (this.onStepComplete) this.runtime.safeCall(this.onStepComplete)
+    } finally { this.finalStepEntries = null }
+    const kill = this.killAfterStep
+    this.killAfterStep = false
+    if (!this.playing || this.killed || this._entries !== entries) return
     this.loopIndex++
     if (this.loops < 0 || this.loopIndex < this.loops) {
       // Like a single Tween, the next loop starts on the following update.
@@ -397,6 +452,7 @@ export class TweenSequence {
       this._resetEntries()
     } else {
       this.finish(true)
+      if (kill && this._entries === entries) this.Kill(false)
     }
   }
 
@@ -418,27 +474,44 @@ export class TweenSequence {
   // the step and complete callbacks. A sequence that never played completes
   // too; a finished one fires nothing again (TWALL S4).
   Complete() {
-    if (this.dead || this.completed) return
+    if (this.dead || this.completed || this.completing || this.finalStepEntries === this._entries) return
     if (!this._entries) this._schedule()
     this.playing = true
     this.killed = false
-    if (!this._advanceTo(Infinity, 0)) return
-    if (this.onStepComplete) this.runtime.safeCall(this.onStepComplete)
-    this.finish(true)
+    const entries = this._entries
+    this.completing = true
+    try {
+      if (!this._advanceTo(Infinity, 0)) return
+      if (this.onStepComplete) this.runtime.safeCall(this.onStepComplete)
+      if (!this.killed && this._entries === entries) this.finish(true)
+    } finally { this.completing = false }
   }
 
   Kill(complete) {
+    if (this.dead) return
+    if (this.finalStepEntries && this.finalStepEntries === this._entries) {
+      this.killAfterStep = true
+      return
+    }
     if (complete) this.Complete()
-    else this.finish(false)
+    if (this.dead) return
+    if (!complete || this.playing) this.finish(false)
     this.dead = true
+    this.runtime.unrefLuaCallback?.(this.onComplete)
+    this.runtime.unrefLuaCallback?.(this.onStepComplete)
+    for (const step of this.steps) if (step.fn) this.runtime.unrefLuaCallback?.(step.fn)
   }
 
   SetOnComplete(fn) {
+    this.runtime.retainLuaCallback?.(fn)
+    this.runtime.unrefLuaCallback?.(this.onComplete)
     this.onComplete = fn
     return this
   }
 
   SetOnStepComplete(fn) {
+    this.runtime.retainLuaCallback?.(fn)
+    this.runtime.unrefLuaCallback?.(this.onStepComplete)
     this.onStepComplete = fn
     return this
   }
@@ -450,6 +523,9 @@ export class TweenSequence {
 
   finish(fire) {
     this.playing = false
+    for (const entry of this._entries || []) {
+      if (entry.tween?.sequenceOwner === this) entry.tween.sequenceOwner = null
+    }
     this.killed = true
     if (fire) this.completed = true
     this.runtime.sequences.delete(this)

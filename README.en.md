@@ -30,9 +30,11 @@ Miliastra Wonderland is an unofficial, open-source and free AI development plugi
 | [Miliastra GIL](skills/miliastra-gil/SKILL.md) | Inspect objects, variables and references in GIL levels and GIA resources; audit types, references and editor limits; compare two versions; wire node graphs, scripts and UI into an existing level, then review the edit plan, save a separate copy and verify it. |
 | [Miliastra Assets](skills/miliastra-assets/SKILL.md) | Turn PNG or GEIMG layers into UI icons and layered pseudo-L2D animations; compare quality and control count within a control budget; preview the result and generate mountable Lua. |
 
-[![The same kingfisher brooch made three ways. Left: 3350 rectangles redrawn pixel by pixel. Middle: 240 fitted rectangles. Right: an asset preview of 115 text boxes drawn by the mount script. The bottom row enlarges the same part of the wing.](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针)
+| 2D: an image becomes a UI icon | 3D: whitebox shapes become a mech |
+| --- | --- |
+| [![The same kingfisher brooch made three ways. Left: 3350 rectangles redrawn pixel by pixel. Middle: 240 fitted rectangles. Right: an asset preview of 115 text boxes drawn by the mount script. The bottom row enlarges the same part of the wing.](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针) | [![Three 3D previews of the same original mech. Left: its 994 whitebox parts pulled apart by component. Middle: the whole mech as one element, holding a lantern halberd and a shield. Right: a close-up of the head and chest, with sloped armor made of triangular prisms and cuboids.](samples/creator-demos/mech/preview.png)](samples/creator-demos/mech/README.md) |
 
-[From the kingfisher image to a wing-edge animation](samples/creator-demos/png/README.md#翠鸟胸针) · [Review a GIL and save a copy](samples/creator-demos/gil/README.md#审阅并另存) · [Fix Lua errors](samples/creator-demos/lua/README.md)
+[From the kingfisher image to a wing-edge animation](samples/creator-demos/png/README.md#翠鸟胸针) · [Build a mech from whitebox shapes](samples/creator-demos/mech/README.md) · [Review a GIL and save a copy](samples/creator-demos/gil/README.md#审阅并另存) · [Fix Lua errors](samples/creator-demos/lua/README.md)
 
 Linked documentation is in Chinese.
 
@@ -50,7 +52,7 @@ The plugin supports three protocols: **Agent Plugins, Claude and DSH**. [Protoco
 
 Requires Windows x64. [Requirements](docs/installation.md#运行要求) · [Installation check](docs/installation.md#安装自检)
 
-**Current version `1.6.0`**. [Release and downloads](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.6.0) · [Changelog](CHANGELOG.md)
+**Current version `1.7.0`**. [Release and downloads](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.7.0) · [Changelog](CHANGELOG.md)
 
 ## Quick start
 
@@ -67,9 +69,9 @@ Node ports, the Lua API and the bundled rule notes can be looked up offline. Som
 
 Open an empty folder as the project and describe the gameplay and controls in one sentence to get a first version.
 
-> Make a tic-tac-toe game for two players taking turns on the same screen. Three in a row wins, a full board is a draw, and the players can start a new round afterwards. Let me play it, and keep an editable project.
+> Make Moon Chess. The computer opponent, the Damselette, and I take turns placing moons on a 3×3 night sky, and the first to line up three of their own moons wins. Each side keeps at most three moons; placing a fourth makes that side's oldest moon set. Fill the whole screen, keep score, and start a new round afterwards. Let me play it, and keep an editable project.
 
-[Start with your own gameplay](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [Play tic-tac-toe, change who goes first, add it to a lobby](samples/creator-demos/board/README.md)
+[Start with your own gameplay](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [Play Moon Chess, change a rule, add it to a lobby](samples/creator-demos/moon/README.md)
 
 ### Audit, understand and edit an existing project
 
@@ -93,7 +95,7 @@ Documentation is in Chinese.
 - **Getting started.** Step-by-step installation, follow-along tutorials, a glossary and a FAQ. [Getting-started site](https://savormundane.github.io/miliastra-wonderland-plugin/en/) · [FAQ](https://savormundane.github.io/miliastra-wonderland-plugin/en/faq.html)
 - **User documentation.** Installation, troubleshooting, project binding, MCP and terminal tools. [Documentation index](docs/README.md)
 - **How it works.** The plugin's parts, how level edits avoid damaging the original file, how far the tools can verify, and all 28 MCP tools. [How it works](docs/how-it-works.md)
-- **Tutorials and samples.** Tic-tac-toe, level review, Lua debugging and image-to-primitive conversion. [Tutorial index](samples/creator-demos/README.md)
+- **Tutorials and samples.** Moon Chess, level review, Lua debugging and image-to-primitive conversion. [Tutorial index](samples/creator-demos/README.md)
 - **Technical reference.** Platform sources, file formats, tool workflows and verification scope. [Reference index](references/README.md)
 
 ## Acknowledgements
@@ -102,6 +104,7 @@ Documentation is in Chinese.
 
 - Thanks to Ayaya_Miliastra_Editor for laying the groundwork for the node graph toolchain. [Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
 - Thanks to miliastra-beyond-simulator for offline simulation and interface preview. [miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
+- Thanks to miliastra-search for organizing node IDs, ports and enums. [miliastra-search](https://github.com/klee-windtrace/miliastra-search)
 
 **Platform material and assets**
 

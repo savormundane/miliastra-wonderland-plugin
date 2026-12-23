@@ -28,6 +28,19 @@ function variableDefs(extra = []) {
   }
 }
 
+test('a missing credential key returns the typed default and leaves the dictionary untouched', () => {
+  const variables = variableDefs([
+    { entityType: 'Level', name: 'Names', type: 'Dict', keyType: 'PlayerCredential', valueType: 'String', default: { A: '甲' } },
+    { entityType: 'Level', name: 'Lookup', type: 'String', default: 'old' },
+  ])
+  const server = createServer({ logic: { variables, rules: [{ event: 'entityCreated', entityType: 'Level', actions: [
+    { kind: 'setCustomVariable', entityType: 'Level', name: 'Lookup', value: { fromVariable: { entityType: 'Level', name: 'Names', key: 'B' } } },
+  ] }] } })
+  server.initializeEntities()
+  assert.equal(server.getVar('Level', 'Lookup'), '')
+  assert.deepEqual(server.getVar('Level', 'Names'), { A: '甲' })
+})
+
 test('keyed dictionary actions preserve sibling keys, validate the key and retain list element types', () => {
   const variables = variableDefs([{ entityType: 'Level', name: 'Rewards', type: 'Dict', keyType: 'Int', valueType: 'IntList', default: { 1: [4] } }])
   const write = { kind: 'setCustomVariable', entityType: 'Level', name: 'Rewards', key: 2, value: { fromSignalParam: 0 } }

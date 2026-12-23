@@ -3,8 +3,9 @@
 The previous build keeps its expanded description (source/) and the IDs every key got
 (level/bindings.json). Given the new description and the level as it is now, this module
 works out what changed between the two descriptions and writes only that into the level:
-moved or resized objects, new objects, new player variables, new or changed rules and
-logic, and new screen text. Whatever else the creator did in the editor stays as it is.
+moved or resized objects, new objects, new or changed variables, enemies, skills, statuses,
+items, prices, controls and components, new or changed rules and logic, and new screen
+text. Whatever else the creator did in the editor stays as it is.
 A change that cannot be carried over this way is named, and nothing is written.
 """
 from __future__ import annotations
@@ -18,8 +19,8 @@ from typing import Any
 from authoring_io import read_json, sha, write_json
 
 TRANSFORM = ('position_m', 'rotation_deg', 'scale')
-NATIVE_FIELDS = [4, 5, 6, 12, 15, 16, 27]
-GRAPH_FIELDS = [4, 5, 6, 10, 11, 35]
+LOOK = ('color', 'opacity', 'blend', 'material')
+NATIVE_FIELDS = [4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 27, 32]
 
 
 class UpdateRefused(ValueError):
@@ -60,7 +61,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     changes: dict[str, Any] = {'static_added': [], 'instances_added': [], 'static_moved': [],
                                'instances_moved': [], 'variables_added': [], 'variable_defaults': [],
                                'triggers_added': [], 'graphs_replaced': [], 'graphs_added': [], 'screen': None,
-                               'existing_moved': []}
+                               'existing_moved': [], 'existing_graphs': [], 'painted': []}
 
     # What the level already had when it was read back: only moved or resized here, never rebuilt.
     old_existing, new_existing = old_game.get('existing', {}), new_game.get('existing', {})
@@ -74,7 +75,15 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
         elif old_kept[key] != new_kept[key]:
             blocked.append(f'改了已有元件 {key} 的名字')
     if old_existing.get('graphs') != new_existing.get('graphs'):
-        blocked.append('改了 existing 里的节点图名单（已有节点图请用节点图工具改）')
+        blocked.append('改了 existing 里的节点图名单（要改逻辑请改 source 指向的代码文件）')
+    else:
+        from miliastra.native.graph_file import without_version
+
+        for row in old_existing.get('graphs', []):
+            before, after = (folder / row['source'] if 'source' in row else None for folder in (previous, source))
+            if after is not None and after.is_file() and \
+                    without_version(before.read_text(encoding='utf-8')) != without_version(after.read_text(encoding='utf-8')):
+                changes['existing_graphs'].append((row['name'], row['source']))
     old_placed = {o['key']: o for o in old_existing.get('objects', [])}
     new_placed = {o['key']: o for o in new_existing.get('objects', [])}
     for key in sorted(set(old_placed) | set(new_placed)):
@@ -85,7 +94,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             blocked.append(f'在 existing 里新加了物件 {key}（新物件写在 scene.objects）')
             continue
         before, after = old_placed[key], new_placed[key]
-        if {k: v for k, v in before.items() if k not in TRANSFORM} != {k: v for k, v in after.items() if k not in TRANSFORM}:
+        if {k: v for k, v in before.items() if k not in TRANSFORM + LOOK} != {k: v for k, v in after.items() if k not in TRANSFORM + LOOK}:
             blocked.append(f'改了已有物件 {key} 的名字、元件或 locked')
             continue
         moved = {k: after[k] for k in TRANSFORM if before[k] != after[k]}
@@ -93,12 +102,14 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             blocked.append(f'已有物件 {key} 标了 locked，它的位置不能从这里改')
         elif moved:
             changes['existing_moved'].append((key, moved))
+        if any(before.get(k) != after.get(k) for k in LOOK):
+            changes['painted'].append((key, {k: after[k] for k in LOOK if k in after}))
     if old_game.get('spawn') != new_game.get('spawn'):
         blocked.append('改了出生点（要重新生成关卡）')
     if old_game.get('players', {}).get('timer') != new_game.get('players', {}).get('timer'):
         blocked.append('改了玩家倒计时（要重新生成关卡）')
 
-    for field in ('environment', 'builder'):
+    for field in ('environment', 'builder', 'spawn'):
         if old_scene.get(field) != new_scene.get(field):
             blocked.append(f'场景的 {field} 改了')
     old_elements, new_elements = _elements(previous, old_scene), _elements(source, new_scene)
@@ -126,10 +137,12 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
                 changes['static_added'].append(obj)
             continue
         before = old_objects[key]
-        if {k: v for k, v in before.items() if k not in TRANSFORM + ('name',)} != \
-                {k: v for k, v in obj.items() if k not in TRANSFORM + ('name',)}:
-            blocked.append(f'改了物件 {key} 的外观或类型')
+        if {k: v for k, v in before.items() if k not in TRANSFORM + LOOK + ('name',)} != \
+                {k: v for k, v in obj.items() if k not in TRANSFORM + LOOK + ('name',)}:
+            blocked.append(f'改了物件 {key} 的模型或类型')
             continue
+        if any(before.get(k) != obj.get(k) for k in LOOK):
+            changes['painted'].append((key, {k: obj[k] for k in LOOK if k in obj}))
         moved = {k: obj.get(k) for k in TRANSFORM if before.get(k) != obj.get(k)}
         if moved:
             if 'model' in obj and 'scale' in moved:
@@ -153,21 +166,38 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     def triggers(game):
         return {(b.get('element'), b.get('object')): b.get('trigger') for b in game.get('behaviors', [])}
 
+    def boxed(trigger):
+        """A plain box is written here; other zones are a component of the element."""
+        return bool(trigger) and set(trigger) <= {'size_m', 'offset_m'}
+
     old_triggers, new_triggers = triggers(old_game), triggers(new_game)
     for target, trigger in new_triggers.items():
         name = target[0] or target[1]
         if target not in old_triggers:
             if target[1] is not None:
                 blocked.append(f'给物件 {name} 新加了行为（要重新生成关卡）')
-            elif trigger:
+            elif boxed(trigger):
                 changes['triggers_added'].append((name, trigger))
         elif old_triggers[target] != trigger:
             if old_triggers[target] is None and trigger:
-                changes['triggers_added'].append((name, trigger))
-            else:
+                if boxed(trigger):
+                    changes['triggers_added'].append((name, trigger))
+            elif boxed(old_triggers[target]) or boxed(trigger):
                 blocked.append(f'改了 {name} 的触发区')
     for target in set(old_triggers) - set(new_triggers):
         blocked.append(f'删掉了 {target[0] or target[1]} 的行为')
+
+    # Everything the native stage makes: enemies, skills, items, controls, components. The player's own
+    # variables were compared above, by the names in the description.
+    from game_changes import compare, load
+    from game_rules import SEQUENCE
+
+    aside = {('variable', 'template:player', v['name']) for game in (old_game, new_game) for v in game.get('players', {}).get('variables', [])}
+    if ('template:player', SEQUENCE) in player_has(level):  # a level read back may have had rules before
+        aside.add(('variable', 'template:player', SEQUENCE))
+    records = compare(load(previous), load(source), previous, source, aside=aside)
+    blocked += records['blocked']
+    changes['records'] = records
 
     # Graphs: same file in both expansions compares by content; mounts must agree.
     old_graphs = read_json(previous / 'graphs.json') if (previous / 'graphs.json').exists() else {'graphs': [], 'mounts': []}
@@ -210,6 +240,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
 
 
 def _summary(changes: dict[str, Any], source: Path) -> list[str]:
+    from game_rules import SEQUENCE
     from node_build import metadata
 
     def graph(relative: str) -> str:
@@ -220,12 +251,17 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
     moved = changes['static_moved'] + changes['instances_moved'] + [key for key, _ in changes['existing_moved']]
     if moved:
         lines.append('调整物件 ' + '、'.join(moved))
+    if changes['painted']:
+        lines.append('换颜色或材质 ' + '、'.join(key for key, _ in changes['painted']))
     if changes['variables_added']:
         lines.append('新增玩家变量 ' + '、'.join(v['name'] for v in changes['variables_added']))
     if changes['variable_defaults']:
         lines.append('改了玩家变量初始值 ' + '、'.join(v['name'] for v in changes['variable_defaults']))
     if changes['triggers_added']:
         lines.append('新加触发区 ' + '、'.join(name for name, _ in changes['triggers_added']))
+    if changes['existing_graphs']:
+        lines.append('改已有节点图 ' + '、'.join(name for name, _ in changes['existing_graphs']))
+    lines += [line for line in changes['records']['lines'] if not line.endswith(SEQUENCE)]
     if changes['graphs_replaced']:
         lines.append('更新逻辑 ' + '、'.join(graph(g) for g in changes['graphs_replaced']))
     if changes['graphs_added']:
@@ -242,6 +278,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
     import zipfile
 
     from game_build import BASELINE, expand, keep_baseline
+    from game_changes import resolved, touched_since
     from level_authoring import replace_lua, with_template_alias
     from miliastra.native.bindings import Bindings, bindings_for_gil
     from miliastra.native.core import apply, audit
@@ -339,6 +376,8 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         for key in changes['instances_moved']:
             operations.append({'op': 'set_entity_transform', 'section': 5, 'entity_id': ident('entity:' + key),
                                'position_m': placed[key]['position_m'], 'rotation_deg': placed[key]['rotation_deg']})
+        for key, look in changes['painted']:
+            operations.append({'op': 'set_object_look', 'section': 5, 'entity_id': ident('entity:' + key), **look})
         if changes['instances_added']:
             operations.append({'op': 'instantiate_object_templates', 'instances': [
                 {'key': o['key'], 'name': o.get('name', o['key']), 'template_id': ident('template:' + o['model']),
@@ -347,13 +386,6 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         defaults = {'integer': 0, 'boolean': False, 'float': 0.0, 'string': ''}
         new_variables = [{'name': v['name'], 'type': v['type'], 'default': v.get('default', defaults[v['type']])}
                          for v in changes['variables_added']]
-        native = read_json(source / 'native.json') if (source / 'native.json').exists() else {'operations': []}
-        generated = next((op for op in native['operations'] if op['op'] == 'add_native_variables'), None)
-        old_names = {v['name'] for v in read_json(baseline / 'game.json').get('players', {}).get('variables', [])}
-        if generated:  # rules may need the sequence counter for the first time
-            new_variables += [v for v in generated['variables'] if v['name'] not in old_names
-                              and v['name'] not in {n['name'] for n in new_variables}
-                              and not _player_has(raw, ident('template:player'), v['name'])]
         if new_variables:
             operations.append({'op': 'add_native_variables', 'template_id': ident('template:player'), 'variables': new_variables})
         for var in changes['variable_defaults']:
@@ -361,6 +393,15 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
                                'name': var['name'], 'value': var['default']})
         for name, trigger in changes['triggers_added']:
             operations.append({'op': 'add_box_trigger', 'section': 4, 'entity_id': ident('template:' + name), **trigger})
+        records = changes['records']
+        if records['changed']:
+            touched = touched_since(records['changed'], (previous / 'level' / 'level.gil').read_bytes(), raw, ident)
+            if touched:
+                raise UpdateRefused('这些内容在编辑器里又改过，照新描述写会盖掉那些改动：' + '、'.join(touched) + '。请把编辑器里的改动写进描述，或在编辑器里直接改。')
+        operations += resolved(records['operations'], ident)
+        for name, relative in changes['existing_graphs']:
+            _rebase_graph(name, source / relative, (previous / 'level' / 'level.gil').read_bytes(), raw)
+            operations.append({'op': 'edit_graph', 'source': relative})
         native_report = None
         if operations:
             # The level may already carry findings from the editor or an earlier tool; keep those, add none.
@@ -372,8 +413,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         graph_report = None
         if changes['graphs_replaced'] or changes['graphs_added']:
             from level_inventory import inspect_file
-            from miliastra.native.build import build as build_graphs
-            from node_build import metadata
+            from node_build import build as build_graphs, metadata
 
             (work / 'base.gil').write_bytes(raw)
             existing = {g['name']: g['id'] for g in inspect_file(work / 'base.gil')['graphs']}
@@ -386,13 +426,13 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
             mounts = [{'graph_name': m['graph_name'], 'section': m['section'],
                        'entity_id': ident(m['entity_id']['ref'])} for m in changes['mounts_added']]
             write_json(work / 'bindings.json', bindings_for_gil(raw, bindings))
-            spec = {'schema': 2, 'graphs': [{'source': str(source / g), 'scope': 'server'}
+            spec = {'schema': 1, 'graphs': [{'source': str(source / g), 'scope': 'server'}
                                              for g in changes['graphs_replaced'] + changes['graphs_added']],
                     'formats': ['gia', 'gil'], 'base_gil': str(work / 'base.gil'),
-                    'allowed_top_level_fields': GRAPH_FIELDS, 'bindings': str(work / 'bindings.json')}
+                    'bindings': str(work / 'bindings.json')}
             resources = previous / 'level' / 'protocol-graph-resources'
             if resources.is_dir():
-                spec.update(project_resources=str(resources), include_sections=['graphs'])
+                spec['project_resources'] = str(resources)
             if replace:
                 spec['replace_graphs'] = replace
             if mounts:
@@ -422,6 +462,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
             run_beyond(source / 'play.json', None, work / 'beyond', final_gil=probe,
                        component_map=read_json(mapping) if mapping.is_file() else None)
             cases = 'passed'
+        _mark_graphs(source, raw)
         out.mkdir(parents=True)
         shutil.copytree(source, out / 'source')
         level_dir = out / 'level'
@@ -449,12 +490,45 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _player_has(data: bytes, player: int, name: str) -> bool:
-    from level_inventory import container
+def _rebase_graph(name: str, path: Path, before: bytes, now: bytes) -> None:
+    """Mark an edited graph file as belonging to the level it goes into, if the graph is still the one it was read from."""
+    from miliastra.native.core import model
+    from miliastra.native.graph_edit import target
+    from miliastra.native.graph_file import with_version
+    from miliastra.native.graph_words import Words
+
+    code = path.read_text(encoding='utf-8')
+    old, new = (target(code, Words(model(data))) for data in (before, now))
+    if old['raw'] != new['raw']:
+        raise UpdateRefused(f'节点图 {name} 在现在的关卡里又改过，照旧代码写回会盖掉那些改动。请重新读回这个关卡再改。')
+    path.write_text(with_version(code, new), encoding='utf-8', newline='\n')
+
+
+def _mark_graphs(source: Path, level: bytes) -> None:
+    """The graph files kept with the result belong to the level as written."""
+    from miliastra.native.core import model
+    from miliastra.native.graph_edit import target
+    from miliastra.native.graph_file import with_version
+    from miliastra.native.graph_words import Words
+
+    files = [source / row['source'] for row in read_json(source / 'game.json').get('existing', {}).get('graphs', []) if 'source' in row]
+    if not files:
+        return
+    words = Words(model(level))
+    for path in filter(Path.is_file, files):
+        code = path.read_text(encoding='utf-8')
+        path.write_text(with_version(code, target(code, words)), encoding='utf-8', newline='\n')
+
+
+def player_has(data: bytes) -> set[tuple[str, str]]:
+    """The variables players of the level have, whoever wrote them."""
+    from level_inventory import container, fields, unique, vals
+    from miliastra.native.core import get
     from miliastra.native.variables import read as read_variables
 
     _, root = container(data)
-    return any(r['name'] == name and (r['section'], r['entity_id']) == (4, player) for r in read_variables(root)['records'])
+    players = {get(row, 1, 0) for row in vals(fields(unique(root, 4, default=b'')), 1) if get(row, 2, 0) == 1000000}
+    return {('template:player', r['name']) for r in read_variables(root)['records'] if r['section'] == 4 and r['entity_id'] in players}
 
 
 def _alias_indices(data: bytes, mapping: str, alias: str) -> dict[str, int]:

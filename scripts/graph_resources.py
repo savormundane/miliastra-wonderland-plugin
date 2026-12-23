@@ -1,14 +1,37 @@
-"""Merge the code resources used by graph validation and compilation."""
+"""Read and merge the code resources of a project: signals, structures and composites."""
+import ast
 from pathlib import Path
 import json
 import os
 
 from authoring_io import DiagnosticError, ProductionInputs, resolve, sha
-from ayaya_bridge import prepare_workspace, resource_definition
 
 
-def merge_resources(roots, destination):
-    """Build one project resource directory and return the inputs actually read."""
+def resource_definition(path, *, id_name, payload_name):
+    """(ID, content) of a resource file, which assigns both as plain values. (None, None) when it does not."""
+    found, known = {}, {}
+
+    class Known(ast.NodeTransformer):
+        def visit_Name(self, item):
+            return known.get(item.id, item)
+
+    for item in ast.parse(Path(path).read_text(encoding='utf-8-sig'), filename=str(path)).body:
+        target = item.targets[0] if isinstance(item, ast.Assign) else item.target if isinstance(item, ast.AnnAssign) else None
+        if isinstance(target, ast.Name) and item.value is not None:
+            known[target.id] = value = Known().visit(item.value)
+            if target.id not in (id_name, payload_name):
+                continue
+            try:
+                found[target.id] = ast.literal_eval(value)
+            except ValueError as exc:
+                raise DiagnosticError('graph.resource_value', f'{Path(path).name} 的 {target.id} 要直接写出内容，不能用算出来的值。', source=str(path),
+                                      line=item.lineno) from exc
+    ident, payload = found.get(id_name), found.get(payload_name)
+    return (str(ident), payload) if ident not in (None, '') and payload is not None else (None, None)
+
+
+def merge_resources(roots, destination=None):
+    """Check that resource directories agree, put them into one if asked to, and return the inputs actually read."""
     inputs = ProductionInputs()
     paths, definitions, output = {}, {}, []
     resource_types = {'信号': ('SIGNAL', 'signal_name'), '结构体定义': ('STRUCT', 'struct_name')}
@@ -76,7 +99,7 @@ def merge_resources(roots, destination):
                     for identity in keys:
                         definitions.setdefault(identity, (definition,path,set()))[2].add(role)
             output.append((relative, path))
-    for relative, path in output:
+    for relative, path in output if destination is not None else ():
         target = destination / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         raw = path.read_bytes()
@@ -131,7 +154,8 @@ def prepare_check_context(job_path, workspace, inputs):
 
         generate(validate_protocol(job['protocol']), generated/'protocol')
         roots.append(generated/'protocol/resources')
-    project = prepare_workspace(workspace)
+    project = workspace / 'project'
+    project.mkdir(parents=True, exist_ok=True)
     receipt = merge_resources(roots,project)
     inputs.merge({path:digest for path,digest in receipt.items() if not Path(path).is_relative_to(generated)},'graph_context')
     binding = resolve(graph_path.parent, graph['bindings']) if graph and graph.get('bindings') else None

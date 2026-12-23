@@ -1,9 +1,9 @@
 """Read any existing level back into a game description, so it can be changed the same way as a generated one.
 
 The editor (or another tool) made the level; this module lists what a game description can name in it:
-the elements, the placed objects with their transforms, and the player variables. Everything else it
-finds (node graphs, signals, interface, other variables) is summarised for reading and stays untouched
-when the changed description is written back with `game update`. The output directory has the same
+the elements, the placed objects with their transforms, and the player variables. Node graphs are
+written as Graph Code beside it. Everything else (signals, interface, other variables) is summarised for
+reading and stays untouched when the changes are written back with `game update`. The output directory has the same
 layout as a `produce` run of a game description, so `game update --from` accepts it.
 """
 from __future__ import annotations
@@ -41,6 +41,7 @@ def contents(raw: bytes) -> dict[str, Any]:
     from level_inventory import container, fields, unique, vals
     from miliastra.native.core import get
     from miliastra.native.scene import spatial_objects, typed_record
+    from miliastra.native.scene_edits import read_object_look
     from miliastra.native.variables import read as read_variables, scalar_default, scalar_payload
 
     header, root = container(raw)
@@ -80,6 +81,7 @@ def contents(raw: bytes) -> dict[str, Any]:
             element['trigger'] = True
         elements.append(element)
     objects = []
+    placed_records = {get(row, 1, 0): row for row in vals(fields(unique(root, 5, default=b'')), 1)}
     key = _keys()
     for (kind, ident), row in sorted(spatial.items(), key=lambda item: item[0][1]):
         if kind != 'entity' or ident in skip:
@@ -96,6 +98,7 @@ def contents(raw: bytes) -> dict[str, Any]:
                    scale=_round(transform['scale']))
         if not row.get('transform_editable'):
             obj['locked'] = True
+        obj.update(read_object_look(placed_records[ident], 6))
         objects.append(obj)
 
     variables, other_variables = [], []
@@ -176,7 +179,7 @@ def signal_resources(raw: bytes, dest: Path) -> int:
     return len(rows)
 
 
-def _readme(name: str, found: dict[str, Any]) -> str:
+def _readme(name: str, found: dict[str, Any], graphs: list[dict[str, Any]]) -> str:
     s = found['summary']
     lines = [f'# 读回的关卡：{name}', '',
              '`source/game.json` 是这个关卡的游戏描述。`existing` 里列着关卡里已有的元件、物件和节点图名，'
@@ -184,12 +187,18 @@ def _readme(name: str, found: dict[str, Any]) -> str:
              '```text', 'python scripts/qianxing.py game update source/game.json --from 本目录 --out 新目录', '```', '',
              '可以直接改的：已有物件的位置、朝向和缩放（标了 locked 的除外），玩家变量的默认值。'
              '可以新加的：scene 里的新物件、已有元件的新摆放、新的玩家变量、挂在已有元件上的触发区和规则（behaviors 写 element）、'
-             '关卡逻辑。标了 static 的元件不能挂行为；标了 trigger 的元件已有触发区，规则直接用它，behaviors 里不写 trigger。'
+             '关卡逻辑。已有的节点图在 `source/graphs/` 里，每张一个 .py，直接改代码就行，没改到的节点原样保留；文件开头几行不要动。'
+             '标了 static 的元件不能挂行为；标了 trigger 的元件已有触发区，规则直接用它，behaviors 里不写 trigger。'
              '删除已有内容请在编辑器里做。', '',
-             '下面这些游戏描述不改动，写回时原样保留：', '']
+             '关卡里还有这些内容，写回时除了改过的节点图都原样保留：', '']
     if s['graphs']:
         lines.append(f"- 节点图 {len(s['graphs'])} 张：" + '；'.join(
             g['name'] + (f"（挂在 {'、'.join(g['mounted_on'])}）" if g['mounted_on'] else '') for g in s['graphs']))
+    composites = [g['name'] for g in graphs if g.get('composite')]
+    if composites:
+        lines.append(f"- 复合节点 {len(composites)} 个：" + '、'.join(composites))
+    if unread := [g['name'] for g in graphs if 'unread' in g]:
+        lines.append('- 还读不成代码的节点图：' + '、'.join(unread))
     if s['signals']:
         lines.append(f"- 信号 {len(s['signals'])} 个：" + '、'.join(s['signals']))
     if s['scripts']:
@@ -204,9 +213,11 @@ def _readme(name: str, found: dict[str, Any]) -> str:
 
 
 def read(level: str | Path, out: str | Path, *, name: str | None = None) -> dict[str, Any]:
-    """Write OUT/source/game.json and OUT/level (the level and its key bindings) for an existing level."""
+    """Write OUT/source/game.json, the node graphs as code, and OUT/level (the level and its key bindings)."""
     from game_build import SCHEMA, expand, keep_baseline
     from miliastra.native.bindings import Bindings, bindings_for_gil
+    from miliastra.native.core import model
+    from miliastra.native.graph_file import write_all
 
     level = Path(level).resolve()
     out = Path(out).resolve()
@@ -220,7 +231,7 @@ def read(level: str | Path, out: str | Path, *, name: str | None = None) -> dict
         'existing': {
             'elements': [{k: v for k, v in e.items() if k != 'id'} for e in found['elements']],
             'objects': [{k: v for k, v in o.items() if k != 'id'} for o in found['objects']],
-            'graphs': sorted({g['name'] for g in found['summary']['graphs']}),
+            'graphs': [],
         },
     }
     if found['variables']:
@@ -236,20 +247,26 @@ def read(level: str | Path, out: str | Path, *, name: str | None = None) -> dict
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
     try:
+        graphs = write_all(model(raw), staging / 'graphs')
+        game['existing']['graphs'] = [{'name': g['name'], **({'composite': True} if g.get('composite') else {}),
+                                       **({'source': 'graphs/' + g['file']} if 'file' in g else {})} for g in graphs]
         (staging / 'game.json').write_text(json.dumps(game, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         expand(staging / 'game.json', staging / 'source')
         (staging / 'game.json').unlink()
+        shutil.rmtree(staging / 'graphs', ignore_errors=True)
         level_dir = staging / 'level'
         level_dir.mkdir()
         (level_dir / 'level.gil').write_bytes(raw)
         keep_baseline(staging / 'source', level_dir)
         write_json(level_dir / 'bindings.json', bindings_for_gil(raw, bindings))
         signal_resources(raw, level_dir / 'protocol-graph-resources')
-        (staging / 'README.md').write_text(_readme(title, found), encoding='utf-8', newline='\n')
+        (staging / 'README.md').write_text(_readme(title, found, graphs), encoding='utf-8', newline='\n')
+        unread = [{'name': g['name'], 'reason': g['unread']} for g in graphs if 'unread' in g]
         report = {'schema': 1, 'kind': 'miliastra-game-read', 'status': 'passed', 'level': str(level),
                   'level_sha256': sha(raw), 'elements': len(found['elements']), 'objects': len(found['objects']),
                   'locked_objects': sum(1 for o in found['objects'] if o.get('locked')),
-                  'player_variables': len(found['variables']), 'kept_unchanged': found['summary'],
+                  'player_variables': len(found['variables']), 'graphs_as_code': len(graphs) - len(unread), 'graphs_unread': unread,
+                  'kept_unchanged': found['summary'],
                   'description': 'source/game.json', 'output_directory': str(out)}
         write_json(level_dir / 'read-report.json', report)
         staging.rename(out)

@@ -1,5 +1,6 @@
 import { lua, lauxlib, lualib, to_luastring, checkStack, withLuaStack } from '../wasm/index.js'
 import { installStandardLibrary } from './stdlib.js'
+export { withLuaScope } from '../wasm/index.js'
 
 const LUA_TNIL = lua.LUA_TNIL
 const LUA_TBOOLEAN = lua.LUA_TBOOLEAN
@@ -11,7 +12,7 @@ const LUA_TUSERDATA = lua.LUA_TUSERDATA
 const LUA_OK = lua.LUA_OK
 
 const HOST = new WeakMap()
-const LUA_TABLE_ENTRIES = Symbol('luaTableEntries')
+export const LUA_TABLE_ENTRIES = Symbol('luaTableEntries')
 export const SCRIPT_HOST_KEY = { __scriptHostKey: true }
 
 function sl(s) {
@@ -33,15 +34,22 @@ export class LuaFloat {
   }
 }
 
+// Default credentials have fresh identity on each device read (CRED73B).
+class PlayerCredential {
+  get typeofName() { return 'PlayerCredential' }
+}
+
 // Project JSON uses string object keys and has no integer/float distinction.
 // Restore those types only for data with an explicit server declaration.
 export function customVariableValue(value, spec, type = spec?.type) {
   if (value == null || !type) return value
+  if (type === 'PlayerCredential') return new PlayerCredential()
   if (type === 'Float') return new LuaFloat(value)
   if (type.endsWith('List')) return value.map(item => customVariableValue(item, spec, type.slice(0, -4)))
   if (type === 'Dict') {
     const entries = Object.entries(value).map(([key, item]) => [
-      spec.keyType === 'String' ? key : Number(key), customVariableValue(item, spec, spec.valueType),
+      spec.keyType === 'PlayerCredential' ? new PlayerCredential() : spec.keyType === 'String' ? key : Number(key),
+      customVariableValue(item, spec, spec.valueType),
     ])
     return { [LUA_TABLE_ENTRIES]: entries }
   }
@@ -55,6 +63,11 @@ export function customVariableValue(value, spec, type = spec?.type) {
 export function pushValue(L, runtime, value, depth = 0) {
   if (depth > 128) throw new RangeError('Lua host value is cyclic or nested too deeply')
   if (depth && depth % 4 === 0) checkStack(L, 16)
+  if (value instanceof PlayerCredential) {
+    attachHost(lua.lua_newuserdata(L, 0), value)
+    lauxlib.luaL_setmetatable(L, sl('PlayerCredential'))
+    return
+  }
   if (value instanceof LuaFloat) {
     lua.lua_pushnumber(L, value.value)
     return
@@ -218,8 +231,8 @@ export function toJs(L, runtime, idx, preserveFloats = false, parents) {
 
 function internLuaFunction(L, runtime, idx) {
   if (!runtime.luaFunctions) runtime.luaFunctions = new Map()
-  // Native Lua C functions can have the same code pointer in different states.
-  const key = `${L.ptr}:${lua.lua_topointer(L, idx)}`
+  // The same native function can be retained by independently destroyed scripts.
+  const key = `${L.scopeId}:${lua.lua_topointer(L, idx)}`
   if (runtime.luaFunctions.has(key)) return runtime.luaFunctions.get(key)
   lua.lua_pushvalue(L, idx)
   const ref = lauxlib.luaL_ref(L, lua.LUA_REGISTRYINDEX)
@@ -302,7 +315,8 @@ export function closeLuaState(L) {
 
 // Rebinding a host-owned name must not run script __newindex outside pcall.
 export function setHostGlobal(L, name) {
-  lua.lua_pushglobaltable(L)
+  if (L.environment != null) lua.lua_rawgeti(L, lua.LUA_REGISTRYINDEX, L.environment)
+  else lua.lua_pushglobaltable(L)
   lua.lua_pushstring(L, sl(name))
   lua.lua_pushvalue(L, -3)
   lua.lua_rawset(L, -3)
@@ -313,6 +327,35 @@ export function setHostGlobal(L, name) {
 export function pushGlobalCall(L, name) {
   lua.lua_rawgeti(L, lua.LUA_REGISTRYINDEX, L.globalCall)
   lua.lua_pushstring(L, sl(name))
+}
+
+// Copy only the sandbox's library tables, never script arguments or results.
+// A private _ENV keeps lifecycle functions, library writes and script local to
+// the mount. Capture type before user code can replace it.
+export function createScriptEnvironment(L, base) {
+  const status = lauxlib.luaL_loadstring(L, sl(`
+    local base = ...
+    local kind, next, setmeta, getmeta = base.type, base.next, base.setmetatable, base.getmetatable
+    local copies = {}
+    local function copy(t)
+      if kind(t) ~= 'table' then return t end
+      if copies[t] then return copies[t] end
+      local out = {}
+      copies[t] = out
+      for k, v in next, t do out[k] = copy(v) end
+      return setmeta(out, copy(getmeta(t)))
+    end
+    local env = copy(base)
+    return env, function(name, ...)
+      local fn = env[name]
+      if kind(fn) == 'function' then return fn(...) end
+    end
+  `))
+  if (status !== LUA_OK) throw new Error(luaString(L, -1))
+  lua.lua_rawgeti(L, lua.LUA_REGISTRYINDEX, base)
+  if (lua.lua_pcall(L, 1, 2, 0) !== LUA_OK) throw new Error(luaString(L, -1))
+  L.globalCall = lauxlib.luaL_ref(L, lua.LUA_REGISTRYINDEX)
+  L.environment = lauxlib.luaL_ref(L, lua.LUA_REGISTRYINDEX)
 }
 
 export function installSandbox(L) {

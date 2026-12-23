@@ -9,6 +9,7 @@ from level_authoring import initial_level
 from level_inventory import container, fields, unique, vals
 from miliastra.native import model_gia
 from miliastra.native.scene import ordinary_object, read_gia
+from miliastra.native.scene_settings import inspect_settings
 
 BENCH = {'schema': 1, 'name': '长凳', 'parts': [
     {'name': '座板', 'shape': 'cube', 'position_m': [0, 0.42, 0], 'scale': [1.8, 0.08, 0.48], 'color': '#AD7146'},
@@ -234,6 +235,26 @@ class PreviewTests(unittest.TestCase):
             self.assertTrue(reds and max(reds) < 50)
 
 
+    def test_prism_edges_point_backwards_like_the_editor(self):
+        # Editor thumbnails show the edge of the unrotated prism at -Z; the pivot is the centre of the triangle.
+        from model_preview import MESHES
+        for template, low, high in ((10009004, -0.5, 0.25), (10009006, -0.5, 0.25), (10009005, -0.5, 0.4045)):
+            depth = [p[2] for tri in MESHES[template] for p in tri]
+            self.assertAlmostEqual(min(depth), low, places=3)
+            self.assertAlmostEqual(max(depth), high, places=3)
+
+
+class MechSampleTests(unittest.TestCase):
+    def test_mech_sample_fits_one_element_and_reads_back(self):
+        from scene_authoring import builder_spec
+        spec = builder_spec(Path(__file__).resolve().parents[1] / 'samples/creator-demos/mech/mech.py')
+        element, = spec['elements']
+        self.assertEqual(len(element['parts']), 994)
+        elements = model_gia.normalize(spec)
+        self.assertEqual(model_gia.comparable(model_gia.decode(model_gia.encode(elements))),
+                         model_gia.comparable(elements))
+
+
 class WebPreviewTests(unittest.TestCase):
     def test_glb_mirrors_z_and_groups_by_colour(self):
         import struct
@@ -309,6 +330,11 @@ class MotionTests(unittest.TestCase):
             templates = {fields(raw)[0][2]: raw for raw in vals(fields(unique(level, 4)), 1)}
             self.assertIsNotNone(typed_record(templates[elements['fan']], 8, 4))
             self.assertIsNone(typed_record(templates[elements['bench']], 8, 4))
+            # The fan already placed carries its own copy of the mover, as every editor-made placement does.
+            placed = [raw for raw in vals(fields(unique(level, 5)), 1)
+                      if unique(fields(unique(fields(raw), 2, default=b'')), 1, 0) == elements['fan']]
+            self.assertEqual(len(placed), 1)
+            self.assertEqual(typed_record(placed[0], 7, 4), typed_record(templates[elements['fan']], 8, 4))
             page = (root / 'out/scene/preview.html').read_text(encoding='utf-8')
             self.assertIn('"node":"move:0"', page)
             # Two placements of one element cannot move differently.
@@ -464,6 +490,50 @@ class OneRunLevelTests(unittest.TestCase):
             placed = [o for raw in vals(fields(unique(level, 5)), 1) if (o := ordinary_object(raw))]
             self.assertIn('地面', [o['name'] for o in placed])
             self.assertTrue((root / 'out/scene/model.gia').exists())
+
+    def test_elements_keep_their_size_in_metres(self):
+        # The editor multiplies every decoration by its host's scale.
+        from miliastra.native.scene import read_templates
+        element, = model_gia.normalize({'schema': 1, 'elements': [{'key': 'bench', 'name': '长凳', 'parts': BENCH['parts']}]})
+        level, ids = model_gia.add_elements_to_gil(initial_level('size'), [element])
+        self.assertEqual(read_templates(container(level)[1])[ids['bench']]['transform']['scale'], [1, 1, 1])
+        part, = model_gia.apply_host_scale([{'position_m': [1, 2, 3], 'rotation_deg': [0, 90, 0], 'scale': [1, 1, 4]}],
+                                           [0.5, 1, 1])
+        self.assertEqual(part['position_m'], [0.5, 2, 3])
+        self.assertEqual([round(v, 6) for v in part['scale']], [1, 1, 2])  # its long side runs along world X
+
+    def test_a_spawn_inside_a_showpiece_is_noticed_not_changed(self):
+        from production_core import produce
+
+        def level(objects, spawn=None):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                write_json(root / 'scene.json', {'schema': 1, 'version': '7.2', 'mode': 'beyond', 'objects': objects,
+                                                 **({'spawn': spawn} if spawn else {})})
+                write_json(root / 'level.json', {'schema': 'miliastra-level-spec/v1', 'id': 'spawn', 'templates': []})
+                write_json(root / 'job.json', {'schema': 2, 'level': {'spec': 'level.json'},
+                                               'scene': {'spec': 'scene.json'}})
+                report = produce(root / 'job.json', root / 'out')
+                _, gil = container((root / 'out/level.gil').read_bytes())
+                point, = [p for p in inspect_settings(gil)['points'] if p['spawn']]
+                notes = report['checks']['native_static_scene'].get('spawn_notices', []) if 'checks' in report \
+                    else report['evidence']['native_static_scene'].get('spawn_notices', [])
+                return [round(v, 2) for v in point['position_m']], notes
+
+        cube = lambda key, at, scale: {'key': key, 'name': key, 'shape': 'cube', 'position_m': at, 'scale': scale}
+        ground = cube('地面', [0, -0.25, 0], [30, 0.5, 30])
+        statue = cube('雕像', [0, 3, 0], [2, 6, 2])
+        self.assertEqual(level([ground]), ([0, 0, 0], []))
+        position, (note,) = level([ground, cube('底座', [0, 0.15, 0], [4, 0.3, 4]), statue])
+        self.assertEqual(position, [0, 0, 0])                       # the level stays as described
+        self.assertIn('雕像', note['inside'])
+        self.assertGreater(note['suggestion']['position_m'][2], 4)  # in front of it, looking back at it
+        self.assertAlmostEqual(note['suggestion']['rotation_deg'][1], 180)
+        _, (note,) = level([cube('台面', [0, 0.5, 0], [20, 1, 20])])
+        self.assertEqual(note['suggestion'], {'position_m': [0, 1.05, 0]})  # only a floor is in the way
+        self.assertEqual(level([ground, statue], {'position_m': [0, 0.1, -8]}), ([0, 0.1, -8], []))
+        position, notes = level([ground, statue], {'position_m': [0.5, 0.1, 0.5]})
+        self.assertEqual((position, len(notes)), ([0.5, 0.1, 0.5], 1))
 
 
 if __name__ == '__main__':
