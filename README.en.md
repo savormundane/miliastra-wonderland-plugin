@@ -52,7 +52,7 @@ The plugin supports three protocols: **Agent Plugins, Claude and DSH**. [Protoco
 
 Requires Windows x64. [Requirements](docs/installation.md#运行要求) · [Installation check](docs/installation.md#安装自检)
 
-**Current version `1.6.0`**. [Release and downloads](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.6.0) · [Changelog](CHANGELOG.md)
+**Current version `1.7.0`**. [Release and downloads](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.7.0) · [Changelog](CHANGELOG.md)
 
 ## Quick start
 
