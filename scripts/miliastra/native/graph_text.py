@@ -8,11 +8,11 @@ from dataclasses import dataclass, field
 import json
 import keyword
 
-from compiler_table import identifier
+from graph_language import assembly, identifier
 from miliastra.native.graph_frame import ENTRY, EXIT, INPUTS, OUTPUT, role
 from miliastra.native.graph_ir import Constant, Link
 from miliastra.native.graph_types import Typed, generic_names, infer, literal_type
-from miliastra.native.graph_words import MODIFY, SELECTORS, assembly, enum_text
+from miliastra.native.graph_words import MODIFY, SELECTORS, enum_text
 from node_table import options
 
 BRANCH, SWITCH = {2, 200056, 200125}, {3, 200264}
@@ -53,7 +53,8 @@ def automatic(node):
         return {0: used_slots(node)}
     if row['id'] == 180 or row['id'] == 200022:  # 数据类型转换 carries the operator of its two types.
         return {index: None for index, pin in enumerate(row['in']) if options(pin).get('hidden')}
-    return {index: options(pin).get('default') for index, pin in enumerate(row.get('in', ())) if options(pin).get('hidden')}
+    plain = lambda value: tuple(map(float, value)) if isinstance(value, list) else value
+    return {index: plain(options(pin).get('default')) for index, pin in enumerate(row.get('in', ())) if options(pin).get('hidden')}
 
 
 @dataclass

@@ -1,6 +1,6 @@
 # 原生结构维护
 
-用 `qianxing.py native` 检查 GIL/GIA 或对关卡执行局部修改。原生读写使用包内节点类型定义，读取原件并写出新文件。从 Graph Code 生成节点图时，可用插件的 `build` schema 2 配置执行编译、写回和回读。 [原生读写实现](../../scripts/miliastra/native) · [图构建流程](../graph-code/node-graph-workflow.md)
+用 `qianxing.py native` 检查 GIL/GIA 或对关卡执行局部修改。原生读写使用包内节点类型定义，读取原件并写出新文件。从 Graph Code 生成节点图用构建配置。 [原生读写实现](../../scripts/miliastra/native) · [图构建流程](../graph-code/node-graph-workflow.md)
 
 ```text
 python scripts/qianxing.py inspect CURRENT.gil
@@ -14,13 +14,9 @@ PATCH 采用 `schema=2`、`base_sha256`、`allowed_top_level_fields` 及 `operat
 
 `rewire` 使用 `graph_id`、`node`、`input:[kind,index]`、`source_node` 和 `source_port`。`mount` 使用 `section`（4 模板或 5 实例）、`entity_id`、`graph_id` 和 `category`，目标须有已校准图组件。`optimize` 是默认关闭的维护实验，用于在副本上比较内置读取节点类型的序列化结构，要求显式指定 `fanout_cap`。静态回读只核对节点与连线形状。读值时机、状态变化和宿主性能仍待实测，常规制作保留原图。
 
-build schema 2沿用现有图配置，新增replace_graphs:[{graph_id,graph_name}]。编译在临时基底上进行，保留现有挂载引用和无关图正文。struct_bindings:[{graph_name,struct_id}]用于明确只有一种结构体绑定的生成图，将通用拼装／拆分节点绑定到真实声明与端口UID；多结构体图应拆分绑定或使用明确的已有节点定义，不自动猜选。
+构建配置的 `replace_graphs:[{graph_id,graph_name}]` 用新代码重写关卡里已有的图，编号、挂载和其他图不变。`graph_ids:{图名:编号}` 给新图指定编号，编号已占用时报错。节点图只写入节点图段和图库、挂载所在的段，其他段逐字节比较，有变化就不保存。
 
-export_epoch指定新导出GIA路径标签的可重建时间戳，默认0；UID、图ID、文件名和图正文保持。replacement-report保留后端原始标签与规范化标签。此操作只作用于本轮新GIA，原始输入及基底时间字段不改；schema 1仍保持旧导出行为。
-
-graph_ids对新编译图指定ID时，同步更新该图在已校准图库及实体/模板挂载中的引用；允许修改字段必须覆盖实际变化的区段，否则失败，不静默扩宽授权。此处理限于编译器新分配的图，不是任意旧工程ID迁移。含复合依赖的新GIA在构建中执行严格原生审计后才进入GIL对照与交付。
-
-新增声明同时更新10/5/2声明索引；schema 2构建在隔离基底补齐现有声明的真实locator再分配新信号。只扫描信号索引会在信号增多时覆盖结构体帮助节点，不能从“本轮图还能运行”推断未引用声明可被重用。客户端定向信号的新角色也登记索引，保留后续迭代的标识空间。
+信号和结构体由 [declarations.py](../../scripts/miliastra/native/declarations.py) 按编辑器的存法写入。每个信号有四个节点：发送、监听、从技能图发送、发送给客户端脚本，同时登记到信号登记表和声明索引。每个结构体有服务端和客户端的拼装、拆分节点，以及服务端的修改节点。复合节点写成一份节点声明加一张内部图。
 
 最终审计读取实际连接和声明，包括隐式输出；未知类型列入unresolved，不能冒充通过。GIA与GIL对照区分字面常量与已连接端口的类型载体。设置自定义变量的隐藏布尔输入4仅在它与原GIA显式触发输入3完全一致时允许新增，读取变量的隐藏布尔输入2仅允许已校准的false默认值；不放行任意新增常量。最终审计同时拒绝触发输入3与镜像输入4的常量冲突。编辑器展开计数和真实执行另验，不将stored_nodes等同于展开数。
 
@@ -42,19 +38,15 @@ GIL 另记信号名与复合节点数量，超限时追加 `*-count-exceeded`。
 
 端口在列表里的位置是界面序号，`kernel` 是它在内核里的序号，两者不同时才写出。`hidden` 标记编辑器不显示的端口，`literal` 标记只能填常量的端口。服务端与客户端的类型编号不同，分别见 `SERVER_TYPES` 和 `CLIENT_TYPES`。现有表已与 20 个编辑器关卡中约 7.1 万个端口和 2 万条连线逐一核对。旧模板的特殊端口另有原生描述符、局部变量类型选择或同文件结构声明作为依据。
 
-编译沿用 Ayaya 的语法解析和图构建，节点定义由 [compiler_table.py](../../scripts/compiler_table.py) 按节点表补全和改名，[compiler_binding.py](../../scripts/compiler_binding.py) 在编译进程里接入，不改随包源码。编译后由 [generated_nodes.py](../../scripts/miliastra/native/generated_nodes.py) 把节点改成编辑器的存法：服务端泛型节点写上所用类型的内核编号；技能图和过滤器图按客户端类型编号重写全部端口、隐藏端口和执行端口。发送客户端脚本信号、向服务器节点图发送信号、更新消息队列、拼装与拆分结构体（客户端）及三个依赖结构的 7.3 节点目前只能读取和审计。
+[node_build.py](../../scripts/node_build.py) 在内存里把节点图写进关卡，没有基底时用空关卡，全部写完并通过审计后才保存。代码由 [graph_source.py](../../scripts/miliastra/native/graph_source.py) 读成图，名称、端口和默认值来自节点表，其中 `code` 一栏记旧名称、没有名称的端口叫什么，以及漏写时填的值。`a += 1`、`列表[0]`、`max(a, b)` 这类写法先由 [graph_sugar.py](../../scripts/miliastra/native/graph_sugar.py) 换成节点调用。项目里的信号、结构体和复合节点由 [graph_project.py](../../scripts/graph_project.py) 写入。单独导出 GIA 时，[graph_package.py](../../scripts/miliastra/native/graph_package.py) 从写好的关卡里取出这张图和它用到的声明，所以 GIA 与 GIL 里的节点相同。
 
-[改已有节点图](../graph-code/edit-graphs.md)不经过 Ayaya。[graph_ir.py](../../scripts/miliastra/native/graph_ir.py) 把存储的节点读成类型、常量和连线，也负责写出单个节点；[graph_text.py](../../scripts/miliastra/native/graph_text.py) 把图写成代码，[graph_source.py](../../scripts/miliastra/native/graph_source.py) 把代码读成图；[graph_edit.py](../../scripts/miliastra/native/graph_edit.py) 找出改动前后对应的节点，只替换改到的端口，写完重新读取并与代码比对。使用结构体的泛型节点要在图里登记，由 [graph_registration.py](../../scripts/miliastra/native/graph_registration.py) 写出，其中四种节点的内部图取自 [native-struct-nodes.json](../../scripts/native-struct-nodes.json)。增加写法时，写代码和读代码两边一起改。
+新图和[改已有节点图](../graph-code/edit-graphs.md)用同一套读写代码。[graph_ir.py](../../scripts/miliastra/native/graph_ir.py) 把存储的节点读成类型、常量和连线，也负责写出单个节点；[graph_text.py](../../scripts/miliastra/native/graph_text.py) 把图写成代码，[graph_source.py](../../scripts/miliastra/native/graph_source.py) 把代码读成图；[graph_edit.py](../../scripts/miliastra/native/graph_edit.py) 找出改动前后对应的节点，只替换改到的端口，写完重新读取并与代码比对。使用结构体的泛型节点要在图里登记，由 [graph_registration.py](../../scripts/miliastra/native/graph_registration.py) 写出，其中四种节点的内部图取自 [native-struct-nodes.json](../../scripts/native-struct-nodes.json)。增加写法时，写代码和读代码两边一起改。
 
 节点未写信号或复合节点声明的版本号，图变量默认值未写类型，都按声明理解，不算错误；写了但不一致的仍会报出。
 
 通用发送/监听信号节点通过常量信号名和本文件信号登记解析实际角色声明；审计使用临时读取视图，不改原始节点字节。声明缺失、角色未登记、名称/引用冲突及非法端口拒绝；通用结构体节点必须绑定实际声明。未知数据口合同与未知流程口合同均列入unresolved。实体按section与entity_id建立身份，区段内重复ID、缺ID和同实体重复图挂载拒绝，模板与实例同号不直接视为重复。
 
 GIA 没有 GIL 信号登记表，`native_signals` 按声明行为、类别及同组引用识别角色并核对其唯一性、资源依赖、定位器、版本、固定监听输出及参数。旧 GIL 的客户端发送角色也可能只在声明内保存两个同名服务端对端。审计通过登记表、对端定位器、版本和端口描述符核对该关系。
-
-[gia_backend_adapter.py](../../scripts/gia_backend_adapter.py) 适配编译进程里的信号导出：将已登记的信号事件标题纳入依赖收集（包括复合子图），保留客户端发送声明的固定内核 2000。只改变依赖收集视图，不修改 GraphModel 或 vendor 文件。新导出的 GIA 缺少实例版本时按实际信号声明补齐，已有冲突版本拒绝；不用于修复用户原文件。compiler-report 的 gia_signal_audits 和 bound_versions 记录结果。
-
-显式struct_bindings同时用于新生成的服务端GIA和GIL。scripts/miliastra/native/gia.py从当前基底读取目标结构体及嵌套类型依赖、服务端帮助声明，按已校准的GIA结构体资源与声明包装加入依赖；新增帮助声明与本轮信号ID冲突时仅重分配新GIA副本的帮助声明ID，报告gia_structure_bindings保留映射。绑定数据口、类型身份和UID后再跨格式比较，拆分节点的源码占位参数不作为实际输入。缺失结构体、身份冲突或未校准客户端图拒绝；原始基底不变，不把此操作当任意工程迁移。信号事件的固定输出“事件源GUID”使用GUID类型，整数标注会被严格审计拒绝。
 
 内置节点的具体类型ID必须属于该节点自身的TypeMappings，不能仅因它是文件中的另一个已知节点或动态声明而放行。用户声明的两份引用必须一致；实例版本和声明版本均按省略值0比较，不能用省略实例版本绕过非零版本要求。没有校准合同的内置元数据端口也列入unresolved，默认严格审计拒绝；显式strict_audit=false仅放宽未解析合同，不放宽已确认错误。
 

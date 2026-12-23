@@ -1,21 +1,25 @@
-"""Read-only adapter for Ayaya's strict Graph Code parser and validation rules."""
+"""Checks one Graph Code file the way a build reads it, without writing anything."""
 import argparse
 import ast
-from contextlib import redirect_stdout
 import json
+import re
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
 
 from authoring_io import DiagnosticError, ProductionInputs, read_json, sha
-from ayaya_bridge import RUNTIME, compiler_process, validate_rules
+from miliastra.native.core import model
 
 
 class GraphBuildError(ValueError):
     def __init__(self, message, diagnostics):
         super().__init__(message)
         self.diagnostics = diagnostics
+
+
+def rows_of(exc, source):
+    """Everything that is wrong with one source, for a report."""
+    return [{'code': one.code, 'severity': 'error', 'message': one.text, 'source': str(source), **({'line': one.line} if one.line else {})}
+            for one in (exc, *exc.more)]
 
 
 def check_timer_calls(tree, path, inputs):
@@ -96,10 +100,17 @@ def check_timer_calls(tree, path, inputs):
             'calls': rows, 'sources': sources, 'diagnostics': diagnostics}
 
 
+# Without the project, these only say that something is declared elsewhere.
+NEEDS_PROJECT = {'graph.declaration', 'graph.event'}
+
+
 def check(source, bindings_path=None, job_path=None):
-    from ayaya_bridge import prepare_workspace
-    from node_build import graph_folder, metadata
+    from graph_project import declare, declare_composites
     from miliastra.native.bindings import Bindings, expand_graph, read_bindings
+    from miliastra.native.components import Problem
+    from miliastra.native.graph_source import SourceError
+    from miliastra.native.new_graph import add_graph
+    from node_build import EMPTY, metadata
 
     source = Path(source).resolve()
     inputs = ProductionInputs()
@@ -108,66 +119,54 @@ def check(source, bindings_path=None, job_path=None):
     meta = {}
     binding_identity = 'not_checked'
     try:
-        if source.suffix.lower()!='.py' or not source.is_file():
-            raise ValueError('Graph check requires a Graph Code .py file')
+        if source.suffix.lower() != '.py' or not source.is_file():
+            raise ValueError('要检查的节点图是一个 .py 文件。')
         original = source.read_bytes()
         digest = sha(original)
-        inputs.bind(source,digest,'graph_check')
+        inputs.bind(source, digest, 'graph_check')
         code = original.decode('utf-8-sig')
-        meta = metadata(source,code,inputs=inputs,allow_composite=True)
+        meta = metadata(source, code, inputs=inputs, allow_composite=True)
+        data, root, graphs = EMPTY, None, {}
         with tempfile.TemporaryDirectory(prefix='gc-') as cache:
-            cache = Path(cache)
-            workspace = cache/'w'
-            graphs = {}
-            baseline_path = None
             if job_path is not None:
                 from graph_resources import prepare_check_context
 
-                project, graphs, job_bindings, baseline_path, pending_bindings = prepare_check_context(
-                    Path(job_path).resolve(),workspace,inputs)
-                if bindings_path is None:
-                    bindings_path = job_bindings
-            else:
-                project = prepare_workspace(workspace)
-            if 'graph_id' in meta:
-                compiled = project / graph_folder(meta, graphs.get(source, {})) / source.name
-            else:
-                library = next((parent for parent in source.parents if parent.name == '复合节点库'), source.parent)
-                relative = source.relative_to(library)
-                compiled = project / '复合节点库' / relative
-                if compiled.exists() and compiled.read_bytes() != original:
-                    raise ValueError(f'复合节点与工程声明中的同路径文件不同：{relative}')
-            compiled.parent.mkdir(parents=True, exist_ok=True)
+                root, graphs, job_bindings, baseline_path, pending_bindings = prepare_check_context(
+                    Path(job_path).resolve(), Path(cache), inputs)
+                bindings_path = bindings_path or job_bindings
+                if baseline_path is not None:
+                    data = baseline_path.read_bytes()
+                    inputs.bind(baseline_path, sha(data), 'graph_bindings')
             bindings = Bindings()
             if bindings_path is not None:
                 bindings_path = Path(bindings_path).resolve()
-                baseline=None
-                if baseline_path is not None:
-                    baseline=baseline_path.read_bytes()
-                    inputs.bind(baseline_path,sha(baseline),'graph_bindings')
-                bindings, binding_digest = read_bindings(bindings_path,baseline)
-                inputs.bind(bindings_path,binding_digest,'graph_bindings')
-                if baseline is not None:binding_identity='passed'
-            expanded = expand_graph(code,source,bindings)
-            compiled.write_bytes(expanded.encode('utf-8'))
-            proc = compiler_process(__file__, '--worker', compiled, RUNTIME, cache,
-                                    workspace, cwd=RUNTIME)
-            if not proc.stdout.strip():
-                raise ValueError(proc.stderr.strip()[-3000:].replace(str(compiled),str(source)) or
-                                 'Graph validator did not return a report')
-            report = json.loads(proc.stdout)
-            for diagnostic in report['diagnostics']:
-                diagnostic['source'] = str(source)
-                diagnostic['message'] = diagnostic['message'].replace(str(compiled),str(source))
-                if job_path is None and diagnostic['code'] in ('CODE_SIGNAL_UNKNOWN_ID','CODE_ON_METHOD_NAME_UNKNOWN'):
-                    diagnostic.update(severity='info',status='not_checked')
-            if job_path is None:
-                report['status'] = ('failed' if any(d['severity']=='error' for d in report['diagnostics']) else
-                                    'not_checked' if any(d.get('status')=='not_checked' for d in report['diagnostics']) else 'passed')
+                bindings, binding_digest = read_bindings(bindings_path, None if data is EMPTY else data)
+                inputs.bind(bindings_path, binding_digest, 'graph_bindings')
+                binding_identity = 'not_checked' if data is EMPTY else 'passed'
+            change = lambda text, path: expand_graph(text, path, bindings)
+            data, names, composites = declare(data, root, [code], change)
+            diagnostics = []
+            try:
+                if 'graph_id' not in meta:
+                    if source.read_bytes() not in [path.read_bytes() for path in composites.values()]:
+                        declare_composites(data, [source], names, change)
+                else:
+                    contents = {graph['name'] for graph in model(data)['graphs']}
+                    if meta['graph_name'] in contents:      # The level already has an earlier version of this graph.
+                        code = re.sub(r'(graph_name:[ \t]*)\S[^\n]*', r'\1' + '检查中', code, count=1)
+                    add_graph(data, change(code, source), names=names, category=graphs.get(source, {}).get('category'))
+            except SourceError as exc:
+                diagnostics = rows_of(exc, source)
+            except Problem as exc:
+                diagnostics = [{'code': 'graph.metadata', 'severity': 'error', 'message': str(exc), 'source': str(source)}]
+        if job_path is None:
+            for row in diagnostics:
+                if row['code'] in NEEDS_PROJECT:
+                    row.update(severity='info', status='not_checked')
         timer_checks = meta.get('timer_sequences', {})
-        if timer_checks.get('status') == 'failed':
-            report['status'] = 'failed'
-            report['diagnostics'].extend(timer_checks['diagnostics'])
+        diagnostics += timer_checks.get('diagnostics', ())
+        report = {'status': 'failed' if any(row['severity'] == 'error' for row in diagnostics) else 'not_checked' if diagnostics else 'passed',
+                  'diagnostics': diagnostics}
         inputs.verify()
     except (GraphBuildError, DiagnosticError) as exc:
         diagnostics = exc.diagnostics
@@ -177,7 +176,7 @@ def check(source, bindings_path=None, job_path=None):
             diagnostics[0].update(code='graph.binding_pending',severity='info',status='not_checked',
                                   message=f'Binding {name!r} is pending until the job produces its GIL baseline.')
         report = {'status':'not_checked' if waiting else 'failed','diagnostics':diagnostics}
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, KeyError, TypeError) as exc:
         report = {'status':'failed','diagnostics':[{
             'code':'graph_check_failed','severity':'error','message':str(exc),'source':str(source),
         }]}
@@ -234,9 +233,4 @@ def main(argv=None):
 
 
 if __name__=='__main__':
-    if sys.argv[1:2]==['--worker']:
-        with redirect_stdout(sys.stderr):
-            report = validate_rules(*map(Path,sys.argv[2:]))
-        print(json.dumps(report,ensure_ascii=False))
-        raise SystemExit(0 if report['status']=='passed' else 2)
     raise SystemExit(main())

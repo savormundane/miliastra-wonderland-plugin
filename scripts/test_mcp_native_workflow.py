@@ -1350,7 +1350,6 @@ class NativeWorkflowTests(unittest.TestCase):
         asyncio.run(run())
 
     def test_graph_compiles_with_default_output_and_continues_into_reviewed_gil_edit(self):
-        from ayaya_bridge import RUNTIME
         from level_inventory import inspect_file
         from miliastra.mcp.workspace import workspace_outputs
 
@@ -1366,9 +1365,6 @@ class NativeWorkflowTests(unittest.TestCase):
                 "TEMP": str(compiler_temp), "TMP": str(compiler_temp), "TMPDIR": str(compiler_temp),
             },
         )
-        template = (RUNTIME / "assets/gil-templates/server"
-                    / "autowire_templates_test2_server_direct_export_v2.gil")
-        template_digest = sha_file(template)
         source = self.project / 'graph.py'
         source.write_text(
             '"""\ngraph_id: server_mcp_delivery_test\ngraph_name: EntryLog\ngraph_type: server\n"""\n'
@@ -1402,7 +1398,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 failed = await self.call(client, "graph_build", {
                     "spec": "invalid-build.json", "output": "invalid",
                 }, "failed")
-                self.assertIn("validate-0 failed", failed["error"])
+                self.assertIn("不存在的节点", failed["error"])
                 self.assertIsNone(failed["output"])
                 self.assertEqual(list(output_root.iterdir()), [])
                 self.assertEqual(list(compiler_temp.iterdir()), [])
@@ -1422,11 +1418,6 @@ class NativeWorkflowTests(unittest.TestCase):
                 actual, = inspect_file(compiled_file)["graphs"]
                 self.assertEqual(graph, {key: actual[key] for key in ("name", "id", "stored_nodes")})
 
-                export_log = (compiled_file.parent.parent / "logs/gia-export.txt").read_text(encoding="utf-8")
-                log_prefix = "- output_dir: "
-                compiler_output, = (Path(line.removeprefix(log_prefix)) for line in export_log.splitlines()
-                                    if line.startswith(log_prefix))
-                self.assertTrue(compiler_output.is_relative_to(compiler_temp.resolve()))
                 self.assertEqual(list(compiler_temp.iterdir()), [])
                 self.assertEqual(list(output_root.iterdir()), [output_root / "compiled"])
 
@@ -1449,7 +1440,6 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertIn("EntryLog", {graph["name"] for graph in inventory["graphs"]})
                 self.assertEqual(sha_file(exported), applied["outputs_sha256"]["level.gil"])
                 self.assertEqual((self.project / "entrance.gil").read_bytes(), self.raw)
-                self.assertEqual(sha_file(template), template_digest)
 
         asyncio.run(run())
 
@@ -1463,7 +1453,7 @@ class NativeWorkflowTests(unittest.TestCase):
         source.write_text(composite, encoding="utf-8")
         timer = ('        启动定时器(self.game, 目标实体=self.owner_entity, 定时器名称="clock", '
                  '是否循环=False, 定时器序列=[0.1, 0.11])\n')
-        invalid_timer = composite.replace('        结果: ', timer + '        结果: ')
+        invalid_timer = composite.replace('        结果: ', '        流程入("流程入")\n        流程出("流程出")\n' + timer + '        结果: ')
         (library / 'unused.py').write_text(
             invalid_timer.replace('composite_add_integers', 'composite_unused').replace('整数求和', '未调用复合'),
             encoding='utf-8',

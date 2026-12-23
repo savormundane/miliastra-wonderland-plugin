@@ -11,12 +11,9 @@ from miliastra.native.graph_source import SourceError
 from miliastra.native.graph_words import Words
 
 PLUGIN = Path(__file__).resolve().parents[1]
-TEMPLATES = PLUGIN / 'vendor/ayaya/assets/gil-templates'
-MINIMAL = TEMPLATES / 'server/01_ng_minimal_wiring_graph_var_set_entity.gil'
-STRUCTURES = TEMPLATES / 'server/07_struct_defs_all_field_types_writeback_demo.gil'
-SIGNALS = TEMPLATES / 'server/05_signals_create_and_use_minimal.gil'
-LEVELS = [MINIMAL, STRUCTURES, SIGNALS, TEMPLATES / 'server/02_graph_vars_all_types_minimal.gil',
-          TEMPLATES / 'client/node_graph_notify_server.gil', TEMPLATES / 'client/missing_nodes_wall_test2_client_autowired.gil',
+SAVED = PLUGIN / 'scripts/test-levels'
+MINIMAL, STRUCTURES, SIGNALS = SAVED / 'minimal.gil', SAVED / 'structures.gil', SAVED / 'signals.gil'
+LEVELS = [MINIMAL, STRUCTURES, SIGNALS, SAVED / 'variables.gil', SAVED / 'notify-server.gil', SAVED / 'client-nodes.gil',
           PLUGIN / 'samples/creator-demos/gil/entrance.gil']
 
 
@@ -49,7 +46,7 @@ class RoundTripTests(unittest.TestCase):
                     self.assertFalse(any(report.values()))
 
     def test_every_node_can_be_written_again_from_its_text(self):
-        for path in (STRUCTURES, PLUGIN / 'samples/creator-demos/gil/entrance.gil', TEMPLATES / 'client/node_graph_notify_server.gil'):
+        for path in (STRUCTURES, PLUGIN / 'samples/creator-demos/gil/entrance.gil', SAVED / 'notify-server.gil'):
             words = Words.read(path.read_bytes())
             for record in words.contents['graphs'] + words.contents['composite_graphs']:
                 if record['name'] == '新建过滤器节点图':  # Holds nodes whose type nobody has chosen.
@@ -61,7 +58,7 @@ class RoundTripTests(unittest.TestCase):
                     self.assertEqual(len(record['nodes']), report['added'])
 
     def test_variables_keep_type_value_and_exposure(self):
-        words = Words.read((TEMPLATES / 'server/02_graph_vars_all_types_minimal.gil').read_bytes())
+        words = Words.read((SAVED / 'variables.gil').read_bytes())
         count = 0
         for record in words.contents['graphs']:
             for raw in filter(None, vals(fields(record['raw']), 6)):
@@ -108,7 +105,7 @@ class EditTests(unittest.TestCase):
         self.assert_kept(graph)
         self.assertEqual((0, 0), (report['changed'], report['removed']))
         again = write(graph, words)[0]
-        for line in ('# 倒着数', 'break', 'case 5:', 'case _:', '获取列表长度(self.game, 列表=[3, 5, 8])', 'range(0, 长度 - 1)'):
+        for line in ('# 倒着数', 'break', 'case 5:', 'case _:', '获取列表长度(self.game, 列表=拼装列表(self.game, 3, 5, 8))', 'range(0, 长度 - 1)'):
             self.assertIn(line, again)
         self.assertEqual(1, again.count('打印字符串(self.game, 字符串="收尾")'))
         places = {(get(raw, 5, 5), get(raw, 6, 5)) for raw in graph['nodes'].values()}
@@ -132,7 +129,7 @@ class EditTests(unittest.TestCase):
         self.assertEqual((0, 1, 1), (report['added'], report['changed'], report['removed']))
 
     def test_variables_can_be_added_and_changed(self):
-        with_variables = Level(TEMPLATES / 'server/02_graph_vars_all_types_minimal.gil')
+        with_variables = Level(SAVED / 'variables.gil')
         code = with_variables.code.replace('GRAPH_VARIABLES = [\n', 'GRAPH_VARIABLES = [\n'
                                            '    GraphVariableConfig(name="新的", variable_type="字符串-整数字典", default_value={"甲": 1}, is_exposed=True),\n')
         data, graph, words, report = with_variables.put(code)
@@ -153,12 +150,20 @@ class EditTests(unittest.TestCase):
             '获取自定义变量(self.game, 目标实体=事件源实体, 变量名="x", 类型=None)': '还没有选定类型',
             '发送信号(self.game, 信号名="没有")': '关卡里没有信号「没有」',
             'while True:\n    pass': '不能用「while」',
-            'x = 1\nif 事件源实体 == 事件源实体:\n    x = 2': '在外层已经有值',
-            'if 事件源实体 == 事件源实体:\n    x = "1"\nelse:\n    x = "2"\n打印字符串(self.game, 字符串=x)': '几个分支里取了不同的值',
         }.items():
             with self.subTest(body=body), self.assertRaisesRegex(SourceError, message) as caught:
                 self.level.put(self.level.code + event(body))
             self.assertGreater(caught.exception.line, last)
+
+    def test_a_name_may_take_another_value_in_a_branch(self):
+        data, graph, words, _ = self.level.put(self.level.code + event('''
+            名次 = "1"
+            if 事件源实体 == 事件源实体:
+                名次 = "2"
+            打印字符串(self.game, 字符串=名次)
+        '''))
+        self.assertEqual('passed', audit(data)['status'])
+        self.assertIn('设置局部变量(', write(graph, words)[0])
 
     def test_a_file_belongs_to_the_graph_it_was_read_from(self):
         data, _ = apply_edit(self.level.data, self.level.words.contents, self.level.code + event('打印字符串(self.game, 字符串="x")'))

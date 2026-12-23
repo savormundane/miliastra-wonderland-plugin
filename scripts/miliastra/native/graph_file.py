@@ -5,7 +5,7 @@ import json
 import re
 
 from authoring_io import sha
-from compiler_table import identifier
+from graph_language import identifier
 from level_authoring import integer, msg
 from level_inventory import fields, vals
 from miliastra.native.core import get
@@ -20,6 +20,7 @@ from node_table import plain, split_types
 PAIR = 10007
 ENTITIES = ('Ety', 'L<Ety>')
 VARIABLES = 'GRAPH_VARIABLES'
+FILTERS = {20001: 'Bol', 20006: 'Int'}     # what each kind of filter graph gives back
 VERSION = 'graph_version'     # which state of the graph a file was read from
 
 
@@ -130,6 +131,17 @@ def variable_bytes(variable, words):
     return (msg(2, variable.name.encode('utf-8')) + integer(3, number) + msg(4, variable_value(token, variable.value, words))
             + (integer(5, 1) if variable.exposed else b'') + (integer(6, struct_of(token)) if struct_of(token) else b'')
             + integer(7, key) + integer(8, value))
+
+
+def starting(token, value):
+    """A starting value as code may write it: whole numbers for decimals, digits as text for IDs, empty text for none."""
+    if token.startswith('L<') and isinstance(value, (list, tuple)):
+        return [starting(token[2:-1], item) for item in value]
+    if token in ('Gid', 'Cfg', 'Pfb', 'Fct') and isinstance(value, str):
+        return int(value) if value.isdigit() else None if not value else value
+    if token == 'Vec' and isinstance(value, list):
+        return tuple(value)
+    return None if value == '' and token != 'Str' else value
 
 
 def variable_line(variable, words):
@@ -260,10 +272,12 @@ def heading_of(code):
 def read(code, record, words, *, new=False):
     """The nodes and variables an edited file stands for. A new graph has no earlier state to name."""
     composite = owner(words, record['id']) if record['kind'] != 'ordinary' else None
-    reader = Reader(code, words, kind_of(record), composite)
-    head = heading_of(code)
+    head, tree = heading_of(code), ast.parse(code)
+    listed = read_variables(tree, words)
+    reader = Reader(code, words, kind_of(record), composite, listed, new if isinstance(new, ast.Module) else tree, bool(new),
+                    FILTERS.get(get(get(record['raw'], 1, default=b''), 2, 0)))
     if new:
-        return File(reader.read(), read_variables(reader.tree, words), head, reader)
+        return File(reader.read(), listed, head, reader)
     expected = heading(record, words, composite)
     if head.get(VERSION) != expected[VERSION]:
         raise SourceError('这张图在读出代码之后又改过，照旧代码写回会盖掉那些改动。请重新读出再改。' if VERSION in head
@@ -271,7 +285,7 @@ def read(code, record, words, *, new=False):
     for key in ('graph_id', 'graph_name', 'graph_type', 'graph_category'):
         if head.get(key, expected.get(key)) != expected.get(key):
             raise SourceError(f'这份代码的 {key} 是 {head[key]}，要改的节点图是 {expected.get(key)}。改图时请保持文件开头不变。', line=1)
-    return File(reader.read(), read_variables(reader.tree, words), head, reader)
+    return File(reader.read(), listed, head, reader)
 
 
 def read_variables(tree, words):
@@ -283,8 +297,17 @@ def read_variables(tree, words):
         for call in item.value.elts if isinstance(item.value, ast.List) else ():
             try:
                 given = {keyword.arg: ast.literal_eval(keyword.value) for keyword in call.keywords}
-                variable = Variable(given['name'], words.type_token(given['variable_type']), given.get('default_value'),
-                                    bool(given.get('is_exposed')))
+                unknown = set(given) - {'name', 'variable_type', 'default_value', 'is_exposed', 'description', 'struct_name'}
+                if unknown or not {'name', 'variable_type'} <= set(given):
+                    raise ValueError('写 name、variable_type，可加 default_value、is_exposed、description'
+                                     + (f"，没有 {'、'.join(sorted(map(str, unknown)))}。" if unknown else '。'))
+                kind = given['variable_type']
+                if kind in ('结构体', '结构体列表') and given.get('struct_name'):
+                    kind = f"{kind}:{given['struct_name']}"
+                token = words.type_token(kind)
+                variable = Variable(given['name'], token, starting(token, given.get('default_value')), bool(given.get('is_exposed')))
+                if len(variable.name) > 20:
+                    raise ValueError(f'变量名「{variable.name}」超过 20 个字。')
                 if variable.name in {other.name for other in found}:
                     raise ValueError(f'变量「{variable.name}」写了两次。')
                 variable_bytes(variable, words)

@@ -408,7 +408,7 @@ class ChineseLookupTests(unittest.TestCase):
 
     def test_compiler_calibration_and_document_provenance(self):
         compiler = catalog('打印字符串', 'server', 1)['nodes'][0]
-        self.assertEqual(compiler['source']['source_kind'], 'bundled_graph_code_node_spec')
+        self.assertEqual(compiler['source']['source_kind'], 'node_table')
         self.assertEqual(
             compiler['source']['sha256'], sha((PLUGIN / compiler['implementation']).read_bytes())
         )

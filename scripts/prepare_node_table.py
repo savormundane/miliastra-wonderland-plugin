@@ -206,6 +206,7 @@ def build(args):
             if order:
                 row['choices'] = order
         nodes.append(row)
+    keep_code(nodes)
     usages(nodes, documents(args.guide))
     table = {
         'schema': 1, 'game': source['sources'][0]['gameVersion'],
@@ -224,6 +225,19 @@ def build(args):
     OUTPUT.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
     return {'nodes': len(nodes), 'enums': len(table['enums']), 'source_sha256': sha(raw),
             'bytes': OUTPUT.stat().st_size, 'usage': sum('usage' in n for n in nodes)}
+
+
+def keep_code(nodes):
+    """What Graph Code adds to a node (former names, names of unnamed pins, values to fill in) is written by hand. A name the game
+    just changed joins the former ones, so existing Graph Code keeps working."""
+    before = {row['id']: row for row in json.loads(OUTPUT.read_text(encoding='utf-8'))['nodes']}
+    for row in nodes:
+        old = before.get(row['id'], {})
+        code = dict(old.get('code', {}))
+        if old and old['zh'] != row['zh']:
+            code['former'] = [*code.get('former', ()), old['zh']]
+        if code:
+            row['code'] = code
 
 
 def client_order(ident, node, static, order):

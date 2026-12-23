@@ -38,9 +38,9 @@ canvas必须明确给出四个状态的尺寸，不推断状态编号对应的�
 
 ## 已校准范围与待验项
 
-字段依据为包内Ayaya的ui_patchers/web_ui/web_ui_import_rect.py与layout/layout_templates_parts/shared_parts/rect_transform.py：状态值中502/503为固定锚点、504为锚定位置、505为尺寸、506为轴心。工具复用该坐标换算并独立解码实际写入浮点数，不按控件组件的数组序号猜测目标。其他组件、脚本挂载和未选中记录均保持原样。
+状态值中502/503为固定锚点、504为锚定位置、505为尺寸、506为轴心。工具写入后独立解码实际浮点数，不按控件组件的数组序号猜测目标。其他组件、脚本挂载和未选中记录均保持原样。
 
-每个state可选scale:[sx,sy]，显式声明二维正缩放；省略时维持旧合同，只接受原单位缩放。rect仍是缩放前矩形，缩放绕pivot发生；报告visible_rect为缩放后的可见矩形，越界检查使用它。例如rect=[100,100,100,50]、pivot=[0.5,0.5]、scale=[2,0.5]得到visible_rect=[50,112.5,200,25]。scale字段使用包内ui/readable_dump.py的RectTransform 501→Vec3(1,2,3)定义，仅写X/Y，保留Z=1；实际float32回读与请求核对。零/负缩放、非有限值、深度缩放、旋转仍拒绝。
+每个state可选scale:[sx,sy]，显式声明二维正缩放；省略时维持旧合同，只接受原单位缩放。rect仍是缩放前矩形，缩放绕pivot发生；报告visible_rect为缩放后的可见矩形，越界检查使用它。例如rect=[100,100,100,50]、pivot=[0.5,0.5]、scale=[2,0.5]得到visible_rect=[50,112.5,200,25]。scale 写在 RectTransform 的字段 501（Vec3），仅写X/Y，保留Z=1；实际float32回读与请求核对。零/负缩放、非有限值、深度缩放、旋转仍拒绝。
 
 拉伸锚点、父子布局生成、原生画布缩放模式、导航和输入配置仍需后续校准及实现。`canvas` 由调用方声明，实际父容器尺寸仍需核对。`parent_geometry_verified` 保持 `false`。
 

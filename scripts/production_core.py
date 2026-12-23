@@ -342,9 +342,6 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
                     'graph_resources',
                 )
                 graph_spec['project_resources'] = str(resources)
-                graph_spec['include_sections'] = list(
-                    dict.fromkeys(graph_spec.get('include_sections', ['graphs']) + ['signals'])
-                )
             for item in graph_spec['graphs']:
                 item['source'] = str(input_path(item['source'], p.parent))
             if graph_spec.get('base_gil'):

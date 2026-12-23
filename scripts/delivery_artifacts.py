@@ -3,8 +3,8 @@ from pathlib import PurePosixPath
 
 def roles(files):
     result={}
-    evidence={'manifest.json','production-report.json','build-report.json','compiler-report.json',
-              'replacement-report.json','report.json','native-report.json','native-audit.json',
+    evidence={'manifest.json','production-report.json','build-report.json',
+              'report.json','native-report.json','native-audit.json',
               'dependency-graph.json','environment.json','simulation.json','experiment.json','external-simulation.json',
               'source-map.json','client-bindings.json','client-check.json','client-replies.json','storage-mount.json',
               'protocol-client-targets.json','platform-report.json','resource-report.json','client-resource-report.json','project-report.json','native-diff.json','native-plan.json'}

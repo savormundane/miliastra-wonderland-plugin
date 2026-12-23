@@ -1,8 +1,8 @@
 """The names Graph Code uses for the nodes, ports and types of one file, in both directions."""
-from functools import cached_property
+from dataclasses import dataclass, field
 import re
 
-from compiler_table import TYPES, identifier, library, port_identifier
+from graph_language import TYPES, identifier, port_identifier, port_names
 from level_inventory import fields
 from miliastra.native.core import get, model
 from miliastra.native.graph_ir import declaration_row, struct_of
@@ -25,12 +25,6 @@ def text(raw):
     return (raw or b'').decode('utf-8', 'replace')
 
 
-def assembly(row):
-    """Whether a node puts a list together from numbered inputs, which its first, hidden one counts."""
-    pins = row.get('in', ())
-    return len(pins) > 1 and pins[0][0].casefold() == 'count' and pins[1][0] == '0'
-
-
 def unique(names):
     """Give repeated names a number, keeping the first as it is."""
     seen, result = {}, []
@@ -40,10 +34,20 @@ def unique(names):
     return result
 
 
+@dataclass
+class Names:
+    """What the code of a project calls things besides their names in the level."""
+    signals: dict = field(default_factory=dict)      # signal ID -> signal name
+    structures: dict = field(default_factory=dict)   # structure ID -> number in the level
+    composites: dict = field(default_factory=dict)   # class name -> number of its node
+    entries: dict = field(default_factory=dict)      # (class name, method) -> way in
+
+
 class Words:
     """What the nodes, ports, signals, structures and composites of one GIL or GIA are called."""
 
-    def __init__(self, contents):
+    def __init__(self, contents, names=None):
+        self.names = names or Names()
         self.contents = contents
         self.definitions = contents['definitions']
         self.rows = {ident: declaration_row(raw) for ident, raw in self.definitions.items()}
@@ -83,7 +87,7 @@ class Words:
         text = text.strip()
         if text.startswith(('结构体:', '结构体列表:')):
             kind, name = text.split(':', 1)
-            ident = self.struct_ids.get(name) or (int(name) if name.isdigit() and int(name) in self.structs else None)
+            ident = self.struct(name)
             if ident is None:
                 raise ValueError(f'关卡里没有结构体「{name}」。')
             return f'Struct#{ident}' if kind == '结构体' else f'L<Struct#{ident}>'
@@ -112,6 +116,26 @@ class Words:
         kind = get(detail, 1, 0)
         content = next((value for number, wire, value, _ in fields(detail) if number > 100 and wire == 2), b'')
         return text(get(content, 1)) if kind in SIGNALS else get(content, 1, 0) if kind in STRUCTURES else None
+
+    def signal(self, name):
+        """The name of a signal given by name or by its ID in the project, or None."""
+        name = self.names.signals.get(name, name)
+        return name if any(self.declaration_kind(ident) in SIGNALS and self.subject(ident) == name for ident in self.definitions) else None
+
+    def struct(self, name):
+        """The number of a structure given by name, number or its ID in the project, or None."""
+        if name in self.names.structures or name in self.struct_ids:
+            return self.names.structures.get(name) or self.struct_ids[name]
+        return int(name) if name.isdigit() and int(name) in self.structs else None
+
+    def composite_call(self, name):
+        """The node a composite's class or call name stands for, or None."""
+        found = self.names.composites.get(name)
+        return found or next((ident for ident, row in self.rows.items()
+                              if self.declaration_kind(ident) == COMPOSITE and identifier(row['zh']) == name), None)
+
+    def entry(self, name, method):
+        return self.names.entries.get((name, method), 0)
 
     def vocabulary(self, graph_kind):
         """Callable name -> node number, for one kind of graph."""
@@ -145,20 +169,15 @@ class Words:
 
     # ports
 
-    @cached_property
-    def _library(self):
-        return {row['id']: row['ports'] for row in library()}
-
     def ports(self, ident):
         """{'in': {index: name}, 'out': …, 'flow_in': …, 'flow_out': …}; hidden inputs carry a leading underscore."""
         if ident not in self._ports:
             declared = self.rows.get(ident)
             row = declared or nodes()[ident]
-            known = {} if declared else self._library.get(ident, {})
             kind = self.declaration_kind(ident) if declared else None
             result = {}
             for side in ('in', 'out', 'flow_in', 'flow_out'):
-                named = {index: name for name, index in known.get(side, {}).items()}
+                named = port_names(row, side) if side in ('in', 'out') and not declared else {}
                 names = []
                 for index, pin in enumerate(row.get(side, ())):
                     name = named.get(index) or port_identifier(pin[0]) or f'端口{index}'
@@ -166,6 +185,8 @@ class Words:
                         name = FLOW_NAMES[side]
                     if kind == LISTEN and side == 'out' and index < len(SIGNAL_PORTS):
                         name = SIGNAL_PORTS[index]
+                    if kind in (UNPACK, MODIFY) and side == 'in' and not index or kind == PACK and side == 'out':
+                        name = '结构体'     # The editor labels this port with the name of the structure.
                     if kind == MODIFY and side == 'in' and index:
                         name = names[-1] + '_写入' if not index % 2 else name
                     if options(pin).get('hidden'):

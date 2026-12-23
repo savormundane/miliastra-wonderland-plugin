@@ -126,14 +126,14 @@ class ReleaseBehaviorTests(unittest.TestCase):
         from level_inventory import container, fields, unique, vals
 
         # 编辑器存下的关卡：根控件清单正好是所有没有父级的控件。
-        editor_levels = sorted((Path(__file__).resolve().parents[1] / 'vendor/ayaya').rglob('*.gil'))
+        editor_levels = sorted((Path(__file__).resolve().parent / 'test-levels').glob('*.gil'))
         checked = 0
         for path in editor_levels:
             section = unique(container(path.read_bytes())[1], 9, default=None)
             if section and vals(fields(section), 501) and vals(container(path.read_bytes())[1], 41, 0):
                 check_root_registry(section)
                 checked += 1
-        self.assertGreater(checked, 5)
+        self.assertGreater(checked, 3)
 
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
@@ -322,7 +322,6 @@ class TimerFixture:
             self.assertEqual(result['graphs'], 1)
             report = read_json(root / 'accepted/build-report.json')
             self.assertEqual(report['timer_sequences']['official_timer_test']['status'], 'passed')
-            self.assertTrue(read_json(root / 'accepted/models/model_0.json'))
             self.assertTrue(list((root / 'accepted/gia').glob('*.gia')))
 
     def test_shape_drawing_as_fit_input_and_animated_layer(self):
@@ -709,35 +708,12 @@ class TimerFixture:
                 generate(source, root / 'changed', from_preview=report_path, candidate='original')
             self.assertFalse((root / 'changed').exists())
 
-    def test_compiler_settings_load_without_loading_graph_validators(self):
-        probe = """
-import sys
-import engine
-from engine.configs.settings import settings
-
-assert "engine.validate.api" not in sys.modules
-assert engine.settings is settings
-assert set(engine.__all__).issubset(dir(engine))
-from engine import *
-from engine.validate.api import validate_files as implementation
-assert validate_files is implementation
-"""
-        result = subprocess.run(
-            [sys.executable, '-B', '-X', 'utf8', '-c', probe],
-            cwd=PLUGIN / 'vendor/ayaya', capture_output=True, text=True, encoding='utf-8',
-            timeout=30,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-
     def test_static_project_resources_compile_and_write_back(self):
         from miliastra.native.core import get, model
         from miliastra.native.signals import audit_gia_signals, declared_ports
         from node_build import build as compile_graphs
 
-        runtime = PLUGIN / 'vendor/ayaya'
-        extension_root = runtime / 'private_extensions'
-        seed = extension_root / 'ugc_file_tools/builtin_resources/seeds/ingame_save_structs_bootstrap.gil'
-        original_seed = seed.read_bytes()
+        base = PLUGIN / 'scripts/test-levels/minimal.gil'
         source = '''"""
 graph_id: static_definition_graph
 graph_name: StaticDefinitionGraph
@@ -786,77 +762,36 @@ class StaticDefinitionGraph:
             spec = root / 'build.json'
             write_json(spec, {
                 'schema': 1, 'graphs': [{'source': 'graph.py'}],
-                'formats': ['gia'], 'project_resources': 'resources',
+                'formats': ['gia', 'gil'], 'project_resources': 'resources', 'base_gil': str(base),
             })
             output = root / 'compiled'
-            runtime_before = inventory(runtime)
-            with patch('shutil.copytree', wraps=shutil.copytree) as copy:
+            with patch('runpy.run_path', side_effect=AssertionError('Resource definition executed as Python')):
                 self.assertEqual(compile_graphs(spec, output)['graphs'], 1)
-                self.assertFalse(any(Path(call.args[0]).resolve() == runtime
-                                     for call in copy.call_args_list))
-            self.assertEqual(inventory(runtime), runtime_before)
             artifact, = (output / 'gia').glob('*.gia')
             graph = model(artifact.read_bytes())
             issues, unknown, declarations = audit_gia_signals(graph)
             self.assertFalse(issues or unknown)
-            self.assertEqual({row['role'] for row in declarations.values()}, {1, 2, 7})
+            self.assertEqual({row['role'] for row in declarations.values()}, {1, 2, 7, 8})
             definition, = [key for key, row in declarations.items() if row['role'] == 1]
             self.assertEqual(declarations[definition]['name'], 'NeutralDefinitionSignal')
             ports = declared_ports(graph['definitions'][definition])
             self.assertEqual([get(ports[3, index], 1) for index in (0, 1)], [b'number', b'label'])
 
-            with patch.object(sys, 'path', [str(runtime), str(extension_root), *sys.path]), \
-                    patch('runpy.run_path', side_effect=AssertionError('Resource definition executed as Python')):
-                from ugc_file_tools.project_archive_importer import ingame_save_structs_importer as save_import
-                from ugc_file_tools.project_archive_importer.struct_definitions_importer_parts import importer as basic_import
-                from ugc_file_tools.signal_writeback import gia_export
+            bodies = [get(row, 1) for row in model((output / 'level.gil').read_bytes())['structs']]
+            kinds = {get(body, 501): get(body, 2, 0) for body in bodies}
+            self.assertNotEqual(kinds[b'StaticBasicFixture'], 2)
+            self.assertEqual(kinds[b'StaticSaveFixture'], 2)
+            self.assertEqual({path: path.read_bytes() for path in original_sources}, original_sources)
 
-                project = root / 'resources'
-                basic_output, final = root / 'basic.gil', root / 'final.gil'
-
-                def write_basic(destination):
-                    with patch.object(basic_import, 'resolve_output_file_path_in_out_dir', return_value=destination):
-                        return basic_import.import_struct_definitions_from_project_archive_to_gil(
-                            project_archive_path=project, input_gil_file_path=seed,
-                            output_gil_file_path=destination,
-                            options=basic_import.StructImportOptions(mode='merge', include_struct_ids=['200001']),
-                        )
-
-                def write_ingame(destination):
-                    with patch.object(save_import, 'resolve_output_file_path_in_out_dir', return_value=destination):
-                        return save_import.import_ingame_save_structs_from_project_archive_to_gil(
-                            project_archive_path=project, input_gil_file_path=basic_output,
-                            output_gil_file_path=destination,
-                            options=save_import.IngameSaveStructImportOptions(mode='merge', include_struct_ids=['200002']),
-                        )
-
-                self.assertEqual(len(write_basic(basic_output)['added_struct_ids']), 1)
-                self.assertEqual(write_ingame(final)['added_struct_names'], ['StaticSaveFixture'])
-                bodies = [get(row, 1) for row in model(final.read_bytes())['structs']]
-                definitions = {get(body, 501): get(body, 2, 0) for body in bodies}
-                self.assertIn(b'StaticBasicFixture', definitions)
-                self.assertNotEqual(definitions[b'StaticBasicFixture'], 2)
-                self.assertEqual(definitions[b'StaticSaveFixture'], 2)
-                self.assertEqual(seed.read_bytes(), original_seed)
-                self.assertEqual({path: path.read_bytes() for path in original_sources}, original_sources)
-
-                rejected = root / 'rejected.gil'
-                for path, field, action in (
-                    (signal, 'SIGNAL_PAYLOAD', lambda: gia_export.collect_basic_signal_py_records(
-                        project_archive_path=project
-                    )),
-                    (basic, 'STRUCT_PAYLOAD', lambda: write_basic(rejected)),
-                    (ingame, 'STRUCT_TYPE', lambda: write_ingame(rejected)),
-                ):
-                    with self.subTest(definition=path.name):
-                        lines = path.read_text(encoding='utf-8').splitlines()
-                        lines = [f'{field} = UNDEFINED_CONSTANT' if line.startswith(field + ' = ') else line
-                                 for line in lines]
-                        path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
-                        with self.assertRaisesRegex(ValueError, rf'{path.name}.*{field}'):
-                            action()
-                        self.assertFalse(rejected.exists())
-                        path.write_bytes(original_sources[path])
+            for path, field in ((signal, 'SIGNAL_PAYLOAD'), (basic, 'STRUCT_PAYLOAD'), (ingame, 'BODY')):
+                with self.subTest(definition=path.name):
+                    lines = path.read_text(encoding='utf-8').splitlines()
+                    lines = [f'{field} = UNDEFINED_CONSTANT' if line.startswith(field + ' = ') else line for line in lines]
+                    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+                    with self.assertRaisesRegex(ValueError, path.name):
+                        compile_graphs(spec, root / 'rejected')
+                    self.assertFalse((root / 'rejected').exists())
+                    path.write_bytes(original_sources[path])
 
     def test_gil_bound_fit_creates_reviewed_mount(self):
         from joint_simulator import script_from_gil

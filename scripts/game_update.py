@@ -21,7 +21,6 @@ from authoring_io import read_json, sha, write_json
 TRANSFORM = ('position_m', 'rotation_deg', 'scale')
 LOOK = ('color', 'opacity', 'blend', 'material')
 NATIVE_FIELDS = [4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 27, 32]
-GRAPH_FIELDS = [4, 5, 6, 10, 11, 35]
 
 
 class UpdateRefused(ValueError):
@@ -414,8 +413,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         graph_report = None
         if changes['graphs_replaced'] or changes['graphs_added']:
             from level_inventory import inspect_file
-            from miliastra.native.build import build as build_graphs
-            from node_build import metadata
+            from node_build import build as build_graphs, metadata
 
             (work / 'base.gil').write_bytes(raw)
             existing = {g['name']: g['id'] for g in inspect_file(work / 'base.gil')['graphs']}
@@ -428,13 +426,13 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
             mounts = [{'graph_name': m['graph_name'], 'section': m['section'],
                        'entity_id': ident(m['entity_id']['ref'])} for m in changes['mounts_added']]
             write_json(work / 'bindings.json', bindings_for_gil(raw, bindings))
-            spec = {'schema': 2, 'graphs': [{'source': str(source / g), 'scope': 'server'}
+            spec = {'schema': 1, 'graphs': [{'source': str(source / g), 'scope': 'server'}
                                              for g in changes['graphs_replaced'] + changes['graphs_added']],
                     'formats': ['gia', 'gil'], 'base_gil': str(work / 'base.gil'),
-                    'allowed_top_level_fields': GRAPH_FIELDS, 'bindings': str(work / 'bindings.json')}
+                    'bindings': str(work / 'bindings.json')}
             resources = previous / 'level' / 'protocol-graph-resources'
             if resources.is_dir():
-                spec.update(project_resources=str(resources), include_sections=['graphs'])
+                spec['project_resources'] = str(resources)
             if replace:
                 spec['replace_graphs'] = replace
             if mounts:

@@ -355,7 +355,7 @@ class Systems:
     @staticmethod
     def unless(test: str, then: list[str], other: list[str] | None = None) -> list[str]:
         """Only with a target and while no skill is under way."""
-        lines = ['if 是否相等(self.game, 端口1=获取目标实体(self.game)):', '    pass', 'else:', '    if 查询自身是否正在释放技能(self.game).是否正在释放技能:', '        pass',
+        lines = ['if 是否相等(self.game, 输入1=获取目标实体(self.game)):', '    pass', 'else:', '    if 查询自身是否正在释放技能(self.game).是否正在释放技能:', '        pass',
                  '    else:', '        ' + test, *('            ' + line for line in then)]
         return lines + (['        else:', *('            ' + line for line in other)] if other else [])
 

@@ -9,7 +9,7 @@ import struct
 
 from level_authoring import integer, msg
 from level_inventory import fields, vals
-from miliastra.native import generated_nodes as client
+from miliastra.native import client_nodes as client
 from miliastra.native.core import get, put, ref, slot
 from node_table import CLIENT_TYPES, SERVER_TYPES, choice, fill, nodes, options, plain, specialisations, split_types
 

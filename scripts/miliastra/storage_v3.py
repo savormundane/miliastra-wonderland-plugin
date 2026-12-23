@@ -17,10 +17,6 @@ def graph_methods(s, wire):
         )
         for f in wire
     }
-    placeholders = ', '.join(
-        f['name'] + '=' + ('[0,0]' if f['type'] == 'integer_list' else repr(f['default']))
-        for f in wire
-    )
     for slot in range(1, s['slots'] + 1):
         variable = s['name'] + '_slot_' + str(slot)
         for action in ('read', 'open', 'write'):
@@ -83,31 +79,13 @@ def graph_methods(s, wire):
                 values = {f['name']: f['name'] + '字段_' + tag for f in wire}
                 rows = [
                     indent
-                    + values[f['name']]
-                    + ': '
-                    + repr(annotations[f['type']])
-                    + ' = '
-                    + repr(f['default'])
-                    for f in wire
-                    if f['type'] != 'integer_list'
-                ] + [
-                    indent
                     + ', '.join(values[f['name']] for f in wire)
                     + ' = 拆分结构体(self.game, 结构体='
                     + record
                     + ', 结构体名='
                     + repr(s['name'])
-                    + ', '
-                    + placeholders
                     + ')'
                 ]
-                # Annotate after unpacking: the backend otherwise infers a
-                # scalar split output from downstream generic list consumers.
-                for f in wire:
-                    if f['type'] == 'integer_list':
-                        alias = 'qx_list_' + tag + '_' + f['name']
-                        rows.append(indent + alias + ': "整数列表" = ' + values[f['name']])
-                        values[f['name']] = alias
                 return rows, values
 
             def commit(indent, values):
@@ -249,8 +227,7 @@ def graph_methods(s, wire):
                             + ' == 获取列表长度(self.game, 列表='
                             + b
                             + '):',
-                            # The bundled DSL maps range bounds directly to
-                            # native inclusive Finite_Loop bounds.
+                            # range reaches both its bounds.
                             indent + '        qx_last_' + a + ': "整数" = qx_length_' + a + ' - 1',
                             indent
                             + '        for qx_index_'

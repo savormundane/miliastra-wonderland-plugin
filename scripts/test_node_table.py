@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from authoring_io import PLUGIN, write_json
-from compiler_table import current_spelling, library
+from graph_language import fill_ins, library, port_names
 from level_authoring import integer, msg, text
 from level_inventory import fields, vals
 from miliastra.native import core
@@ -130,11 +130,10 @@ class NodeTableTests(unittest.TestCase):
     def test_graph_code_offers_each_node_once_with_its_table_ports(self):
         rows = library()
         self.assertEqual(len({(row['scope'], row['call']) for row in rows}), len(rows))
-        for row in rows:
-            for side in ('in', 'out'):
-                pins = nodes()[row['id']].get(side, ())
-                for name, index in row['ports'][side].items():
-                    self.assertFalse(options(pins[index]).get('hidden'), (row['id'], name))
+        for ident, row in nodes().items():
+            names = port_names(row, 'in')
+            self.assertEqual(len(set(names.values())), len(names), row['zh'])
+            self.assertLessEqual(set(fill_ins(row)), set(names.values()), row['zh'])
 
     def test_generic_nodes_keep_one_kernel_for_each_type(self):
         for ident, row in nodes().items():
@@ -146,10 +145,6 @@ class NodeTableTests(unittest.TestCase):
             node, = catalog(query, 'server', 1)['nodes']
             self.assertEqual(node['name'], name)
         self.assertEqual(catalog('特定位置打球形攻击盒', 'client', 1)['nodes'][0]['graphs'], ['技能节点图'])
-
-    def test_former_names_are_rewritten_in_place(self):
-        code = 'a = 模运算(game, 被模数=1, 模数=2)\nb = "模运算"  # 模运算\n'
-        self.assertEqual(current_spelling(code, 'server'), code.replace('a = 模运算(', 'a = 取余运算('))
 
 
 class AuditTests(unittest.TestCase):

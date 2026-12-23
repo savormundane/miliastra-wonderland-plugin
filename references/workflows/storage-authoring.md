@@ -1,6 +1,6 @@
 # 存储与成就生成
 
-`storage-authoring` 提供 `qianxing.py storage build|inspect|diagnose`。生成器位于 `scripts/miliastra/storage.py`，客户端事务和编码位于 `scripts/runtime_storage.lua`。生成器使用 Python 标准库，节点图编译依赖随包 Ayaya，Lua 模型依赖 `lupa.lua53`。
+`storage-authoring` 提供 `qianxing.py storage build|inspect|diagnose`。生成器位于 `scripts/miliastra/storage.py`，客户端事务和编码位于 `scripts/runtime_storage.lua`。生成器和节点图编译只用 Python 标准库，Lua 模型依赖 `lupa.lua53`。
 
 ```text
 python scripts/qianxing.py storage build STORAGE.json --out NEW_DIRECTORY
@@ -20,9 +20,9 @@ record_version可显式设为1..65535，默认1；原生记录增加保留的qx_
 
 适配器另提供encode(value,wordCount)、decode(words)及write_encoded(value,fieldIndex,wordCount,exitIntent)。只将编码数据存入显式integer_list字段，写前核验已有非空编码可解码；未知版本／损坏正文不得直接覆写。词典兼容由previous_dictionary前缀检查约束。编码字段的words数量仍须满足该字段及整条记录预算。
 
-空整型列表通过官方列表构造、局部引用和清除列表节点生成，不向严格DSL提交空列表字面量。拆分参数的列表占位仅供编译期类型推断，最终绑定去除非原生输入；原生声明与默认值仍是配置中的真实空列表。原生结构和帮助节点先按字段规则写入基底，常规存储构图只导入图与信号，避免再次结构导入改写已有声明。
+空整型列表用列表构造、局部变量和清除列表节点生成，声明与默认值仍是配置中的空列表。存档结构体和它的拼装、拆分、修改节点先写入基底，存档图再引用它们。
 
-基底尚无辅助声明时，生成器保留包内平台校准的辅助声明及其引用的三份结构体定义，作为后端导入所需的完整依赖；不携带校准文件的图、实体或存档布局。配置结构体ID若与不同内容的校准定义冲突则拒绝，不能静默重用身份。最终native audit同时检查存储结构体、辅助声明与槽位引用，未被图使用的资源也不能悬空。
+结构体 ID 已被关卡里别的结构体占用时拒绝生成。最终 native audit 同时检查存储结构体、节点声明与槽位引用，未被图使用的资源也不能悬空。
 
 成就配置为{id,name,goal}，独立于存储确认；不能从请求发出推断平台已授奖。diagnose输入是事件数组，字段player、request、phase、artifact_sha256及可选fields，输出按玩家、请求、交付摘要关联的分段时间线；它只整理已观察事实。
 

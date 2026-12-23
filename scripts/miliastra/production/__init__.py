@@ -135,9 +135,8 @@ def produce(
         and not ctx.environment['node']
     ):
         raise ValueError('原生制作需要 Node.js')
-    if 'graphs' in ctx.job or 'storage' in ctx.job:
-        if not ctx.environment['python_supported'] or not ctx.environment['ayaya']:
-            raise ValueError('随包后端需要受支持的 Python 和 Ayaya 源码')
+    if ('graphs' in ctx.job or 'storage' in ctx.job) and not ctx.environment['python_supported']:
+        raise ValueError('编译节点图需要受支持的 Python 版本')
     if ('experiment' in ctx.job or 'simulation' in ctx.job) and not ctx.environment['lua_runtime']:
         raise ValueError('客户端 Lua 运行需要 Node 22 和随包的 Lua 运行时')
     if 'beyond' in ctx.job and not ctx.environment['beyond']['studio']:
@@ -392,10 +391,6 @@ def produce(
     for ctx.p in (PLUGIN / 'scripts').glob('*'):
         if ctx.p.is_file():
             ctx.track(ctx.p)
-    if 'graphs' in ctx.job or 'storage' in ctx.job:
-        for ctx.p in (PLUGIN / 'vendor/ayaya').rglob('*'):
-            if ctx.p.is_file() and '__pycache__' not in ctx.p.parts and ctx.p.suffix not in ('.pyc', '.pyo'):
-                ctx.track(ctx.p)
     with output_directory(ctx.out) as ctx.stage:
         prepare.run(ctx)
         client.run(ctx)

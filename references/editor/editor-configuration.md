@@ -6,4 +6,4 @@
 
 音乐使用已配置的背景音乐索引及文档中的玩家目标；音效 ID、本地 MP3 和背景音乐索引不是同一种输入。原生匹配时限按文档接口或实际编辑器证据设置。局内计时不能代替匹配时限。阵营或个人结算先确认对象分组和合同，不从按钮文案推断退出范围。
 
-具体配置名称和参数查[官方索引](../platform/README.md)。 [节点图制作](../graph-code/node-graph-workflow.md) · [离线工具链](../graph-code/ayaya-offline-toolchain.md) · [信号约定](../workflows/protocol-v2.md)
+具体配置名称和参数查[官方索引](../platform/README.md)。 [节点图制作](../graph-code/node-graph-workflow.md) · [信号约定](../workflows/protocol-v2.md)

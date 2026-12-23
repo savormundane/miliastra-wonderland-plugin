@@ -6,8 +6,8 @@ import re
 import json
 
 from authoring_io import PLUGIN, sha
-from compiler_table import identifier, library
-from node_table import nodes
+from graph_language import identifier, library, table_line
+from node_table import TABLE, nodes
 
 
 REGISTRY = PLUGIN / 'scripts/node-contracts.json'
@@ -59,28 +59,27 @@ def signature(spec):
 def _node_index(scope):
     """Every node of one scope, indexed once per process."""
     records = []
-    fields = ('name', 'category', 'semantic_id', 'inputs', 'outputs', 'description', 'dynamic_port_type',
-              'input_defaults', 'input_enum_options', 'output_enum_options')
+    fields = ('name', 'category', 'inputs', 'outputs', 'description', 'input_defaults', 'input_enum_options', 'output_enum_options')
+    path = TABLE.relative_to(PLUGIN).as_posix()
     for row in library():
         if row['scope'] != scope:
             continue
-        spec, call = row['spec'], row['call']
+        call = row['call']
         contract = node_contracts().get((scope, call))
-        meta = {**spec, 'description': contract['usage']} if contract else spec
-        path, line = row['source']
+        meta = {**row, 'description': contract['usage']} if contract else row
         table_row = nodes()[row['id']]
         entry = {
-            'scope': scope, 'call': call, 'signature': signature(spec), 'type_id': row['id'],
+            'scope': scope, 'call': call, 'signature': signature(row), 'type_id': row['id'],
             'graphs': [GRAPH_KINDS[kind] for kind in table_row['graphs'] if kind in GRAPH_KINDS],
             **{key: meta[key] for key in fields if key in meta},
             **({'aliases': row['former_names']} if row['former_names'] else {}),
-            'implementation': path.relative_to(PLUGIN).as_posix(), 'implementation_line': line,
+            'implementation': path, 'implementation_line': table_line(row['id']),
         }
         text = normalize('NFKC', json.dumps(entry, ensure_ascii=False)).casefold()
-        names = tuple(normalize('NFKC', name).casefold() for name in (spec['name'], call))
+        names = tuple(normalize('NFKC', name).casefold() for name in (row['name'], call))
         labels = (*names, *(normalize('NFKC', alias).casefold() for alias in row['former_names']))
         embedded = [label for label in labels if len(label) >= 2 and re.search(r'[\u3400-\u9fff]', label)]
-        records.append((entry, _digest(path), text, names, labels, embedded))
+        records.append((entry, _digest(TABLE), text, names, labels, embedded))
     return records
 
 
@@ -121,7 +120,7 @@ def catalog(query='', scope='all', limit=20):
     nodes = []
     for _, entry, digest in matches[:limit]:
         node = deepcopy(entry)
-        node.update(source={'source_kind': 'bundled_graph_code_node_spec', 'path': node['implementation'],
+        node.update(source={'source_kind': 'node_table', 'path': node['implementation'],
                             'line': node['implementation_line'], 'sha256': digest},
                     platform_version=None, platform_applicability='not_checked', editor='not_checked', host='not_checked')
         key = node['scope'], node['call']

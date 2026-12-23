@@ -71,31 +71,18 @@ def run(ctx):
     if ctx.storage_spec is not None and ctx.raw is not None:
         if ctx.graph_spec is None:
             ctx.graph_spec = {
-                'schema': 2,
+                'schema': 1,
                 'graphs': [],
                 'base_gil': str(ctx.stage / 'base.gil'),
                 'formats': ['gia', 'gil'],
-                'allowed_top_level_fields': [10, 6, 11, 35],
             }
         ctx.generated_roots.append(ctx.stage / 'storage/resources')
         ctx.graph_spec['graphs'].append(
             {'source': str(ctx.stage / 'storage/storage.py'), 'scope': 'server'}
         )
-        # Native structures/helper declarations were already authored into
-        # this baseline. Resources supply Graph Code type information;
-        # avoid a second importer rewriting those authoritative declarations.
-        ctx.graph_spec['include_sections'] = list(
-            dict.fromkeys(ctx.graph_spec.get('include_sections', ['graphs']) + ['signals'])
-        )
-        ctx.graph_spec.setdefault('struct_bindings', []).append(
-            {'graph_name': ctx.storage_spec['name'], 'struct_id': ctx.storage_spec['struct_id']}
-        )
         ctx.graph_spec.setdefault('graph_ids', {})[ctx.storage_spec['name']] = ctx.storage_spec['graph_id']
     if ctx.graph_spec and ctx.job.get('protocol_native'):
         ctx.generated_roots.append(ctx.stage / 'resources/protocol-native/resources')
-        ctx.graph_spec['include_sections'] = list(
-            dict.fromkeys(ctx.graph_spec.get('include_sections', ['graphs']) + ['signals'])
-        )
     if ctx.graph_spec and ctx.generated_roots:
         from graph_resources import merge_resources
         ctx.merge_resources = merge_resources

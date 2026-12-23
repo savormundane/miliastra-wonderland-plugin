@@ -42,7 +42,6 @@ def spawn_point() -> int:
         if field[0] == 5:  # preset points
             return next(row[2] for row in field[2][0][2] if row[0] == 1)
     raise ValueError('生成的关卡没有出生预设点')
-GRAPH_FIELDS = [4, 5, 6, 10, 11, 35]
 VARIABLE_TYPES = ('integer', 'boolean', 'float', 'string')
 SIGNAL_TYPES = ('integer', 'number', 'boolean', 'string', 'vector3', 'guid', 'entity', 'prefab_id', 'config_id')
 CONTROL_KINDS = ('text', 'image', 'area', 'container', 'button')
@@ -538,8 +537,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         _write(out / 'native.json', {'schema': 2, 'allowed_top_level_fields': NATIVE_FIELDS, 'operations': operations})
         job['native'] = {'spec': 'native.json'}
     if graphs:
-        _write(out / 'graphs.json', {'schema': 2, 'graphs': graphs, 'formats': ['gia', 'gil'],
-                                     'allowed_top_level_fields': GRAPH_FIELDS, 'mounts': mounts})
+        _write(out / 'graphs.json', {'schema': 1, 'graphs': graphs, 'formats': ['gia', 'gil'], 'mounts': mounts})
         job['graphs'] = {'spec': 'graphs.json', 'include_sources': True}
     if protocol is not None:
         job['protocol'] = protocol

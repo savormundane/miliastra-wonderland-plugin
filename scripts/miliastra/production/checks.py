@@ -535,9 +535,7 @@ def run(ctx):
     if ctx.graph_spec:
         ctx.evidence['compilation_readback'] = {
             'status': 'passed',
-            'report': 'build/graphs/replacement-report.json'
-            if ctx.graph_spec.get('schema') == 2
-            else 'build/graphs/build-report.json',
+            'report': 'build/graphs/build-report.json',
         }
     if any(item.get('kind') == 'gia' for item in ctx.job.get('assets', [])):
         ctx.evidence['software_preview'] = {'status': 'passed', 'path': 'native-assets'}
