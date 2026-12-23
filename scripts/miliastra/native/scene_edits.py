@@ -738,17 +738,14 @@ def add_native_movers(data, op):
     from miliastra.native.gameplay import name_value, number
     from platform_profiles import CATALOGUE, check
     from scene_authoring import MODE, VERSION
-    schema(op, ('op','section','entity_id','version','mode','motions','follow'), ('entity_id','version','mode'))
+    schema(op, ('op','section','entity_id','version','mode','motions'), ('entity_id','version','mode','motions'))
     if (op['version'],op['mode'])!=(VERSION,MODE):
         raise ValueError('添加运动器需要 7.2 超限模式')
     section_id,section,target,inherited = dynamic_target(data,op)
     field = 8 if section_id==4 else 7
-    motions = op.get('motions',[])
-    follow = op.get('follow',False)
-    if not isinstance(motions,list) or type(follow) is not bool or not (motions or follow):
-        raise ValueError('请写运动，或挂跟随组件')
-    if follow and motions:
-        raise ValueError('请给这个对象写跟随组件或基础运动器列表')
+    motions = op['motions']
+    if not isinstance(motions,list) or not motions:
+        raise ValueError('请写运动；跟随组件用 native_components 的 follow')
     if any(typed_record(target,field,k) is not None or typed_record(inherited,8,k) is not None for k in (4,9)):
         raise ValueError('这个对象已经有运动器（自己的或从元件继承的）')
     loops = {'once':1000,'bounce':1001,'restart':1002}
@@ -797,19 +794,11 @@ def add_native_movers(data, op):
     checked = check({'schema':2,'version':op['version'],'mode':op['mode'],
                      'objects':[{'id':str(op['entity_id']),'kind':'movers','active':kinds}]})
     if checked['status']!='passed':raise ValueError('Platform mover compatibility did not pass')
-    if motions:
-        target_new = target+msg(field,integer(1,4)+integer(2,1)+msg(14,b''.join(records)+integer(505,1)))
-    else:
-        target_new = target
-    if follow:
-        # A graph assigns the runtime target and enables this attachment.
-        body = (text(2,'default')+msg(3,flt(1,1)+flt(3,1))+msg(4)+integer(5,1200)
-                +integer(6,1100)+msg(7,msg(11))+text(502,'完全跟随'))
-        target_new += msg(field,integer(1,9)+integer(2,1)+msg(19,body))
+    target_new = target+msg(field,integer(1,4)+integer(2,1)+msg(14,b''.join(records)+integer(505,1)))
     sources = {CATALOGUE.relative_to(PLUGIN).as_posix(): sha_file(CATALOGUE)}
     sources.update({info['path']:info['sha256'] for info in checked['sources'].values()})
     changed = set_section(data,section_id,replace_message(section,1,target,target_new))
-    return changed, {'section':section_id,'entity_id':op['entity_id'],'motions':details,'follow':follow,'platform_sources':sources}
+    return changed, {'section':section_id,'entity_id':op['entity_id'],'motions':details,'platform_sources':sources}
 
 
 def set_native_preset_state(data,op):

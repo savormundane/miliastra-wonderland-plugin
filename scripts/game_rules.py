@@ -687,7 +687,8 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
               '    control.name = name', '    control:SetAnchorMin(ax, ay)', '    control:SetAnchorMax(ax, ay)',
               '    control:SetPivot(ax, ay)', '    control:SetSizeDelta(w, h)', '    control:SetAnchoredPosition(x, y)',
               '    control:SetActive(true)', '    control:SetVisible(true)', '    return control', 'end', '',
-              'function OnInit()']
+              # Controls exist from OnStart on: the client returns nothing for them during OnInit.
+              'function OnStart()']
     for i, label in enumerate(labels, 1):
         where = f'ui.labels[{i}]'
         if not isinstance(label, dict) or set(label) - set(LABEL_KEYS) or not {'name', 'text', 'size'} <= set(label):

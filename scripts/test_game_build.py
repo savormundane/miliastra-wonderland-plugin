@@ -176,6 +176,13 @@ class ScreenTests(unittest.TestCase):
         self.assertIn('place(SCREEN.Label1, "进度", 0, 1, 20, -20, 300, 60)', code)
         self.assertIn('script:UnregisterServerSignalHandler("score_changed")', code)
 
+    def test_labels_are_made_once_the_screen_has_started(self):
+        # The client gives no controls during OnInit; every playable script creates them in OnStart.
+        code, _ = screen_script([{'name': '标题', 'text': '收集金币', 'size': [300, 60]}], {}, {})
+        made = code.index('labels["标题"] = place(')
+        self.assertNotIn('OnInit', code)
+        self.assertLess(code.index('function OnStart()'), made)
+
     def test_changing_text_needs_a_signal(self):
         with self.assertRaisesRegex(RuleError, '须写 on'):
             screen_script([{'name': 'a', 'text': '{score}', 'size': [1, 1]}], {}, {})
@@ -193,7 +200,7 @@ class ProduceTests(unittest.TestCase):
         self.assertEqual(report['output_directory'], str((tmp / 'out' / 'level').resolve()))
         self.assertTrue((tmp / 'out' / 'level' / 'level.gil').is_file())
         evidence = report['evidence']
-        for name in ('native_apply', 'graphs', 'mounts', 'protocol_native', 'native_audit', 'client_check'):
+        for name in ('native_apply', 'graphs', 'mounts', 'protocol_native', 'native_audit', 'client_check', 'client_startup'):
             self.assertEqual(evidence[name]['status'], 'passed', name)
         self.assertEqual(evidence['mounts']['count'], 2)
         placement = read_json(tmp / 'out' / 'level' / 'scene' / 'level-placement.json')
@@ -209,6 +216,22 @@ class ProduceTests(unittest.TestCase):
         coins = [ids for template, ids in placed if graphs.get(template)]
         self.assertTrue(coins)
         self.assertTrue(all(ids == graphs[t] for t, ids in placed if graphs.get(t)))
+
+    def test_a_screen_that_fails_to_start_is_not_delivered(self):
+        from production_core import produce
+
+        tmp = Path(tempfile.mkdtemp())
+        write_json(tmp / 'models.json', COIN)
+        (tmp / 'screen.lua').write_text(
+            'function OnInit()\n'
+            '  assert(game.InstantiateClientUIControl(SCREEN.Tip, script.object))\n'
+            'end\n', encoding='utf-8')
+        ui = {'script': 'screen.lua', 'templates': [{'name': 'Tip', 'kind': 'text', 'size': [200, 80]}],
+              'templates_as': 'SCREEN'}
+        write_json(tmp / 'game.json', game(ui=ui))
+        with self.assertRaisesRegex(ValueError, '客户端 Lua 启动时出错：.*第 2 行'):
+            produce(tmp / 'game.json', tmp / 'out')
+        self.assertFalse((tmp / 'out').exists())  # the same folder can be used again after the fix
 
     def test_screen_components_keep_their_own_state_in_the_level(self):
         from client_simulator import check_startup

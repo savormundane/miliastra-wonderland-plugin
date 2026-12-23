@@ -112,11 +112,15 @@ def run(ctx):
                         ctx.mover = mover
                         from miliastra.native.scene_edits import add_native_movers
                         ctx.add_native_movers = add_native_movers
+                        from miliastra.native.instances import follow_templates
+                        ctx.unmoved = ctx.raw
                         for ctx.element, ctx.item in ctx.moving.items():
                             ctx.raw, ctx._ = ctx.add_native_movers(ctx.raw, {
                                 'op': 'add_native_movers', 'section': 4, 'entity_id': ctx.elements_placed[ctx.element],
                                 'version': '7.2', 'mode': 'beyond',
                                 'motions': [ctx.mover(ctx.item['motion'], ctx.item['name'], ctx.item['key'] + '.motion')]})
+                        # The placements are already in the level: each holds its own copy of the element's movers.
+                        ctx.raw = follow_templates(ctx.unmoved, ctx.raw)
                     ctx.placed += [{'key': m['key'], 'entity_id': m['entity_id'], 'name': m['name'],
                                 'element': ctx.model_of[m['key']]} for m in ctx.made['instances']]
             ctx.scene_spec_env = read_json(ctx.scene_path).get('environment')

@@ -330,6 +330,11 @@ class MotionTests(unittest.TestCase):
             templates = {fields(raw)[0][2]: raw for raw in vals(fields(unique(level, 4)), 1)}
             self.assertIsNotNone(typed_record(templates[elements['fan']], 8, 4))
             self.assertIsNone(typed_record(templates[elements['bench']], 8, 4))
+            # The fan already placed carries its own copy of the mover, as every editor-made placement does.
+            placed = [raw for raw in vals(fields(unique(level, 5)), 1)
+                      if unique(fields(unique(fields(raw), 2, default=b'')), 1, 0) == elements['fan']]
+            self.assertEqual(len(placed), 1)
+            self.assertEqual(typed_record(placed[0], 7, 4), typed_record(templates[elements['fan']], 8, 4))
             page = (root / 'out/scene/preview.html').read_text(encoding='utf-8')
             self.assertIn('"node":"move:0"', page)
             # Two placements of one element cannot move differently.

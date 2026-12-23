@@ -589,8 +589,14 @@ def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None 
     if read_json(Path(path)).get('existing'):
         raise ValueError('这份描述来自读回的关卡（含 existing），请用 game update 把改动写回那个关卡')
     source = out / 'source'
-    expand(path, source)
-    report = produce(source / 'job.json', out / 'level', evidence)
+    try:
+        expand(path, source)
+        report = produce(source / 'job.json', out / 'level', evidence)
+    except BaseException:
+        # Nothing half-made stays behind, so the same folder can be used again once the mistake is fixed.
+        import shutil
+        shutil.rmtree(out, ignore_errors=True)
+        raise
     keep_baseline(source, out / 'level')
     report['game'] = {'schema': SCHEMA, 'description': str(Path(path).resolve()), 'source': 'source',
                       'level': 'level/level.gil', 'preview': 'level/scene/preview.html'}

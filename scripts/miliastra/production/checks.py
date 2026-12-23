@@ -344,6 +344,26 @@ def run(ctx):
     }
     if ctx.client_status in ('failed', 'not_checked'):
         raise ValueError('最终 Lua 检查没有通过：' + canonical(ctx.client_report))
+    if (ctx.stage / 'level.gil').exists():
+        # Every script in the level runs its OnInit and OnStart once, on any system, before delivery.
+        from client_simulator import check_startup
+        from level_authoring import inspect_bindings
+
+        ctx.startup_mappings = list(dict.fromkeys(
+            s['name'] for s in inspect_bindings((ctx.stage / 'level.gil').read_bytes())['scripts']))
+        if ctx.startup_mappings and not ctx.doctor()['lua_runtime']:
+            raise ValueError('检查客户端 Lua 的启动需要 Node 22 和随包的 Lua 运行时')
+        ctx.startup_reports = [check_startup(ctx.stage / 'level.gil', mapping) for mapping in ctx.startup_mappings]
+        for report in ctx.startup_reports:
+            report['source'] = 'level.gil'
+        if ctx.startup_reports:
+            write_json(ctx.stage / 'client-startup.json', ctx.startup_reports)
+            failed = [d for r in ctx.startup_reports if r['status'] != 'passed' for d in r['diagnostics']]
+            if failed:
+                raise ValueError('客户端 Lua 启动时出错：' + '；'.join(
+                    f"{d.get('mapping')} 第 {d.get('line', '?')} 行：{d['message']}" for d in failed))
+            ctx.evidence['client_startup'] = {'status': 'passed', 'layer': 'lua_model',
+                                              'report': 'client-startup.json', 'scope': 'every_embedded_script'}
     if ctx.resource_check is not None and ctx.resource_check['check_client']:
         from resource_catalogue import check_client as check_client_resources
         ctx.check_client_resources = check_client_resources
