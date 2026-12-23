@@ -221,7 +221,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 return [['down', x, y], ['up', x, y]]
 
             # Empty board, idle frame, then the upper-left moon; a second click while the girl thinks changes nothing.
-            events = [[], [], click(480, 610), click(480, 610)]
+            events = [[], [], click(400, 610), click(400, 610)]
             requests = ''.join(json.dumps({'events': frame}) + '\n' for frame in events)
             played = subprocess.run(command, input=requests, env=env, text=True, encoding='utf-8',
                                     capture_output=True, timeout=45, check=True)
@@ -232,7 +232,7 @@ class NativeWorkflowTests(unittest.TestCase):
             crops = []
             for frame in frames:
                 with Image.open(BytesIO(b64decode(frame['png']))) as image:
-                    crops.append(image.crop((430, 240, 530, 340)).tobytes())
+                    crops.append(image.crop((350, 240, 450, 340)).tobytes())
             # The moon appears in the upper-left cell and stays there after the ignored click.
             self.assertTrue(all(crop != crops[0] for crop in crops[1:]))
 

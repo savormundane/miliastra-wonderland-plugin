@@ -23,10 +23,9 @@ local PX = 330            -- 右侧信息卡的中心
 local C = {}
 local cells, order, turn, moves, finished, round, thinking
 local score = {0, 0, 0}
-local ui = {tiles = {}, spots = {}, moons = {}, glows = {}, shades = {}, ghosts = {}, notes = {}, slots = {}, twinkles = {}}
+local ui = {tiles = {}, spots = {}, moons = {}, glows = {}, shades = {}, ghosts = {}, notes = {}, slots = {}}
 local fades = {}
 local unit = 1
-local clock = 0
 local resultDelay = false
 
 local function rgba(r, g, b, a) return Color(r, g, b, a or 255) end
@@ -417,7 +416,6 @@ local function humanPlace(index)
 end
 
 function OnUpdate(dt)
-    clock = clock + dt
     for key, item in pairs(fades) do
         item.left = item.left - dt
         if key > 0 then
@@ -440,11 +438,6 @@ function OnUpdate(dt)
             resultDelay = false
             showCard(true)
         end
-    end
-    -- 几颗星星慢慢闪
-    for _, star in ipairs(ui.twinkles) do
-        local a = star.alpha * (0.55 + 0.45 * math.sin(clock * star.speed + star.phase))
-        star.control.imageColor = rgba(225, 232, 255, math.floor(a))
     end
     if thinking and not finished then
         thinking = thinking - dt
@@ -492,10 +485,7 @@ local function buildSky()
         if clear(x, y) then
             count = count + 1
             if size > 5.5 then dot("StarGlow" .. count, x, y, size * 2.6, rgba(200, 214, 255, 22)) end
-            local star = dot("Star" .. count, x, y, size, rgba(225, 232, 255, math.floor(alpha)))
-            if count % 4 == 0 then
-                ui.twinkles[#ui.twinkles + 1] = {control = star, alpha = alpha, speed = 1 + random() * 1.5, phase = random() * 6.28}
-            end
+            dot("Star" .. count, x, y, size, rgba(225, 232, 255, math.floor(alpha)))
         end
     end
     -- 新月：一片亮圆，再用同一高度的夜空颜色遮掉一边
