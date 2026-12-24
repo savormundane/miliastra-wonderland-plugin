@@ -22,10 +22,6 @@
 
 第三方模块的版权、许可证文本及原始头注释保留。GPL 代码使用和分发应遵循其源码及通知义务；参考过一个项目不表示它的所有实现都被打包。Beyond 随包保留无界面预览的 Lua 执行、控件布局、场景和信号、GIA 读写及 Canvas 绘制源码。Lua 执行使用上游的 Lua 5.3.6 WebAssembly 构建，模块静态链接的第三方代码及其许可全文见 [NOTICE](vendor/beyond/client/lua-runtime/wasm/NOTICE.txt)，构建源码随包保留在同一目录。依赖版本和原始文件摘要见 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json)。
 
-## GEIMG 资料
-
-没空放肆授权以 MIT 许可分发随包的 GEIMG 手册、知识快照及拟 L2D 案例中由作者提供的正文、脚本和模板。授权由插件维护者取得，适用文件以 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json) 的 `licensed_files` 为准。拟 L2D 的文件名与章节对应上游案例，随包文件以本地摘要标识。 [GEIMG Wiki](https://docs.lumkfs.cn/GEIMG-WIKI/) · [拟 L2D 案例](https://docs.lumkfs.cn/GEIMG-WIKI/EG-L2D/) · [MIT 许可全文](references/assets/geimg/LICENSE.txt)
-
 ## 平台资料来源
 
 | 内容 | 已知来源 | 当前状态 |
