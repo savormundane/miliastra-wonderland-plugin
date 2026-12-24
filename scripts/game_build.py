@@ -77,8 +77,8 @@ def _key(value: Any, label: str) -> str:
     return value
 
 
-def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
-    """Write the staged configs for a game description into source_dir and return the job."""
+def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None) -> dict[str, Any]:
+    """Write the staged configs for a game description into source_dir and return the job. `earlier` is what the previous build was made from."""
     path = Path(path).resolve()
     base = path.parent
     game = read_json(path)
@@ -269,7 +269,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                                           'default': v.get('default', {'integer': 0, 'boolean': False, 'float': 0.0, 'string': ''}[v['type']])}
                                          for v in level_variables]})
 
-    systems = Systems(game, out, take, fresh)
+    systems = Systems(game, out, take, fresh, earlier)
     for section, build_section in (('statuses', systems.statuses), ('cameras', systems.cameras), ('records', systems.records), ('paths', systems.paths),
                                    ('skies', systems.skies)):
         if section in game:
@@ -361,6 +361,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                   names={**systems.names, 'template': element_keys | creature_keys, 'control': set(controls),
                          'element': creature_keys | {key for key, _, _, heard, _, _ in rules if 'on_defeated' in heard}})
     world.music_seconds, world.riding = music_seconds, systems.riding
+    world.pictures = {op['key'] for op in systems.after if op['op'] == 'native_picture'}
     listed_rules = game.get('rules', [])
     if not isinstance(listed_rules, list):
         raise ValueError('rules 须是列表，每项写 when 和 do')

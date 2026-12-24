@@ -398,8 +398,7 @@ def main():
         elif op == 'asset_fit':
             from miliastra.assets.fit import build
             output = Path(args['output'])
-            result = build(args['input'], args['spec'], output, args.get('resume'),
-                           args.get('steps'), args.get('initial'), preview=args.get('preview', False))
+            result = build(args['input'], args['spec'], output, preview=args.get('preview', False))
             if args.get('preview'):
                 result['_inline_previews'] = _rendered_asset_images(output, result)
             elif result.get('composite_preview'):
@@ -412,7 +411,7 @@ def main():
                 result['_inline_previews'] = [
                     _asset_thumbnail(output / row['name'] / 'preview.png', row['name'],
                                      row['controls'] + row.get('container_controls', 0),
-                                     role={'native-ellipses': '源几何参考', 'text': '文本编码参考'}.get(row.get('target'), '拟合结果'),
+                                     role='文本编码参考' if row['target'] == 'text' else '拼图结果',
                                      within_budget=True, has_foreground=row['controls'] > 0)
                     for row in result['layers'][:3]
                 ]

@@ -1,5 +1,7 @@
 """Allocate and apply a shared control budget using measured asset previews."""
 import json
+import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
 import sys
@@ -41,12 +43,18 @@ def preview(path, output):
     inputs = ProductionInputs({str(path): sha(raw)})
     with output_directory(output) as stage:
         assets, choices = [], {}
-        for item in sorted(spec['assets'], key=lambda row: row['key']):
+        items = sorted(spec['assets'], key=lambda row: row['key'])
+
+        def measure(item):
+            return preview_asset(resolve(path.parent, item['source']), stage / item['key'], explore=True, exploration_budget=budget,
+                                 **{field: item[field] for field in ('display', 'min_grid', 'max_error') if field in item},
+                                 **item.get('options', {}))
+
+        with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+            reports = list(pool.map(measure, items))
+        for item, measured in zip(items, reports):
             key = item['key']
             source = resolve(path.parent, item['source'])
-            measured = preview_asset(source, stage / key, explore=True, exploration_budget=budget,
-                                     **{field: item[field] for field in ('display', 'min_grid', 'max_error') if field in item},
-                                     **item.get('options', {}))
             inputs.bind(source, measured['source_sha256'], 'asset_batch_preview')
             assets.append({'key': key, 'source': str(source), 'source_sha256': measured['source_sha256'],
                            'weight': item.get('weight', 1), 'preview_report': f'{key}/report.json',

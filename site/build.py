@@ -532,8 +532,8 @@ body = band('能做什么', '能做什么', '遇到不认识的词，比如 GIL�
 <a class="card" href="faq.html#知识库"><b>随时提问</b><span>节点怎么用、Lua 怎么写、平台有什么限制，直接问就行，不用先建工程。</span></a>
 </div>''')
 body += band('效果', '做出来的样子', '下面都是插件实际做出来的结果。点卡片可以看是怎么做的。', f'''<div class="grid two">
-<a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="img/kingfisher-comparison.png" width="668" height="309" alt="同为 96 × 96 的翠鸟三种做法：3350 个矩形逐像素重绘、240 个矩形拟合、115 个文本框挂载 Lua 实绘；下排放大同一处鸟翼。" loading="lazy"></div>
-<div class="body"><b>图片变成界面图标</b><span>一只翠鸟胸针，用 115 个文本框拼出来。翅膀上的金线和鸟嘴都还清楚，比用 240 个方块拼得更好。</span></div></a>
+<a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="img/kingfisher-comparison.png" width="668" height="309" alt="同为 96 × 96 的翠鸟三种做法：3350 个矩形逐像素重绘、240 个旋转图元拟合、115 个文本框挂载 Lua 实绘；下排放大同一处鸟翼。" loading="lazy"></div>
+<div class="body"><b>图片变成界面图标</b><span>一只翠鸟胸针，用 115 个文本框拼出来。翅膀上的金线和鸟嘴都还清楚，和逐像素重绘几乎一样。</span></div></a>
 <a class="card demo" href="tutorials/whitebox-model.html"><div class="media"><img src="img/mech-turntable.webp" width="480" height="460" alt="用白盒拼成的原创机甲「守望者」原地转一圈：右手拄着挂灯的长戟，左臂举盾，背后是推进器和两片翼板。" loading="lazy"></div>
 <div class="body"><b>白盒拼出三维模型</b><span>一台原创的守卫机甲，用 994 个编辑器自带的白盒零件拼成，导入后是一个能反复摆放的元件。</span></div></a>
 <a class="card demo" href="tutorials/png-assets.html#动画"><div class="media"><img src="img/kingfisher-motion.webp" width="492" height="221" alt="左侧为 96 × 96 的翠鸟，右侧四倍放大主翼。暖白高光沿金边滑向翼根，稍停后回到翼尖。" loading="lazy"></div>
@@ -856,12 +856,12 @@ tut('gil-review.html', '安全地修改千星奇域关卡', '用千星奇域开�
 ''', 'samples/creator-demos/gil/README.md')
 
 tut('png-assets.html', '把图片做成千星奇域界面素材', '用千星奇域开发插件把 PNG 图片做成界面图标或小动画：比较不同拼法、先看预览，再生成能直接用的 Lua 脚本。', f'''
-<p class="lead">千星奇域的界面不能直接放任意图片，但可以用很多小控件（矩形、文本框）把图片拼出来。插件会比较几种拼法，给你看预览，再生成一份 Lua 脚本，挂到界面上就能显示。</p>
+<p class="lead">千星奇域的界面不能直接放任意图片，但可以用很多小控件（图片框、文本框）把图片拼出来。插件会比较几种拼法，给你看预览，再生成一份 Lua 脚本，挂到界面上就能显示。</p>
 <h2>翠鸟胸针</h2>
 <p>目标：把一枚 192 × 192 的翠鸟胸针（<a href="{DL}samples/creator-demos/png/kingfisher.png">下载原图</a>）缩小放进 96 × 96 的图标位。界面上能放的控件有上限，假设最多还能用 240 个。</p>
-<figure><img src="../img/kingfisher-comparison.png" width="668" height="309" alt="同为 96 × 96 的翠鸟三种做法：左为 3350 个矩形逐像素重绘，中为 240 个矩形拟合，右为 115 个文本框执行挂载 Lua 后的素材预览；下排把同一处鸟翼放大三倍。" loading="lazy"><figcaption>左：3350 个矩形，每个像素一个，只用来对比；中：240 个矩形；右：115 个文本框。</figcaption></figure>
-{q('把 kingfisher.png 做成 96 × 96 的界面胸针。我扣除已有控件和预留后，最多还能增加 240 个。请比较矩形和文本框，给我看翼缘细节，再用我提供的文本框模板索引生成挂载脚本并运行软件预览。')}
-<p>结果：240 个矩形会把翅膀上的金线糊成色块；115 个文本框每一行都能分段上色，金线和鸟嘴还看得清，用的控件还更少。</p>
+<figure><img src="../img/kingfisher-comparison.png" width="668" height="309" alt="同为 96 × 96 的翠鸟三种做法：左为 3350 个矩形逐像素重绘，中为 240 个旋转图元拟合，右为 115 个文本框执行挂载 Lua 后的素材预览；下排把同一处鸟翼放大三倍。" loading="lazy"><figcaption>左：3350 个矩形，每个像素一个，只用来对比；中：240 个旋转的矩形、椭圆和三角形；右：115 个文本框。</figcaption></figure>
+{q('把 kingfisher.png 做成 96 × 96 的界面胸针。我扣除已有控件和预留后，最多还能增加 240 个。请比较图片框和文本框，给我看翼缘细节，再用我提供的文本框模板索引生成挂载脚本并运行软件预览。')}
+<p>结果：240 个旋转图元已经能保住翅膀上的金线和鸟嘴；115 个文本框每一行都能分段上色，和逐像素的左图几乎一样，用的控件还更少。</p>
 <h2>放进自己的关卡</h2>
 <ol><li>在编辑器的「界面控件组库 → 客户端控件模板」里，新建一个以文本框为根的模板，记下它的编号（模板索引）。</li>
 <li>打开 AI 生成的 Lua 脚本，把第一行里的模板编号换成你自己的。</li>
@@ -940,8 +940,8 @@ body = band('what', 'What it can do', 'Not sure what GIL, node graph or Lua mean
 <a class="card" href="faq.html#reference"><b>Ask anytime</b><span>How a node works, how to write some Lua, what the platform limits are: just ask, no project needed.</span></a>
 </div>''')
 body += band('results', 'What it makes', 'Everything below was actually made by the plugin. Click a card to see how.', '''<div class="grid two">
-<a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="../img/kingfisher-comparison.png" width="668" height="309" alt="The same 96 × 96 kingfisher made three ways: 3350 rectangles redrawn pixel by pixel, 240 fitted rectangles, and 115 text boxes drawn by mounted Lua; the bottom row enlarges the same part of the wing." loading="lazy"></div>
-<div class="body"><b>Images become UI icons</b><span>A kingfisher brooch built from 115 text boxes. The gold lines on the wing and the beak stay sharp, better than with 240 rectangles.</span></div></a>
+<a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="../img/kingfisher-comparison.png" width="668" height="309" alt="The same 96 × 96 kingfisher made three ways: 3350 rectangles redrawn pixel by pixel, 240 fitted shapes, and 115 text boxes drawn by mounted Lua; the bottom row enlarges the same part of the wing." loading="lazy"></div>
+<div class="body"><b>Images become UI icons</b><span>A kingfisher brooch built from 115 text boxes. The gold lines on the wing and the beak stay sharp, very close to the pixel-by-pixel version.</span></div></a>
 <a class="card demo" href="tutorials/whitebox-model.html"><div class="media"><img src="../img/mech-turntable.webp" width="480" height="460" alt="The Watcher, an original mech built from whitebox shapes, turning once: a lantern halberd in the right hand, a shield on the left arm, thrusters and two hanging wing plates on the back." loading="lazy"></div>
 <div class="body"><b>Whitebox shapes become a 3D model</b><span>An original guard mech built from 994 of the editor's own whitebox shapes. Once imported, it is a single element you can place again and again.</span></div></a>
 <a class="card demo" href="tutorials/png-assets.html#animation"><div class="media"><img src="../img/kingfisher-motion.webp" width="492" height="221" alt="A 96 × 96 kingfisher on the left and its main wing enlarged four times on the right. A warm white highlight slides along the gold edge toward the wing root, pauses, then returns to the tip." loading="lazy"></div>
@@ -1227,12 +1227,12 @@ tut('gil-review.html', 'Edit a level safely', 'Use the Miliastra Wonderland plug
 ''', 'samples/creator-demos/gil/README.md')
 
 tut('png-assets.html', 'Turn images into UI assets', 'Use the Miliastra Wonderland plugin to turn a PNG into a UI icon or small animation: compare approaches, preview first, then generate a Lua script ready to use.', f'''
-<p class="lead">Miliastra Wonderland's UI can't show arbitrary images directly, but many small controls (rectangles, text boxes) can build an image. The plugin compares several approaches, shows you a preview, and generates a Lua script that displays it once mounted in the UI.</p>
+<p class="lead">Miliastra Wonderland's UI can't show arbitrary images directly, but many small controls (images, text boxes) can build an image. The plugin compares several approaches, shows you a preview, and generates a Lua script that displays it once mounted in the UI.</p>
 <h2 id="kingfisher">Kingfisher brooch</h2>
 <p>Goal: shrink a 192 × 192 kingfisher brooch (<a href="{DL}samples/creator-demos/png/kingfisher.png">download the original</a>) into a 96 × 96 icon slot. The UI has a limit on controls; assume at most 240 more can be used.</p>
-<figure><img src="../../img/kingfisher-comparison.png" width="668" height="309" alt="The same 96 × 96 kingfisher made three ways: left, 3350 rectangles redrawn pixel by pixel; middle, 240 fitted rectangles; right, an asset preview of 115 text boxes after running the mount Lua. The bottom row enlarges the same part of the wing three times." loading="lazy"><figcaption>Left: 3350 rectangles, one per pixel, for comparison only. Middle: 240 rectangles. Right: 115 text boxes.</figcaption></figure>
-{q('Make kingfisher.png into a 96 × 96 UI brooch. After existing controls and reserves, I can add at most 240. Compare rectangles and text boxes, show me the wing-edge detail, then generate the mount script with the text box template index I provide and run the software preview.')}
-<p>Result: 240 rectangles blur the gold lines on the wing into blocks of color; 115 text boxes can color each row in segments, keeping the gold lines and beak sharp while using fewer controls.</p>
+<figure><img src="../../img/kingfisher-comparison.png" width="668" height="309" alt="The same 96 × 96 kingfisher made three ways: left, 3350 rectangles redrawn pixel by pixel; middle, 240 fitted shapes; right, an asset preview of 115 text boxes after running the mount Lua. The bottom row enlarges the same part of the wing three times." loading="lazy"><figcaption>Left: 3350 rectangles, one per pixel, for comparison only. Middle: 240 turned rectangles, ellipses and triangles. Right: 115 text boxes.</figcaption></figure>
+{q('Make kingfisher.png into a 96 × 96 UI brooch. After existing controls and reserves, I can add at most 240. Compare image and text box controls, show me the wing-edge detail, then generate the mount script with the text box template index I provide and run the software preview.')}
+<p>Result: 240 turned shapes already keep the gold lines on the wing and the beak; 115 text boxes can color each row in segments and come very close to the pixel-by-pixel version with fewer controls.</p>
 <h2>Put it in your own level</h2>
 <ol><li>In the editor's UI control group library, under client control templates, create a template with a text box as its root and note its number (the template index).</li>
 <li>Open the Lua script the AI generated and replace the template number in the first line with yours.</li>

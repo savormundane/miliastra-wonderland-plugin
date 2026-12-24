@@ -296,6 +296,59 @@ class WiderLevelTests(unittest.TestCase):
             self.assertIn(part, said)
 
 
+class PictureTests(unittest.TestCase):
+    """Pictures of the interface: on the screen and as the face of a button, drawn with controls and changed in place."""
+
+    def test_pictures_go_into_the_level_and_change_under_the_same_ids(self):
+        from PIL import Image, ImageDraw
+        from game_build import build
+        from game_update import update
+        from level_inventory import container, fields, unique, vals
+        from miliastra.native.core import get
+
+        tmp = Path(tempfile.mkdtemp())
+        icon = Image.new('RGBA', (32, 32))
+        ImageDraw.Draw(icon).ellipse((3, 3, 28, 28), fill=(200, 60, 40, 255))
+        icon.save(tmp / 'icon.png')
+        drawing = {'canvas': [200, 60], 'elements': [{'type': 'capsule', 'size': [200, 60], 'color': '#204060'}, {'type': 'text', 'size': [160, 40], 'text': '守住营地'}]}
+        write_json(tmp / 'banner.json', drawing)
+        game = {'schema': 'miliastra-game/v1', 'name': '画面', 'ui': {'hud': [
+            {'name': '徽章', 'picture': 'icon.png', 'shapes': 4, 'size': [64, 64], 'anchor': 'top-left', 'offset_px': [80, -80]},
+            {'name': '横幅', 'picture': 'banner.json', 'anchor': 'top', 'hidden': True},
+            {'name': '开始', 'button': '开始', 'picture': 'icon.png', 'shapes': 4, 'size': [96, 96], 'do': [{'show_ui': '横幅'}, {'hide_ui': '徽章'}]}]}}
+        write_json(tmp / 'game.json', game)
+        build(tmp / 'game.json', tmp / 'first')
+
+        def ids(out):
+            return {name: row['id'] for name, row in read_json(tmp / out / 'level' / 'bindings.json')['bindings'].items() if name.startswith('control')}
+
+        def members(out, group):
+            _, root = container((tmp / out / 'level' / 'level.gil').read_bytes())
+            record = next(row for row in vals(fields(unique(root, 9)), 502) if get(row, 501, 0) == group)
+            return get(record, 503)
+
+        first = ids('first')
+        self.assertLessEqual({'control_group:徽章', 'control_group:横幅', 'control:开始'}, set(first))
+        self.assertTrue(members('first', first['control_group:徽章']))
+        made = tmp / 'first/source/pictures'
+        self.assertEqual(len([p for p in made.glob('*.json') if p.with_suffix('.png').is_file()]), 3)   # each with a preview
+
+        game['ui']['hud'][0]['offset_px'] = [120, -80]
+        drawing['elements'][1]['text'] = '再来一局'
+        write_json(tmp / 'banner.json', drawing)
+        write_json(tmp / 'game.json', game)
+        said = '；'.join(update(tmp / 'game.json', tmp / 'first', tmp / 'second')['changes'])
+        self.assertIn('徽章', said)
+        self.assertIn('横幅', said)
+        self.assertNotIn('开始', said)
+        self.assertEqual(ids('second'), first)
+
+        for change, message in (({'shapes': 0}, 'shapes'), ({'picture': 'missing.png'}, 'missing')):
+            write_json(tmp / 'wrong.json', {**game, 'ui': {'hud': [{**game['ui']['hud'][0], **change}]}})
+            with self.assertRaisesRegex((ValueError, OSError), message):
+                build(tmp / 'wrong.json', tmp / 'wrong')
+
+
 class OlderSaveTests(unittest.TestCase):
     def test_a_variable_whose_type_is_only_in_its_default_is_sound(self):
         from level_authoring import integer, msg, text

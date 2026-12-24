@@ -936,7 +936,7 @@ def optimize(graph, pure_ids, fanout_cap):
 
 # What an operation makes: the kind of its binding and where its report holds the ID.
 MADE = {'native_unit_status': ('status', 'status_id'), 'native_skill': ('skill', 'skill_id'), 'native_path': ('path', 'path_id'),
-        'native_creature': ('template', 'template_id'), 'native_card_selector': ('card_selector', 'selector_id'),
+        'native_creature': ('template', 'template_id'), 'native_card_selector': ('card_selector', 'selector_id'), 'native_picture': ('control_group', 'group_id'),
         'native_sky': ('environment', 'environment_id'), 'native_camera': ('camera', 'camera_id'), 'native_scan_tag': ('scan_tag', 'scan_tag_id'),
         'native_leaderboard': ('leaderboard', 'leaderboard_id'), 'native_achievement': ('achievement', 'achievement_id'),
         'native_score_group': ('score_group', 'score_group_id'), 'native_pickup': ('pickup_template', 'template_id')}

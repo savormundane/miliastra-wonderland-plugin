@@ -11,9 +11,11 @@ from difflib import get_close_matches
 from functools import lru_cache
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 
+from authoring_io import canonical, read_json, sha, write_json
 from game_rules import KIND, TEAM, RuleError
 from miliastra.native.cameras import LOOK
 from miliastra.native.components import COMPONENTS, EFFECT, HIT_EFFECTS, keys, listed, one_of, real, space, whole, words
@@ -116,8 +118,8 @@ def shoot(element: str, point: str, *, aimed: bool = False) -> list[str]:
 class Systems:
     """Turns the sections into native operations. `take` copies a file of the creator's into source/."""
 
-    def __init__(self, game: dict[str, Any], out: Path, take, fresh):
-        self.game, self.out, self.take, self.fresh = game, out, take, fresh
+    def __init__(self, game: dict[str, Any], out: Path, take, fresh, earlier: Path | None = None):
+        self.game, self.out, self.take, self.fresh, self.earlier = game, out, take, fresh, earlier
         self.before: list[dict[str, Any]] = []   # operations that come before the behaviours of elements
         self.after: list[dict[str, Any]] = []    # and after them
         self.names: dict[str, Any] = {kind: set() for kind in ('currency', 'item', 'shop', 'status', 'path', 'skill', 'environment', 'camera', 'leaderboard', 'achievement',
@@ -163,6 +165,43 @@ class Systems:
             raise ValueError(f'{label} 须是 graph_type: client、graph_category: {category} 的节点图，并写 graph_name')
         self.before.append({'op': 'add_graph', 'source': relative, 'key': key})
         return head['graph_name']
+
+    def pictures(self, wanted: list[tuple[Any, str, Any, Any]]) -> list[dict[str, Any]]:
+        """Picture files taken apart into interface shapes. One taken apart the same way for the previous build is used again."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        from miliastra.native.pictures import look, pair
+        from miliastra.native.ui_preview import render
+
+        made, files, jobs = self.out / 'pictures', [], {}
+        for value, label, size, shapes in wanted:
+            source = self.out / self.take(value, label, made)
+            size = pair(size, label + ' 的 size', positive=True) if size else None
+            if shapes is not None:
+                whole(shapes, label + ' 的 shapes', 1, 1000)
+            said = {'sha256': sha(source.read_bytes()), 'size': size, 'shapes': shapes}
+            name = sha(canonical(said).encode())[:16] + '.json'
+            files.append(made / name)
+            held = self.earlier / 'pictures' / name if self.earlier else None
+            if held is not None and held.is_file():
+                write_json(made / name, read_json(held))
+            elif name not in jobs:
+                jobs[name] = (source, label, said)
+
+        def work(job: tuple[Path, str, dict[str, Any]]) -> dict[str, Any]:
+            source, label, said = job
+            try:
+                return {**said, 'drawing': look(source, said['size'], said['shapes'])}
+            except (ValueError, OSError) as exc:
+                raise ValueError(f'{label}：{exc}') from exc
+
+        with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+            for name, result in zip(jobs, pool.map(work, jobs.values())):
+                write_json(made / name, result)
+        drawings = [read_json(path)['drawing'] for path in files]
+        for path, drawing in zip(files, drawings):
+            render(drawing).save(path.with_suffix('.png'))
+        return drawings
 
     # ---- the round and who plays ----
 
@@ -598,25 +637,37 @@ class Systems:
 
     def screen(self, ui: dict[str, Any], variables: dict[str, str], timer: str | None) -> tuple[list[str], list[dict[str, Any]]]:
         """The platform's own controls. Returns the names rules may show or hide, and the choices with what each card does."""
-        controls, limits, chosen = [], [], []
-        shapes = {'button': ('image', 'color', 'font_size', 'look', 'cooldown_seconds'), 'image': ('color', 'opacity'), 'timer': (),
+        controls, pictures, limits, chosen = [], [], [], []
+        shapes = {'button': ('image', 'picture', 'shapes', 'color', 'font_size', 'look', 'cooldown_seconds'), 'image': ('color', 'opacity'), 'picture': ('shapes',), 'timer': (),
                   'bar': ('max', 'min', 'shape', 'shows', 'color', 'back_color', 'back_opacity', 'text_color', 'font_size'), 'scoreboard': ('players',)}
         sizes = {'button': [180, 52], 'image': [100, 100], 'timer': [160, 48], 'bar': [320, 24], 'scoreboard': [260, 160]}
-        for n, item in enumerate(listed(ui['hud'], 'ui.hud', 60) if 'hud' in ui else (), 1):
+        items = listed(ui['hud'], 'ui.hud', 60) if 'hud' in ui else []
+        drawn = iter(self.pictures([(item['picture'], f'ui.hud[{n}].picture', item.get('size', sizes['button'] if 'button' in item else None), item.get('shapes'))
+                                    for n, item in enumerate(items, 1) if isinstance(item, dict) and 'picture' in item]))
+        for n, item in enumerate(items, 1):
             label = f'ui.hud[{n}]'
             kinds = set(shapes) & set(item) if isinstance(item, dict) else set()
-            if kinds == {'button', 'image'}:
+            if 'button' in kinds and kinds <= {'button', 'image', 'picture'}:
                 kinds = {'button'}
             if len(kinds) != 1:
                 raise ValueError(f"{label} 写 {'、'.join(shapes)} 之一（一段文字写在 ui.labels）")
             kind = kinds.pop()
             keys(item, ('name', kind, 'anchor', 'offset_px', 'size', 'hidden', *shapes[kind], *(('do',) if kind == 'button' else ())), ('name',), label)
             name = words(item['name'], label + '.name')
+            if kind == 'picture':
+                pictures.append({'op': 'native_picture', 'key': name, 'name': name, 'drawing': next(drawn),
+                                 **{k: item[k] for k in ('anchor', 'offset_px', 'hidden') if k in item}})
+                continue
             row = {'kind': {'bar': 'progress'}.get(kind, kind), 'key': name, 'name': name, 'anchor': item.get('anchor', 'center'),
                    'position_px': item.get('offset_px', [0, 0]), 'size_px': item.get('size', sizes[kind]),
-                   **{k: item[k] for k in ('hidden', *shapes[kind]) if k in item and k not in ('max', 'min', 'players')}}
+                   **{k: item[k] for k in ('hidden', *shapes[kind]) if k in item and k not in ('max', 'min', 'players', 'picture', 'shapes')}}
             if kind == 'button':
                 row['text'] = item['button']
+                if 'picture' in item:
+                    if {'image', 'look', 'color'} & set(item):
+                        raise ValueError(f'{label}：按钮用 picture 当外观时不写 image、look 和 color')
+                    row['face'] = self.face(next(drawn), row)
+                    row.pop('font_size', None)
             elif kind == 'image':
                 row['image'] = whole(item['image'], label + '.image', 1)
             elif kind == 'timer':
@@ -642,6 +693,7 @@ class Systems:
             self.before.insert(0, {'op': 'add_native_variables', 'template_id': PLAYER, 'variables': limits})
         if controls:
             self.after.append({'op': 'native_hud', 'player_template_id': PLAYER, 'controls': controls})
+        self.after += pictures
         for n, item in enumerate(listed(ui['choices'], 'ui.choices', 50) if 'choices' in ui else (), 1):
             label = f'ui.choices[{n}]'
             name = self.key(item, 'card_selector', label)
@@ -653,7 +705,13 @@ class Systems:
             self.after.append({'op': 'native_card_selector', 'key': name, 'name': name, 'title': item.get('title', name), 'cards': shown,
                                'seconds': self.names['card_selector'][name]['seconds'], 'can_close': item.get('can_close', False)})
             chosen.append({'key': name, 'cards': cards, 'label': label})
-        return [row['name'] for row in controls], chosen
+        return [row['name'] for row in controls + pictures], chosen
+
+    @staticmethod
+    def face(drawing: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
+        """The picture of a button with its text over it."""
+        words = [{'text': row['text'], 'position_px': [0, 0], 'size_px': row['size_px'], 'font_size': row.get('font_size', 20), 'color': '#FFFFFF'}] if row['text'] else []
+        return {**drawing, 'size': row['size_px'], 'elements': drawing['elements'] + words}
 
 
 # Components written from another word of the description, or with names to look up first.

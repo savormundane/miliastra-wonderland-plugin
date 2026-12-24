@@ -137,15 +137,8 @@ samples/creator-demos/png/beacon-motion/fit.json
 samples/creator-demos/png/beacon-motion/glint.json
 samples/creator-demos/png/beacon-motion/layers.json
 samples/creator-demos/png/beacon-motion/preview.png
-samples/creator-demos/png/checkpoint-marker-render.lua
-samples/creator-demos/png/checkpoint-marker.lua
 samples/creator-demos/png/checkpoint-marker.png
 samples/creator-demos/png/fit.json
-samples/creator-demos/png/generated/asset.json
-samples/creator-demos/png/generated/data.lua
-samples/creator-demos/png/generated/manifest.json
-samples/creator-demos/png/generated/preview.png
-samples/creator-demos/png/generated/report.json
 samples/creator-demos/png/kingfisher-comparison.png
 samples/creator-demos/png/kingfisher-layers.json
 samples/creator-demos/png/kingfisher-motion/fit.json
@@ -154,9 +147,6 @@ samples/creator-demos/png/kingfisher-motion/mounted.lua
 samples/creator-demos/png/kingfisher-motion/preview.webp
 samples/creator-demos/png/kingfisher.lua
 samples/creator-demos/png/kingfisher.png
-samples/creator-demos/png/preview-grid-12-5.png
-samples/creator-demos/png/preview-grid-25.png
-samples/creator-demos/png/preview-original.png
 samples/protocol/ordered.json
 samples/protocol/snapshot.json
 scripts/README.md
@@ -217,12 +207,12 @@ scripts/miliastra/assets/__init__.py
 scripts/miliastra/assets/batch.py
 scripts/miliastra/assets/core.py
 scripts/miliastra/assets/fit.py
-scripts/miliastra/assets/fit_geimg.py
 scripts/miliastra/assets/fit_mount.py
-scripts/miliastra/assets/fit_residual.py
 scripts/miliastra/assets/inspection.py
 scripts/miliastra/assets/pipeline.py
 scripts/miliastra/assets/rich_rows.py
+scripts/miliastra/assets/shapes.mjs
+scripts/miliastra/assets/shapes.py
 scripts/miliastra/client/__init__.py
 scripts/miliastra/client/api.py
 scripts/miliastra/client/api_catalogue.py
@@ -280,6 +270,7 @@ scripts/miliastra/native/model.py
 scripts/miliastra/native/model_gia.py
 scripts/miliastra/native/motion.py
 scripts/miliastra/native/new_graph.py
+scripts/miliastra/native/pictures.py
 scripts/miliastra/native/ports.py
 scripts/miliastra/native/prefabs.py
 scripts/miliastra/native/prototype.py
@@ -288,6 +279,7 @@ scripts/miliastra/native/scanning.py
 scripts/miliastra/native/scene.py
 scripts/miliastra/native/scene_edits.py
 scripts/miliastra/native/scene_settings.py
+scripts/miliastra/native/shape_pieces.py
 scripts/miliastra/native/signals.py
 scripts/miliastra/native/skills.py
 scripts/miliastra/native/sky.py
@@ -792,9 +784,6 @@ vendor/miliastra-crazyworld/scripts/vendor/three-preview/README.md
 vendor/miliastra-crazyworld/scripts/vendor/three-preview/entry.js
 vendor/miliastra-crazyworld/scripts/vendor/three-preview/viewer.min.js
 vendor/miliastra-crazyworld/scripts/voxel_art.py
-vendor/miliastra-image-editor/SOURCE.json
-vendor/miliastra-image-editor/image_template.gia
-vendor/miliastra-image-editor/json_to_gia.py
 vendor/miliastra-lua-api/LICENSE
 vendor/miliastra-lua-api/SOURCE.json
 vendor/miliastra-lua-api/library/Color.d.lua
@@ -825,7 +814,3 @@ vendor/miliastra-lua-api/library/enums/EnumItem.d.lua
 vendor/miliastra-lua-api/library/event_data/CursorEventData.d.lua
 vendor/miliastra-lua-api/library/game.d.lua
 vendor/miliastra-lua-api/library/math.d.lua
-vendor/qianxing-pintu-algorithm/LICENSE
-vendor/qianxing-pintu-algorithm/SOURCE.json
-vendor/qianxing-pintu-algorithm/几何工具.py
-vendor/qianxing-pintu-algorithm/图元优化.py

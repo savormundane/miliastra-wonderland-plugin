@@ -14,11 +14,11 @@ from miliastra.native.components import COMPONENTS, PARTS as BLOCKS
 
 # operation -> kind of the key it binds
 MADE = {'native_unit_status': 'status', 'native_skill': 'skill', 'native_path': 'path', 'native_creature': 'template',
-        'native_card_selector': 'card_selector', 'native_sky': 'environment', 'add_graph': 'graph', 'native_camera': 'camera',
+        'native_card_selector': 'card_selector', 'native_picture': 'control_group', 'native_sky': 'environment', 'add_graph': 'graph', 'native_camera': 'camera',
         'native_scan_tag': 'scan_tag', 'native_leaderboard': 'leaderboard', 'native_achievement': 'achievement', 'native_score_group': 'score_group',
         'native_pickup': 'pickup_template'}
 WORDS = {'status': '单位状态', 'skill': '技能', 'creature_skill': '造物技能', 'path': '路径', 'template': '造物', 'card_selector': '选择卡牌',
-         'environment': '天空', 'graph': '技能和造物的节点图', 'currency': '货币', 'item': '道具', 'shop': '商店', 'backpack': '背包', 'control': '界面控件',
+         'environment': '天空', 'graph': '技能和造物的节点图', 'currency': '货币', 'item': '道具', 'shop': '商店', 'backpack': '背包', 'control': '界面控件', 'control_group': '图片',
          'entity': '造物', 'light': '灯', 'component': '组件', 'variable': '变量', 'binding': '背包、商店或掉落', 'camera': '镜头', 'scan_tag': '扫描标签', 'leaderboard': '排行榜',
          'achievement': '成就', 'score_group': '计分组', 'pickup_template': '掉落物', 'affix': '装备效果', 'equipment_type': '装备类型', 'equipment_slots': '装备栏'}
 OWNED = ('currency', 'item', 'shop', 'backpack', 'affix', 'equipment_type', 'equipment_slots')
@@ -180,6 +180,7 @@ def touched_since(changed: list[tuple[str, ...]], before: bytes, now: bytes, ide
     from level_inventory import container, fields, unique, vals
     from miliastra.native.core import get, model
     from miliastra.native.components import COMPONENTS
+    from miliastra.native.hud import faces_of
     from miliastra.native.scene import typed_record
 
     roots = [container(data)[1] for data in (before, now)]
@@ -191,7 +192,12 @@ def touched_since(changed: list[tuple[str, ...]], before: bytes, now: bytes, ide
             rows = vals(fields(get(unique(root, 25, default=b''), page, default=b'')), listing)
             return next((row for row in rows if get(row, 1, 0) == number), None)
         rows, identity = (vals(fields(unique(root, section, default=b'')), 502), 501) if section == 9 else (vals(fields(unique(root, section, default=b'')), 1), 1)
-        return next((row for row in rows if get(row, identity, 0) == number), None)
+        one = next((row for row in rows if get(row, identity, 0) == number), None)
+        if section != 9 or one is None:
+            return one
+        # A picture is its members, and a button what it looks like.
+        looks = faces_of(one)
+        return one + b''.join(row for row in rows if get(row, 504, 0) in {number, *looks} or get(row, 501, 0) in looks)
 
     found = []
     for at in changed:
@@ -205,7 +211,7 @@ def touched_since(changed: list[tuple[str, ...]], before: bytes, now: bytes, ide
             carrier, block = {'combat': (7, 7), 'abilities': (6, 14), 'hit_effects': (8, 18)}.get(at[2]) or (8, COMPONENTS[at[2]][0])
             pair = [typed_record(record(root, 4, ident(key)) or b'', carrier, block) for root in roots]
         else:
-            section = {'path': 32, 'template': 4, 'pickup_template': 4, 'control': 9, 'card_selector': 9, 'camera': 18, **OUTSIDE}.get(kind, 15)
+            section = {'path': 32, 'template': 4, 'pickup_template': 4, 'control': 9, 'control_group': 9, 'card_selector': 9, 'camera': 18, **OUTSIDE}.get(kind, 15)
             pair = [record(root, section, ident(f'{kind}:{key}')) for root in roots]
         if pair[0] != pair[1]:
             found.append(f'{WORDS[kind]} ' + (f'{_name(key)} 的{PARTS[at[2]]}' if kind == 'component' else key))

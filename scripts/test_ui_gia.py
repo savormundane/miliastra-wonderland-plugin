@@ -1,16 +1,15 @@
-"""Interface image-group GIA and classic/beyond mode conversion over vendored upstream code."""
+"""Interface image-group GIA and classic/beyond mode conversion."""
 import contextlib
-import hashlib
 import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from authoring_io import PLUGIN, read_json, write_json
+from authoring_io import read_json, write_json
 from miliastra.assets.fit import build
-from miliastra.native.ui_gia import (MAX_GROUP_CONTROLS, convert_mode, gia_mode, image_group_gia, main,
-                                     normalize, top_level)
+from miliastra.native.pictures import MOST, read
+from miliastra.native.ui_gia import convert_mode, gia_mode, image_group_gia, main, top_level
 
 DRAWING = {'schema': 1, 'size': [8, 6], 'shapes': [
     {'kind': 'rect', 'box': [0, 0, 3, 1], 'color': [40, 150, 170, 255]},
@@ -20,35 +19,39 @@ DRAWING = {'schema': 1, 'size': [8, 6], 'shapes': [
 
 
 class UiGiaTests(unittest.TestCase):
-    def test_vendored_files_match_recorded_upstream(self):
-        for folder, licence in (('miliastra-image-editor', 'GPL-3.0'), ('qianxing-pintu-algorithm', 'MIT')):
-            root = PLUGIN / 'vendor' / folder
-            source = read_json(root / 'SOURCE.json')
-            self.assertEqual(source['license'], licence)
-            bundled = {p.name for p in root.iterdir() if p.is_file() and p.name != 'SOURCE.json'}
-            self.assertEqual(bundled, set(source['files']))
-            for name, digest in source['files'].items():
-                self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), digest['sha256'], name)
-            self.assertTrue((PLUGIN / source.get('license_file', f'vendor/{folder}/LICENSE')).is_file())
+    def test_basic_shapes_become_elements_around_the_middle(self):
+        rect, ellipse, line = read(DRAWING)['elements']
+        self.assertEqual((rect['image'], rect['position_px'], rect['size_px'], rect['color']), (100001, [-2, 2], [4, 2], '#2896AA'))
+        self.assertEqual((ellipse['image'], ellipse['position_px'], ellipse['size_px']), (100002, [2, -1], [4, 4]))
+        self.assertAlmostEqual(ellipse['opacity'], 128 / 255)
+        self.assertEqual((line['image'], line['rotation_deg'], line['size_px']), (100001, 0, [4, 1]))
+        slope = read({'schema': 1, 'size': [6, 6], 'shapes': [{'kind': 'line', 'points': [0, 5, 3, 2], 'width': 1, 'color': [0, 0, 0, 255]}]})
+        self.assertAlmostEqual(slope['elements'][0]['rotation_deg'], 45)  # counter-clockwise, y up
 
-    def test_basic_shapes_map_to_centre_origin_interface_elements(self):
-        rect, ellipse, line = normalize(DRAWING)['elements']
-        self.assertEqual((rect['type'], rect['center'], rect['size']),
-                         ('rectangle', {'x': -2.0, 'y': 2.0}, {'width': 4.0, 'height': 2.0}))
-        self.assertEqual(rect['packed_color'], 0xFF2896AA)
-        self.assertEqual((ellipse['type'], ellipse['center'], ellipse['size']),
-                         ('ellipse', {'x': 2.0, 'y': -1.0}, {'rx': 2.0, 'ry': 2.0}))
-        self.assertEqual(ellipse['packed_color'] >> 24, 128)
-        self.assertEqual((line['type'], line['rotation'], line['size']),
-                         ('rectangle', {'z': 0.0}, {'width': 4.0, 'height': 1.0}))
+    def test_composite_shapes_are_cut_into_the_shapes_controls_have(self):
+        def pieces(**row):
+            return read({'elements': [row]})['elements']
+
+        corners = pieces(type='rounded_rect', name='btn', center=[10, 20], size=[40, 20], radius=5, color='#336699')
+        self.assertEqual(sorted(p['image'] for p in corners), [100001] * 2 + [100002] * 4)
+        self.assertEqual(sorted(tuple(p['position_px']) for p in corners if p['image'] == 100002), [(-5, 15), (-5, 25), (25, 15), (25, 25)])
+        self.assertTrue(all(p['name'].startswith('btn_') for p in corners))
+        capsule = pieces(type='capsule', size=[60, 20])
+        self.assertEqual(sorted(p['position_px'][0] for p in capsule), [-20, 0, 20])
+        corner = pieces(type='polygon', points=[[0, 0], [30, 0], [30, 10], [10, 10], [10, 30], [0, 30]])
+        self.assertEqual([p['image'] for p in corner], [100001, 100001])
+        slope = pieces(type='polygon', points=[[0, 0], [30, 0], [0, 40]])
+        self.assertEqual([p['image'] for p in slope], [100003, 100003])
+        self.assertAlmostEqual(sum(p['size_px'][0] * p['size_px'][1] / 2 for p in slope), 600, places=3)
+        with self.assertRaisesRegex(ValueError, '不透明'):
+            pieces(type='rounded_rect', size=[10, 10], radius=2, alpha=.5)
 
     def test_one_node_per_element_and_mode_round_trip(self):
-        source = {'elements': [
-            {'type': 'five_point_star', 'size': {'width': 40, 'height': 40}, 'color': '#FFCC00'},
-            {'type': 'ring', 'center': {'x': 10, 'y': -5}, 'size': {'width': 30, 'height': 30},
-             'rotation': 15, 'color': '#3366FF', 'alpha': 0.8},
-            {'type': 'textbox', 'size': {'width': 120, 'height': 40}, 'textbox': {'text': '千星奇域', 'font_size': 24}},
-        ], 'mask': {'shape': 'ellipse', 'size': {'width': 200, 'height': 100}}}
+        source = read({'elements': [
+            {'type': 'five_point_star', 'size': [40, 40], 'color': '#FFCC00'},
+            {'type': 'ring', 'center': [10, -5], 'size': [30, 30], 'rotation': 15, 'color': '#3366FF', 'alpha': 0.8},
+            {'type': 'text', 'size': [120, 40], 'text': '千星奇域', 'font_size': 24},
+        ], 'mask': {'shape': 'ellipse', 'size': [200, 100]}})
         beyond, count = image_group_gia(source, '标题牌')
         classic, _ = image_group_gia(source, '标题牌', 'classic')
         self.assertEqual(count, 3)
@@ -59,19 +62,11 @@ class UiGiaTests(unittest.TestCase):
         self.assertEqual(convert_mode(beyond, 'beyond'), beyond)
 
     def test_rejections(self):
-        too_many = {'elements': [{'type': 'rectangle', 'size': {'width': 1, 'height': 1}}] * (MAX_GROUP_CONTROLS + 1)}
-        cases = [
-            (too_many, '1000'),
-            ({'elements': [{'type': 'hexagon', 'size': {'width': 1, 'height': 1}}]}, 'type'),
-            ({'elements': [{'type': 'rectangle', 'size': {'width': 0, 'height': 1}}]}, '正数'),
-            ({'elements': [{'type': 'rectangle', 'size': {'width': 1, 'height': 1}, 'color': [1, 2, 3, 4], 'alpha': 9}]},
-             '透明度'),
-            ({'elements': [{'type': 'rectangle', 'size': {'width': 1, 'height': 1}, 'textbox': {'text': 'x'}}]},
-             'textbox'),
-        ]
-        for source, message in cases:
+        square = {'type': 'rectangle', 'size': [1, 1]}
+        for row, message in (([square] * (MOST + 1), '1000'), ([{**square, 'type': 'hexagon'}], 'type'), ([{**square, 'size': [0, 1]}], '正数|大于'),
+                             ([{**square, 'alpha': 9}], 'alpha|透明'), ([{**square, 'text': 'x'}], 'text')):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
-                normalize(source)
+                read({'elements': row})
         with self.assertRaisesRegex(ValueError, 'GIA'):
             gia_mode(b'not a gia file at all, sorry')
 
@@ -89,11 +84,10 @@ class UiGiaTests(unittest.TestCase):
                 self.assertEqual(main(['gia-mode', str(root / 'ui/asset.gia'), '--to', 'beyond', '--out',
                                        str(root / 'back')]), 0)
             back = (root / 'back/asset.gia').read_bytes()
-            self.assertEqual(back, image_group_gia(DRAWING, 'drawing')[0])
+            self.assertEqual(back, image_group_gia(read(DRAWING), 'drawing')[0])
 
             spec = root / 'fit.json'
-            write_json(spec, {'schema': 2, 'budget': 8, 'max_controls': 40, 'work': 50, 'gia': True,
-                              'gia_mode': 'classic'})
+            write_json(spec, {'schema': 2, 'max_controls': 40, 'gia': True, 'gia_mode': 'classic'})
             build(source, spec, root / 'fit')
             self.assertEqual(gia_mode((root / 'fit/image/asset.gia').read_bytes()), 'classic')
             write_json(spec, {'schema': 2, 'gia_mode': 'classic'})

@@ -264,11 +264,12 @@
 
 `ui.hud` 用平台自带的界面控件，每项写 `name`、`anchor`、`offset_px`、`size`，再写一种内容：
 
-- `button`：按钮上的字，点击执行 `do`。可选图标 `image`、颜色 `color`、冷却 `cooldown_seconds`。
+- `button`：按钮上的字，点击执行 `do`。可选图标 `image`、颜色 `color`、冷却 `cooldown_seconds`，或用[图片](#图片)当整个按钮的外观。
 - `bar`：显示哪个玩家整数变量，`min`、`max` 可以是数或变量名。
 - `timer`：`players.timer` 的名字。
 - `scoreboard`：按哪个玩家变量列出玩家，`players` 为显示人数。
 - `image`：平台图片编号。
+- `picture`：自己的图片，见[下一节](#图片)。
 
 `ui.choices` 是一组可选的卡牌，用动作 `choose` 打开：
 
@@ -279,6 +280,25 @@
 ```
 
 会变的文字仍写在 [`ui.labels`](game.md#界面)。
+
+## 图片
+
+把 PNG 直接放进界面。插件用旋转的矩形、椭圆和三角形控件把它拼出来，写进关卡，不用另外导出和导入：
+
+```json
+"hud": [
+  {"name": "徽章", "picture": "badge.png", "size": [160, 160], "shapes": 120, "anchor": "top-left", "offset_px": [100, -100]},
+  {"name": "开始", "button": "开始", "picture": "start.png", "size": [220, 90], "shapes": 60, "do": [{"show_ui": "横幅"}]},
+  {"name": "横幅", "picture": "banner.json", "anchor": "top", "offset_px": [0, -80], "hidden": true}]
+```
+
+- `picture` 是图片文件，或一份[图形 JSON](../assets/image-to-primitives.md#图形文件)，后者每个图形原样变成控件，还能带文字。
+- `size` 是显示框，图片等比放进去。不写时用图片大小。
+- `shapes` 是最多用多少个控件，默认 120，最多 1,000。图标几十个就够，人物和复杂画面用两三百个。它们都计入同屏控件数。
+- 写在 `button` 上时，图片就是按钮的外观，`button` 的字叠在上面；不想要字就写 `""`。
+- 图片整体显示和隐藏，用 `show_ui`、`hide_ui` 加它的 `name`。
+
+拼好的画面存在输出目录的 `source/pictures`，每张附 PNG 预览。接着改游戏时，没换的图片不会重拼，换掉的在原位更新，编号不变。
 
 ## 天空和灯光
 

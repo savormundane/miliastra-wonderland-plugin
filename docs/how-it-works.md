@@ -65,7 +65,7 @@ MCP 工具（[`scripts/miliastra/mcp`](../scripts/miliastra/mcp)）和 CLI（[`s
 | | `experiment_run` | 按种子和策略运行离线 Lua 模拟 |
 | | `experiment_compare` | 配对比较两份观察报告 |
 | 界面素材 | `asset_preview` | 按目标尺寸比较原图和图元方案 |
-| | `asset_fit` | 在整图预算内拟合素材并生成动画挂载 Lua |
+| | `asset_fit` | 把图片分层拼成界面控件并生成动画挂载 Lua |
 | | `asset_generate` | 生成选定素材，可直接预览挂载效果 |
 | 静态布景 | `scene_catalogue` | 从原生样本提取静态布景模板 |
 | | `scene_build` | 按布景配置导出静态 GIA |

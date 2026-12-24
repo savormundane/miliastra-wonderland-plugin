@@ -299,7 +299,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         with zipfile.ZipFile(previous / 'level' / BASELINE) as archive:
             archive.extractall(baseline)
         source = work / 'source'
-        expand(description, source)
+        expand(description, source, baseline)
         result = plan(baseline, source, raw)
         changes, blocked = result['changes'], result['blocked']
         if blocked:

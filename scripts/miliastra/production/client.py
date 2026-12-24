@@ -7,7 +7,6 @@ import shutil
 from typing import Any
 from authoring_io import (
     PLUGIN,
-    DiagnosticError,
     ProductionInputs,
     canonical,
     finish,
@@ -63,50 +62,21 @@ def run(ctx):
                 raise ValueError('素材名须唯一，且只用字母、数字、下划线或短横线')
             ctx.asset_names.add(ctx.item['name'])
             if ctx.item.get('kind') == 'fit':
-                schema(
-                    ctx.item,
-                    ('name', 'kind', 'source', 'spec', 'require_target'),
-                    ('name', 'kind', 'source', 'spec'),
-                )
-                ctx.require_target = ctx.item.get('require_target', False)
-                if type(ctx.require_target) is not bool:
-                    raise ValueError('require_target 须是 true 或 false')
+                fields = ('name', 'kind', 'source', 'spec')
+                schema(ctx.item, fields, fields)
                 from miliastra.assets.fit import build
-                ctx.build = build
 
-                ctx.result = ctx.build(
+                ctx.result = build(
                     ctx.track(resolve(ctx.base, ctx.item['source'])),
                     ctx.track(resolve(ctx.base, ctx.item['spec'])),
                     ctx.stage / 'fitted-assets' / ctx.item['name'],
                 )
                 ctx.inputs.merge(ctx.result['inputs'], 'asset_fit')
-                ctx.quality = ctx.result['quality']
                 ctx.fitted_assets[ctx.item['name']] = {
                     'report': f"fitted-assets/{ctx.item['name']}/catalog.json",
-                    **ctx.quality,
+                    'controls': ctx.result['total_controls'],
+                    'errors': {row['name']: row['error'] for row in ctx.result['layers'] if 'error' in row},
                 }
-                if ctx.require_target and not ctx.quality['target_reached']:
-                    ctx.unmeasured = ctx.quality['target_reached'] is None
-                    ctx.layers = [
-                        {key: row[key] for key in ('name', 'error', 'stop_reason')}
-                        for row in ctx.result['layers']
-                        if not row['target_reached']
-                    ]
-                    ctx.evidence['asset_fit_quality'] = {
-                        'status': 'not_checked' if ctx.unmeasured else 'failed',
-                        'layer': 'software_preview',
-                        'assets': ctx.fitted_assets,
-                    }
-                    raise DiagnosticError(
-                        'asset.fit_target_unmeasured' if ctx.unmeasured else 'asset.fit_target_unmet',
-                        (f"素材 {ctx.item['name']} 有直接绘制的图层，需用挂载脚本查看实际画面。"
-                         '若要求每层达到像素拟合误差目标，请改用矩形拟合（文本层移除 render，原生图元移除 circle_image_id）。'
-                         if ctx.unmeasured else f"Fitted asset {ctx.item['name']} exceeds the declared error target"),
-                        phase='asset_fit',
-                        object=ctx.item['name'],
-                        expected=ctx.quality['target_error'],
-                        actual=ctx.layers,
-                    )
                 ctx.state('asset_fit')
             elif ctx.item.get('kind') == 'gia':
                 from miliastra.native.assets import build

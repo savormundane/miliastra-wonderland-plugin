@@ -5,41 +5,6 @@ from authoring_io import read_json,sha
 from miliastra.assets.core import ASSET_GENERATOR
 
 
-def ellipse_reference(data, size, palette):
-    """Reconstruct the software reference from native sizes and UI rotation."""
-    from miliastra.assets.fit import MAX_FIT_PIXELS
-    from miliastra.assets.fit_geimg import rasterize
-
-    if (any(type(data.get(key)) is not int for key in ('w', 'h'))
-            or [data['w'], data['h']] != size or math.prod(size) > MAX_FIT_PIXELS):
-        raise ValueError('原生椭圆数据的画布尺寸与图层不一致或超过上限。')
-    rows = data['ellipses']
-    if not isinstance(rows, list) or len(rows) > 10_000:
-        raise ValueError('原生椭圆需要有序的图元清单，每层最多 10,000 项。')
-    shapes = []
-    for index, row in enumerate(rows, 1):
-        if not isinstance(row, list) or len(row) != 6:
-            raise ValueError(f'第 {index} 个椭圆需要位置、尺寸、调色板编号和旋转角。')
-        x, y, width, height, color, rotation = row
-        if (any(type(v) not in (float, int) or abs(v) > sys.float_info.max
-                or not math.isfinite(v) for v in (x, y, width, height, rotation))
-                or width <= 0 or height <= 0 or type(color) is not int or not 1 <= color <= len(palette)):
-            raise ValueError(f'第 {index} 个椭圆的位置、尺寸、角度或调色板编号无效。')
-        cx, cy = x + width / 2, y + height / 2
-        rx, ry = width / 2, height / 2
-        angle = -math.radians(rotation)  # UI Y points up, source-image Y points down.
-        co, si = math.cos(angle), math.sin(angle)
-        ex, ey = math.hypot(rx * co, ry * si), math.hypot(rx * si, ry * co)
-        # Conversion from radians to degrees and back can move a tangent by a few ulps.
-        tolerance = max(size) * 1e-12
-        if (cx - ex < -tolerance or cy - ey < -tolerance
-                or cx + ex > size[0] + tolerance or cy + ey > size[1] + tolerance):
-            raise ValueError(f'第 {index} 个椭圆旋转后的轮廓超出画布。')
-        shapes.append({'t': 'ellipse', 'x': cx, 'y': cy, 'rx': rx, 'ry': ry, 'a': angle, 'rgba': palette[color - 1]})
-    return rasterize({'format': 'geimg-shapes', 'format_version': 1, 'space': 'source_image_pixels',
-                      'shapes': shapes}, size, MAX_FIT_PIXELS)
-
-
 def inspect(path):
     from PIL import Image
     path=Path(path);raw=path.read_bytes();image=None;controls=None;representation='image';extra={}
@@ -49,19 +14,19 @@ def inspect(path):
         if isinstance(value,dict) and value.get('schema')==1 and 'shapes'in value:
             from miliastra.assets.pipeline import procedural
             image=procedural(value);representation='shapes'
-        elif (isinstance(value, dict) and type(value.get('schema')) is int and value.get('generator') == ASSET_GENERATOR
-              and (value.get('schema') == 1 and value.get('target') in ('rectangles', 'text')
-                   or value.get('schema') == 2 and value.get('target') == 'native-ellipses')):
+        elif isinstance(value, dict) and value.get('schema') == 1 and value.get('generator') == ASSET_GENERATOR and value.get('target') in ('rectangles', 'shapes', 'text'):
             representation=value['target'];data=value['data'];size=value['grid_size']
             if len(size)!=2 or any(type(n)is not int or n<=0 for n in size) or math.prod(size)>1048576:raise ValueError('Invalid asset dimensions')
-            if representation in ('rectangles', 'native-ellipses'):
+            if representation in ('rectangles', 'shapes'):
                 palette = data['palette']
                 if not isinstance(palette, list) or any(not isinstance(c,list) or len(c)!=4 or any(type(v)is not int or not 0<=v<=255 for v in c) for c in palette):raise ValueError('Invalid RGBA palette')
-            if representation == 'native-ellipses':
-                image = ellipse_reference(data, size, palette)
-                controls = len(data['ellipses'])
-                extra = {'raster': 'software_ellipse_reference',
-                         'geometry_sha256': sha(json.dumps([palette, data['ellipses']], separators=(',', ':')).encode())}
+            if representation == 'shapes':
+                from miliastra.assets.shapes import unpack
+                from miliastra.native.ui_preview import render
+                if not isinstance(data['shapes'], list) or len(data['shapes']) > 10_000:raise ValueError('shapes 须是最多 10,000 项的列表')
+                image = render(unpack(data, size))
+                controls = len(data['shapes'])
+                extra = {'raster': 'software_shape_reference'}
             elif representation=='rectangles':
                 rects=data['rects']
                 image=Image.new('RGBA',tuple(size));used=set()

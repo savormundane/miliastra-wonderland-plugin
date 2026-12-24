@@ -38,11 +38,12 @@
 - `native_economy_binding` 把 `kind:"backpack"` 或 `kind:"shop"` 连到指定模板或动态实例，写入对应字段 4 或 5。背包可给 `holdings:[{resource_id,amount}]`。使用 `create_native_drop` 从同关卡普通模板 `source_template_id` 制作 `item_id` 的拾取模板，可设 `amount`、`pickup_size_m`。之后用 `kind:"loot"`、`drop_template_id` 和道具 `holdings` 绑定战利品。若该模板在同一补丁中带 `key` 创建，填写 `drop_template_key`。创建拾取模板需要字段 4、6。
 - `add_native_variables` 在 `template_id` 声明整数、布尔、浮点、字符串默认值，供节点图和界面绑定。 `add_native_global_timer` 用 `name`、`seconds` 和可选 `countdown` 创建计时器，`section` 与 `entity_id` 选玩家模板或关卡实体。用「启动全局计时器」启动。写入字段 12 与持有者所在字段。
 - `native_hud` 用 `controls` 写文字、交互按钮、进度条、计时器、计分板到原生布局。每项提供 `name`、`kind`、`position_px`、`size_px`，使用 1600×900 中心坐标，Y 向上。可给 `group_name` 建立原生控件组，`layout_id` 选择布局，`player_template_id` 选择绑定变量的玩家模板。写入字段 9。用 `set_native_hud_control` 按 `template_id` 修改现有控件及对应副本的位置、尺寸、文字、名称或初始可见性。 [原生界面布局](https://act.mihoyo.com/ys/ugc/tutorial/detail/mhozt0r74ng6)
+- `native_picture` 把拼好的图片写成一个原生控件组：`name`、`drawing`，可选 `anchor`、`offset_px`、`hidden`。游戏描述的 [`picture`](../workflows/game-systems.md#图片) 会生成它。写入字段 9。
 
 | 控件 `kind` | 专用参数与行为 |
 | --- | --- |
 | `text` | `text`，可选 `font_size`。 |
-| `button` | 写 `text` 或 `image` 是自己的按钮，可设 `color`、`font_size`、`look` 和 `cooldown_seconds`；写 `key_index` 是平台的交互键。在玩家模板监听「界面控件组触发时」。独立按钮使用 `control_id`，组内按钮使用操作返回的 `group_id`。 |
+| `button` | 写 `text`、`image` 或拼好的外观 `face` 是自己的按钮，可设 `color`、`font_size`、`look` 和 `cooldown_seconds`；写 `key_index` 是平台的交互键。在玩家模板监听「界面控件组触发时」。独立按钮使用 `control_id`，组内按钮使用操作返回的 `group_id`。 |
 | `progress` | `current`、`minimum`、`maximum` 均填写玩家模板已声明的整数变量名称。 |
 | `timer` | `timer` 填写已有全局计时器名称。 |
 | `scoreboard` | `variable` 填写玩家整数变量，`player_count` 指定显示的玩家槽数。 |

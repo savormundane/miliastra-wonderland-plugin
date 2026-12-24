@@ -270,28 +270,22 @@ def server(bridge):
 
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def asset_fit(
-        input: Annotated[str, Field(description='图片、基础图形 JSON 或分层清单。清单可混用 PNG、基础图形与 GEIMG v1 图元；PNG 和基础图形层可设 render="rgba-rows"。')],
-        spec: Annotated[str, Field(description='设定拟合参数、控件预算和可选挂载目标的 JSON 路径。')],
+        input: Annotated[str, Field(description='图片、图形 JSON 或分层清单。清单可混用图片、图形与 GEIMG v1 图元；图片和基础图形层可设 render="rgba-rows"。')],
+        spec: Annotated[str, Field(description='写明控件预算、挂载目标和图层动画的 JSON 路径。')],
         output: OutputDirectory,
         ctx: Context,
         sha256: OptionalInputChecksum = None,
         spec_sha256: OptionalSpecChecksum = None,
-        resume: Annotated[str | None, Field(description='从此前拟合继续计算所用的检查点路径。')] = None,
-        resume_sha256: Annotated[str | None, Field(description='resume 文件的 SHA-256 校验值。')] = None,
-        initial: Annotated[str | None, Field(description='只复用图元作为初始形状的检查点路径。与 resume 二选一。')] = None,
-        initial_sha256: Annotated[str | None, Field(description='initial 文件的 SHA-256 校验值。')] = None,
-        steps: Annotated[StrictInt | None, Field(description='本次拟合最多执行的步数。')] = None,
         preview: AssetRender = False,
     ) -> types.CallToolResult:
-        """在整图预算内拟合素材、接入 GEIMG 图层并生成可播放平移动画的挂载 Lua。
+        """把图片分层拆成旋转的矩形、椭圆和三角形，在控件预算内拼出来，并生成可播放平移动画的挂载 Lua。
 
         对于绑定 GIL 的挂载，用 result.mount.gil_binding.control_guid 定位 native_plan
         的 bind_client_lua 目标。source 和 fit_catalog 使用输出目录内的 mounted.lua 和
         catalog.json。配置 mount 并设 preview=true 时，直接展示挂载脚本绘制的素材。
         """
         response = await call('asset_fit',ctx,input=input,spec=spec,output=output,sha256=sha256,
-                              spec_sha256=spec_sha256,resume=resume,resume_sha256=resume_sha256,
-                              initial=initial,initial_sha256=initial_sha256,steps=steps,preview=preview)
+                              spec_sha256=spec_sha256,preview=preview)
         return _asset_delivery_result(response, preview)
 
     @app.tool(structured_output=True, annotations=READ_ONLY)

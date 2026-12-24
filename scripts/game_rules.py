@@ -75,6 +75,7 @@ class World:
         self.level = level or {}                                    # level variable name -> type
         self.signals, self.objects = signals, objects
         self.names = names or {}        # currency, item, status, element, control, card_selector, environment -> keys
+        self.pictures: set[str] = set()     # pictures on the screen
         self.riding: dict[str, bool] = {}   # camera -> whether it rides on an object
         self.look_up = look_up or (lambda kind, value, label: value)
         self.music_seconds = lambda ident: 600.0
@@ -86,6 +87,8 @@ class World:
         if value not in self.names.get(kind, ()):
             have = '、'.join(sorted(self.names.get(kind, ()))) or '还没有'
             raise RuleError(f'{label}：没有叫 {value!r} 的{word}（{have}）')
+        if kind == 'control' and value in self.pictures:
+            kind = 'control_group'      # a picture is a group of controls
         return f'native_id({_text(kind + ":" + value)})'
 
 
