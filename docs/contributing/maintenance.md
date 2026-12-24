@@ -29,7 +29,7 @@ python -B scripts/prepare_beyond_revision.py studio/play/session.js --reason "�
 
 ## 分发内容核对
 
-提交中的文件名必须与 [公开文件清单](../../public-files.txt)一致。清单只登记经审查的路径。检查器同时拦截凭据和本机路径的常见形态，人工负责核对用途、隐私与许可。仅用已验证的提交准备正式分发。 [提交前检查](../../CONTRIBUTING.md)
+提交中的文件名必须与 [公开文件清单](../../public-files.txt)一致。清单只登记经审查的路径。检查器同时拦截凭据和本机路径的常见形态，人工负责核对用途、隐私与许可。仅用已验证的提交准备正式分发。 [提交前检查](../../.github/CONTRIBUTING.md)
 
 许可待核时，CI 仍在 Windows 运行器内构建候选并检查 ZIP。公开工件上传、依赖该工件的 DSH 验收，以及正式发布暂停。已移出新版的原文记录在 `excluded_unverified_files`，公开树和归档核对路径及校验值。
 

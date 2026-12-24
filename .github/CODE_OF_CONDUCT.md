@@ -6,4 +6,4 @@
 
 遇到不当内容，可从相关评论的菜单向 GitHub 举报。[举报方法](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam)。如需维护者介入，可在相关讨论中请求处理，只提供定位信息，避免重复传播敏感内容。维护者可视情况提醒、隐藏评论、锁定讨论或限制参与。
 
-涉及插件漏洞或凭据泄露时，请使用[私密安全报告](../SECURITY.md)。
+涉及插件漏洞或凭据泄露时，请使用[私密安全报告](SECURITY.md)。

@@ -85,8 +85,8 @@ What the plugin aims to do, and what it doesn't, is described in the [vision](VI
 
 - Share techniques, project experience or new ideas. [Discussions](https://github.com/savormundane/miliastra-wonderland-plugin/discussions)
 - For errors, unexpected results or wrong reference material, include the plugin version and steps to reproduce. [Report an issue](https://github.com/savormundane/miliastra-wonderland-plugin/issues/new/choose)
-- Platform material, public samples, documentation fixes and code are all welcome. [Contributing guide](CONTRIBUTING.md)
-- Report security issues through the private channel. [Security policy](SECURITY.md)
+- Platform material, public samples, documentation fixes and code are all welcome. [Contributing guide](.github/CONTRIBUTING.md)
+- Report security issues through the private channel. [Security policy](.github/SECURITY.md)
 
 ## More documentation
 
@@ -111,7 +111,7 @@ Documentation is in Chinese.
 - Thanks to Miliastra-knowledge for organizing platform material. [Miliastra-knowledge](https://github.com/1475505/Miliastra-knowledge)
 - Thanks to genshin-miliastra-mcp for organizing sound, effect material and scene samples. [genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)
 - Thanks to miliastra-2d-lua-skill for indexing interface images and sounds. [miliastra-2d-lua-skill](https://github.com/HarukaTea/miliastra-2d-lua-skill)
-- Thanks to 没空放肆 for sharing GEIMG primitive material and pseudo-L2D examples, and for permission to distribute them with the plugin. [GEIMG Wiki](https://docs.lumkfs.cn/GEIMG-WIKI/)
+- Thanks to 没空放肆 for sharing GEIMG primitive material and pseudo-L2D examples; the plugin imports primitives exported from GEIMG directly. [GEIMG Wiki](https://docs.lumkfs.cn/GEIMG-WIKI/)
 
 **File formats and generation**
 

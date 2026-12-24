@@ -83,8 +83,8 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 - 分享做法、交流项目经验或提出新想法。[交流与建议](https://github.com/savormundane/miliastra-wonderland-plugin/discussions)
 - 遇到报错、结果不符或资料有误，附上插件版本和能复现问题的步骤。[反馈问题](https://github.com/savormundane/miliastra-wonderland-plugin/issues/new/choose)
-- 欢迎补充平台资料、制作公开样例、纠正文档或提交代码。[参与贡献](CONTRIBUTING.md)
-- 发现安全问题，可以通过私密渠道报告。[安全问题报告](SECURITY.md)
+- 欢迎补充平台资料、制作公开样例、纠正文档或提交代码。[参与贡献](.github/CONTRIBUTING.md)
+- 发现安全问题，可以通过私密渠道报告。[安全问题报告](.github/SECURITY.md)
 
 ## 更多文档
 
@@ -107,7 +107,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 - 感谢 Miliastra-knowledge 整理平台资料。[Miliastra-knowledge](https://github.com/1475505/Miliastra-knowledge)
 - 感谢 genshin-miliastra-mcp 整理音效、特效资料和场景样例。[genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)
 - 感谢 miliastra-2d-lua-skill 整理界面图片和音效索引。[miliastra-2d-lua-skill](https://github.com/HarukaTea/miliastra-2d-lua-skill)
-- 感谢没空放肆分享 GEIMG 的图元处理资料和拟 L2D 案例，并授权随插件分发。[GEIMG Wiki](https://docs.lumkfs.cn/GEIMG-WIKI/)
+- 感谢没空放肆分享 GEIMG 的图元处理资料和拟 L2D 案例，插件可以直接导入 GEIMG 导出的图元。[GEIMG Wiki](https://docs.lumkfs.cn/GEIMG-WIKI/)
 
 **文件格式与生成**
 

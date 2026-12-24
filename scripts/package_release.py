@@ -126,8 +126,6 @@ def build_release(source, output, layout='auto', archive_root=None, *, beyond_na
         layout = 'skill' if root_skill.is_file() else 'plugin'
     if layout in ('plugin', 'agent-plugins'):
         manifest = source / 'plugin.json'
-        if layout == 'plugin' and (source / '.codex-plugin/plugin.json').is_file():
-            manifest = source / '.codex-plugin/plugin.json'
         m = json.loads(manifest.read_text(encoding='utf-8-sig'))
         if not isinstance(m, dict):
             raise ValueError('Plugin manifest must be a JSON object')

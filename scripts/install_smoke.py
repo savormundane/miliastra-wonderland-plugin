@@ -21,15 +21,15 @@ async def check(config, node, adapter=None, *, require_render=False):
         location, root_name, data_name = {
             'agent-plugins': ('mcp.json', 'PLUGIN_ROOT', 'PLUGIN_DATA'),
             'claude-code': ('.mcp.json', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PLUGIN_DATA'),
-            'codex': ('.codex-plugin/mcp.json', 'PLUGIN_ROOT', 'PLUGIN_DATA'),
+            'codex': ('mcp.json', 'PLUGIN_ROOT', 'PLUGIN_DATA'),
         }[adapter]
         config_file = json.loads((bundle / location).read_text(encoding='utf-8'))
         server, = config_file['mcpServers'].values()
         command = node if server['command'] == 'node' else server['command']
         args = [arg.replace('${' + root_name + '}', str(bundle)) for arg in server['args']]
         if adapter == 'codex':
-            env = {key: value for key, value in env.items()
-                   if not key.startswith('MILIASTRA_WONDERLAND_') or key in server['env_vars']}
+            # Codex passes only its own fixed set of variables to MCP servers.
+            env = {key: value for key, value in env.items() if not key.startswith('MILIASTRA_WONDERLAND_')}
         plugin_data = config.parent / 'plugin-data' / adapter
         env.update({key: value.replace('${' + data_name + '}', str(plugin_data))
                     for key, value in server['env'].items()})

@@ -16,7 +16,7 @@ MAX_FIT_PIXELS = 262_144
 
 
 def parameters(spec: object) -> dict[str, Any]:
-    """Read fit settings. Schema 1 starts and resumes are deprecated, with removal planned for V2.0.0."""
+    """Read schema 2 fit settings."""
     allowed = {
         'schema',
         'shapes',

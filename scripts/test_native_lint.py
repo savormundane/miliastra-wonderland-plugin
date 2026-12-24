@@ -258,3 +258,20 @@ class AuditTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RawLayoutTests(unittest.TestCase):
+    def test_raw_layout_reads_what_the_main_parser_rejects(self):
+        from level_inventory import container, raw_layout
+
+        data = SIGNALS.read_bytes()
+        good = raw_layout(data)
+        self.assertEqual(good['status'], 'passed')
+        self.assertEqual(len(good['fields']), len(container(data)[1]))
+        broken = data[:-4] + b'\0\0\0\0'
+        with self.assertRaisesRegex(ValueError, 'Unsupported framing'):
+            container(broken)
+        report = raw_layout(broken)
+        self.assertEqual((report['status'], report['trailer_marker_ok']), ('failed', False))
+        self.assertEqual(report['fields'], good['fields'])
+        self.assertEqual(raw_layout(data[:10])['reason'], 'Container too short')

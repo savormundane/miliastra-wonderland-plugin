@@ -68,7 +68,7 @@ def validation_dependencies(root):
         raise ValueError('Linked validation dependency ' + str(registration))
     if registration.is_file():
         result['@maintenance-contract'] = sha(registration.read_bytes())
-    market = PLUGIN.parent / '.agents/plugins/marketplace.json'
+    market = PLUGIN.parent / '.claude-plugin/marketplace.json'
     result['@self-use-marketplace'] = sha(market.read_bytes()) if market.is_file() else None
     return result
 

@@ -58,16 +58,7 @@ MCP 流程测试覆盖[公开样例](../../samples/creator-demos/gil/README.md)�
 | 调用参数和结果 | [MCP 工具](../mcp.md) 和各领域参考，核对工具定义、CLI 帮助和回归。样例展示完成任务的方法。 |
 | 平台原文、版本、许可与样本依据 | 随包索引以原文校验值、版本和对应链接绑定依据，按平台资料维护流程更新。 [平台资料维护](platform-maintenance.md) |
 | 组件分工、设计边界和 MCP 工具一览 | [工作原理](../how-it-works.md)。新增或改名 MCP 工具时同步这里的工具表。 |
-| 开发协作和历史决策 | [参与贡献](../../CONTRIBUTING.md)、本页的退出计划及 [CHANGELOG](../../CHANGELOG.md)。 |
+| 开发协作和历史决策 | [参与贡献](../../.github/CONTRIBUTING.md)及 [CHANGELOG](../../CHANGELOG.md)。 |
 | 更新上游与发布 | [维护与发行](maintenance.md)。各次发布与本机安装的结果随对应候选和版本留证。 |
 
 在用页面迁移时，先查 Markdown 链接和代码中的路径或锚点引用，再更新调用方。长期入口可保留指向新位置的短说明。来源正文、旧发布和回归记录用于追溯对应版本。参数名、版本和证据状态引用工具实际值。正文使用 SHA-256 校验值、读回校验、客户端、编辑器、游戏环境等具体名称。
-
-## 旧配置的退出版本
-
-| 从 V1.2.0 起列为弃用的入口 | 计划移除 | 现有配置如何处理 |
-| --- | --- | --- |
-| `produce` 顶层 schema 1 任务 | 已移除，见 CHANGELOG | 按 schema 2 改写任务并核对 GIL 映射和交付校验值。 [制作指南](../../references/workflows/produce.md) |
-| `assets fit` 的 schema 1 配置和续跑 | 已移除，见 CHANGELOG | 使用 schema 2 参数，可通过 `--initial` 导入旧检查点中的图元。 [拟合指南](../../references/assets/asset-fit.md) |
-
-两种旧入口已停用，执行时报错并说明如何改写。schema 2 的制作流程仍在内部复用资源、图编译和 Lua 写回阶段。

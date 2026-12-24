@@ -2,7 +2,7 @@
 from pathlib import Path
 import argparse,json,math,sys
 from authoring_io import read_json,sha
-from miliastra.assets.core import ASSET_GENERATORS
+from miliastra.assets.core import ASSET_GENERATOR
 
 
 def ellipse_reference(data, size, palette):
@@ -49,7 +49,7 @@ def inspect(path):
         if isinstance(value,dict) and value.get('schema')==1 and 'shapes'in value:
             from miliastra.assets.pipeline import procedural
             image=procedural(value);representation='shapes'
-        elif (isinstance(value, dict) and type(value.get('schema')) is int and value.get('generator') in ASSET_GENERATORS
+        elif (isinstance(value, dict) and type(value.get('schema')) is int and value.get('generator') == ASSET_GENERATOR
               and (value.get('schema') == 1 and value.get('target') in ('rectangles', 'text')
                    or value.get('schema') == 2 and value.get('target') == 'native-ellipses')):
             representation=value['target'];data=value['data'];size=value['grid_size']

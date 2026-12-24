@@ -1,7 +1,7 @@
 """Qianxing playtest matrix and artifact-bound evidence validation; no GUI automation."""
 from pathlib import Path
 import hashlib,json,re
-DOMAIN='genshin-qianxing-ugc'
+from qianxing_workflow import DOMAIN
 BASE_CASES=[
  ('boot','进入后能找到首个可执行操作'),('primary_action','主操作执行正确且显示反馈'),('feedback','输入、状态变化与表现反馈对应'),
  ('result','胜败/结算及取消路径正确'),('restart','重开恢复规则、计时、监听和输入'),('menu_input','菜单显隐与命中、移动/镜头输入边界正确'),

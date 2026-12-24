@@ -12,7 +12,6 @@
   "exclude_files": [
     "runtime.json",
     "public-files.txt",
-    ".agents/plugins/marketplace.json",
     ".claude-plugin/marketplace.json"
   ]
 }

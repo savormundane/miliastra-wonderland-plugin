@@ -39,8 +39,7 @@
 | `runtime.uv` | uv 准备环境或启动 MCP 失败 | 第一次启动时 uv 要下载依赖，网络慢或镜像和锁文件对不上都会失败。先在终端运行 `node .\scripts\mcp_launcher.cjs --setup` 准备好环境，网络不好时改用镜像。 [使用 PyPI 镜像](runtime-environment.md#使用-pypi-镜像) |
 | `runtime.mcp` | MCP 进程启动或运行失败 | Python 能启动，但 MCP 服务中途退出。「详细原因」给出退出码，上方日志里通常有 Python 的报错。运行自检，按报告修好后重新打开客户端。 |
 | `runtime.play` | 本地试玩未能启动或运行 | 只在本地试玩时出现。查看报错上方的试玩诊断，核对配置文件和关卡路径后重试。 |
-| `runtime.env.deprecated` | 某个环境变量已停用 | 只是提醒，启动不会因此失败，但旧变量的值会被忽略。按提示把旧变量名换成新的。 |
 
 ## 还是解决不了
 
-附上自检里失败的那一项和完整的原始报错来反馈。 [提交 Bug 反馈](https://github.com/savormundane/miliastra-wonderland-plugin/issues/new?template=bug_report.yml) · [报告问题指引](../CONTRIBUTING.md)
+附上自检里失败的那一项和完整的原始报错来反馈。 [提交 Bug 反馈](https://github.com/savormundane/miliastra-wonderland-plugin/issues/new?template=bug_report.yml) · [报告问题指引](../.github/CONTRIBUTING.md)

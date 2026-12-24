@@ -24,7 +24,7 @@ python scripts/qianxing.py assets fit icon.png --spec fit.json --resume PARTIAL/
 
 已经选定富文本画法的 PNG 层可加 `"render":"rgba-rows"`，在 `mount.textbox_template_index` 填当前关卡的文本框模板索引。图片、文本框和运动容器各用自己的模板。底图按挂载框的显示尺寸等比编码，GE 图层和运动轨道仍使用原图坐标。所有文本框、图片和新增容器合计受 `max_total_controls` 限制，已有的挂载根和其他控件需先从同屏额度里扣除。可用 `mount.max_bytes` 限制每个文本框的 UTF-8 字节数，颜色标签也计入。报告列出实际文本字节数和控件数，字形效果以挂载截图为准。[翠鸟分层清单](../../samples/creator-demos/png/kingfisher-layers.json) · [翼缘高光轨道](../../samples/creator-demos/png/kingfisher-motion/fit.json)
 
-已有 GEIMG 图元时，图层可以写成 `{"name":"glint","source":"glint.json","canvas":[32,32]}`。画布取导出时的源图像素宽高。插件读取 `geimg-shapes` v1 的 `source_image_pixels` 坐标、RGBA 和绘制顺序。椭圆和线的角度字段 `a` 使用弧度。PNG 与 GEIMG 可以混合在同一清单。报告的 `source_shapes` 是输入图元数，`controls` 是该层实际使用的图片数。[GEIMG 字段](geimg/l2d/03-数据格式-图元与导出.md) · [分层动画样例](../../samples/creator-demos/png/beacon-motion/layers.json)
+已有 GEIMG 图元时，图层可以写成 `{"name":"glint","source":"glint.json","canvas":[32,32]}`。画布取导出时的源图像素宽高。文件顶层写 `"format":"geimg-shapes"`、`"format_version":1`、`"space":"source_image_pixels"` 和最多 10,000 项的 `shapes`，可另写与项数一致的 `count`。每项的 `t` 为 `circle`（`x`、`y`、`r`）、`ellipse` 或 `line`（`x`、`y`、`rx`、`ry`、`a`），`rgba` 是四个 0 到 255 的整数，按数组顺序绘制。坐标是源图像素，角度字段 `a` 使用弧度。PNG 与 GEIMG 可以混合在同一清单。报告的 `source_shapes` 是输入图元数，`controls` 是该层实际使用的图片数。[分层动画样例](../../samples/creator-demos/png/beacon-motion/layers.json)
 
 关卡有可着色的实心圆形图片时，可将其资源 ID 填入 `mount.circle_image_id`。每个可见圆、旋转椭圆或细线使用一个图片控件，保留中心、半轴、旋转、颜色和叠放顺序。图层报告标为 `native-ellipses`；`preview.png` 以四倍子像素采样展示源几何。实际模板、抗锯齿和混色效果以运行画面为准。已知软件圆形资源 ID 见[信标样例](animation.md#图层平移关键帧)。
 
@@ -54,11 +54,11 @@ Schema 2 的 `refinement` 报告标出拟合丢失的前景像素数、透明区
 
 设为 `gia=true` 时，工具将同一份矩形数据按经过校准的 XY 平面结构封装。空图无法生成 GIA。默认输出超限模式；schema 2 的配置可加 `"gia_mode": "classic"` 改为经典模式，需同时设 `gia=true`。产物保留来源、颜色、坐标和锚点，并通过导入器回读。编辑器和设备仍待验证。导入空工程后核对颜色、边缘、大小和锚点，再在目标设备检查控件预算、实际画面和帧率。
 
-schema 2 的制作配置可在 `assets` 中添加 `{"name":"icon","kind":"fit","source":"icon.png","spec":"fit.json"}`，结果保存到 `fitted-assets/icon`。便携交付会收集分层清单和图片，重建按 [执行确认](../workflows/portable-delivery.md) 操作。旧 GE 资料和可用能力见 [兼容边界](animation.md)。
+schema 2 的制作配置可在 `assets` 中添加 `{"name":"icon","kind":"fit","source":"icon.png","spec":"fit.json"}`，结果保存到 `fitted-assets/icon`。便携交付会收集分层清单和图片，重建按 [执行确认](../workflows/portable-delivery.md) 操作。分层动画见[图元动画接入](animation.md#分层图元与拟l2d)。
 
 ## Schema 2：交付预算与残差搜索
 
-拟合配置只接受 schema 2。旧检查点可用 `--initial` 将已有图元作为 schema 2 搜索的起点。 [旧配置的退出版本](../../docs/contributing/development.md#旧配置的退出版本)
+拟合配置只接受 schema 2。旧检查点可用 `--initial` 将已有图元作为 schema 2 搜索的起点。
 
 ```json
 {"schema":2,"shapes":["rect","ellipse","circle","line"],"budget":32,"max_controls":48,"max_total_controls":96,"work":4000,"seed":7,"target_error":0.001,"gia":true}

@@ -14,6 +14,14 @@ const retryCheck = '在插件目录运行 node .\\scripts\\mcp_launcher.cjs --ch
 const prepareRuntime = '在插件目录运行 node .\\scripts\\mcp_launcher.cjs --setup，再重新打开客户端。';
 const mirrorRecovery = '若依赖源连接缓慢或镜像与锁文件冲突，按 docs/runtime-environment.md 用镜像预装哈希锁定的依赖并绑定 Python。';
 
+// Clients such as Codex start MCP servers without the user's environment; runtime.json sets these instead.
+// Python and the project and output directories have their own runtime.json fields.
+const BINDING_ENVIRONMENT = new Set([
+  'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY',
+  'MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT', 'MILIASTRA_WONDERLAND_LUALS', 'MILIASTRA_WONDERLAND_INSTALL_ROOT',
+  'MILIASTRA_WONDERLAND_MCP_BUILD_TIMEOUT_SECONDS', 'MILIASTRA_WONDERLAND_MCP_TIMEOUT_SECONDS',
+]);
+
 function startupError(step, message, next, detail) {
   return new Error(`[${step}] ${message}\n下一步 ${next}` + (detail ? `\n详细原因 ${detail}` : ''));
 }
@@ -97,10 +105,14 @@ function findLauncherPython(env, checkPython, failures) {
 
 function readBinding(filename) {
   const record = JSON.parse(fs.readFileSync(filename, 'utf8').replace(/^\uFEFF/, ''));
-  if (record.schema !== 1 || typeof record.python !== 'string' || !path.isAbsolute(record.python)
-      || !['project_root', 'output_root'].every(key => record[key] == null
-        || (typeof record[key] === 'string' && path.isAbsolute(record[key])))) {
-    throw new Error('运行绑定需使用 schema 1，Python 与已填写的工程和输出目录需为绝对路径。文件 ' + filename);
+  const environment = record.environment ?? {};
+  if (record.schema !== 1
+      || !['python', 'project_root', 'output_root'].every(key => record[key] == null
+        || (typeof record[key] === 'string' && path.isAbsolute(record[key])))
+      || typeof environment !== 'object' || Array.isArray(environment)
+      || !Object.entries(environment).every(([key, value]) => BINDING_ENVIRONMENT.has(key) && typeof value === 'string')) {
+    throw new Error('运行绑定需使用 schema 1，已填写的 Python、工程和输出目录需为绝对路径，'
+      + 'environment 只能填写 ' + [...BINDING_ENVIRONMENT].join('、') + '。文件 ' + filename);
   }
   return record;
 }
@@ -149,7 +161,6 @@ function start() {
   if (checking) console.log(`Miliastra Wonderland 安装自检\n插件目录 ${plugin}`);
   const startupFiles = [
     'plugin.json', 'pyproject.toml', 'uv.lock', 'scripts/runtime_policy.py', 'scripts/qianxing.py',
-    'scripts/runtime-env-renames.json',
     'scripts/node_build.py', 'scripts/level_inventory.py', 'scripts/graph_validation.py', 'scripts/authoring_io.py',
     'scripts/miliastra/mcp/service.py', 'scripts/miliastra/mcp/bridge.py', 'scripts/miliastra/mcp/workspace.py', 'scripts/mcp_worker.py',
   ];
@@ -173,27 +184,21 @@ function start() {
   const env = {...process.env, PYTHONNOUSERSITE: '1', PYTHONDONTWRITEBYTECODE: '1'};
   delete env.PYTHONPATH;
   delete env.PYTHONHOME;
-  const renames = require('./runtime-env-renames.json');
-  for (const name of Object.keys(env)) {
-    const current = renames[name.toUpperCase()];
-    if (current) {
-      console.error(`[runtime.env.deprecated] ${name} 已停用，请使用 ${current}。`);
-      delete env[name];
-    }
-  }
 
   const uv = checking ? probeUv(env) : null;
   if (checking) console.log(uv.status === 0 ? `PATH 上的 uv 可用（${uv.stdout.trim()}）。`
     : 'PATH 上未找到可用的 uv。');
 
-  const configuredRoot = env.MILIASTRA_WONDERLAND_INSTALL_ROOT;
-  const root = configuredRoot || (env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Miliastra Wonderland'));
-  const chosen = env.MILIASTRA_WONDERLAND_PYTHON;
-  let explicit, workspaceConfig, installed;
+  let explicit, workspaceConfig, installed, root, chosen;
   try {
-    if (!root || !path.isAbsolute(root)) throw new Error('MILIASTRA_WONDERLAND_INSTALL_ROOT 需使用绝对路径。');
     workspaceConfig = runtimeConfig(env);
     explicit = workspaceConfig ? readBinding(workspaceConfig) : null;
+    // Variables the client passed through take precedence over the binding.
+    for (const [name, value] of Object.entries(explicit?.environment ?? {})) env[name] ??= value;
+    root = env.MILIASTRA_WONDERLAND_INSTALL_ROOT
+      || (env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Miliastra Wonderland'));
+    chosen = env.MILIASTRA_WONDERLAND_PYTHON;
+    if (!root || !path.isAbsolute(root)) throw new Error('MILIASTRA_WONDERLAND_INSTALL_ROOT 需使用绝对路径。');
     installed = chosen ? [] : installedPythons(root);
   } catch (error) {
     throw startupError('runtime.binding', '无法读取插件运行配置。',

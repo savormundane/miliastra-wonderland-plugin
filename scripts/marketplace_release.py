@@ -17,9 +17,8 @@ DSH_KEYWORDS = [
 ]
 DSH_DETAILS = {lang: f'docs/dsh/overview.{lang}.md' for lang in ('en', 'zh')}
 GITHUB = f'https://github.com/{REPO}'
-CLAUDE = '.claude-plugin/marketplace.json'
-AGENT = '.github/plugin/marketplace.json'
-CODEX = '.agents/plugins/marketplace.json'
+# Claude Code, Codex and Copilot CLI all read this marketplace file.
+MARKETPLACE = '.claude-plugin/marketplace.json'
 
 
 def read_json(root, relative):
@@ -35,24 +34,12 @@ def marketplace_files(root):
     version, identity = core['version'], core['name']
     if not re.fullmatch(SEMVER, version):
         raise ValueError('Invalid public plugin version')
-    display_name = read_json(root, '.codex-plugin/plugin.json')['interface']['displayName']
+    display_name = core['extensions']['com.openai']['interface']['displayName']
     claude = read_json(root, '.claude-plugin/plugin.json')
     if 'displayName' in claude:
         raise ValueError('Claude Code 2.1.62 does not accept displayName in its plugin manifest')
     description = claude['description']
     english_description = "Look up node ports, diagnose Lua errors, compile graphs, review level edits, and create UI assets within a control budget for Genshin Impact's Miliastra Wonderland."
-    entry = {'name': identity, 'source': './', 'description': description}
-    catalog = {'name': identity, 'owner': core['author'], 'plugins': [entry]}
-    codex = {
-        'name': catalog['name'],
-        'interface': {'displayName': display_name},
-        'plugins': [{
-            'name': identity,
-            'source': {'source': 'local', 'path': './'},
-            'policy': {'installation': 'AVAILABLE', 'authentication': 'ON_INSTALL'},
-            'category': 'Productivity',
-        }],
-    }
     excluded_prefixes, excluded_files = distribution_exclusions(root, required=True)
     for path in excluded_prefixes + excluded_files:
         if path.startswith(('!', '#')) or any(char in path for char in '*?[]{}()'):
@@ -77,11 +64,12 @@ def marketplace_files(root):
         'dsh': {'bundle': {'patch': './cordis.patch.yml'}},
         'exports': {'./locale/*.json': './locale/*.json', './package.json': './package.json'},
     }
-    claude_catalog = {
-        'name': catalog['name'],
-        'owner': catalog['owner'],
+    catalog = {
+        'name': identity,
+        'owner': core['author'],
         'metadata': {'description': description},
-        'plugins': [{**entry, 'category': 'productivity', 'tags': claude.get('keywords', [])}],
+        'plugins': [{'name': identity, 'source': './', 'description': description,
+                     'category': 'productivity', 'tags': claude.get('keywords', [])}],
     }
     skill_files = {}
     if (root / 'scripts/capability_index.py').is_file():
@@ -103,8 +91,7 @@ def marketplace_files(root):
             f'skills/{name}/SKILL.md': skill_text(name, summary)
             for name, summary in SKILL_DESCRIPTIONS.items()
         }
-    return {CLAUDE: json_text(claude_catalog), AGENT: json_text(catalog),
-            CODEX: json_text(codex), 'package.json': json_text(bundle),
+    return {MARKETPLACE: json_text(catalog), 'package.json': json_text(bundle),
             'locale/en.json': json_text({'meta': {
                 'title': display_name, 'description': english_description, 'detail': DSH_DETAILS['en'],
             }}),

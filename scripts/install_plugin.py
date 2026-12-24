@@ -18,18 +18,6 @@ MANUAL_AGENTS = ('agent-plugins',)
 AGENTS = ('codex', 'claude-code', *MANUAL_AGENTS)
 MCP_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json'
 MCP_NAME = 'miliastra-wonderland'
-CODEX_MCP_ENV_VARS = [
-    'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy',
-    'MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT',
-    'MILIASTRA_WONDERLAND_LUALS',
-    'MILIASTRA_WONDERLAND_INSTALL_ROOT',
-    'MILIASTRA_WONDERLAND_MCP_BUILD_TIMEOUT_SECONDS',
-    'MILIASTRA_WONDERLAND_MCP_TIMEOUT_SECONDS',
-    'MILIASTRA_WONDERLAND_PYTHON',
-    'MILIASTRA_WONDERLAND_RUNTIME_CONFIG',
-    'MILIASTRA_WONDERLAND_PROJECT_ROOT',
-    'MILIASTRA_WONDERLAND_OUTPUT_ROOT',
-]
 
 
 def read_json(p):
@@ -112,7 +100,7 @@ def extract(archive, expected, destination, version):
                 raise ValueError('ZIP 包含重复或不应随包分发的文件 ' + item.filename)
             seen.add(key)
         z.extractall(destination if wrapped else bundle)
-    for name in ('plugin.json', '.codex-plugin/plugin.json', '.claude-plugin/plugin.json'):
+    for name in ('plugin.json', '.claude-plugin/plugin.json'):
         meta = read_json(bundle / name)
         if meta['name'] != 'miliastra-wonderland' or meta['version'] != version:
             raise ValueError('ZIP 中的插件标识或版本与安装参数不符。')
@@ -138,27 +126,17 @@ def marketplace_files(agent, version, node, config):
     server = {'type': 'stdio', 'command': 'node',
               'args': ['${PLUGIN_ROOT}/scripts/mcp_launcher.cjs'],
               'env': {'MILIASTRA_WONDERLAND_RUNTIME_CONFIG': str(config)}}
+    # Claude Code and Codex both read this marketplace file.
+    catalog = {Path('.claude-plugin/marketplace.json'): {
+        'name': market, 'owner': {'name': 'Miliastra Wonderland contributors'},
+        'plugins': [{'name': 'miliastra-wonderland', 'source': './miliastra-wonderland'}]}}
     if agent == 'claude-code':
         server.update(command=node, args=['${CLAUDE_PLUGIN_ROOT}/scripts/mcp_launcher.cjs'])
-        return market, {
-            Path('miliastra-wonderland/.mcp.json'): {'mcpServers': {MCP_NAME: server}},
-            Path('.claude-plugin/marketplace.json'): {
-                'name': market, 'owner': {'name': 'Miliastra Wonderland contributors'},
-                'plugins': [{'name': 'miliastra-wonderland', 'source': './miliastra-wonderland'}]},
-        }
+        return market, {Path('miliastra-wonderland/.mcp.json'): {'mcpServers': {MCP_NAME: server}}, **catalog}
     files = {Path('miliastra-wonderland/mcp.json'): {'$schema': MCP_SCHEMA, 'mcpServers': {MCP_NAME: server}}}
     if agent == 'agent-plugins':
         return None, files
-    # Codex reads this overlay while the Agent Plugins descriptor stays schema-compatible.
-    files[Path('miliastra-wonderland/.codex-plugin/mcp.json')] = {
-        'mcpServers': {MCP_NAME: {**server, 'env_vars': CODEX_MCP_ENV_VARS}},
-    }
-    files[Path('.agents/plugins/marketplace.json')] = {
-        'name': market, 'interface': {'displayName': 'Miliastra Wonderland'},
-        'plugins': [{'name': 'miliastra-wonderland', 'source': {'source': 'local', 'path': './miliastra-wonderland'},
-                     'policy': {'installation': 'AVAILABLE', 'authentication': 'ON_INSTALL'}, 'category': 'Productivity'}],
-    }
-    return market, files
+    return market, {**files, **catalog}
 
 
 def linked(path):

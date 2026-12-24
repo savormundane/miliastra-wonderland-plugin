@@ -36,6 +36,6 @@
 | 扩展玩法组件和试玩复盘 | [玩法组件的设计边界](contributing/gameplay-components.md) |
 | 更新平台资料、Lua API 合同和用例 | [平台资料维护](contributing/platform-maintenance.md) |
 | 更新上游、核对分发内容、定版发行 | [维护与发行](contributing/maintenance.md) |
-| 提交 Issue、样例或代码 | [参与贡献](../CONTRIBUTING.md) |
+| 提交 Issue、样例或代码 | [参与贡献](../.github/CONTRIBUTING.md) |
 
 当前实现以源码和配置为准。正式版本的记录见 [CHANGELOG](../CHANGELOG.md)，原文、版本和第三方资料的归属见[技术参考](../references/README.md)和[第三方声明](../THIRD_PARTY_NOTICES.md)。

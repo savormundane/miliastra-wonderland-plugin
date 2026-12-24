@@ -45,6 +45,27 @@ def container(data):
     return h,fields(data[20:-4])
 
 
+def raw_layout(data):
+    """Header, top-level fields and trailer of a file the main parser may reject."""
+    result={'bytes':len(data),'scope':'raw top-level fields only; native semantics not checked'}
+    if len(data)<20:
+        return {**result,'status':'failed','reason':'Container too short'}
+    header=list(struct.unpack('>5I',data[:20]));payload=header[4]
+    result.update(header=header,payload_bytes=payload,trailer_bytes=len(data)-20-payload,
+                  trailer_marker_ok=data[-4:]==b'\0\0\x06\x79',header_length_ok=header[0]==len(data)-4)
+    if 20+payload>len(data):
+        return {**result,'status':'failed','reason':'payload_size exceeds file bounds'}
+    rows=[]
+    try:
+        for n,w,v,_ in iter_fields(data[20:20+payload]):
+            rows.append({'field':n,'wire':w,'bytes':None if w==0 else len(v)})
+    except ValueError as exc:
+        return {**result,'status':'failed','reason':str(exc),'fields':rows}
+    ok=result['trailer_marker_ok'] and result['header_length_ok'] and result['trailer_bytes']==4
+    return {**result,'status':'passed' if ok else 'failed','fields':rows,
+            **({} if ok else {'reason':'Unsupported framing'})}
+
+
 def calibrated_container(data, *, allow_gia=False):
     """Gate native writes on the recorded framing family."""
     header, root = container(data)

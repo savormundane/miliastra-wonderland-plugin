@@ -15,11 +15,11 @@
 
 插件数据目录优先使用客户端提供的插件数据目录，其次使用安装根目录。调用 `doctor` 可查看选中的目录、配置来源及缺失项。 [文件路径约定](mcp.md#文件路径和校验值)
 
-Codex 的市场安装和 PowerShell 安装配置都转发这两个目录变量。在终端设好变量后，从同一终端启动新的 Codex CLI，再用 `doctor` 核对选中的工程和输出目录。
+Codex 只把固定的几项系统变量传给插件，终端里设的变量到不了插件。用 Codex 时把工程和输出目录写进下面的 `runtime.json`，再用 `doctor` 核对选中的工程和输出目录。
 
 ### 运行绑定文件 runtime.json
 
-客户端不提供 MCP Roots，或者想固定解释器和工程目录时，用 UTF-8 保存下列 JSON 并替换绝对路径。手动指定的输出根目录需预先创建，并与工程目录和插件源码互不包含。只需绑定解释器时可省略两个目录字段。
+客户端不提供 MCP Roots，或者想固定解释器和工程目录时，用 UTF-8 保存下列 JSON 并替换绝对路径。手动指定的输出根目录需预先创建，并与工程目录和插件源码互不包含。用不到的字段可以省略。
 
 ```json
 {
@@ -27,6 +27,16 @@ Codex 的市场安装和 PowerShell 安装配置都转发这两个目录变量�
   "python": "C:\\千星环境\\Scripts\\python.exe",
   "project_root": "C:\\千星工程",
   "output_root": "C:\\千星输出"
+}
+```
+
+客户端不把终端里的环境变量传给插件时（例如 Codex），代理和其他插件设置写进 `environment`。启动器只补上客户端没传来的那几项，可填 `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY`、`MILIASTRA_WONDERLAND_INSTALL_ROOT`、`MILIASTRA_WONDERLAND_LUALS`、`MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT`、`MILIASTRA_WONDERLAND_MCP_TIMEOUT_SECONDS` 和 `MILIASTRA_WONDERLAND_MCP_BUILD_TIMEOUT_SECONDS`。解释器和两个目录用上面的字段。
+
+```json
+{
+  "schema": 1,
+  "project_root": "C:\\千星工程",
+  "environment": {"HTTPS_PROXY": "http://127.0.0.1:7890"}
 }
 ```
 
@@ -78,7 +88,7 @@ $miliastraPython = Join-Path $miliastraVenv 'Scripts\python.exe'
 
 ## 预览组件首次下载
 
-首次运行挂载脚本的预览时，插件会查找本地 Canvas 组件，缺少时按版本下载。可在启动客户端前设置 `HTTPS_PROXY`、`HTTP_PROXY` 或 `NO_PROXY`，由客户端传给 MCP。若已解包对应版本的 Canvas 文件，可将 `MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT` 设为其绝对路径。目录内的相对路径和 SHA-256 以[锁定清单](../vendor/beyond/native-canvas.json)为准。
+首次运行挂载脚本的预览时，插件会查找本地 Canvas 组件，缺少时按版本下载。可在启动客户端前设置 `HTTPS_PROXY`、`HTTP_PROXY` 或 `NO_PROXY`，由客户端传给 MCP；客户端不传时写进 [`runtime.json`](#运行绑定文件-runtimejson) 的 `environment`。若已解包对应版本的 Canvas 文件，可将 `MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT` 设为其绝对路径。目录内的相对路径和 SHA-256 以[锁定清单](../vendor/beyond/native-canvas.json)为准。
 
 ## 只用 CLI
 

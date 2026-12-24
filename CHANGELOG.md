@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+- 去掉改名前留下的兼容：不再识别旧的 `UGC_*` 环境变量；删除 `scripts/asset_core.py`、`scripts/asset_pipeline.py` 和 `scripts/client_check.py` 三个旧脚本入口，素材和 Lua 检查都走 `scripts/qianxing.py` 的 `assets` 和 `client` 命令。
+- 制作计划和试玩报告的 `domain` 改为 `miliastra-wonderland`，步骤的 `owner` 只认现在的 Skill、流程和能力名，素材清单的 `generator` 只认 `miliastra-wonderland-assets`，不再接受改名前的写法。
+- Codex 改用通用插件格式，不再需要单独的 `.codex-plugin`。Codex 不把终端里的环境变量传给插件，代理和插件设置写进 `runtime.json` 的新字段 `environment`。[写法](docs/runtime-environment.md#运行绑定文件-runtimejson)
+- `inspect --raw` 列出头部、顶层字段和尾部，主解析器读不了的 GIL 也能查看，取代 `diagnose_gil.py`。[用法](references/gil/gil-format-diagnostics.md#读不了的文件)
+- GEIMG 手册和拟 L2D 附件不再随插件分发，分层部件的准备要求和 GEIMG 图元字段写进了素材文档，导入 GEIMG 图元照常可用。[图元动画](references/assets/animation.md#分层图元与拟l2d)
+
 ## 1.7.0
 
 - 修正 `ui.labels` 生成的文字在游戏里出不来：控件改在 `OnStart` 创建，`OnInit` 时客户端还给不出控件。

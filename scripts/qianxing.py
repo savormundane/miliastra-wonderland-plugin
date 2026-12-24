@@ -1,8 +1,8 @@
 """千星奇域插件命令行：按做、改、查、试分组，各命令转给对应模块。"""
 from pathlib import Path
-import argparse,json,os,subprocess,sys
+import argparse,json,subprocess,sys
 from importlib import import_module
-from authoring_io import PLUGIN, missing_input, read_json
+from authoring_io import missing_input
 from capability_index import TASK_ENTRYPOINTS, route
 
 DELEGATED = {
@@ -98,6 +98,7 @@ def command_parser():
     production.add_argument('--next',action='store_true',dest='next_output')
     production.add_argument('--summary',action='store_true')
     view.add_argument('--collection',action='store_true')
+    view.add_argument('--raw',action='store_true',help='只列头部、顶层字段和尾部，主解析器读不了的文件也能看')
     for name in DELEGATED:
         sub.add_parser(name, help=SUMMARY[name])
     doctor_parser=sub.add_parser('doctor');doctor_parser.add_argument('--compare',metavar='PLUGIN_ROOT')
@@ -114,10 +115,6 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     for stream in (sys.stdout,sys.stderr):
         if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8')
-    for old, current in read_json(PLUGIN / 'scripts/runtime-env-renames.json').items():
-        if old in os.environ:
-            print(f'[runtime.env.deprecated] {old} 已停用，请使用 {current}。', file=sys.stderr)
-            del os.environ[old]
     p, _ = command_parser()
     if not argv or argv in (['-h'], ['--help']):
         print(overview(), end='')
@@ -155,7 +152,11 @@ def main(argv=None):
             path=Path(a.input)
             paths=sorted(path.glob('*.gil'))+sorted(path.glob('*.gia')) if path.is_dir() else [path]
             try:
-                reports=[inspect_file(p, a.terrain_id) for p in paths]
+                if a.raw:
+                    from level_inventory import raw_layout
+                    reports=[{'file':str(p.resolve()),'raw':raw_layout(p.read_bytes())} for p in paths]
+                else:
+                    reports=[inspect_file(p, a.terrain_id) for p in paths]
             except FileNotFoundError as exc:
                 raise missing_input(exc.filename or path, str(exc)) from exc
             value={'schema':'miliastra-inspect/v2','files':reports} if path.is_dir() or a.collection else {'schema':'miliastra-inspect/v2',**reports[0]}
