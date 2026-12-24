@@ -34,28 +34,12 @@ UI 控件字段（在已观察的样本中包括字段 9、11、15）可能引�
 
 主解析器要求 payload 之后恰好有 `00 00 06 79` 四个字节，同时核对文件长度与两个头部长字段。头部、长度、尾部和 protobuf 的基本检查通过后，仍需按入口确认写入所需的容器和字段布局。
 
-## 诊断脚本
+## 读不了的文件
 
-从插件根目录运行只读结构诊断：
+主解析器认不出的文件，加 `--raw` 只列头部、顶层字段和尾部，用来查字段长度和边界：
 
 ```bash
-python skills/miliastra-gil/scripts/diagnose_gil.py samples/creator-demos/gil/entrance.gil
+python scripts/qianxing.py inspect INPUT.gil --raw
 ```
 
-输出示例：
-
-```
-File: samples/creator-demos/gil/entrance.gil (7959 bytes)
-Scope: bounded raw field inspection; native semantics and host compatibility not checked
-Header: [7955, 1, 806, 2, 7935]
-  header[0] = payload_size + 20 = 7955
-  header[4] = payload_size = 7935
-Payload fields: 41
-  field 2, wire 2, 8 bytes
-  field 3, wire 2, 0 bytes
-  field 4, wire 2, 59 bytes
-  ...
-Trailer: 4 bytes
-```
-
-查看已知关卡对象优先用 `python scripts/qianxing.py inspect INPUT.gil` 或 MCP `project_inspect`。若需要原始字段列表，可使用 [`gil-toolkit.mjs inspect`](gil-tooling.md)。本页诊断脚本供主解析器无法识别文件时调查字段长度和边界，可以列出剩余尾部字节数。它不核对主解析器要求的尾部标记，也不判定能否写入或导入。
+`raw` 给出头部五个数、`payload_bytes`、每个顶层字段的编号、wire type 和长度，以及 `trailer_bytes`。`trailer_marker_ok` 和 `header_length_ok` 指出尾部标记和长度字段是否对得上，`status` 为 `failed` 时 `reason` 说明卡在哪里。它不判断能否写入或导入。能正常读的文件用 `python scripts/qianxing.py inspect INPUT.gil` 或 MCP `project_inspect` 查看对象。

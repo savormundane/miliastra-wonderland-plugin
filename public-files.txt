@@ -416,7 +416,6 @@ skills/miliastra-editor/SKILL.md
 skills/miliastra-editor/agents/openai.yaml
 skills/miliastra-gil/SKILL.md
 skills/miliastra-gil/agents/openai.yaml
-skills/miliastra-gil/scripts/diagnose_gil.py
 skills/miliastra-graph-code/SKILL.md
 skills/miliastra-graph-code/agents/openai.yaml
 uv.lock
