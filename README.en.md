@@ -111,20 +111,31 @@ Documentation is in Chinese.
 - Thanks to Miliastra-knowledge for organizing platform material. [Miliastra-knowledge](https://github.com/1475505/Miliastra-knowledge)
 - Thanks to genshin-miliastra-mcp for organizing sound, effect material and scene samples. [genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)
 - Thanks to miliastra-2d-lua-skill for indexing interface images and sounds. [miliastra-2d-lua-skill](https://github.com/HarukaTea/miliastra-2d-lua-skill)
+
+**File formats and generation**
+
+- Thanks to UGC-File-Generate-Utils for sharing tools that generate GIA and GIL files from code. [UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)
+- Thanks to miliastra-crazyworld-3d-modeling for its whitebox modeling method, design guides and measured sizes, and for publishing notes on whitebox element GIA fields. [miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)
+
+<details>
+<summary>Past references & inspiration</summary>
+
+**Platform material and assets**
+
 - Thanks to 没空放肆 for sharing GEIMG primitive material and pseudo-L2D examples; the plugin imports primitives exported from GEIMG directly. [GEIMG Wiki](https://docs.lumkfs.cn/GEIMG-WIKI/)
 
 **File formats and generation**
 
 - Thanks to genshin-miliastra-file-format for documenting the binary format of Miliastra Wonderland export files. [genshin-miliastra-file-format](https://github.com/script-1024/genshin-miliastra-file-format)
-- Thanks to miliastra-gil-toolkit for the tool that reads embedded scripts and node graphs from GIL files. [miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit)
-- Thanks to UGC-File-Generate-Utils for sharing tools that generate GIA and GIL files from code. [UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)
+- Thanks to miliastra-gil-toolkit for publishing how embedded scripts and node graphs are read from GIL files. [miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit)
 - Thanks to Miliastra-image-editor-webui for publishing how interface image-group GIA files are written. [Miliastra-image-editor-webui](https://github.com/duduk233/Miliastra-image-editor-webui)
 - Thanks to qianxing-pintu-algorithm for sharing the idea of splitting rounded rectangles, capsules and polygons into basic shapes. [qianxing-pintu-algorithm](https://github.com/333zzz33364/qianxing-pintu-algorithm)
 - Thanks to Miliastra-toolbox-primitive-shape for sharing how GIA files convert between classic and beyond mode. [Miliastra-toolbox-primitive-shape](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)
 - Thanks to XingGou for sharing research on static GIA and coordinate conversion. [XingGou](https://github.com/Crazyfourrrrrrrrrrr/XingGou)
 - Thanks to Miliastra-Tools for sharing the white-box pivot approach. [Miliastra-Tools](https://github.com/Ayn1631/Miliastra-Tools)
-- Thanks to miliastra-crazyworld-3d-modeling for its whitebox modeling method, design guides and measured sizes, and for publishing notes on whitebox element GIA fields. [miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)
 - Thanks to miliastra-3d-model-to-gia for publishing element GIA samples exported by the editor. [miliastra-3d-model-to-gia](https://github.com/Interverse/miliastra-3d-model-to-gia)
+
+</details>
 
 ## License
 
