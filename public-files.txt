@@ -245,6 +245,7 @@ scripts/miliastra/native/__init__.py
 scripts/miliastra/native/assets.py
 scripts/miliastra/native/atmosphere.py
 scripts/miliastra/native/bindings.py
+scripts/miliastra/native/cameras.py
 scripts/miliastra/native/changes.py
 scripts/miliastra/native/client_lua.py
 scripts/miliastra/native/client_nodes.py
@@ -283,6 +284,7 @@ scripts/miliastra/native/ports.py
 scripts/miliastra/native/prefabs.py
 scripts/miliastra/native/prototype.py
 scripts/miliastra/native/resources.py
+scripts/miliastra/native/scanning.py
 scripts/miliastra/native/scene.py
 scripts/miliastra/native/scene_edits.py
 scripts/miliastra/native/scene_settings.py
@@ -290,6 +292,7 @@ scripts/miliastra/native/signals.py
 scripts/miliastra/native/skills.py
 scripts/miliastra/native/sky.py
 scripts/miliastra/native/spawn.py
+scripts/miliastra/native/standings.py
 scripts/miliastra/native/statuses.py
 scripts/miliastra/native/structures.py
 scripts/miliastra/native/timers.py

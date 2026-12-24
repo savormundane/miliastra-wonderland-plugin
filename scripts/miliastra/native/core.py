@@ -937,7 +937,9 @@ def optimize(graph, pure_ids, fanout_cap):
 # What an operation makes: the kind of its binding and where its report holds the ID.
 MADE = {'native_unit_status': ('status', 'status_id'), 'native_skill': ('skill', 'skill_id'), 'native_path': ('path', 'path_id'),
         'native_creature': ('template', 'template_id'), 'native_card_selector': ('card_selector', 'selector_id'),
-        'native_sky': ('environment', 'environment_id')}
+        'native_sky': ('environment', 'environment_id'), 'native_camera': ('camera', 'camera_id'), 'native_scan_tag': ('scan_tag', 'scan_tag_id'),
+        'native_leaderboard': ('leaderboard', 'leaderboard_id'), 'native_achievement': ('achievement', 'achievement_id'),
+        'native_score_group': ('score_group', 'score_group_id'), 'native_pickup': ('pickup_template', 'template_id')}
 
 
 def apply(data, spec, base, *, bindings=None):
@@ -968,12 +970,15 @@ def apply(data, spec, base, *, bindings=None):
     from miliastra.native.gameplay import GAMEPLAY_EDITS
     from miliastra.native.economy import ECONOMY_EDITS
     from miliastra.native.hud import HUD_EDITS
+    from miliastra.native.cameras import CAMERA_EDITS
     from miliastra.native.components import COMPONENT_EDITS
     from miliastra.native.creatures import CREATURE_EDITS
     from miliastra.native.instances import follow_templates
     from miliastra.native.level_rules import LEVEL_EDITS
+    from miliastra.native.scanning import SCAN_EDITS
     from miliastra.native.skills import SKILL_EDITS
     from miliastra.native.sky import SKY_EDITS
+    from miliastra.native.standings import STANDING_EDITS
     from miliastra.native.statuses import STATUS_EDITS
     from miliastra.native.variables import add_native_variables
 
@@ -984,7 +989,7 @@ def apply(data, spec, base, *, bindings=None):
     scene_ops = {op['op'] for op in spec['operations']}
     gameplay_edits = (
         GAMEPLAY_EDITS | ECONOMY_EDITS | HUD_EDITS | COMPONENT_EDITS | CREATURE_EDITS | LEVEL_EDITS | SKILL_EDITS
-        | SKY_EDITS | STATUS_EDITS | {'add_native_variables': add_native_variables}
+        | SKY_EDITS | STATUS_EDITS | CAMERA_EDITS | SCAN_EDITS | STANDING_EDITS | {'add_native_variables': add_native_variables}
     )
     placement = bool(
         scene_ops

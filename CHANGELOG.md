@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- 游戏描述新增镜头、排行榜、成就、段位、装备、能用的道具和掉落物，技能可以写连招、长按和瞄准，元件可以带特效、音效和受击特效。[写法](references/workflows/game-systems.md)
+- 修正技能受击反应写 `heavy`、`launch` 或 `none` 时编译失败，以及规则在插件生成的元件上播放特效不显示。
 - 去掉改名前留下的兼容：不再识别旧的 `UGC_*` 环境变量；删除 `scripts/asset_core.py`、`scripts/asset_pipeline.py` 和 `scripts/client_check.py` 三个旧脚本入口，素材和 Lua 检查都走 `scripts/qianxing.py` 的 `assets` 和 `client` 命令。
 - 制作计划和试玩报告的 `domain` 改为 `miliastra-wonderland`，步骤的 `owner` 只认现在的 Skill、流程和能力名，素材清单的 `generator` 只认 `miliastra-wonderland-assets`，不再接受改名前的写法。
 - Codex 改用通用插件格式，不再需要单独的 `.codex-plugin`。Codex 不把终端里的环境变量传给插件，代理和插件设置写进 `runtime.json` 的新字段 `environment`。[写法](docs/runtime-environment.md#运行绑定文件-runtimejson)

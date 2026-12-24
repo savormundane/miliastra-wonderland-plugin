@@ -31,7 +31,7 @@ def schema(value: Any, allowed: tuple, required: tuple = (), label: str = '游�
 SCHEMA = 'miliastra-game/v1'
 VERSION, MODE = '7.2', 'beyond'
 # A fresh level carries nothing to protect, so the stages may write every section they own.
-NATIVE_FIELDS = [4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 27, 32]
+NATIVE_FIELDS = [4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 18, 25, 27, 32]
 
 
 def spawn_point() -> int:
@@ -83,7 +83,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     base = path.parent
     game = read_json(path)
     original = json.loads(json.dumps(game))
-    from game_systems import BEHAVIOUR_PARTS, SECTIONS, Systems, element_parts, look_up, music_seconds
+    from game_systems import BEHAVIOUR_PARTS, SECTIONS, Systems, look_up, music_seconds
 
     schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', *SECTIONS), ('schema', 'name'))
     if not isinstance(game['name'], str) or not game['name'].strip():
@@ -270,9 +270,12 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                                          for v in level_variables]})
 
     systems = Systems(game, out, take, fresh)
-    for section, build_section in (('economy', systems.economy), ('statuses', systems.statuses), ('paths', systems.paths), ('skies', systems.skies)):
+    for section, build_section in (('statuses', systems.statuses), ('cameras', systems.cameras), ('records', systems.records), ('paths', systems.paths),
+                                   ('skies', systems.skies)):
         if section in game:
             build_section(game[section])
+    if 'economy' in game:
+        systems.economy(game['economy'], element_keys)
     systems.surroundings(sky, lights)
     if 'skills' in game:
         systems.skills(game['skills'], element_keys)
@@ -321,7 +324,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                 operations.append({'op': 'add_box_trigger', 'section': section, 'entity_id': {'ref': ref}, **trigger})
         if 'logic' in item:
             mount(item['logic'], label, section, ref)
-        made = element_parts(item, label)
+        made = systems.parts(item, label, key)
         if made:
             parts.append({'op': 'native_components', 'section': section, 'entity_id': {'ref': ref}, **made})
         if 'shop' in item:
@@ -329,6 +332,8 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                 raise ValueError(f"{label}.shop：economy.shops 里没有 {item['shop']}")
             parts.append({'op': 'native_economy_binding', 'kind': 'shop', 'section': section, 'entity_id': {'ref': ref},
                           'resource_id': {'ref': 'shop:' + item['shop']}})
+        if 'loot' in item:
+            parts.append(systems.loot(item['loot'], {'ref': ref}, label + '.loot'))
         heard = {k: item[k] for k in HEARD if k in item}
         if {'on_enter', 'on_leave'} & set(heard) and 'trigger' not in item and not (kept and kept.get('trigger')):
             raise ValueError(f"{label}：{'on_enter' if 'on_enter' in heard else 'on_leave'} 需要同时写 trigger（触发区大小）")
@@ -355,7 +360,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                   level={v['name']: v['type'] for v in level_variables}, look_up=look_up,
                   names={**systems.names, 'template': element_keys | creature_keys, 'control': set(controls),
                          'element': creature_keys | {key for key, _, _, heard, _, _ in rules if 'on_defeated' in heard}})
-    world.music_seconds = music_seconds
+    world.music_seconds, world.riding = music_seconds, systems.riding
     listed_rules = game.get('rules', [])
     if not isinstance(listed_rules, list):
         raise ValueError('rules 须是列表，每项写 when 和 do')
@@ -408,8 +413,17 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     for n, item in enumerate(ui_spec.get('hud', []), 1):
         if 'do' in item:
             book.when({'when': {'button': item['name']}, 'do': item['do']}, f'ui.hud[{n}]')
+    for name, actions, where in systems.used:
+        book.when({'when': {'use': name}, 'do': actions}, where + '.on_use')
     for item in chosen:
         book.choices(item['key'], item['cards'], item['label'])
+    # Effects a graph shows on a thing need the thing to have an effect player; characters and creatures come with one.
+    models = {obj['key']: obj.get('model') for obj in scene.get('objects', []) if isinstance(obj, dict) and 'key' in obj}
+    models.update({row['key']: row.get('element') for row in existing.get('objects', [])})
+    shown = {models.get(name, name) for name in world.shows_effects} & element_keys
+    able = {op['entity_id']['ref'] for op in parts if 'effects' in op}
+    parts += [{'op': 'native_components', 'section': 4, 'entity_id': {'ref': 'template:' + name}, 'effects': []}
+              for name in sorted(shown) if 'template:' + name not in able]
     mounted.update({'timer': ('logic/rules/player-timer.py', 'game_timer', 4, 'template:player'), 'player': ('logic/rules/player.py', 'game_player', 4, 'template:player'),
                     'character': ('logic/rules/character.py', 'game_character', 4, 'template:character'), 'level': ('logic/rules/level.py', 'game_level', 5, 'entity:level')})
     for key, sheet in book.sheets.items():

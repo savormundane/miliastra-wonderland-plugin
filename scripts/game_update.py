@@ -20,7 +20,6 @@ from authoring_io import read_json, sha, write_json
 
 TRANSFORM = ('position_m', 'rotation_deg', 'scale')
 LOOK = ('color', 'opacity', 'blend', 'material')
-NATIVE_FIELDS = [4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 27, 32]
 
 
 class UpdateRefused(ValueError):
@@ -277,7 +276,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
     """Write the difference between the previous build's description and DESCRIPTION into BASE (default: the previous level)."""
     import zipfile
 
-    from game_build import BASELINE, expand, keep_baseline
+    from game_build import BASELINE, NATIVE_FIELDS, expand, keep_baseline
     from game_changes import resolved, touched_since
     from level_authoring import replace_lua, with_template_alias
     from miliastra.native.bindings import Bindings, bindings_for_gil

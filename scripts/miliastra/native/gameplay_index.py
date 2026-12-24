@@ -10,7 +10,7 @@ from miliastra.native.hud import control_name, roots
 from miliastra.native.scene import typed_record
 
 
-CONFIG_KINDS = {1: 'status', 4: 'class', 5: 'curve', 6: 'skill', 10: 'item', 26: 'environment', 27: 'light',
+CONFIG_KINDS = {1: 'status', 4: 'class', 5: 'curve', 6: 'skill', 10: 'item', 18: 'scan_tag', 26: 'environment', 27: 'light',
                 28: 'creature_skill', **{entry[0]: name for name, entry in RESOURCES.items()}}
 
 
@@ -101,10 +101,15 @@ def build_gameplay(data, namespace='level', *, record_hashes=None):
     for row in vals(fields(unique(root, 18, default=b'')), 1):
         ident = get(row, 1, 0)
         if ident:
-            object_row('camera', ident)
+            object_row('camera', ident, get(get(row, 2, default=b''), 1, default=b'').decode('utf-8'), serialized=row)
     for row in vals(fields(unique(root, 32, default=b'')), 1):
         if get(row, 1, 0):
             object_row('path', get(row, 1, 0), config_name(row), serialized=row)
+    outside = unique(root, 25, default=b'')
+    for page, listing, label, kind in ((2, 501, 502, 'score_group'), (3, 4, 2, 'achievement'), (4, 3, 4, 'leaderboard')):
+        for number, wire, row, _ in fields(get(outside, page, default=b'')):
+            if number == listing and wire == 2 and get(row, 1, 0):
+                object_row(kind, get(row, 1, 0), get(row, label, default=b'').decode('utf-8'), serialized=row)
     owners = []
     for section_id, kind in ((4, 'template'), (5, 'entity')):
         for row in vals(fields(unique(root, section_id, default=b'')), 1):

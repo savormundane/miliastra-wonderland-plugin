@@ -384,11 +384,104 @@ def nameplates(spec, label):
     return result, points
 
 
+def shown_effect(item, number, label, *, name, looping):
+    """One effect as every component of the editor holds it: what, where on the thing, and how large."""
+    ident = whole(item['id'], label + '.id', 1)
+    return (integer(1, ident) + text(2, words(item.get('at', ROOT_POINT), label + '.at')) + integer(3, 1)
+            + on(4, flag(item.get('turns_with', True), label + '.turns_with'))
+            + msg(5, encode_vector(space(item.get('offset_m', [0, 0, 0]), label + '.offset_m')))
+            + msg(6, encode_vector(space(item.get('rotation_deg', [0, 0, 0]), label + '.rotation_deg')))
+            + flt(7, real(item.get('scale', 1), label + '.scale', 0, 50, above=True)) + msg(8) + msg(10, integer(2, ident)) + integer(11, 1)
+            + (integer(502, number) if number else b'') + text(503, name) + (integer(505, 1) + integer(506, 1) if looping else b'') + integer(507, 13))
+
+
+EFFECT = ('id', 'at', 'turns_with', 'offset_m', 'rotation_deg', 'scale')
+
+
+def effects(spec, label):
+    """特效播放: looping effects that are there from the start. Empty, it lets graphs show effects on the thing."""
+    rows = spec if isinstance(spec, list) else [spec]
+    return b''.join(msg(1, shown_effect(keys(item, EFFECT, ('id',), f'{label}[{n}]'), n, f'{label}[{n}]', name=f'特效({n})', looping=True))
+                    for n, item in enumerate(listed(rows, label) if rows else (), 1))
+
+
+FALLOFF = {'even': 3400, 'fast_first': 3401, 'slow_first': 3402}
+
+
+def sounds(spec, label):
+    """音效播放器: sounds that play from the start, or wait until a graph starts them by their number."""
+    result = b''
+    for n, item in enumerate(listed(spec if isinstance(spec, list) else [spec], label), 1):
+        where = f'{label}[{n}]'
+        keys(item, ('id', 'volume', 'speed', 'loop', 'every_seconds', 'active', 'radius_m', 'falloff', 'at', 'offset_m'), ('id',), where)
+        near = 'radius_m' in item
+        pause = real(item.get('every_seconds', 0), where + '.every_seconds', 0, 3600)
+        result += msg(1, integer(1, n) + integer(2, whole(item['id'], where + '.id', 1)) + integer(3, whole(item.get('volume', 100), where + '.volume', 1, 100))
+                      + flt(4, real(item.get('speed', 1), where + '.speed', 0, 10, above=True)) + on(5, flag(item.get('active', True), where + '.active'))
+                      + (flt(6, pause) if pause else b'') + on(7, flag(item.get('loop', True), where + '.loop')) + on(8, near)
+                      + flt(9, real(item.get('radius_m', 20), where + '.radius_m', 0, 500, above=True)) + text(10, words(item.get('at', ROOT_POINT), where + '.at'))
+                      + integer(11, one_of(item.get('falloff', 'even'), FALLOFF, where + '.falloff'))
+                      + msg(12, encode_vector(space(item.get('offset_m', [0, 0, 0]), where + '.offset_m'))) + text(501, f'音效播放器{n}'))
+    return result
+
+
+def trigger_source(spec, label):
+    """碰撞触发源: lets an object set off the trigger zones of others. Characters and creatures have one of their own."""
+    return msg(1, b''.join(row[3] for row in fields(area(spec, 1, label)) if row[0] not in (502, 503)) + text(502, '碰撞触发源') + integer(503, 1))
+
+
+def cursor_box(spec, label):
+    """光标碰撞盒: what the player's cursor can point at."""
+    return msg(1, integer(1, 1) + integer(2, 1) + areas(spec, 3, label) + text(502, '光标碰撞1'))
+
+
+def lifetime(spec, label):
+    """投射物生命周期: a flying thing goes away after this long, or this far from where it started."""
+    keys(spec, ('seconds', 'distance_m', 'height_m', 'ability'), (), label)
+    ending = text(2, words(spec['ability'], label + '.ability')) if 'ability' in spec else b''
+    return (flt(1, real(spec.get('distance_m', 100), label + '.distance_m', 0, 1e4, above=True)) + ending
+            + flt(5, real(spec.get('seconds', 10), label + '.seconds', 0, 3600, above=True)) + flt(6, real(spec.get('height_m', 50), label + '.height_m', 0, 1e4, above=True)))
+
+
+def camera(spec, label):
+    """物件镜头: a camera that rides on the thing, for graphs to give to a player by its name."""
+    keys(spec, ('camera_id', 'name', 'at'), ('camera_id', 'name'), label)
+    name = words(spec['name'], label + '.name')
+    return msg(4, text(1, name) + text(2, name) + text(3, words(spec.get('at', ROOT_POINT), label + '.at')) + integer(501, 1)
+               + integer(502, whole(spec['camera_id'], label + '.camera_id', 1)))
+
+
+def scan_tags(spec, label):
+    """扫描标签: which tag templates the thing can be picked out by. The first is the one in force."""
+    looks = b''.join(msg(n, msg(5) + msg(6) + msg(8) + msg(10) + integer(11, 1) + integer(507, 13)) for n in (63, 65, 67))
+    return integer(1, 1) + b''.join(
+        msg(2, integer(1, n) + msg(2, integer(1, 1) + integer(2, whole(ident, f'{label}[{n}]', 1))) + msg(3) + msg(25) + looks
+            + integer(501, n) + text(502, f'扫描标签_{n}') + integer(503, 13)) for n, ident in enumerate(listed(spec, label, 10), 1))
+
+
 # Name in the settings -> component kind and what writes its content.
 COMPONENTS = {'triggers': (5, triggers), 'collision': (8, collision), 'follow': (9, follow), 'projectile': (11, projectile),
               'hit_detection': (12, hit_detection), 'launcher': (15, launcher), 'force_field': (15, force_field),
               'options': (17, options), 'hurtbox': (19, hurtbox), 'nameplates': (27, nameplates), 'bubbles': (28, bubbles),
-              'marker': (32, marker)}
+              'marker': (32, marker), 'effects': (6, effects), 'sounds': (29, sounds), 'trigger_source': (23, trigger_source),
+              'cursor_box': (45, cursor_box), 'lifetime': (20, lifetime), 'camera': (13, camera), 'scan_tags': (39, scan_tags)}
+
+
+PARTS = ('combat', 'abilities', 'hit_effects')   # written into blocks every object has
+HIT_EFFECTS = {'hit': (9, '受击特效'), 'defeated': (10, '被击倒特效')}
+
+
+def hit_effects(target, carrier, spec, label):
+    """战斗设置: the effects shown when the thing is hit and when it goes down. Its other settings stay."""
+    keys(spec, tuple(HIT_EFFECTS), (), label)
+    held = get(typed_record(target, carrier, 18) or b'', 28, default=b'')
+    plain = lambda name: msg(5) + msg(6) + msg(8) + msg(10) + text(503, name) + integer(507, 13)
+    rows = {number: get(held, number) or plain(name) for number, name in HIT_EFFECTS.values()}
+    for key, item in spec.items():
+        number, name = HIT_EFFECTS[key]
+        where = f'{label}.{key}'
+        rows[number] = shown_effect(keys(item, EFFECT, ('id',), where), 0, where, name=name, looping=False)
+    return patch_fields(held, {n: (2, row) for n, row in rows.items()})
 
 
 def abilities(spec, label):
@@ -437,10 +530,10 @@ def put_record(target, carrier, kind, content, *, slot=None, marked=True):
 
 def native_components(data, op):
     """Give a dynamic element (section 4) or placed object (section 5) any of the components above."""
-    keys(op, ('op', 'section', 'entity_id', 'replaces', 'combat', 'abilities', *COMPONENTS), ('entity_id',), 'native_components')
+    keys(op, ('op', 'section', 'entity_id', 'replaces', *PARTS, *COMPONENTS), ('entity_id',), 'native_components')
     again = flag(op.get('replaces', False), 'replaces')   # write components it already has anew
     wanted = [name for name in COMPONENTS if name in op]
-    if not wanted and not {'combat', 'abilities'} & set(op):
+    if not wanted and not set(PARTS) & set(op):
         raise Problem('native_components 至少要写一个组件')
     if len({COMPONENTS[name][0] for name in wanted}) != len(wanted):
         raise Problem('一个对象只能挂一个角色扰动装置：launcher 或 force_field')
@@ -452,6 +545,8 @@ def native_components(data, op):
     for name in wanted:
         kind, write = COMPONENTS[name]
         held = typed_record(target, carrier, kind)
+        if name == 'effects' and not op[name] and held is not None and not again:
+            continue   # it can show effects already
         if again and held is None:
             raise Problem(f'这个对象自己没有 {name} 组件，没有可以改的')
         if not again and (held is not None and get(held, tag(kind), default=b'')) or get(typed_record(inherited, 8, kind) or b'', tag(kind), default=b''):
@@ -470,13 +565,15 @@ def native_components(data, op):
             raise Problem('这个对象没有基础战斗属性')
         fresh = patch_fields(numbers, {17: (2, patch_fields(get(numbers, 17, default=b''), combat(op['combat'], 'combat')))})
         updated = replace_message(updated, 7 if number == 4 else 6, numbers, fresh)
+    if 'hit_effects' in op:
+        updated = put_record(updated, carrier, 18, hit_effects(updated, carrier, op['hit_effects'], 'hit_effects'))
     if 'abilities' in op:
         units = get(get(typed_record(target, properties, 14) or b'', 23, default=b''), 1, default=b'')
         if vals(fields(units), 1) and not again:
             raise Problem('这个对象已经有能力单元')
         updated = put_record(updated, properties, 14, abilities(op['abilities'], 'abilities'), marked=False, slot=23)
     return set_section(data, number, replace_message(section, 1, target, updated)), {
-        'section': number, 'entity_id': op['entity_id'], 'components': wanted + [name for name in ('combat', 'abilities') if name in op]}
+        'section': number, 'entity_id': op['entity_id'], 'components': wanted + [name for name in PARTS if name in op]}
 
 
 COMPONENT_EDITS = {'native_components': native_components}

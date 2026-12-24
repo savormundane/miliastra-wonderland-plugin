@@ -10,19 +10,25 @@ import json
 from pathlib import Path
 from typing import Any
 
-from miliastra.native.components import COMPONENTS
+from miliastra.native.components import COMPONENTS, PARTS as BLOCKS
 
 # operation -> kind of the key it binds
 MADE = {'native_unit_status': 'status', 'native_skill': 'skill', 'native_path': 'path', 'native_creature': 'template',
-        'native_card_selector': 'card_selector', 'native_sky': 'environment', 'add_graph': 'graph'}
+        'native_card_selector': 'card_selector', 'native_sky': 'environment', 'add_graph': 'graph', 'native_camera': 'camera',
+        'native_scan_tag': 'scan_tag', 'native_leaderboard': 'leaderboard', 'native_achievement': 'achievement', 'native_score_group': 'score_group',
+        'native_pickup': 'pickup_template'}
 WORDS = {'status': '单位状态', 'skill': '技能', 'creature_skill': '造物技能', 'path': '路径', 'template': '造物', 'card_selector': '选择卡牌',
          'environment': '天空', 'graph': '技能和造物的节点图', 'currency': '货币', 'item': '道具', 'shop': '商店', 'backpack': '背包', 'control': '界面控件',
-         'entity': '造物', 'light': '灯', 'component': '组件', 'variable': '变量', 'binding': '背包或商店'}
+         'entity': '造物', 'light': '灯', 'component': '组件', 'variable': '变量', 'binding': '背包、商店或掉落', 'camera': '镜头', 'scan_tag': '扫描标签', 'leaderboard': '排行榜',
+         'achievement': '成就', 'score_group': '计分组', 'pickup_template': '掉落物', 'affix': '装备效果', 'equipment_type': '装备类型', 'equipment_slots': '装备栏'}
+OWNED = ('currency', 'item', 'shop', 'backpack', 'affix', 'equipment_type', 'equipment_slots')
 PARTS = {'triggers': '触发区', 'collision': '碰撞', 'follow': '跟随', 'projectile': '投射物运动', 'hit_detection': '命中检测', 'launcher': '弹射',
          'force_field': '力场', 'options': '选项', 'hurtbox': '受击范围', 'nameplates': '铭牌', 'bubbles': '气泡', 'marker': '小地图标识',
-         'combat': '生命和攻防', 'abilities': '伤害', 'shop': '商店', 'backpack': '背包'}
+         'combat': '生命和攻防', 'abilities': '伤害', 'shop': '商店', 'backpack': '背包', 'hit_effects': '受击特效', 'effects': '特效', 'sounds': '音效', 'trigger_source': '触发源',
+         'cursor_box': '光标碰撞盒', 'lifetime': '飞行时限', 'camera': '物件镜头', 'scan_tags': '扫描标签', 'loot': '战利品', 'equipment_slots': '装备栏'}
 SETTERS = {'set_native_player_group': '人数', 'set_native_class': '职业属性', 'set_native_revive': '复苏', 'set_level_settings': '关卡设置',
            'set_native_teams': '队伍', 'native_sky': '开场的天空'}
+OUTSIDE = {'score_group': (2, 501), 'achievement': (3, 4), 'leaderboard': (4, 3)}   # page and list of section 25
 # Written by the parts of the update that compare the scene and the player's own variables.
 ELSEWHERE = {'add_box_trigger', 'set_scene_point', 'add_native_global_timer'}
 PLACE = ('position_m', 'rotation_deg')
@@ -53,7 +59,7 @@ def things(operations: list[dict[str, Any]]) -> dict[tuple[str, ...], Any]:
         elif kind == 'add_native_variables':
             found.update({('variable', _owner(op), row['name']): row for row in op['variables']})
         elif kind == 'native_components':
-            found.update({('component', _owner(op), name): op[name] for name in (*COMPONENTS, 'combat', 'abilities') if name in op})
+            found.update({('component', _owner(op), name): op[name] for name in (*COMPONENTS, *BLOCKS) if name in op})
         elif kind == 'native_economy_binding':
             found['binding', _owner(op), op['kind']] = op
         elif kind == 'add_point_light':
@@ -141,13 +147,15 @@ def compare(old: list[dict[str, Any]], new: list[dict[str, Any]], old_dir: Path,
                 blocked.append(f'造物 {key} 换成了另一种')
             else:
                 operations.append({'op': 'place_creatures', 'instances': [{'rotation_deg': [0, 0, 0], **row, **again}]})
-        elif kind in ('currency', 'item', 'shop', 'backpack'):
+        elif kind in OWNED:
             offers = lambda spec, side: {offer['item']['ref'] for offer in spec.get(side, [])}
             if not fresh and (_fewer(before[at], row) or any(offers(before[at], side) - offers(row, side) for side in ('sell', 'buy'))):
                 blocked.append(f'从{WORDS[kind]} {key} 里去掉了内容（请在编辑器里删）')
             operations.append({'op': 'economy_config', 'resources': [{**row, **({} if fresh else {'resource_id': {'ref': f'{kind}:{key}'}})}]})
         elif kind == 'control':
             operations.append({'op': 'native_hud', 'player_template_id': {'ref': 'template:player'}, 'controls': [{**row, **again}]})
+        elif kind == 'pickup_template':
+            operations.append(row)
         elif kind in ('light', 'binding'):
             if not fresh:
                 blocked.append(f'改了{WORDS[kind]} {_name(key) if kind == "binding" else key}（请在编辑器里改）')
@@ -177,7 +185,11 @@ def touched_since(changed: list[tuple[str, ...]], before: bytes, now: bytes, ide
     roots = [container(data)[1] for data in (before, now)]
     graphs = [{graph['id']: graph['raw'] for graph in model(data)['graphs']} for data in (before, now)] if any(at[0] == 'graph' for at in changed) else None
 
-    def record(root: bytes, section: int, number: int) -> bytes | None:
+    def record(root: bytes, section: int | tuple, number: int) -> bytes | None:
+        if isinstance(section, tuple):
+            page, listing = section
+            rows = vals(fields(get(unique(root, 25, default=b''), page, default=b'')), listing)
+            return next((row for row in rows if get(row, 1, 0) == number), None)
         rows, identity = (vals(fields(unique(root, section, default=b'')), 502), 501) if section == 9 else (vals(fields(unique(root, section, default=b'')), 1), 1)
         return next((row for row in rows if get(row, identity, 0) == number), None)
 
@@ -190,10 +202,10 @@ def touched_since(changed: list[tuple[str, ...]], before: bytes, now: bytes, ide
             number = ident(f'graph:{key}')
             pair = [table.get(number) for table in graphs]
         elif kind == 'component':
-            carrier, block = {'combat': (7, 7), 'abilities': (6, 14)}.get(at[2]) or (8, COMPONENTS[at[2]][0])
+            carrier, block = {'combat': (7, 7), 'abilities': (6, 14), 'hit_effects': (8, 18)}.get(at[2]) or (8, COMPONENTS[at[2]][0])
             pair = [typed_record(record(root, 4, ident(key)) or b'', carrier, block) for root in roots]
         else:
-            section = {'path': 32, 'template': 4, 'control': 9, 'card_selector': 9}.get(kind, 15)
+            section = {'path': 32, 'template': 4, 'pickup_template': 4, 'control': 9, 'card_selector': 9, 'camera': 18, **OUTSIDE}.get(kind, 15)
             pair = [record(root, section, ident(f'{kind}:{key}')) for root in roots]
         if pair[0] != pair[1]:
             found.append(f'{WORDS[kind]} ' + (f'{_name(key)} 的{PARTS[at[2]]}' if kind == 'component' else key))
