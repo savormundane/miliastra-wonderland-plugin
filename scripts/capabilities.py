@@ -525,7 +525,6 @@ SUPPORT = {
 CAPABILITY_GROUPS = {
     'entrypoints': (
         'plugin.json',
-        '.codex-plugin/plugin.json',
         'mcp.json',
         'scripts/qianxing.py',
         'scripts/mcp_launcher.cjs',
@@ -790,7 +789,6 @@ def doctor(compare=None):
     fingerprint_files = (
         'plugin.json',
         'mcp.json',
-        '.codex-plugin/plugin.json',
         'scripts/qianxing.py',
         'scripts/mcp_launcher.cjs',
         'scripts/miliastra/mcp/service.py',

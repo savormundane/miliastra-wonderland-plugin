@@ -407,6 +407,29 @@ child.spawnSync = (file, args, options) => {
             self.assertIn('PATH 上未找到 py.exe', check.stderr)
             self.assertFalse((Path(temporary) / 'install').exists())
 
+    @unittest.skipUnless(shutil.which('node'), 'Node.js required')
+    def test_runtime_binding_supplies_environment_the_client_did_not_pass(self):
+        # Codex starts MCP servers with a fixed set of variables, so runtime.json carries the rest.
+        script = ("Object.defineProperty(process,'platform',{value:'win32'});"
+                  "Object.defineProperty(process,'arch',{value:'x64'});"
+                  "process.argv[2]='--check';require(process.env.LAUNCHER)")
+        with tempfile.TemporaryDirectory(prefix='miliastra-binding-') as temporary:
+            data = Path(temporary)
+            base = {key: value for key, value in os.environ.items() if not key.startswith('MILIASTRA_WONDERLAND_')}
+            base.update(LAUNCHER=str(ROOT / 'scripts/mcp_launcher.cjs'), LOCALAPPDATA=temporary,
+                        MILIASTRA_WONDERLAND_PLUGIN_DATA=temporary)
+
+            def check(environment, **client):
+                (data / 'runtime.json').write_text(json.dumps({'schema': 1, 'environment': environment}),
+                                                   encoding='utf-8')
+                return subprocess.run([shutil.which('node'), '-e', script], env={**base, **client},
+                                      capture_output=True, encoding='utf-8', timeout=30).stderr
+
+            relative = {'MILIASTRA_WONDERLAND_INSTALL_ROOT': 'relative-root'}
+            self.assertIn('MILIASTRA_WONDERLAND_INSTALL_ROOT 需使用绝对路径', check(relative))
+            self.assertNotIn('需使用绝对路径', check(relative, MILIASTRA_WONDERLAND_INSTALL_ROOT=temporary))
+            self.assertIn('environment 只能填写', check({'PATH': temporary}))
+
     @unittest.skipUnless(sys.platform == 'win32' and shutil.which('node'), 'Windows Node.js required')
     def test_standalone_check_reports_incomplete_plugin(self):
         with tempfile.TemporaryDirectory(prefix='ugc 不完整插件 ') as temporary:
@@ -493,9 +516,10 @@ child.spawnSync = (file, args, options) => {
         self.assertEqual(core['$schema'], PLUGIN_SCHEMA)
         self.assertEqual(core['name'], 'miliastra-wonderland')
         version = core['version']
-        for relative in ('.codex-plugin/plugin.json', '.claude-plugin/plugin.json'):
-            manifest = installer.read_json(ROOT / relative)
-            self.assertEqual((manifest['name'], manifest['version']), (core['name'], version))
+        claude = installer.read_json(ROOT / '.claude-plugin/plugin.json')
+        self.assertEqual((claude['name'], claude['version']), (core['name'], version))
+        self.assertEqual(set(core['extensions']), {'com.openai'})
+        self.assertEqual(core['extensions']['com.openai']['interface']['displayName'], 'Miliastra Wonderland')
         bundle = installer.read_json(ROOT / 'package.json')
         self.assertEqual((bundle['name'], bundle['version']), ('dsh-miliastra-wonderland', version))
         self.assertEqual(bundle['publishConfig']['access'], 'public')
@@ -511,7 +535,6 @@ child.spawnSync = (file, args, options) => {
         for relative, anchor, data in (
             ('mcp.json', '${PLUGIN_ROOT}', '${PLUGIN_DATA}'),
             ('.mcp.json', '${CLAUDE_PLUGIN_ROOT}', '${CLAUDE_PLUGIN_DATA}'),
-            ('.codex-plugin/mcp.json', '${PLUGIN_ROOT}', '${PLUGIN_DATA}'),
         ):
             with self.subTest(config=relative):
                 descriptor = installer.read_json(ROOT / relative)
@@ -523,12 +546,6 @@ child.spawnSync = (file, args, options) => {
                     'args': [anchor + '/scripts/mcp_launcher.cjs'],
                     'env': {'MILIASTRA_WONDERLAND_PLUGIN_DATA': data},
                 }
-                if relative == '.codex-plugin/mcp.json':
-                    self.assertEqual(installer.read_json(ROOT / '.codex-plugin/plugin.json')['mcpServers'],
-                                     './' + relative)
-                    expected['env_vars'] = installer.CODEX_MCP_ENV_VARS
-                    for variable in ('MILIASTRA_WONDERLAND_PROJECT_ROOT', 'MILIASTRA_WONDERLAND_OUTPUT_ROOT'):
-                        self.assertIn(variable, expected['env_vars'])
                 self.assertEqual(descriptor['mcpServers'], {installer.MCP_NAME: expected})
         names = {'miliastra-editor': 'Miliastra Editor', 'miliastra-graph-code': 'Miliastra Graph Code',
                  'miliastra-gil': 'Miliastra GIL', 'miliastra-assets': 'Miliastra Assets'}
@@ -568,10 +585,7 @@ child.spawnSync = (file, args, options) => {
                         self.assertEqual(len(files), 1)
                     else:
                         self.assertIn(Path('.claude-plugin/marketplace.json'), files)
-                        overlay = files[Path('miliastra-wonderland/.codex-plugin/mcp.json')]
-                        self.assertEqual(overlay['mcpServers'], {
-                            installer.MCP_NAME: {**server, 'env_vars': installer.CODEX_MCP_ENV_VARS},
-                        })
+                        self.assertEqual(len(files), 2)
 
     @unittest.skipUnless(sys.platform == 'win32', 'Windows installer required')
     def test_uninstall_recovers_client_registration_without_node(self):
@@ -756,7 +770,7 @@ child.spawnSync = (file, args, options) => {
     @staticmethod
     def installer_fixture(root, *extras):
         archive = root / 'bundle.zip'
-        requirements = ['plugin.json', '.codex-plugin/plugin.json', '.codex-plugin/mcp.json', '.claude-plugin/plugin.json',
+        requirements = ['plugin.json', '.claude-plugin/plugin.json',
                         'mcp.json', '.mcp.json', 'LICENSE', 'scripts/runtime-requirements.lock',
                         'scripts/mcp_launcher.cjs', 'vendor/beyond/bundle.json', *extras]
         with zipfile.ZipFile(archive, 'w') as output:

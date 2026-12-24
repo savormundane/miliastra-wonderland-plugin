@@ -10,7 +10,7 @@ import subprocess
 
 # PRs check adapter contracts with Python fixtures. Only Release installs real hosts.
 ADAPTERS = (
-    ".claude-plugin/*", ".codex-plugin/*", ".mcp.json", "mcp.json",
+    ".claude-plugin/*", ".mcp.json", "mcp.json",
     "plugin.json", "package.json", "cordis.patch.yml", "locale/*", "docs/dsh/*",
     "install.ps1", "pyproject.toml", "uv.lock", "scripts/runtime-*", "scripts/runtime_policy.py", "scripts/install*",
     "scripts/check-install.ps1", "scripts/configure_runtime.py", "scripts/dsh-*",

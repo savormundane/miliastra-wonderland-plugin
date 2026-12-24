@@ -168,9 +168,8 @@ class ReleaseTests(unittest.TestCase):
                 'vendor/beyond/node_modules/runtime/index.js',
             }
             inputs = {
-                'plugin.json': json.dumps(plugin),
-                '.codex-plugin/plugin.json': json.dumps(
-                    {**plugin, 'interface': {'displayName': 'Fixture'}}
+                'plugin.json': json.dumps(
+                    {**plugin, 'extensions': {'com.openai': {'interface': {'displayName': 'Fixture'}}}}
                 ),
                 '.claude-plugin/plugin.json': json.dumps({'description': 'Test plugin'}),
                 'distribution.json': json.dumps(policy),

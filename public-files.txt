@@ -1,7 +1,5 @@
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
-.codex-plugin/mcp.json
-.codex-plugin/plugin.json
 .gitattributes
 .github/CODE_OF_CONDUCT.md
 .github/CONTRIBUTING.md

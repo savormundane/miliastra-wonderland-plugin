@@ -16,7 +16,6 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parents[1]
 MANIFESTS = (
     "plugin.json",
-    ".codex-plugin/plugin.json",
     ".claude-plugin/plugin.json",
 )
 REQUIRED_FILES = (

@@ -34,7 +34,7 @@ def marketplace_files(root):
     version, identity = core['version'], core['name']
     if not re.fullmatch(SEMVER, version):
         raise ValueError('Invalid public plugin version')
-    display_name = read_json(root, '.codex-plugin/plugin.json')['interface']['displayName']
+    display_name = core['extensions']['com.openai']['interface']['displayName']
     claude = read_json(root, '.claude-plugin/plugin.json')
     if 'displayName' in claude:
         raise ValueError('Claude Code 2.1.62 does not accept displayName in its plugin manifest')
