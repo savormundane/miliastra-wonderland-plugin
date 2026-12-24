@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version already synchronized on main
+        description: Version already synchronized on dev
         type: string
         required: true
       publish:
@@ -48,8 +48,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          if [[ "$GITHUB_REPOSITORY" != savormundane/miliastra-wonderland-plugin || "$GITHUB_REF" != refs/heads/main ]]; then
-            echo "::error::Use main in the official repository."
+          if [[ "$GITHUB_REPOSITORY" != savormundane/miliastra-wonderland-plugin || "$GITHUB_REF" != refs/heads/dev ]]; then
+            echo "::error::Use dev in the official repository."
             exit 1
           fi
           if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || "$(jq -er .version plugin.json)" != "$VERSION" ]]; then
@@ -225,3 +225,27 @@ jobs:
           SOURCE_COMMIT: ${{ needs.plan.outputs.source_commit }}
           NPM_PUBLIC_CONTACT_EMAIL: ${{ secrets.NPM_PUBLIC_CONTACT_EMAIL }}
         run: python3 -B .github/release.py npm
+
+  main:
+    name: Move main to the release
+    if: ${{ !cancelled() && inputs.publish && needs.npm.result == 'success' }}
+    needs: [plan, npm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      statuses: write
+    steps:
+      # The main ruleset only accepts commits carrying this status, so main moves at releases only.
+      - name: Fast-forward main and deploy the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SOURCE_COMMIT: ${{ needs.plan.outputs.source_commit }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$SOURCE_COMMIT" \
+            -f state=success -f context=release/published -f "description=v$VERSION" --silent
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" \
+            -f "sha=$SOURCE_COMMIT" -F force=false --silent
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref=main

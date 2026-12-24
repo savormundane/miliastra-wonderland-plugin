@@ -2,6 +2,7 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: dev
     schedule:
       interval: monthly
     groups:
@@ -12,6 +13,7 @@ updates:
   # regenerated with the uv export command in docs/contributing/maintenance.md.
   - package-ecosystem: uv
     directory: /
+    target-branch: dev
     schedule:
       interval: monthly
     groups:

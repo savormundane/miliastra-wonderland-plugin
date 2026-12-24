@@ -1,19 +1,8 @@
 name: Pages
 
 # Builds the introduction site from site/build.py and publishes it to GitHub Pages.
+# Release runs it after moving main, so the site always matches the published version.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'site/**'
-      - 'assets/icon.svg'
-      - 'assets/logo.png'
-      - 'samples/creator-demos/mech/preview.png'
-      - 'samples/creator-demos/mech/turntable.webp'
-      - 'samples/creator-demos/moon/preview.png'
-      - 'samples/creator-demos/png/kingfisher-comparison.png'
-      - 'samples/creator-demos/png/kingfisher-motion/preview.webp'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:

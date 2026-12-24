@@ -41,14 +41,14 @@ python -B scripts/prepare_beyond_revision.py studio/play/session.js --reason "�
 
 ## 定版与发行
 
-先在本地汇总改动，再推送候选。CI 按[改动范围](../../.github/ci_plan.py)选择任务。
+日常改动合入 `dev`。`main` 只由 Release 在发布成功后快进到发行提交，所以默认分支、源码包和按仓库地址安装的客户端拿到的都是最新发行版。先在本地汇总改动，再推送候选。CI 按[改动范围](../../.github/ci_plan.py)选择任务。
 
 | 触发条件 | 执行范围 |
 | --- | --- |
-| 草稿 PR、普通文档或站点 PR、版本未变的 `main` 推送 | 仓库与公开范围检查，含 CI 和发布逻辑的离线用例 |
+| 草稿 PR、普通文档或站点 PR、版本未变的 `dev` 推送 | 仓库与公开范围检查，含 CI 和发布逻辑的离线用例 |
 | 可审阅的 PR 改动根目录 README、包配置、分发清单或打包脚本 | 在仓库检查中额外执行一次离线 npm 打包，核对文件清单和内容，检查后删除临时包 |
 | 可审阅的代码 PR，含安装、宿主接入和定版改动 | 仓库检查加一项 Windows Python 3.12 测试。按文件选择用例，未分类的共享代码运行完整 Python 套件。安装器和宿主接口用离线用例检查 |
-| `main` 上 `plugin.json` 版本变化、手动运行 CI | Python 3.12 完整回归，构建 ZIP 和 npm 候选包，检查解包后的启动入口 |
+| `dev` 上 `plugin.json` 版本变化、手动运行 CI | Python 3.12 完整回归，构建 ZIP 和 npm 候选包，检查解包后的启动入口 |
 | 每周定时运行 | Python 3.12 完整回归和节点图便携重建 |
 | 正式发布 | 在 Windows Python 3.12 上用 npm 的 DSH `latest` 验收候选包。通过后才创建标签并发布 |
 
@@ -60,7 +60,7 @@ Python 验收只用 3.12。已有环境在安装清单允许的范围内可继�
 
 修改导出器或重建逻辑时，可在本地设置 `MILIASTRA_TEST_GRAPH_REBUILD=1` 运行 `test_release_behaviors.py` 中的 `test_portable_graph_reuses_export_time_and_checks_exact_bytes`。
 
-根目录 `plugin.json` 是发行版本的来源。确认目标版本和 `Unreleased` 内容后，在以远端 `main` 为基线的任务分支运行以下命令。它同步插件与 npm 清单、安装器、版本链接，并将待发行条目归入指定版本。
+根目录 `plugin.json` 是发行版本的来源。确认目标版本和 `Unreleased` 内容后，在以远端 `dev` 为基线的任务分支运行以下命令。它同步插件与 npm 清单、安装器、版本链接，并将待发行条目归入指定版本。
 
 ```powershell
 python -B scripts/prepare_release.py --set-version 1.3.2
@@ -69,13 +69,13 @@ python -B scripts/prepare_release.py --set-version 1.3.2
 ### 从已验证的提交发布
 
 1. **合入版本变更。** 若最后一个功能 PR 合并前已确定要发布，可把定版文件放进同一个 PR。功能已合入时，单独提交定版差异。版本已经同步的提交可以直接进入下一步。
-2. **核对 main 的 [CI](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/workflows/ci.yml)。** 版本变更合入后自动生成发布候选。若定版后又合入修复，在最新的 `main` 提交上手动运行一次 CI。检查通过后，查看该提交的 `release-candidate` 工件和 `release-review.json`。
-3. **运行 [Release](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/workflows/release.yml)。** 选择 `main`，填写清单中的版本。工作流按完整提交号查找同仓库、同版本的成功构建，锁定运行和工件 ID，核对 ZIP、TGZ、发行说明及 SHA-256。未勾选 `publish` 时到此结束。勾选后才用 DSH `latest` 验收同一工件，再发布到 GitHub 和 npm。单独恢复 npm 时复用原发行结果。
+2. **核对 dev 的 [CI](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/workflows/ci.yml)。** 版本变更合入后自动生成发布候选。若定版后又合入修复，在最新的 `dev` 提交上手动运行一次 CI。检查通过后，查看该提交的 `release-candidate` 工件和 `release-review.json`。
+3. **运行 [Release](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/.github/workflows/release.yml)。** 选择 `dev`，填写清单中的版本。工作流按完整提交号查找同仓库、同版本的成功构建，锁定运行和工件 ID，核对 ZIP、TGZ、发行说明及 SHA-256。未勾选 `publish` 时到此结束。勾选后才用 DSH `latest` 验收同一工件，再发布到 GitHub 和 npm，最后把 `main` 快进到该提交并部署介绍站。单独恢复 npm 时复用原发行结果。
 4. **核对公开结果。** 检查标签指向、GitHub 下载件、npm 版本与 `latest`。GitHub 先验证草稿附件再公开，npm 使用可信发布。客户端安装、软件预览、编辑器导入和游戏内运行分别记录。
 
 ### 中断与恢复
 
-- **找不到工件。** 确认该提交跑过完整 CI 且允许分发。普通合入只做基础检查。工件保留 7 天，过期后可在同一提交仍为 `main` 时手动运行 CI，再运行 Release。工作流拒绝使用其他提交、PR、定时任务和未通过的构建。
+- **找不到工件。** 确认该提交跑过完整 CI 且允许分发。普通合入只做基础检查。工件保留 7 天，过期后可在同一提交仍为 `dev` 最新提交时手动运行 CI，再运行 Release。工作流拒绝使用其他提交、PR、定时任务和未通过的构建。
 - **发布中断。** 先核实已公开内容，再重跑失败的任务。标签必须指向原提交，附件必须与原候选一致。npm 版本、下载地址和 `latest` 可能先后可用。短暂的 404 会自动重查，校验值或发布来源不符则停止。
 - **单独恢复 npm。** 仅在 GitHub 版本已公开时使用。运行 Release，开启 `publish`，在 `npm_candidate_run` 填原 **CI** 运行 ID。旧流程若由 Release 自行构建，则填原 Release 运行 ID。需保留该次工件，且当前清单版本仍与目标版本一致。工作流另核对标签和 GitHub 公开 ZIP 的摘要。
 
@@ -91,7 +91,7 @@ python -B scripts/prepare_release.py --set-version 1.3.2
 | Environment | `npm` |
 | Allowed action | `Allow npm publish` |
 
-GitHub **Settings → Environments** 中的 `npm` 环境将部署分支限定为 `main`。工作流通过 OIDC 取短期授权，无需配置 npm token。npm 包已存在，首次绑定还需在两天内完成一次成功的正式发布，宜在下一版即将发布时配置。预检无需 npm 绑定。 [npm 可信发布](https://docs.npmjs.com/trusted-publishers/)
+GitHub **Settings → Environments** 中的 `npm` 环境将部署分支限定为 `dev`。工作流通过 OIDC 取短期授权，无需配置 npm token。npm 包已存在，首次绑定还需在两天内完成一次成功的正式发布，宜在下一版即将发布时配置。预检无需 npm 绑定。 [npm 可信发布](https://docs.npmjs.com/trusted-publishers/)
 
 npm 会将账户邮箱写入公开 Registry 元数据。用专门供项目公开的地址维护 npm 账户。在 GitHub **Settings → Secrets and variables → Actions → Secrets** 中设置仓库级 Secret `NPM_PUBLIC_CONTACT_EMAIL`，填入维护者批准公开的邮箱。新版本公开后核对来源字段、可信发布证明和维护者联系信息。历史版本中同一维护者已公开的地址按继承处理，新增地址须与批准值一致。 [npm 账户资料](https://docs.npmjs.com/managing-your-profile-settings/) · [历史元数据说明](https://docs.npmjs.com/threats-and-mitigations/#by-registering-an-expired-email-domain)
 

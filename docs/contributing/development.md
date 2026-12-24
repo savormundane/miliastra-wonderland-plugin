@@ -1,6 +1,6 @@
 # 本地开发与检查
 
-从[工作原理](../how-it-works.md)和[源码索引](../../scripts/README.md)找到负责模块。以 `origin/main` 为基线，按改动范围运行检查，提交并按分支保护规则推送，查看对应提交的 Actions 结果。 [GitHub Actions](https://github.com/savormundane/miliastra-wonderland-plugin/actions)
+从[工作原理](../how-it-works.md)和[源码索引](../../scripts/README.md)找到负责模块。以 `origin/dev` 为基线，按改动范围运行检查，提交并按分支保护规则推送，查看对应提交的 Actions 结果。 [GitHub Actions](https://github.com/savormundane/miliastra-wonderland-plugin/actions)
 
 普通开发在 CHANGELOG 的 `Unreleased` 记录面向创作者的行为变更。版本同步、标签与分发包归[定版流程](maintenance.md#定版与发行)。临时产物放到源码外，核对验证结果后清理可重建的副本及已合并分支。 [变更记录](../../CHANGELOG.md)
 

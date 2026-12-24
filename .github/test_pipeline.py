@@ -82,7 +82,7 @@ class Candidate(unittest.TestCase):
         self.run = {
             "id": 7,
             "head_sha": "revision",
-            "head_branch": "main",
+            "head_branch": "dev",
             "head_repository": {"full_name": release.REPO},
             "path": ".github/workflows/ci.yml",
             "event": "push",
