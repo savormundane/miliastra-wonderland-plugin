@@ -151,7 +151,8 @@ def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None
     # What a level read back with `game read` already holds: named here so the rest can refer to it,
     # never built again. Only `game update` writes a description that has it.
     existing = game.get('existing', {})
-    schema(existing, ('elements', 'objects', 'graphs'), (), 'existing')
+    schema(existing, ('elements', 'objects', 'graphs', 'records'), (), 'existing')
+    earlier_names = _existing_records(existing.get('records', {}), base, out, earlier)
     for row in existing.get('graphs', []):
         schema(row, ('name', 'source', 'composite'), ('name',), 'existing.graphs')
         # A description kept away from its files leaves the graphs as they were.
@@ -167,7 +168,7 @@ def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None
         taken_graphs.add(candidate)
         return candidate
     for row in existing.get('elements', []):
-        schema(row, ('key', 'name', 'static', 'trigger'), ('key',), 'existing.elements')
+        schema(row, ('key', 'name', 'static', 'trigger', 'creature'), ('key',), 'existing.elements')
         key = _key(row['key'], 'existing.elements.key')
         if key in element_keys:
             raise ValueError(f'元件名 {key} 重复')
@@ -270,6 +271,9 @@ def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None
                                          for v in level_variables]})
 
     systems = Systems(game, out, take, fresh, earlier)
+    for kind, names in earlier_names.items():       # new content can use what the level already has
+        if kind in systems.names:
+            systems.names[kind] |= names
     for section, build_section in (('statuses', systems.statuses), ('cameras', systems.cameras), ('records', systems.records), ('paths', systems.paths),
                                    ('skies', systems.skies)):
         if section in game:
@@ -358,7 +362,7 @@ def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None
     # Rules become ordinary Graph Code files under source/logic/rules, mounted like hand-written logic.
     world = World(declared, {row['name']: row for row in game.get('signals', []) if isinstance(row, dict)}, {k for k in object_keys if k},
                   level={v['name']: v['type'] for v in level_variables}, look_up=look_up,
-                  names={**systems.names, 'template': element_keys | creature_keys, 'control': set(controls),
+                  names={**systems.names, 'template': element_keys | creature_keys, 'control': set(controls) | earlier_names.get('control', set()),
                          'element': creature_keys | {key for key, _, _, heard, _, _ in rules if 'on_defeated' in heard}})
     world.music_seconds, world.riding = music_seconds, systems.riding
     world.pictures = {op['key'] for op in systems.after if op['op'] == 'native_picture'}
@@ -587,6 +591,8 @@ def _normalized(game: dict[str, Any], base: Path, scene_base: Path, copied: dict
     for item in game.get('skills', []):
         if 'graph' in item:
             item['graph'] = local(item['graph'], base)
+    if 'records' in game.get('existing', {}):
+        game['existing']['records'] = {name: f'records/{name}.json' for name in game['existing']['records']}
     if 'logic' in game:
         game['logic'] = logic(game['logic'])
     if isinstance(game.get('ui'), dict) and 'script' in game['ui']:
@@ -621,6 +627,26 @@ def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None 
 
 
 BASELINE = 'built-source.zip'
+
+
+def _existing_records(files: Any, base: Path, out: Path, earlier: Path | None) -> dict[str, set[str]]:
+    """Copy the files of what the level already has. Returns the keys new content can name, by kind."""
+    from game_existing import FILES, FOLDER, KIND_OF, USABLE
+
+    if not isinstance(files, dict) or set(files) - set(KIND_OF):
+        raise ValueError('existing.records 可写 ' + '、'.join(FILES.values()))
+    names: dict[str, set[str]] = {}
+    for name, path in files.items():
+        source = resolve(base, path)
+        if not source.is_file() and earlier:    # a description kept away from its files leaves them as they were
+            source = earlier / FOLDER / f'{name}.json'
+        rows = read_json(source)
+        if not isinstance(rows, dict) or name != 'settings' and any(not isinstance(row, dict) for row in rows.values()):
+            raise ValueError(f'{path} 须是“名字：设置”的对象')
+        _copy(source, out / FOLDER / f'{name}.json')
+        if KIND_OF[name] in USABLE:
+            names.setdefault(USABLE[KIND_OF[name]], set()).update(rows)
+    return names
 
 
 def keep_baseline(source: Path, level_dir: Path) -> None:

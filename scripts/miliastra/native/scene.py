@@ -7,6 +7,7 @@ from level_authoring import flt, integer, msg, pack, text
 
 OBJECT_ID_START = 0x40400001
 OBJECT_ID_END = 0x404FFFFF
+CREATURE_ID_START, CREATURE_ID_END = 0x40800001, 0x408FFFFF
 FLOAT32_MAX = 3.4028234663852886e38
 TRS = ('position_m', 'rotation_deg', 'scale')
 
@@ -158,14 +159,18 @@ def identified_records(records):
         yield ident, raw, None if ident else 'Native record identity absent'
 
 
-def read_templates(root, unresolved=None):
+def is_creature_id(ident):
+    return type(ident) is int and CREATURE_ID_START <= ident <= CREATURE_ID_END
+
+
+def read_templates(root, unresolved=None, creatures=False):
     records = [row for group in vals(root, 4) for row in vals(fields(group), 1)]
     records = list(identified_records(records))
     counts = Counter(ident for ident, _, _ in records)
     templates = {}
     for ident, raw, error in records:
         try:
-            if error or counts[ident] != 1 or not is_object_id(ident):
+            if error or counts[ident] != 1 or not (is_object_id(ident) or creatures and is_creature_id(ident)):
                 raise ValueError(error or 'Ambiguous or unsupported project template identity')
             model_id = singular(fields(raw), 2, 0)
             if not model_id:
@@ -179,8 +184,8 @@ def read_templates(root, unresolved=None):
     return templates
 
 
-def spatial_objects(header, root, unresolved=None):
-    """Read calibrated placed/template transforms and owner-local decorations."""
+def spatial_objects(header, root, unresolved=None, creatures=False):
+    """Read calibrated placed/template transforms and owner-local decorations, with CREATURES those of 造物 too."""
     if header[1:4] == STATIC_GIA_HEADER:
         try:
             records = read_gia_records(root)
@@ -198,7 +203,7 @@ def spatial_objects(header, root, unresolved=None):
         return {}
     from miliastra.native.scene_edits import decoration_links
 
-    templates = read_templates(root, unresolved)
+    templates = read_templates(root, unresolved, creatures)
     objects = {('template', ident): detail for ident, detail in templates.items()}
     decoration_rows = []
     for group in vals(root, 27):
@@ -219,7 +224,7 @@ def spatial_objects(header, root, unresolved=None):
                 if error or counts[ident] != 1:
                     raise ValueError(error or 'Ambiguous scene object identity')
                 if kind == 'entity':
-                    if not is_object_id(ident):
+                    if not (is_object_id(ident) or creatures and is_creature_id(ident)):
                         raise ValueError('Uncalibrated placed-object identity range')
                     detail = placed_details(raw, templates)
                     if len(groups) != 1:

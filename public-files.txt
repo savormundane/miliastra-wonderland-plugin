@@ -177,6 +177,7 @@ scripts/evidence_report.py
 scripts/experiments.py
 scripts/game_build.py
 scripts/game_changes.py
+scripts/game_existing.py
 scripts/game_read.py
 scripts/game_rules.py
 scripts/game_systems.py
@@ -240,6 +241,7 @@ scripts/miliastra/native/changes.py
 scripts/miliastra/native/client_lua.py
 scripts/miliastra/native/client_nodes.py
 scripts/miliastra/native/client_ui.py
+scripts/miliastra/native/component_views.py
 scripts/miliastra/native/components.py
 scripts/miliastra/native/coplanar.py
 scripts/miliastra/native/core.py
@@ -274,11 +276,15 @@ scripts/miliastra/native/pictures.py
 scripts/miliastra/native/ports.py
 scripts/miliastra/native/prefabs.py
 scripts/miliastra/native/prototype.py
+scripts/miliastra/native/readback.py
+scripts/miliastra/native/record_views.py
 scripts/miliastra/native/resources.py
 scripts/miliastra/native/scanning.py
 scripts/miliastra/native/scene.py
 scripts/miliastra/native/scene_edits.py
 scripts/miliastra/native/scene_settings.py
+scripts/miliastra/native/section_views.py
+scripts/miliastra/native/settings_outline.py
 scripts/miliastra/native/shape_pieces.py
 scripts/miliastra/native/signals.py
 scripts/miliastra/native/skills.py
@@ -291,7 +297,9 @@ scripts/miliastra/native/timers.py
 scripts/miliastra/native/ui.py
 scripts/miliastra/native/ui_gia.py
 scripts/miliastra/native/ui_preview.py
+scripts/miliastra/native/value_views.py
 scripts/miliastra/native/variables.py
+scripts/miliastra/native/views.py
 scripts/miliastra/production/__init__.py
 scripts/miliastra/production/checks.py
 scripts/miliastra/production/client.py
@@ -308,6 +316,7 @@ scripts/model_web.py
 scripts/native-creatures.json
 scripts/native-nodes.json
 scripts/native-struct-nodes.json
+scripts/native-usual-values.json
 scripts/node-contracts.json
 scripts/node_build.py
 scripts/node_contracts.py
@@ -329,6 +338,7 @@ scripts/portable_trust.py
 scripts/prepare_beyond_revision.py
 scripts/prepare_node_table.py
 scripts/prepare_release.py
+scripts/prepare_usual_values.py
 scripts/preview_player.mjs
 scripts/preview_player.py
 scripts/production_core.py
@@ -378,6 +388,7 @@ scripts/test_compositions.py
 scripts/test_distribution.py
 scripts/test_dsh_host.py
 scripts/test_game_build.py
+scripts/test_game_existing.py
 scripts/test_game_systems.py
 scripts/test_gil.mjs
 scripts/test_graph_edit.py

@@ -32,6 +32,9 @@ OUTSIDE = {'score_group': (2, 501), 'achievement': (3, 4), 'leaderboard': (4, 3)
 # Written by the parts of the update that compare the scene and the player's own variables.
 ELSEWHERE = {'add_box_trigger', 'set_scene_point', 'add_native_global_timer'}
 PLACE = ('position_m', 'rotation_deg')
+# Whole things that can go from the level when the description no longer has them: kind here -> kind of record.
+REMOVABLE = {**{kind: kind for kind in ('status', 'skill', 'creature_skill', 'path', 'camera', 'scan_tag', 'leaderboard', 'achievement', 'score_group', 'environment', 'currency', 'item', 'shop',
+                                        'affix', 'control', 'graph')}, 'control_group': 'control', 'template': 'element', 'entity': 'object', 'pickup_template': 'element'}
 
 
 def _owner(op: dict[str, Any]) -> str:
@@ -81,7 +84,7 @@ def _fewer(before: Any, after: Any) -> bool:
 
 
 def compare(old: list[dict[str, Any]], new: list[dict[str, Any]], old_dir: Path, new_dir: Path, *,
-            aside: set[tuple[str, ...]] = frozenset()) -> dict[str, Any]:
+            aside: set[tuple[str, ...]] = frozenset(), leaving: set[str] = frozenset()) -> dict[str, Any]:
     """Operations (keys still by name), the changed things to check first, lines for people, and what blocks the update."""
     before, after = things(old), things(new)
     operations: list[dict[str, Any]] = []
@@ -95,8 +98,10 @@ def compare(old: list[dict[str, Any]], new: list[dict[str, Any]], old_dir: Path,
         name = SETTERS[at[1]] if at[0] == 'set' else f'{shown} 的{PARTS.get(at[2], " " + at[2])}' if at[0] in ('variable', 'component') else shown
         table.setdefault('' if at[0] == 'set' else WORDS[at[0]], []).append(name)
 
+    removed = [(REMOVABLE[at[0]], at[1], f'{at[0]}:{at[1]}') for at in before if at not in after and at[0] in REMOVABLE]
+    gone = leaving | {binding for _, _, binding in removed}       # what hung on them goes with them
     for at in before:
-        if at not in after and at not in aside:
+        if at not in after and at not in aside and at[0] not in REMOVABLE and not (at[0] in ('variable', 'component', 'binding') and at[1] in gone):
             what = SETTERS[at[1]] if at[0] == 'set' else WORDS[at[0]] + ' ' + (at[1] if at[0] not in ('variable', 'component', 'binding') else f'{_name(at[1])} 的{PARTS.get(at[2], " " + at[2])}')
             blocked.append(f'去掉了{what}（已有内容请在编辑器里删）')
 
@@ -172,7 +177,7 @@ def compare(old: list[dict[str, Any]], new: list[dict[str, Any]], old_dir: Path,
                                for spot, placed in before.items() if spot[0] == 'entity' and placed['template_id'] == {'ref': f'template:{key}'}]
     lines = [f'{verb}{word} ' + '、'.join(dict.fromkeys(names)) if word else f'{verb}' + '、'.join(names)
              for verb, table in (('新增', added), ('改了', altered)) for word, names in table.items()]
-    return {'operations': operations, 'changed': changed, 'lines': lines, 'blocked': blocked}
+    return {'operations': operations, 'changed': changed, 'lines': lines, 'blocked': blocked, 'removed': removed}
 
 
 def touched_since(changed: list[tuple[str, ...]], before: bytes, now: bytes, ident) -> list[str]:

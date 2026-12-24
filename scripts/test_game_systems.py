@@ -178,8 +178,9 @@ class LevelTests(unittest.TestCase):
             update(self.tmp / 'again.json', self.tmp / 'first', self.tmp / 'third', base=self.tmp / 'second' / 'level' / 'level.gil')
         del value['statuses'][0]
         write_json(self.tmp / 'less.json', value)
-        with self.assertRaisesRegex(UpdateRefused, '去掉了单位状态 减速'):
-            update(self.tmp / 'less.json', self.tmp / 'first', self.tmp / 'fourth')
+        report = update(self.tmp / 'less.json', self.tmp / 'first', self.tmp / 'fourth')
+        self.assertIn('删掉状态 减速', report['changes'])
+        self.assertNotIn('status:减速', self.ids(self.tmp / 'fourth'))
 
     def test_enemies_and_buttons_go_into_a_level_made_elsewhere(self):
         from game_read import read

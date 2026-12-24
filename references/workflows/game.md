@@ -183,12 +183,13 @@ python scripts/qianxing.py game update game.json --from 上次的输出目录 --
 | 改普通物件的颜色 | 改物件的 `color`、`opacity`、`blend`。 |
 | 新增变量、改变量初始值 | 改 `players.variables` 或 `level.variables`。 |
 | 新增或修改敌人、技能、状态、路线、货币道具、商店、按钮、卡牌和元件组件 | 改对应部分。原位更新，编号不变。 |
+| 去掉物件、元件、敌人、技能、状态、道具、商店、按钮等 | 从描述里删掉那一项，写在它上面的规则一起删。别处还在用时，插件说出是哪里，不写入。 |
 | 给没有触发区的元件加触发区 | 在它的 `behaviors` 项加 `trigger`。 |
 | 改规则或手写逻辑、给元件新加规则 | 改 `on_enter` 或逻辑文件。节点图在原位替换，图 ID 和挂载不变。 |
 | 改界面文字 | 改 `labels` 的文字、位置、字号或 `cases`，文字条数不变。 |
 | 改界面脚本、组件参数或试玩用例 | 改 `script` 指向的 Lua、`components`、`case`、`regressions` 或 `render_checks`，控件模板不变。复盘页导出的参数修改和新用例用 `--review` 写回描述。 |
 
-删除物件或元件、改元件零件、换物件模型、给普通物件新加行为、改盒形触发区大小、改信号、增减界面文字条数、改地形、改出生点和改玩家倒计时，需要重新生成整关。遇到这些改动时插件列出全部原因，不写出结果。
+改元件零件、换物件模型、给普通物件新加行为、改盒形触发区大小、改信号、增减界面文字条数、改地形、改出生点和改玩家倒计时，需要重新生成整关。遇到这些改动时插件列出全部原因，不写出结果。
 
 ## 改已有关卡
 
@@ -199,28 +200,58 @@ python scripts/qianxing.py game read 关卡.gil --out 读回目录
 python scripts/qianxing.py game update 改好的描述.json --from 读回目录 --out NEW_DIRECTORY
 ```
 
-也可以把 `{"schema": "miliastra-game-read/v1", "level": "关卡.gil"}` 交给 `produce`。读回目录和生成游戏的交付目录结构相同：`source/game.json` 是读回的描述，`level/` 里是关卡副本和名字到对象的对应表，`README.md` 列出关卡里描述不涉及的内容。
+也可以把 `{"schema": "miliastra-game-read/v1", "level": "关卡.gil"}` 交给 `produce`。读回目录和生成游戏的交付目录结构相同：`source/game.json` 是读回的描述，`level/` 里是关卡副本和名字到对象的对应表，`README.md` 列出读到的内容和还读不懂的设置，`settings.md` 列出每类内容能写哪些设置。
 
 读回的描述用 `existing` 列出关卡里已有的内容，名字取自编辑器里的名称，重名时加序号：
 
 | 字段 | 内容 |
 | --- | --- |
-| `existing.elements` | 已有元件。`static` 表示静态物件或没有节点图组件，不能挂行为；`trigger` 表示元件已有触发区，给它写规则时直接用这个触发区，`behaviors` 里不写 `trigger`。 |
+| `existing.elements` | 已有元件。`static` 表示静态物件或没有节点图组件，不能挂行为；`trigger` 表示元件已有触发区，给它写规则时直接用这个触发区，`behaviors` 里不写 `trigger`；`creature` 表示造物。 |
 | `existing.objects` | 已有物件，`element` 是它摆的哪个已有元件，`official` 是官方物件编号，另有位置、朝向和缩放。`locked` 表示位置不能从描述里改。 |
 | `existing.graphs` | 关卡里已有的节点图和复合节点。`source` 指向读回的代码，可以直接改。新规则的图名会避开它们，手写逻辑的 `graph_name` 不能和它们重名。 |
+| `existing.records` | 每类内容一个文件，在 `source/records/` 里，见下一节。 |
 
 玩家模板上已有的整数、布尔、浮点数和字符串变量读进 `players.variables`。
+
+### 已有内容的设置
+
+`source/records/` 里的每个文件按名字列出关卡里的一类内容和它们的设置：
+
+| 文件 | 内容 |
+| --- | --- |
+| `skills`、`creature_skills`、`skill_resources`、`skill_groups` | 角色技能、造物技能、技能资源、技能属性组 |
+| `statuses`、`shields`、`classes` | 单位状态、护盾、职业 |
+| `items`、`equipment`、`equipment_types`、`equipment_slots`、`affixes`、`currencies`、`shops`、`backpacks` | 道具、装备、货币、商店和背包 |
+| `controls` | 界面布局里的控件 |
+| `cameras`、`paths`、`timers`、`lights`、`skies`、`scan_tags` | 镜头、路径、计时器、光源、环境配置、扫描标签 |
+| `leaderboards`、`achievements`、`score_groups` | 排行榜、成就、计分组 |
+| `elements` | 元件和造物带的功能：战斗属性、触发区、运动、特效、受击范围、商店、背包、变量、挂着的节点图等 |
+| `objects` | 摆好的物件和它的元件不同的地方。去掉一项就和元件相同。 |
+| `units` | 玩家、角色和关卡实体 |
+| `settings` | 关卡设置：阵营、出生点、复苏点、结算和仇恨等 |
+
+```json
+{"火球": {"mode": "normal", "has_cooldown": true, "cooldown_seconds": 6, "graphs": ["火球发射"]}}
+```
+
+没写出来的设置就是默认值、关掉或没有。改哪一项就写哪一项，更新时只写回那一项，其余字节不变；元件的改动会带到没有单独设置过的摆放上。`name` 是编辑器里的名字，改它就是改名，左边的名字保持不变。编号、动画和特效这类没有名字的内容按编号写。
+
+- 删除：从文件里去掉那一条。元件和物件从 `existing.elements`、`existing.objects` 里去掉，节点图从 `existing.graphs` 里去掉。别处还在用时，插件列出是哪里，不写入。
+- 新加：新技能、新状态等写在描述的[其他部分](game-systems.md)，可以按名字使用关卡里已有的内容。
+- 某一项设置在编辑器里又改过时，插件不覆盖，并说出是哪一项。
+- 还读不懂的设置原样保留，位置和值在 `level/read-report.json` 的 `unread_settings` 里。天空随时间变化的曲线目前就属于这一类。
 
 读回的关卡可以这样改：
 
 - 改 `existing.objects` 里物件的位置、朝向、缩放、颜色（`color`、`opacity`、`blend`）和材质（`material` 写 `ice` 或 `stone`）。
 - 在 `scene.objects` 里放新物件，或用 `model` 摆放已有元件。
 - 加玩家变量、改已有变量的初始值。
+- 改 `source/records/` 里的设置，删除已有的内容。
 - 改 `source/graphs/` 里的节点图代码，没改到的节点原样保留。[写法和步骤](../graph-code/edit-graphs.md)
 - 加[敌人、技能、状态、商店、按钮和选择](game-systems.md)，写 `rules`。
 - 给已有元件挂触发区和规则（`behaviors` 写 `element`），给关卡实体挂逻辑。规则可以隐藏、销毁、传送 `existing.objects` 里的物件。
 
-没有改过的节点图、信号、界面和其他内容，写回时保持原样。删除已有物件和元件、给单个已有物件挂行为、加信号和 Lua 界面需要在编辑器里做；敌人、技能、按钮、卡牌、商店和天空可以直接加。关卡里原本就有的引用问题不会阻止写入，但写入后不能多出新的问题。
+没有改过的内容写回时保持原样。给单个已有物件挂行为、给已有元件的功能换类型、加信号和 Lua 界面需要在编辑器里做；敌人、技能、按钮、卡牌、商店和天空可以直接加。关卡里原本就有的引用问题不会阻止写入，但写入后不能多出新的问题。
 
 ## 范围与检查
 

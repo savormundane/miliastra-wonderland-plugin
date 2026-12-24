@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import shutil
 import tempfile
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -42,10 +43,6 @@ def _elements(source: Path, scene: dict[str, Any]) -> dict[str, Any]:
     return {row['key']: row for row in rows}
 
 
-def _files(source: Path, relative: list[str]) -> dict[str, bytes]:
-    return {name: (source / name).read_bytes() for name in relative}
-
-
 def _identities(data: bytes) -> set[tuple[str, int]]:
     from miliastra.native.bindings import _identities as rows
 
@@ -54,6 +51,7 @@ def _identities(data: bytes) -> set[tuple[str, int]]:
 
 def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     """Compare the previous and the new expansion and list what to write, or what blocks the update."""
+    removed: list[tuple[str, str, str]] = []        # (kind, key, binding) of whole things the new description no longer has
     old_scene, new_scene = read_json(previous / 'scene.json'), read_json(source / 'scene.json')
     old_game, new_game = read_json(previous / 'game.json'), read_json(source / 'game.json')
     blocked: list[str] = []
@@ -68,26 +66,22 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     new_kept = {e['key']: e for e in new_existing.get('elements', [])}
     for key in sorted(set(old_kept) | set(new_kept)):
         if key not in new_kept:
-            blocked.append(f'从 existing 里删掉了元件 {key}（删除已有内容请在编辑器里做）')
+            continue        # taken out, see game_existing
         elif key not in old_kept:
             blocked.append(f'在 existing 里新加了元件 {key}（existing 只列读回时已有的内容）')
         elif old_kept[key] != new_kept[key]:
             blocked.append(f'改了已有元件 {key} 的名字')
-    if old_existing.get('graphs') != new_existing.get('graphs'):
-        blocked.append('改了 existing 里的节点图名单（要改逻辑请改 source 指向的代码文件）')
-    else:
-        from miliastra.native.graph_file import without_version
+    from miliastra.native.graph_file import without_version
 
-        for row in old_existing.get('graphs', []):
-            before, after = (folder / row['source'] if 'source' in row else None for folder in (previous, source))
-            if after is not None and after.is_file() and \
-                    without_version(before.read_text(encoding='utf-8')) != without_version(after.read_text(encoding='utf-8')):
-                changes['existing_graphs'].append((row['name'], row['source']))
+    for row in old_existing.get('graphs', []):
+        before, after = (folder / row['source'] if 'source' in row else None for folder in (previous, source))
+        if row in new_existing.get('graphs', []) and after is not None and after.is_file() and \
+                without_version(before.read_text(encoding='utf-8')) != without_version(after.read_text(encoding='utf-8')):
+            changes['existing_graphs'].append((row['name'], row['source']))
     old_placed = {o['key']: o for o in old_existing.get('objects', [])}
     new_placed = {o['key']: o for o in new_existing.get('objects', [])}
     for key in sorted(set(old_placed) | set(new_placed)):
         if key not in new_placed:
-            blocked.append(f'从 existing 里删掉了物件 {key}（删除已有内容请在编辑器里做）')
             continue
         if key not in old_placed:
             blocked.append(f'在 existing 里新加了物件 {key}（新物件写在 scene.objects）')
@@ -103,6 +97,10 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             changes['existing_moved'].append((key, moved))
         if any(before.get(k) != after.get(k) for k in LOOK):
             changes['painted'].append((key, {k: after[k] for k in LOOK if k in after}))
+    from game_existing import compare as compare_existing, load as load_existing
+
+    changes['existing'] = compare_existing(load_existing(previous), load_existing(source), old_existing, new_existing)
+    blocked += changes['existing'].pop('blocked')
     if old_game.get('spawn') != new_game.get('spawn'):
         blocked.append('改了出生点（要重新生成关卡）')
     if old_game.get('players', {}).get('timer') != new_game.get('players', {}).get('timer'):
@@ -117,15 +115,15 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
         new_elements.setdefault(key, {'existing': True})
     for key in sorted(set(old_elements) | set(new_elements)):
         if key not in new_elements:
-            blocked.append(f'删掉了元件 {key}')
+            if key not in old_kept:
+                removed.append(('element', key, 'template:' + key))
         elif key not in old_elements:
             blocked.append(f'新增了元件 {key}（新元件或新加行为的普通物件要重新生成关卡）')
         elif {k: v for k, v in old_elements[key].items() if k != 'name'} != {k: v for k, v in new_elements[key].items() if k != 'name'}:
             blocked.append(f'改了元件 {key} 的零件')
 
     old_objects, new_objects = _objects(old_scene), _objects(new_scene)
-    for key in sorted(set(old_objects) - set(new_objects)):
-        blocked.append(f'删掉了物件 {key}')
+    removed += [('object', key, 'entity:' + key) for key in sorted(set(old_objects) - set(new_objects))]
     for key, obj in new_objects.items():
         if key not in old_objects:
             if 'model' in obj:
@@ -183,9 +181,6 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
                     changes['triggers_added'].append((name, trigger))
             elif boxed(old_triggers[target]) or boxed(trigger):
                 blocked.append(f'改了 {name} 的触发区')
-    for target in set(old_triggers) - set(new_triggers):
-        blocked.append(f'删掉了 {target[0] or target[1]} 的行为')
-
     # Everything the native stage makes: enemies, skills, items, controls, components. The player's own
     # variables were compared above, by the names in the description.
     from game_changes import compare, load
@@ -194,17 +189,29 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     aside = {('variable', 'template:player', v['name']) for game in (old_game, new_game) for v in game.get('players', {}).get('variables', [])}
     if ('template:player', SEQUENCE) in player_has(level):  # a level read back may have had rules before
         aside.add(('variable', 'template:player', SEQUENCE))
-    records = compare(load(previous), load(source), previous, source, aside=aside)
+    records = compare(load(previous), load(source), previous, source, aside=aside, leaving={binding for _, _, binding in removed})
     blocked += records['blocked']
     changes['records'] = records
+    removed += records['removed']
+    gone = {binding for _, _, binding in removed} | {'template:' + key for kind, key in changes['existing']['deleted'] if kind == 'element'}
+    for element, obj in set(old_triggers) - set(new_triggers):
+        if 'template:' + (element or obj + '·物件') not in gone:
+            blocked.append(f'删掉了 {element or obj} 的行为')
 
     # Graphs: same file in both expansions compares by content; mounts must agree.
     old_graphs = read_json(previous / 'graphs.json') if (previous / 'graphs.json').exists() else {'graphs': [], 'mounts': []}
     new_graphs = read_json(source / 'graphs.json') if (source / 'graphs.json').exists() else {'graphs': [], 'mounts': []}
     old_sources = {g['source'] for g in old_graphs['graphs']}
     new_sources = {g['source'] for g in new_graphs['graphs']}
+    from node_build import metadata
+
     for name in sorted(old_sources - new_sources):
-        blocked.append(f'删掉了逻辑 {name}')
+        title = metadata(previous / name)['graph_name']
+        if all(m['entity_id']['ref'] in gone for m in old_graphs['mounts'] if m['graph_name'] == title):
+            removed.append(('graph', title, title))      # it goes with the thing it was hung on
+        else:
+            blocked.append(f'删掉了逻辑 {name}')
+    changes['removed'] = removed
     old_mounts = {json.dumps(m, sort_keys=True, ensure_ascii=False) for m in old_graphs['mounts']}
     for g in new_graphs['graphs']:
         if g['source'] not in old_sources:
@@ -212,8 +219,6 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
         elif (previous / g['source']).read_bytes() != (source / g['source']).read_bytes():
             changes['graphs_replaced'].append(g['source'])
     new_mounts = [m for m in new_graphs['mounts'] if json.dumps(m, sort_keys=True, ensure_ascii=False) not in old_mounts]
-    from node_build import metadata
-
     added_names = {metadata(source / g)['graph_name'] for g in changes['graphs_added']}
     for mount in new_mounts:
         if mount['graph_name'] not in added_names:
@@ -258,6 +263,10 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
         lines.append('改了玩家变量初始值 ' + '、'.join(v['name'] for v in changes['variable_defaults']))
     if changes['triggers_added']:
         lines.append('新加触发区 ' + '、'.join(name for name, _ in changes['triggers_added']))
+    from game_existing import lines as existing_lines
+
+    lines += existing_lines(changes['existing'])
+    lines += existing_lines({'written': [], 'deleted': [(kind, key) for kind, key, _ in changes['removed'] if kind != 'graph']})
     if changes['existing_graphs']:
         lines.append('改已有节点图 ' + '、'.join(name for name, _ in changes['existing_graphs']))
     lines += [line for line in changes['records']['lines'] if not line.endswith(SEQUENCE)]
@@ -278,8 +287,10 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
 
     from game_build import BASELINE, NATIVE_FIELDS, expand, keep_baseline
     from game_changes import resolved, touched_since
+    from game_existing import KNOWN, delete as delete_existing, opened, write as write_existing
     from level_authoring import replace_lua, with_template_alias
     from miliastra.native.bindings import Bindings, bindings_for_gil
+    from miliastra.native.components import Problem
     from miliastra.native.core import apply, audit
 
     previous = Path(previous).resolve()
@@ -377,11 +388,13 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
                                'position_m': placed[key]['position_m'], 'rotation_deg': placed[key]['rotation_deg']})
         for key, look in changes['painted']:
             operations.append({'op': 'set_object_look', 'section': 5, 'entity_id': ident('entity:' + key), **look})
-        if changes['instances_added']:
-            operations.append({'op': 'instantiate_object_templates', 'instances': [
-                {'key': o['key'], 'name': o.get('name', o['key']), 'template_id': ident('template:' + o['model']),
-                 'position_m': placed[o['key']]['position_m'], 'rotation_deg': placed[o['key']]['rotation_deg']}
-                for o in changes['instances_added']]})
+        alive = {e['key'] for e in read_json(source / 'game.json').get('existing', {}).get('elements', []) if e.get('creature')}
+        for made, op in ((False, 'instantiate_object_templates'), (True, 'place_creatures')):
+            rows = [{'key': o['key'], 'name': o.get('name', o['key']), 'template_id': ident('template:' + o['model']),
+                     'position_m': placed[o['key']]['position_m'], 'rotation_deg': placed[o['key']]['rotation_deg']}
+                    for o in changes['instances_added'] if (o['model'] in alive) is made]
+            if rows:
+                operations.append({'op': op, 'instances': rows})
         defaults = {'integer': 0, 'boolean': False, 'float': 0.0, 'string': ''}
         new_variables = [{'name': v['name'], 'type': v['type'], 'default': v.get('default', defaults[v['type']])}
                          for v in changes['variables_added']]
@@ -447,9 +460,29 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
                 code = with_template_alias(code, screen['alias'], _alias_indices(raw, screen['mapping'], screen['alias']))
             raw = replace_lua(raw, screen['mapping'], code)
 
+        known_path = previous / 'level' / KNOWN
+        known = read_json(known_path) if known_path.is_file() else {}
+        existing_changes = changes['existing']
+        if existing_changes['written'] or existing_changes['deleted'] or changes['removed']:
+            try:
+                raw = write_existing(opened(raw, bindings.ids, known), existing_changes)
+                if existing_changes['deleted'] or changes['removed']:
+                    level = opened(raw, bindings.ids, known)
+                    wanted = _leaving(level, existing_changes, changes['removed'], previous_ids, baseline)
+                    out_of = {(kind, level.records.get((kind, key))) for kind, key in wanted}
+                    raw = delete_existing(level, wanted)
+                    left = _identities(raw)
+                    bindings.ids = {n: i for n, i in bindings.ids.items() if (n.partition(':')[0], i) in left}
+                    known = {kind: {key: number for key, number in rows.items() if (kind, number) not in out_of} for kind, rows in known.items()}
+            except Problem as error:
+                raise UpdateRefused(str(error)) from None
+
         checked = audit(raw)
         if checked['status'] != 'passed':
-            raise ValueError('写入后的原生审计没有通过，未保存结果')
+            # What the level already had when it came is the creator's; the update may add nothing.
+            found = lambda report: Counter(json.dumps(row, sort_keys=True, ensure_ascii=False) for row in report['issues'])
+            if found(checked) - found(audit(base_path.read_bytes())):
+                raise ValueError('写入后的原生审计没有通过，未保存结果')
         cases = 'not_applicable'
         if (source / 'play.json').is_file():
             # Same playtest case and regression cases as a fresh build, on the updated level.
@@ -473,6 +506,8 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         if resources.is_dir():
             shutil.copytree(resources, level_dir / 'protocol-graph-resources')
         write_json(level_dir / 'bindings.json', bindings_for_gil(raw, bindings))
+        if known:
+            write_json(level_dir / KNOWN, known)
         write_json(level_dir / 'native-audit.json', checked)
         from game_build import write_play
         write_play(out / 'source', level_dir)
@@ -487,6 +522,30 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         return report
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def _leaving(level, existing: dict[str, Any], removed: list[tuple[str, str, str]], ids: dict[str, int], baseline: Path) -> list[tuple[str, str]]:
+    """The records of the level that go: (kind, key) with the keys LEVEL has for them."""
+    from miliastra.native.core import model
+    from miliastra.native.graph_edit import target
+    from miliastra.native.graph_words import Words
+
+    wanted = list(existing['deleted'])
+    contents = model(level.data) if existing['graphs'] or any(kind == 'graph' for kind, *_ in removed) else None
+    for key, file in existing['graphs'].items():
+        level.graphs[key] = target((baseline / file).read_text(encoding='utf-8'), Words(contents))['id']
+    keys = {(kind, number): key for (kind, key), number in level.records.items()}
+    for kind, key, binding in removed:
+        if kind == 'graph':
+            found = [graph['id'] for graph in contents['graphs'] if graph['id'] == ids.get(binding) or graph['name'] == binding]
+            if len(found) == 1:
+                level.graphs[key] = found[0]
+                wanted.append((kind, key))
+            continue
+        for one in ('item', 'equipment') if kind == 'item' else (kind,):
+            if (one, ids.get(binding)) in keys:      # otherwise the creator has taken it out already
+                wanted.append((one, keys[one, ids[binding]]))
+    return wanted
 
 
 def _rebase_graph(name: str, path: Path, before: bytes, now: bytes) -> None:
