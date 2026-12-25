@@ -109,6 +109,16 @@ def unit(a):
     return times(a, 1 / size) if size > 1e-9 else NOWHERE
 
 
+class Rows(dict):
+    """A set that keeps the order things came in, so that a play goes the same way every time."""
+
+    def add(self, one):
+        self[one] = True
+
+    def discard(self, one):
+        self.pop(one, None)
+
+
 def flat(a, b):
     """How far two places are apart on the ground."""
     return math.hypot(a[0] - b[0], a[2] - b[2])

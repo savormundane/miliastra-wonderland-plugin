@@ -627,7 +627,7 @@ def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None 
                       'level': 'level/level.gil', 'preview': 'level/scene/preview.html'}
     if write_play(source, out / 'level'):
         report['game']['play'] = 'level/play.json'
-    report['trial'] = trial(out / 'level' / 'level.gil', read_json(source / 'game.json').get('goals'), budget=30)
+    report['trial'] = trial(out / 'level' / 'level.gil', read_json(source / 'game.json').get('goals'))
     return report
 
 

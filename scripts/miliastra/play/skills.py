@@ -8,7 +8,7 @@ import math
 
 from miliastra.play.combat import ELEMENT_WORDS
 from miliastra.play.machine import Instance
-from miliastra.play.space import TARGETS, hurt_body
+from miliastra.play.space import TARGETS, girth, hurt_body
 from miliastra.play.values import NOWHERE, Fault, add, back, facing, flat, joined, sub, turned
 
 SECONDS = .8
@@ -221,7 +221,12 @@ class Skills:
         """An attack area: everything in it that fits is hit once. SHAPE: 400 box, 401 sphere, 402 fan."""
         w, hits = self.world, []
         wanted = [KINDS.get(kind, kind) for kind in kinds] or TARGETS
-        for unit in list(w.units.values()):
+        x, y, z = middle
+        way = size['radius'] if shape == 401 else math.hypot(size['radius'], size['height'] / 2) if shape == 402 else math.hypot(*size['box']) / 2
+        for unit in w.among('hurt', lambda one: one.kind in TARGETS):
+            pos, far = unit.pos, way + (unit.spans.get(hurt_body) or girth(unit, hurt_body))
+            if (pos[0] - x) ** 2 + (pos[1] - y) ** 2 + (pos[2] - z) ** 2 > far * far:
+                continue
             if unit.kind not in wanted or not w.combat.can_be_hit(unit) or not w.combat.fits(by.here(), unit, camp):
                 continue
             if any(self._in(middle, turn, shape, size, point, thick) for point, thick in hurt_body(unit)):

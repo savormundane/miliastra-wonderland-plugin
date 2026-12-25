@@ -6,8 +6,8 @@ stop as far away as their kind fights from and hit it every few seconds. Creatur
 from functools import lru_cache
 import math
 
-from miliastra.play.space import TARGETS
-from miliastra.play.values import NOWHERE, add, facing, flat, sub, times, unit as one_long
+from miliastra.play.space import solid
+from miliastra.play.values import NOWHERE, Rows, add, facing, flat, sub, times, unit as one_long
 
 WALK, RUN = 1.6, 4.5                 # metres a second, as measured of 打手丘丘人
 MELEE, RANGED = 2.6, 7.0
@@ -27,7 +27,7 @@ def names():
 
 class Minds:
     def __init__(self, world):
-        self.world, self.awake, self.chosen, self.wait = world, set(), False, 0.0
+        self.world, self.awake, self.chosen, self.wait = world, Rows(), False, 0.0
 
     def begin(self, unit):
         if unit.kind != 'creature':
@@ -78,8 +78,8 @@ class Minds:
             return
         marks = self.marks.get(unit.faction)
         if marks is None:
-            marks = self.marks[unit.faction] = [t for t in w.units.values() if t.kind in TARGETS and w.combat.can_be_hit(t) and w.combat.hostile(unit.faction, t.faction)
-                                                and (t.kind != 'object' or t.parts.get('hurtbox')) and not w.combat.has(t, 'no_lock_on')]
+            marks = self.marks[unit.faction] = [t for t in w.among('foes', solid) if w.combat.can_be_hit(t) and w.combat.hostile(unit.faction, t.faction)
+                                                and not w.combat.has(t, 'no_lock_on')]
         found = [t for t in marks if t.alive and not t.down and flat(t.pos, unit.pos) <= unit.notice and abs(t.pos[1] - unit.pos[1]) <= 10]
         if found:
             w.combat.anger(unit, min(found, key=lambda t: flat(t.pos, unit.pos)), 1)

@@ -240,7 +240,7 @@ python scripts/qianxing.py game update 改好的描述.json --from 读回目录 
 - 删除：从文件里去掉那一条。元件和物件从 `existing.elements`、`existing.objects` 里去掉，节点图从 `existing.graphs` 里去掉。别处还在用时，插件列出是哪里，不写入。
 - 新加：新技能、新状态等写在描述的[其他部分](game-systems.md)，可以按名字使用关卡里已有的内容。
 - 某一项设置在编辑器里又改过时，插件不覆盖，并说出是哪一项。
-- 还读不懂的设置原样保留，位置和值在 `level/read-report.json` 的 `unread_settings` 里。天空随时间变化的曲线目前就属于这一类。
+- 还读不懂的设置原样保留，位置和值在 `level/read-report.json` 的 `unread_settings` 里。环境配置里的背景预设、滤镜、雾和云的颜色目前属于这一类。
 
 读回的关卡可以这样改：
 

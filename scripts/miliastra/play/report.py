@@ -1,8 +1,11 @@
 """Plays a level several times and says what was found: the endings that were reached and why others were not, what
 fails, what never stops, what never ran.
 
-An `error` is wrong whoever plays. A `warning` is worth a look: the player here may just not have been good enough.
+An `error` keeps people from playing the level to its end. A `warning` is something that is written wrong or could not be
+reached, though the level goes on. A `note` happens in most levels and rarely matters, such as a target that is gone.
 """
+import hashlib
+import re
 import time
 
 from miliastra.native.graph_frame import ENTRY, role
@@ -31,6 +34,7 @@ class Reading:
         self.book, self.graphs = book, [*book.plans.values(), *book.composites.values()]
         self.sites = [site for plan in self.graphs for site in plan.sites.values()]
         self.before, self.senders, self.calls = {}, {}, {}
+        self.missed = set()              # the nodes that decide about an ending nobody came to
         for site in self.sites:
             for branch, targets in site.flows.items():
                 for target, _ in targets:
@@ -95,6 +99,7 @@ class Reading:
                 if source.runs and (branch in source.taken or len(source.flows) < 2 and source.does != FLOW):
                     continue
                 if source.runs:
+                    seen.add(source)
                     blocked.append((source, branch))
                 else:
                     open_.append(source)
@@ -106,6 +111,20 @@ class Reading:
         if reasons and len(never) == len(reasons):
             return True, never[0]
         return False, next((text for hard, text in reasons if not hard), '前面的节点没有走到这里')
+
+    def holds(self, site, words=()):
+        """Whether an ending nobody came to hangs on this node: it is on the way there, or works on a variable, timer or signal of that way."""
+        if not self.missed and not words:
+            return False
+        if not hasattr(self, 'way'):
+            self.way, open_ = set(), list(self.missed)
+            while open_:
+                one = open_.pop()
+                if one is not None and one not in self.way:
+                    self.way.add(one)
+                    open_ += [source for source, _ in one.args]
+            self.words = {word for one in self.way for word in named(one)}
+        return site in self.way or not self.words.union(words).isdisjoint(named(site))
 
     def _owner(self, site):
         """The number a composite is called by."""
@@ -184,6 +203,16 @@ def short(number):
     return f'{number:.2f}'.rstrip('0').rstrip('.') if isinstance(number, float) else str(number)
 
 
+def named(site):
+    """The variables, timers and signals a node is told by name."""
+    return {given for source, given in site.args if source is None and isinstance(given, str) and given} if any(word in site.name for word in ('变量', '定时器', '计时器', '信号')) else set()
+
+
+def shape(text):
+    """What a problem says without the numbers in it, by which the same one is known again."""
+    return re.sub(r'\d+(\.\d+)?', '#', text)
+
+
 def usual_goals(book):
     """How to tell the end of a level that keeps the result to its script."""
     if any(site.name in RESULTS or site.name == '结算关卡' for plan in [*book.plans.values(), *book.composites.values()] for site in plan.sites.values()):
@@ -219,7 +248,7 @@ def examine(raw, goals=None, seconds=900.0, budget=45.0, players=None, ways=WAYS
         active = any(hand.done for one in plays for hand in one.hands)
         if still >= (12 if goals else 5) or len(plays) >= 3 and not active:
             break
-    return Report(book, plays, goals, expected).data()
+    return {'level_sha256': hashlib.sha256(book.raw).hexdigest(), 'goals': goals, **Report(book, plays, goals, expected).data()}
 
 
 class Report:
@@ -236,7 +265,7 @@ class Report:
         self._failing()
         self._silent()
         self._load()
-        order = {'error': 0, 'warning': 1}
+        order = {'error': 0, 'warning': 1, 'note': 2}
         self.found.sort(key=lambda row: order[row['level']])
         flows = [site for plan in self.reading.graphs for site in plan.flow_sites()]
         return {
@@ -304,12 +333,18 @@ class Report:
         if ran:
             ends = [site for site in self.reading.sites if site.name == '结算关卡']
             if not ends:
-                return True, '没有「结算关卡」节点'
-            rows = [self.reading.why(site) for site in ends if not site.runs]
+                return False, '没有「结算关卡」节点'
+            rows = [self._why(site) for site in ends if not site.runs]
             return rows[0] if rows and len(rows) == len(ends) else (False, f'设置过{NAMES[name]}，但是关卡结束时不是这个结果')
-        rows = [self.reading.why(site) for site in setters]
+        rows = [self._why(site) for site in setters]
         hard = all(row[0] for row in rows)
         return hard, next(why for one, why in rows if one == hard)
+
+    def _why(self, site):
+        seen = set()
+        found = self.reading.why(site, seen)
+        self.reading.missed |= seen
+        return found
 
     # ---- what goes wrong while it runs ----
 
@@ -338,23 +373,32 @@ class Report:
         total = {}
         for (site, _), (count, _) in rows.items():
             total[site] = total.get(site, 0) + count
+        wanted = {goal['variable'] for name, goal in self.goals.items() if 'variable' in goal and not self.endings.get(name, {}).get('reached')}
+        same = {}                        # one row for what goes wrong in the same way at the same kind of node of a graph
         for (site, why), (count, first) in sorted(rows.items(), key=lambda row: -row[1][0]):
             if self._follows(site, total):
                 continue
-            always = total[site] >= site.runs
-            text = f"「{site.name}」{'每次都失败' if always else '有时失败'}：{why}"
-            same = next((row for row in self.found if row['text'] == text and row.get('where') == site.graph.name), None)
-            if same:
-                same['nodes'].append(site.id)
-                same['times'] += count
-                continue
-            self.add('error' if always and not why.startswith(CHANCE) else 'warning', 'failing_node', text, site.graph.name, nodes=[site.id], times=count, seconds=first)
+            always, chance = total[site] >= site.runs, why.startswith(CHANCE)
+            matters = reading.holds(site, wanted)
+            level = 'note' if chance and not (always and matters) else 'warning' if chance or not (always and matters) else 'error'
+            row = same.setdefault((site.graph.name, site.name, always, shape(why)), {'level': level, 'whys': [], 'nodes': [], 'times': 0, 'seconds': first})
+            row['level'] = min(row['level'], level, key=('error', 'warning', 'note').index)
+            row['whys'] += [why] if why not in row['whys'] else []
+            row['nodes'] += [site.id] if site.id not in row['nodes'] else []
+            row['times'], row['seconds'] = row['times'] + count, min(row['seconds'], first)
+        for (graph, name, always, _), row in same.items():
+            level, whys = row.pop('level'), row.pop('whys')
+            more = f'，同样的还有 {len(whys) - 1} 个' if len(whys) > 1 else ''
+            self.add(level, 'failing_node', f"「{name}」{'每次都失败' if always else '有时失败'}：{whys[0]}{more}", graph, **row)
         gone = {}
         for play in self.plays:
             for (plan, kind, name), (count, first, unit) in play.world.absent.items():
-                gone.setdefault((plan, name, unit), [0, first])[0] += count
-        for (plan, name, unit), (count, first) in gone.items():
-            self.add('warning', 'missing_variable', f'「{unit}」上没有自定义变量「{name}」，取到的一直是默认值', plan, times=count, seconds=first)
+                row = gone.setdefault((plan, name, shape(unit)), [0, first, unit, set()])
+                row[0] += count
+                row[3].add(unit)
+        for (plan, name, _), (count, first, unit, units) in gone.items():
+            more = f'，同样的还有 {len(units) - 1} 个' if len(units) > 1 else ''
+            self.add('warning', 'missing_variable', f'「{unit}」上没有自定义变量「{name}」，取到的一直是默认值{more}', plan, times=count, seconds=first)
 
     def _follows(self, site, failing):
         """Whether a node only fails because one that feeds it failed before."""
@@ -404,17 +448,41 @@ class Report:
             self.add('warning', 'long_event', f'一次触发约运行 {long[1]} 个节点，超过 {LONG} 时后面的节点可能不再运行', long[0])
 
 
+def compare(report, before):
+    """Mark what the level did wrong before it was changed, and add an ending that could be reached then and not now."""
+    key = lambda row: (row['kind'], row.get('where'), shape(re.sub('，同样的还有.*', '', row['text'])) if row['kind'] != 'unreached_ending' else row['text'][:7])
+    known = {key(row) for row in before['problems']}
+    for row in report['problems']:
+        if key(row) in known:
+            row['before'] = True
+    for name in lost(report, before):
+        report['problems'] = [row for row in report['problems'] if row['kind'] != 'unreached_ending' or NAMES[name] not in row['text'][:7]]
+        report['problems'].insert(0, {'level': 'error', 'kind': 'lost_ending', 'text': f"改之前能玩到{NAMES[name]}，现在玩不到" + (f"：{report['endings'][name]['why']}" if name in report['endings'] else '')})
+    return report
+
+
+def lost(report, before):
+    """The endings that were reached before and are not now."""
+    return [name for name, row in before['endings'].items() if row['reached'] and not report['endings'].get(name, {}).get('reached')]
+
+
 def told(report):
     """The report in words."""
     lines = []
     for name, row in report['endings'].items():
         lines.append(f"{NAMES[name]}：" + (f"玩到了，{row['seconds']:g} 秒" if row['reached'] else f"没有玩到，{row['why']}"))
     for row in report['problems']:
-        if row['kind'] != 'unreached_ending':
+        if row['level'] != 'note' and row['kind'] != 'unreached_ending' and not row.get('before'):
             lines.append(f"{'错误' if row['level'] == 'error' else '注意'}：" + (f"{row['where']}，" if row.get('where') else '') + row['text'])
+    old = sum(row['level'] != 'note' and bool(row.get('before')) and row['kind'] != 'unreached_ending' for row in report['problems'])
+    small = sum(row['level'] == 'note' and not row.get('before') for row in report['problems'])
+    if old:
+        lines.append(f'改之前就有的问题 {old} 个，没有逐条列出')
+    if small:
+        lines.append(f'另有 {small} 处偶尔取不到目标之类的小毛病，多半不影响玩')
     if report['unseen']:
         lines.append('这几遍没有用到的图：' + '；'.join(report['unseen'][:12]) + (f"；等 {len(report['unseen'])} 张" if len(report['unseen']) > 12 else ''))
     return lines
 
 
-__all__ = ['examine', 'told']
+__all__ = ['compare', 'examine', 'lost', 'told']

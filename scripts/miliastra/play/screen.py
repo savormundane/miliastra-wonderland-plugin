@@ -6,9 +6,33 @@ from miliastra.play.book import RAW, numbers
 from miliastra.play.values import Fault
 
 CLOSED, OPEN, HIDDEN = 1900, 1901, 1902
+OPENS = 1767268800                    # noon of a day in 2026, as for the graphs
 PRESSED, CHOSEN, PAGE = 316, 633, 826
 BY_PLAYER, TIMED_OUT, CALLED_OFF, BY_GRAPH = 3500, 3501, 3504, 3505
 BUTTONS = ('button', 'custom_button', 'item_button', 'custom_switch', 'switch', 'toggle')
+
+
+class Held(dict):
+    """A control. A level may have thousands, so most of one is read only when somebody looks at it."""
+
+    def __init__(self, ident, record):
+        super().__init__(kind=CONTROL.kind(record)[1])
+        self.ident, self.record = ident, record
+        self['in'], self['layout'] = get(record, 504, 0) or 0, isinstance(self['kind'], list)
+
+    def __missing__(self, key):
+        if key == 'row':
+            found = CONTROL.read(self.record, RAW)
+        elif key == 'name':
+            found = CONTROL.name.read(self.record, RAW) or str(self.ident)
+        elif key == 'hidden':
+            found = bool(CONTROL.hidden.read(self.record, RAW))
+        elif key == 'text':
+            found = self['row'].get('text') or ''
+        else:
+            raise KeyError(key)
+        self[key] = found
+        return found
 
 
 def controls(book):
@@ -16,9 +40,7 @@ def controls(book):
     if not hasattr(book, 'controls'):
         book.controls = {}
         for ident, record in book.records.tables['control']:
-            row = CONTROL.read(record, RAW)
-            book.controls[ident] = {'kind': row.get('kind'), 'in': get(record, 504, 0) or 0, 'hidden': bool(row.get('hidden')), 'name': CONTROL.name.read(record, RAW) or str(ident),
-                                     'layout': isinstance(row.get('kind'), list), 'text': row.get('text') or '', 'row': row}
+            book.controls[ident] = Held(ident, record)
         for ident, record in book.records.tables['control']:
             order = numbers(get(record, 503, default=b''))
             for k, one in enumerate(order):
@@ -146,7 +168,7 @@ class Screen:
 
         templates = {row['template_guid']: described(self.controls, int(row['template_guid'])) for row in bindings['templates'] if int(row['template_guid']) in self.controls}
         self.host = LuaHost(None, timeout=30)
-        self._ask('open', width=1600, height=900, templates=templates, files=dict(self.sources.values()), variables=self._variables())
+        self._ask('open', width=1600, height=900, templates=templates, files=dict(self.sources.values()), variables=self._variables(), now=(OPENS + w.seed) * 1000)
         self._layers()
         self.settle()
 

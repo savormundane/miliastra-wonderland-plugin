@@ -514,7 +514,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
 
         write_play(out / 'source', level_dir)
         (level_dir / 'trial.json').unlink(missing_ok=True)
-        tried = trial(level_dir / 'level.gil', read_json(out / 'source' / 'game.json').get('goals'), budget=30)
+        tried = trial(level_dir / 'level.gil', read_json(out / 'source' / 'game.json').get('goals'), base=base_path)
         report = {'schema': 1, 'kind': 'miliastra-game-update', 'status': 'passed',
                   'base': str(base_path), 'base_sha256': original_sha, 'level_sha256': sha(raw),
                   'changes': summary, 'keys_missing_in_base': gone,

@@ -34,7 +34,8 @@ class Unit:
         self.vars, self.tokens, self.presets, self.tags, self.graphs, self.listeners = {}, {}, {}, [], [], {}
         self.timers, self.clocks, self.movers = {}, {}, {}
         self.faction = 0
-        self.record = None                    # the placed object it came from
+        self.record = self.stretch = None     # the placed object it came from, and how it is stretched
+        self.spans = {}                       # how far its areas go, once somebody asked
         world.combat.equip(self)
         world.space.equip(self)
         world.bags.equip(self)
@@ -85,9 +86,9 @@ class World:
         from miliastra.play.space import Space
 
         self.book = book = raw if isinstance(raw, Book) else Book(raw)
-        self.strict, self.rng = strict, random.Random(seed)
+        self.strict, self.seed, self.rng = strict, seed, random.Random(seed)
         self.now, self.serial, self.heap, self.queue = 0.0, 0, [], deque()
-        self.units, self.hearing, self.players = {}, {}, []
+        self.units, self.hearing, self.players, self.lists = {}, {}, [], {}
         self.ended = None                     # (time, why) once the level is over
         self.results, self.team_results, self.ranks, self.scores, self.log, self.problems, self.lags = {}, {}, {}, {}, [], {}, Counter()
         self.signals, self.at_once, self.same_time, self.after = Counter(), 0, -1.0, []
@@ -161,6 +162,7 @@ class World:
         unit.faction = parts.get('faction') or self.usual_faction(kind)
         unit.tags = list(parts.get('unit_tags', ()))
         self.units[ident] = unit
+        self.lists.clear()
         for graph in dict.fromkeys(parts.get('graphs', ())):
             self.mount(unit, graph)
         return unit
@@ -173,6 +175,13 @@ class World:
         unit.graphs.append(inst)
         unit.listen(inst)
         return inst
+
+    def among(self, name, test):
+        """The units TEST holds for, kept until one comes or goes: TEST looks only at what a unit is given at its start."""
+        found = self.lists.get(name)
+        if found is None:
+            found = self.lists[name] = [unit for unit in self.units.values() if test(unit)]
+        return found
 
     # ---- units come and go ----
 
@@ -245,6 +254,7 @@ class World:
         for inst in list(unit.graphs):
             unit.forget(inst)
         del self.units[unit.id]
+        self.lists.clear()
 
     # ---- events ----
 

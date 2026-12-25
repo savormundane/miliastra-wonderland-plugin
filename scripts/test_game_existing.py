@@ -85,6 +85,36 @@ class ExistingTests(unittest.TestCase):
         sections = [{n: raw for n, _, _, raw in fields(b''.join(row[3] for row in container(path.read_bytes())[1]))} for path in (self.level, self.tmp / 'several-out' / 'level' / 'level.gil')]
         self.assertEqual({4, 5, 9, 15, 16}, {n for n in sections[0] if sections[0][n] != sections[1].get(n)} | {5, 16})
 
+    def test_a_sky_is_read_and_changed_setting_by_setting(self):
+        from level_inventory import container, unique, vals
+        from miliastra.native import sky
+        from miliastra.native.core import get
+        from miliastra.native.gameplay import config_payload, config_records
+        from miliastra.native.record_views import Sky
+
+        def stored(path):
+            section = unique(container(path.read_bytes())[1], 15, default=b'')
+            return next(get(config_payload(row, 70, 75)[2], 1) for row in config_records(section) if get(row, 2, 0) == 26)
+
+        levels, view = Path(__file__).resolve().parents[1], Sky()
+        old, new = stored(levels / 'scripts/test-levels/structures.gil'), stored(levels / 'samples/creator-demos/gil/entrance.gil')
+        self.assertEqual({'follow_clock': True}, view.read(new, None))              # nobody changed anything
+        points = lambda held: [vals(fields, 3) for n in sky.CURVES for fields in [[(3, 2, row, row) for row in vals(sky.fields(get(held, n)), 3)]]]
+        self.assertEqual(points(new), points(sky.curved_sky(old)))
+        dusk = {'horizon': 3, 'backdrop': {'sunward_low': '#ff6e00ff'}, 'sun': {'color': '#ff4020ff', 'size': 0.5}, 'stars': {'density': 80, 'strength': 2}}
+        for start in (old, new):
+            fixed = view.write(start, view.read(start, None), {'hour': 18, **dusk}, '天空', None)
+            self.assertEqual({'hour': 18, **dusk}, view.read(fixed, None))
+            later = view.write(fixed, view.read(fixed, None), {'hour': 20, **dusk}, '天空', None)
+            self.assertEqual({'hour': 20, **dusk}, view.read(later, None))
+            plain = view.write(later, view.read(later, None), {'hour': 20}, '天空', None)
+            self.assertEqual({'hour': 20}, view.read(plain, None))
+            day = {'follow_clock': True, 'horizon': [['6:00', 0.5], ['18:00', 3], ['20:00', 0]]}
+            self.assertEqual(day, view.read(view.write(start, view.read(start, None), day, '天空', None), None))
+        for wrong, why in (({'sun': {'colour': '#fff'}}, 'colour'), ({'horizon': [['25:00', 1]]}, '第 1 项'), ({'light_color': 'red'}, '#rrggbb')):
+            with self.assertRaisesRegex(ValueError, why):
+                view.write(new, view.read(new, None), {'follow_clock': True, **wrong}, '天空', None)
+
     def test_a_new_name_keeps_the_record_and_a_wrong_value_is_named(self):
         folder = self.edited('renamed')
         rows = self.rows(folder, 'statuses')

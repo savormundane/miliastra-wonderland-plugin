@@ -98,11 +98,18 @@ def outline(files):
             present = {name for side in (rows, units, files.get('objects', {})) for row in side.values() for name in row}
             lines += ['这里列的是这个关卡的元件、物件、玩家、角色和关卡实体用到的功能。', '', *_rows(V.View(**{name: Block(4, *PARTS[name]) for name in PARTS if name in present}), 0)]
         elif kind == 'environment':
-            lines += ['- `hour`：固定在几点，0 到 23', '- `follow_clock`：true 跟着关卡时间走，和 hour 二选一', *(f'- `{name}`：{{"strength": 数字}}，不写就没有' for name in list(R.Sky.parts)[2:])]
+            lines += [*SKY, '', '没列出来的项是编辑器新建环境的默认值。跟着时间走的天空，数字和颜色都可以写成一天里的时间表：`[["6:30", 2], ["12:00", 0]]`；固定在几点时只用那个时刻的值。']
         else:
             view = S.SETTINGS if kind == 'settings' else CONFIGS[kind][1] if kind in CONFIGS else SIMPLE[kind]
             lines += list(_rows(view, 0)) or ['只有名字。']
     return '\n'.join(lines) + '\n'
+
+
+SKY = ('- `hour`：固定在几点，0 到 23', '- `follow_clock`：true 跟着关卡时间走，和 hour 二选一',
+       '- `stars`：{"density": 0 到 100, "strength": 数字}，不写就没有', '- `milky_way`：{"strength": 数字, "color": 颜色}，不写就没有', '- `clouds`：{"strength": 数字}，不写就没有',
+       '- `light_angle_deg`：主光源的角度，[x, y, z]', '- `brightness`、`blur`、`light_color`：主光源的强度、模糊程度、受光颜色', '- `halo_color`、`halo`：光晕颜色和强度', '- `horizon`：天际线强度',
+       '- `backdrop`：天空背景色，向阳一侧上下层 `sunward_top`、`sunward_low`，背阳一侧上下层 `away_top`、`away_low`', '- `ambient`：环境颜色，顶面 `top`、侧面 `side`、地面 `ground`',
+       '- `sun`：太阳的 `color`、`brightness`、`angle_deg`、轨迹倾斜 `tilt_deg`、`size`', '- `moon`：月亮的 `color`、`brightness`、`angle_deg`、`tilt_deg`、`size`、圆缺 `phase`')
 
 
 __all__ = ['outline']

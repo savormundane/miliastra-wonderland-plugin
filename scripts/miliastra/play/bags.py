@@ -201,9 +201,10 @@ class Bags:
         pile = w.create(row.get('drop') or 10007002, unit.pos, unit.rot)
         if pile is not None:
             pile.pile = Counter(content)
+            w.lists.clear()
 
     def near(self, character):
-        return [unit for unit in self.world.units.values() if unit.pile and math.dist(unit.pos, character.pos) <= 2.5]
+        return [unit for unit in self.world.among('piles', lambda unit: unit.pile) if unit.pile and math.dist(unit.pos, character.pos) <= 2.5]
 
     def take(self, character, unit):
         """Pick up what lies there."""

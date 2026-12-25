@@ -4,7 +4,7 @@ There is no ground and nothing blocks the way. Everything walks in straight line
 """
 import math
 
-from miliastra.play.values import NOWHERE, Fault, add, back, facing, flat, joined, sub, times, turned, unit as one_long
+from miliastra.play.values import NOWHERE, Fault, Rows, add, back, facing, flat, joined, sub, times, turned, unit as one_long
 
 ENTERED, LEFT, STOPPED, WAYPOINT, OPTION, HIT_SEEN, TELEPORTED = 92, 91, 89, 177, 307, 253, 289
 RUN = 5.2                                  # metres a second, a character that runs
@@ -13,7 +13,7 @@ TARGETS = ('character', 'object', 'creature')
 
 def boxes(world_unit, area):
     """Middle, rotation and size of an area of a unit as it stands in the level."""
-    k = getattr(world_unit, 'stretch', None) or (world_unit.scale,) * 3
+    k = world_unit.stretch or (world_unit.scale,) * 3
     offset = area.get('offset_m', NOWHERE)
     return add(world_unit.pos, turned(world_unit.rot, (offset[0] * k[0], offset[1] * k[1], offset[2] * k[2]))), k
 
@@ -47,6 +47,31 @@ def within(holder, area, point, margin=0.0):
         return math.hypot(away[0], away[2]) <= radius + margin and abs(away[1]) <= half + margin
     size = area.get('size_m', (1, 1, 1))
     return all(abs(away[n]) <= size[n] * k[n] / 2 + margin for n in range(3))
+
+
+def longest(area):
+    """How far an area goes at most from its middle."""
+    size, radius, height = area.get('size_m'), area.get('radius_m'), area.get('height_m')
+    if radius is not None or height is not None:
+        return math.hypot(.5 if radius is None else radius, 0 if height is None else height / 2)
+    return math.hypot(*(size or (1, 1, 1))) / 2
+
+
+def span(unit, name, areas):
+    """How far from where a unit stands these areas of it go, whichever way it is turned."""
+    found = unit.spans.get(name)
+    if found is None:
+        k = max(map(abs, unit.stretch or (unit.scale,)))
+        found = unit.spans[name] = max(((math.hypot(*area.get('offset_m', NOWHERE)) + longest(area)) * k for area in areas), default=0.0) + 1e-6
+    return found
+
+
+def girth(unit, points):
+    """How far from where a unit stands what POINTS gives of it goes. Boxes grow by the thickness on every side, so their corners reach further."""
+    found = unit.spans.get(points)
+    if found is None:
+        found = unit.spans[points] = max((math.dist(point, unit.pos) + thick * 1.7321 for point, thick in points(unit)), default=0.0) + 1e-6
+    return found
 
 
 def touches(holder, areas, unit):
@@ -127,12 +152,12 @@ class Mover:
 class Space:
     def __init__(self, world):
         self.world = world
-        self.moving, self.shots, self.stirred, self.holders, self.walkers, self.hitters, self.following = {}, set(), set(), set(), {}, set(), set()
+        self.moving, self.shots, self.stirred, self.holders, self.walkers, self.hitters, self.following = {}, Rows(), Rows(), Rows(), {}, Rows(), Rows()
 
     def equip(self, unit):
         parts = unit.parts
         unit.triggers = {row.get('number', k): {'active': row.get('active', False), 'targets': row.get('targets') or list(TARGETS), 'area': row.get('area', ())} for k, row in enumerate(parts.get('triggers', ()), 1)}
-        unit.inside = {number: set() for number in unit.triggers}
+        unit.inside = {number: Rows() for number in unit.triggers}
         unit.options = {row['number']: row.get('active', False) for row in parts.get('options', {}).get('items', ())}
         unit.follow, unit.velocity, unit.born, unit.touched, unit.shot = None, None, self.world.now, set(), None
         unit.source_on = True
@@ -334,9 +359,13 @@ class Space:
             self._hits(unit, hit, was)
 
     def _hits(self, unit, hit, was):
-        combat = self.world.combat
-        for target in list(self.world.units.values()):
-            if target is unit or target in unit.touched or not combat.can_be_hit(target) or target.kind not in (hit.get('units') or TARGETS):
+        combat, x, y, z = self.world.combat, *unit.pos
+        way = max((max(area.get('radius_m', 0), max(area.get('size_m', (0,))) / 2) * unit.scale for area in hit.get('area', ())), default=0) + math.dist(was, unit.pos)
+        for target in list(self.world.among('hurt', lambda one: one.kind in TARGETS)):
+            pos, far = target.pos, way + (target.spans.get(hurt_body) or girth(target, hurt_body))
+            if (pos[0] - x) ** 2 + (pos[1] - y) ** 2 + (pos[2] - z) ** 2 > far * far:
+                continue
+            if target is unit or target in unit.touched or not target.alive or not combat.can_be_hit(target) or target.kind not in (hit.get('units') or TARGETS):
                 continue
             if hit.get('hostile_only') and not combat.hostile(unit.faction, target.faction) or hit.get('layers') == ['scene']:
                 continue
@@ -356,8 +385,8 @@ class Space:
         """Tell the areas who came in and who went out."""
         if not self.stirred:
             return
-        stirred, self.stirred = self.stirred, set()
-        units = [u for u in self.world.units.values() if u.source_on and (u.kind in ('character', 'creature') or u.parts.get('trigger_source'))]
+        stirred, self.stirred = self.stirred, Rows()
+        units = [u for u in self.world.among('sources', lambda u: u.kind in ('character', 'creature') or u.parts.get('trigger_source')) if u.source_on]
         movers = [u for u in units if u in stirred]
         for holder in sorted(self.holders, key=lambda u: u.id):
             for unit in units if holder in stirred else movers:
@@ -365,10 +394,13 @@ class Space:
                     self._check(holder, unit)
 
     def _check(self, holder, unit):
+        near = None
         for number, row in holder.triggers.items():
             if not row['active'] or unit.kind not in row['targets']:
                 continue
-            now, was = touches(holder, row['area'], unit), unit in holder.inside[number]
+            if near is None:
+                near = math.dist(holder.pos, unit.pos) - girth(unit, body)
+            now, was = near <= span(holder, number, row['area']) and touches(holder, row['area'], unit), unit in holder.inside[number]
             if now != was:
                 (holder.inside[number].add if now else holder.inside[number].discard)(unit)
                 self.world.emit(holder, ENTERED if now else LEFT, unit, unit.guid, holder, holder.guid, number)
@@ -390,9 +422,9 @@ class Space:
     def offers(self, character, far=False):
         """(unit, number, words) for each option the character can choose where it stands, or anywhere with FAR."""
         found = []
-        for unit in self.world.units.values():
-            rows = unit.parts.get('options')
-            if not rows or unit.kind == 'character' and unit is character:
+        for unit in self.world.among('options', lambda one: one.parts.get('options')):
+            rows = unit.parts['options']
+            if unit is character or not far and math.dist(unit.pos, character.pos) > span(unit, 'options', rows.get('area', ())) + girth(character, body):
                 continue
             for row in rows.get('items', ()):
                 if unit.options.get(row['number']) and (far or any(within(unit, area, point, margin) for area in rows.get('area', ()) for point, margin in body(character))) \
@@ -421,6 +453,11 @@ class Space:
         best = {'nearest': lambda: min(found, key=lambda row: math.dist(place(row), player.character.pos)), 'newest': lambda: found[-1],
                 'highest_priority': lambda: max(found, key=lambda row: row[1].get('priority', 0)), 'random': lambda: self.world.rng.choice(found)}[how]()
         return best[2]['pos'], best[2]['rot']
+
+
+def solid(unit):
+    """Whether it is something to fight: an object only when it was given a body to hit."""
+    return unit.kind in ('creature', 'character') or unit.kind == 'object' and bool(unit.parts.get('hurtbox'))
 
 
 def hurt_body(unit):

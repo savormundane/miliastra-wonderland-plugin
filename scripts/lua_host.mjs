@@ -20,6 +20,7 @@ const ACCESSOR = 'function __miliastra_value(p) local v=_G for k in string.gmatc
 
 let rt = null, script = null, root = null, logged = 0;
 const sent = [], layered = new Map();
+let clock = null;      // the time a played level tells its scripts, so that a play goes the same way every time
 
 function plain(value, depth = 0) {
   if (value === null || value === undefined) return null;
@@ -141,7 +142,7 @@ const commands = {
     return {};
   },
   // TAKE: hand over what was sent and what the screen says in the same answer.
-  tick({ dt, take }) { rt.step(dt); return take ? { ...commands.packets(), ...commands.words() } : {}; },
+  tick({ dt, take }) { if (clock !== null) clock += dt * 1000; rt.step(dt); return take ? { ...commands.packets(), ...commands.words() } : {}; },
   lifecycle({ name }) {
     if (name === 'OnEnable' || name === 'OnDisable') {
       script.enabled = name === 'OnEnable';
@@ -166,7 +167,17 @@ const commands = {
     return {};
   },
   // A whole screen: every script of the level can be required, each layer is put up with the scripts on its controls.
-  open({ width, height, templates, files, variables }) {
+  open({ width, height, templates, files, variables, now }) {
+    clock = now;
+    Date.now = () => Math.round(clock);
+    performance.now = () => clock - now;
+    let state = now / 1000 >>> 0;
+    Math.random = () => {
+      state = state + 0x6D2B79F5 | 0;
+      let t = Math.imul(state ^ state >>> 15, 1 | state);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 0x100000000;
+    };
     rt = createRuntime({ canvasWidth: width, canvasHeight: height, imageTypeAccess });
     rt.serverBridge = { receiveFromClient(name, packed) { sent.push({ name, params: packed.map(p => plain(p.value)), types: packed.map(p => p.type) }); } };
     for (const row of variables) rt.serverVars[row.scope][row.name] = row.value;

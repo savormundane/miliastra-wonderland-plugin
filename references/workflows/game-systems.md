@@ -302,9 +302,25 @@
 
 ## 天空和灯光
 
-- `scene.environment.sky` 是开局的天空：几点 `hour`、是否随时间变化 `follow_clock`、`stars`、`milky_way`、`clouds`。
+- `scene.environment.sky` 是开局的天空，写法见下表。
 - `scene.environment.lights` 是点光源：`position_m`、`radius_m`、`range_m`、`intensity`。
 - `skies` 是备用的天空，写法同 `sky`，加 `key`，用动作 `sky` 切换。
+
+```json
+{"key": "黄昏", "hour": 18, "horizon": 3, "backdrop": {"sunward_low": "#FF6E00"}, "sun": {"color": "#FF4020", "size": 0.5}}
+```
+
+| 字段 | 内容 |
+| --- | --- |
+| `hour`、`follow_clock` | 固定在几点，或跟着关卡时间变化，二选一 |
+| `stars`、`milky_way`、`clouds` | 写 `true` 或强度：星星 `density`、`strength`，银河 `strength`、`color`，云 `strength` |
+| `brightness`、`blur`、`light_color`、`light_angle_deg` | 主光源的强度、模糊程度、受光颜色和角度 |
+| `halo_color`、`halo`、`horizon` | 光晕颜色、光晕强度、天际线强度 |
+| `backdrop` | 天空背景色：向阳一侧的上下层 `sunward_top`、`sunward_low`，背阳一侧的上下层 `away_top`、`away_low` |
+| `ambient` | 环境颜色：顶面 `top`、侧面 `side`、地面 `ground` |
+| `sun`、`moon` | `color`、`brightness`、`angle_deg`、`tilt_deg`、`size`，月亮另有圆缺 `phase` |
+
+没写的项用编辑器新建环境的默认值。`follow_clock` 的天空可以把数字和颜色写成一天的时间表，例如 `"horizon": [["6:00", 0.5], ["18:00", 3], ["20:00", 0]]`。旧版编辑器保存的天空改到后面几行时，插件把它换成新版的存法，其余项用默认值。
 
 ## 改已有的内容
 

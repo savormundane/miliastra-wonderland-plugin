@@ -19,6 +19,7 @@ from authoring_io import canonical, read_json, sha, write_json
 from game_rules import KIND, TEAM, RuleError
 from miliastra.native.cameras import LOOK
 from miliastra.native.components import COMPONENTS, EFFECT, HIT_EFFECTS, keys, listed, one_of, real, space, whole, words
+from miliastra.native.sky import WORDS as SKY_WORDS
 
 MODELS = Path(__file__).resolve().parents[1] / 'vendor/genshin-miliastra-mcp-models'
 PLAYER, CHARACTER, LEVEL = {'ref': 'template:player'}, {'ref': 'template:character'}, {'ref': 'entity:level'}
@@ -420,7 +421,7 @@ class Systems:
     def surroundings(self, sky: Any, lights: Any) -> None:
         """The sky the level opens under, and lights standing in the scene."""
         if sky is not None:
-            self.before.append({'op': 'native_sky', **keys(sky, ('hour', 'follow_clock', 'stars', 'milky_way', 'clouds'), (), 'scene.environment.sky')})
+            self.before.append({'op': 'native_sky', **keys(sky, SKY_WORDS, (), 'scene.environment.sky')})
         for n, light in enumerate(listed(lights, 'scene.environment.lights', 100) if lights is not None else (), 1):
             row = keys(light, ('name', 'position_m', 'radius_m', 'range_m', 'intensity'), ('position_m',), f'scene.environment.lights[{n}]')
             self.before.append({'op': 'add_point_light', 'name': f'灯{n}', **row})

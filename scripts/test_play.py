@@ -109,12 +109,30 @@ class PlayTests(unittest.TestCase):
         self.assertIn('要和 4 比', trial['endings']['win']['why'])        # five coins wanted, two there
         self.assertTrue(trial['endings']['lose']['reached'])
         self.assertEqual((found['endless_events']['level'], found['endless_events']['where']), ('error', '从不停下'))
-        self.assertEqual((found['failing_node']['level'], found['failing_node']['where']), ('error', '写错变量'))
+        self.assertEqual((found['failing_node']['level'], found['failing_node']['where']), ('warning', '写错变量'))
         self.assertIn('没有的变量', found['failing_node']['text'])
         self.assertEqual(found['silent_graph']['where'], '等不到')
         self.assertIn('没有节点启动定时器', found['silent_graph']['text'])
-        self.assertEqual(report['trial']['errors'], 2)
+        self.assertEqual(report['trial']['errors'], 1)
         self.assertTrue(any(line.startswith('胜利：没有玩到') for line in report['trial']['found']))
+
+    def test_a_change_answers_only_for_what_it_broke(self):
+        from game_update import update
+
+        value = timed(2)
+        value['players']['logic'] = ['写错变量.py']
+        made(self.tmp, value, {'写错变量.py': HEAD.format('写错变量') + BROKEN['写错变量']})
+        value['scene']['objects'][0]['position_m'][1] -= .1
+        write_json(self.tmp / 'game.json', value)
+        first = update(self.tmp / 'game.json', self.tmp / 'out', self.tmp / 'second')['trial']
+        self.assertEqual((first['errors'], first['warnings']), (0, 0), first)
+        self.assertIn('改之前就有的问题 1 个，没有逐条列出', first['found'])
+
+        value['behaviors'][0]['on_enter'] = [{'add': 'score', 'by': -1}]       # coins take away what they should give
+        write_json(self.tmp / 'game.json', value)
+        second = update(self.tmp / 'game.json', self.tmp / 'second', self.tmp / 'third')['trial']
+        self.assertEqual(second['errors'], 1, second)
+        self.assertTrue(any(line.startswith('错误：改之前能玩到胜利，现在玩不到') for line in second['found']), second)
 
     def test_a_script_game_is_won_and_lost_by_its_goals(self):
         script = '''local board, text, order, count

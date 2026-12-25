@@ -8,7 +8,7 @@ import math
 import re
 import time
 
-from miliastra.play.space import within
+from miliastra.play.space import solid, within
 from miliastra.play.values import flat
 
 BACK = re.compile('重来|再来|重新|重开|退出|返回|离开|关闭|跳过|restart|again|exit|close|quit|back|cancel', re.I)      # what takes somebody out of what they are doing
@@ -116,7 +116,7 @@ class Hand:
     def _cards(self):
         w, screen = self.world, self.world.screens[self.player]
         for choice in list(screen.cards):
-            began = self.card_since.setdefault(id(choice), w.now)
+            began = self.card_since.setdefault(choice, w.now)
             if w.now - began < 1.5:
                 continue
             count = max(choice.least, min(1, len(choice.results), choice.most or 1))
@@ -207,8 +207,8 @@ class Hand:
 
     def foes(self, hero):
         w = self.world
-        return [unit for unit in w.units.values() if unit.kind in ('creature', 'character', 'object') and unit is not hero and w.combat.can_be_hit(unit) and w.combat.hostile(hero.faction, unit.faction)
-                and (unit.kind != 'object' or unit.parts.get('hurtbox')) and not w.combat.has(unit, 'no_lock_on')]
+        return [unit for unit in w.among('foes', solid) if unit is not hero and w.combat.can_be_hit(unit) and w.combat.hostile(hero.faction, unit.faction)
+                and not w.combat.has(unit, 'no_lock_on')]
 
     def _fight(self, hero):
         w = self.world
@@ -239,8 +239,8 @@ class Hand:
     def places(self, hero):
         """(key, unit, place, words) of everything worth walking to."""
         w, found = self.world, []
-        for unit in w.units.values():
-            if unit is hero or unit.kind in ('level', 'player') or not unit.alive:
+        for unit in w.among('places', lambda one: one.kind not in ('level', 'player') and (one.triggers or one.options or one.pile)):
+            if unit is hero or not unit.alive:
                 continue
             for number, row in unit.triggers.items():
                 if row['active'] and 'character' in row['targets'] and row['area'] and unit.listeners:

@@ -664,25 +664,40 @@ TIMER = View(seconds=at('2', Real(0)))
 
 class Sky:
     """天空. A sky that stands still keeps every curve's value at its hour, so the writer of skies does the changes."""
-    parts = {'hour': None, 'follow_clock': None, **dict.fromkeys(sky.SKY)}
+    parts = dict.fromkeys(sky.WORDS)
 
     def read(self, record, ctx):
         found = {'follow_clock': True} if get(record, 3, 0, 0) else {'hour': get(record, 58, 0, 0) or get(record, 6, 0, 0) or 0}
+        curved = any(row[0] in sky.CURVES for row in fields(record))
         for name, numbers in sky.SKY.items():
             if get(record, numbers[0], 0, 0):
-                found[name] = {**({'density': Real().get(record, numbers[1], ctx)} if name == 'stars' else {}), 'strength': Real().get(record, numbers[-1], ctx)}
+                found[name] = {key: sky.read_look(record, number, usual=False) if curved else Real().get(record, plain, ctx)
+                               for (group, key), (plain, number) in sky.AMOUNTS.items() if group == name}
+                if name == 'milky_way' and curved and (colour := sky.read_look(record, sky.MILKY)):
+                    found[name]['color'] = colour
+        angle = Vector().load(get(record, 8, default=b''), ctx)
+        if angle != list(sky.ANGLE):
+            found['light_angle_deg'] = angle
+        for name in sky.LOOKS:
+            held = {label.rpartition('.')[2]: value for label, number, _ in sky.spread(name, None) if (value := sky.read_look(record, number)) is not None}
+            if held:
+                found[name] = held if isinstance(sky.LOOKS[name], dict) else held[name]
         return found
 
     def write(self, record, was, now, label, ctx):
         if was == now:
             return record
-        op = {k: v for k, v in now.items() if was.get(k) != v} | {k: False for k in sky.SKY if k in was and k not in now} if isinstance(now, dict) else {'': 0}
-        if set(op) - set(self.parts):
+        if not isinstance(now, dict) or set(now) - set(self.parts):
             raise Problem(f"{label} 可写 {'、'.join(self.parts)}")
+        op = {k: v for k, v in now.items() if was.get(k) != v} | {k: False if k in sky.SKY else None for k in was if k not in now and k not in ('hour', 'follow_clock')}
+        if 'hour' in op or 'follow_clock' in op:       # every curve moves to the new time; what was set by hand stays
+            op |= {k: v for k, v in now.items() if k not in ('hour', 'follow_clock')}
         return sky.painted(record, op)
 
     def strip(self, record):
-        return b''.join(row[3] for row in fields(record) if row[0] not in (3, 6, 58, *(n for numbers in sky.SKY.values() for n in numbers)))
+        told = {3, 6, 8, 9, 10, 58, 60, 502, sky.MILKY, *(n for numbers in sky.SKY.values() for n in numbers), *(n for _, n in sky.AMOUNTS.values()),
+                *(n for name in sky.LOOKS for _, n, _ in sky.spread(name, None))}
+        return b''.join(row[3] for row in fields(record) if row[0] not in told)
 
 
 # kind -> (view, how its content lies in the record). Config records of section 15 by their native number.

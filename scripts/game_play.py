@@ -4,7 +4,13 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+import hashlib
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 from typing import Any
 
 from authoring_io import read_json, schema, write_json
@@ -32,16 +38,60 @@ def checked_goals(goals: Any) -> dict[str, Any]:
     return goals
 
 
-def trial(level: Path, goals: Any = None, **settings: Any) -> dict[str, Any]:
-    """Play LEVEL and write the report beside it. What goes wrong here never takes away the level that was made."""
-    from miliastra.play.report import examine
+def trial(level: Path, goals: Any = None, *, base: Path | None = None, budget: float = 30) -> dict[str, Any]:
+    """Play LEVEL and write the report beside it, compared with the level it was made from when BASE is given.
+
+    What goes wrong here never takes away the level that was made.
+    """
+    from miliastra.play.report import compare, examine, lost
 
     try:
-        report = examine(level.read_bytes(), goals=checked_goals(goals) if goals else None, **settings)
+        raw, goals = level.read_bytes(), checked_goals(goals) if goals else None
+        with played(base, goals, budget) as before:
+            report, before = examine(raw, goals=goals, budget=budget), before()
+        if before and lost(report, before):          # the players may only have run out of time
+            report = examine(raw, goals=goals, budget=budget * 2)
+        if before:
+            report = compare(report, before)
     except Exception as exc:
         report = {'plays': [], 'endings': {}, 'problems': [], 'error': f'{type(exc).__name__}: {exc}'}
     write_json(level.with_name(REPORT), report)
     return brief(report)
+
+
+@contextmanager
+def played(base: Path | None, goals: Any, budget: float) -> Iterator[Callable[[], dict[str, Any] | None]]:
+    """Plays BASE in a process of its own meanwhile, unless the report of an earlier trial lies beside it."""
+    if base is None:
+        yield lambda: None
+        return
+    kept = base.with_name(REPORT)
+    if kept.is_file():
+        found = read_json(kept)
+        if found.get('level_sha256') == hashlib.sha256(base.read_bytes()).hexdigest() and (goals is None or found.get('goals') == goals):
+            yield lambda: found
+            return
+    with tempfile.TemporaryDirectory(prefix='miliastra-trial-') as folder:
+        out, given = Path(folder) / 'report.json', Path(folder) / 'goals.json'
+        command = [sys.executable, str(Path(__file__).with_name('qianxing.py')), 'game', 'play', str(base), '--budget', str(budget), '--out', str(out)]
+        if goals:
+            write_json(given, goals)
+            command += ['--goals', str(given)]
+        work = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        def wait() -> dict[str, Any] | None:
+            try:
+                work.wait(budget * 2 + 30)
+            except subprocess.TimeoutExpired:
+                return None
+            return read_json(out) if out.is_file() else None
+
+        try:
+            yield wait
+        finally:
+            if work.poll() is None:
+                work.kill()
+            work.wait()
 
 
 def brief(report: dict[str, Any]) -> dict[str, Any]:
@@ -50,8 +100,8 @@ def brief(report: dict[str, Any]) -> dict[str, Any]:
 
     if 'error' in report:
         return {'report': REPORT, 'error': '自动试玩没有跑起来：' + report['error']}
-    return {'report': REPORT, 'errors': sum(row['level'] == 'error' for row in report['problems']),
-            'warnings': sum(row['level'] == 'warning' for row in report['problems']), 'found': told(report)[:16]}
+    fresh = [row['level'] for row in report['problems'] if not row.get('before')]
+    return {'report': REPORT, 'errors': fresh.count('error'), 'warnings': fresh.count('warning'), 'found': told(report)[:16]}
 
 
 def play(path: str | Path, out: str | Path | None = None, *, goals: str | Path | None = None, seconds: float = 900, budget: float = 45,
