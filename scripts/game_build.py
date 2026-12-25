@@ -31,7 +31,7 @@ def schema(value: Any, allowed: tuple, required: tuple = (), label: str = '游�
 SCHEMA = 'miliastra-game/v1'
 VERSION, MODE = '7.2', 'beyond'
 # A fresh level carries nothing to protect, so the stages may write every section they own.
-NATIVE_FIELDS = [4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 27, 32]
+NATIVE_FIELDS = [4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 18, 25, 27, 32]
 
 
 def spawn_point() -> int:
@@ -77,15 +77,18 @@ def _key(value: Any, label: str) -> str:
     return value
 
 
-def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
-    """Write the staged configs for a game description into source_dir and return the job."""
+def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None) -> dict[str, Any]:
+    """Write the staged configs for a game description into source_dir and return the job. `earlier` is what the previous build was made from."""
     path = Path(path).resolve()
     base = path.parent
     game = read_json(path)
     original = json.loads(json.dumps(game))
-    from game_systems import BEHAVIOUR_PARTS, SECTIONS, Systems, element_parts, look_up, music_seconds
+    from game_play import checked_goals
+    from game_systems import BEHAVIOUR_PARTS, SECTIONS, Systems, look_up, music_seconds
 
-    schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', *SECTIONS), ('schema', 'name'))
+    schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', 'goals', *SECTIONS), ('schema', 'name'))
+    if 'goals' in game:
+        checked_goals(game['goals'])
     if not isinstance(game['name'], str) or not game['name'].strip():
         raise ValueError('游戏描述需要 name')
     out = Path(source_dir)
@@ -151,7 +154,8 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     # What a level read back with `game read` already holds: named here so the rest can refer to it,
     # never built again. Only `game update` writes a description that has it.
     existing = game.get('existing', {})
-    schema(existing, ('elements', 'objects', 'graphs'), (), 'existing')
+    schema(existing, ('elements', 'objects', 'graphs', 'records'), (), 'existing')
+    earlier_names = _existing_records(existing.get('records', {}), base, out, earlier)
     for row in existing.get('graphs', []):
         schema(row, ('name', 'source', 'composite'), ('name',), 'existing.graphs')
         # A description kept away from its files leaves the graphs as they were.
@@ -167,7 +171,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
         taken_graphs.add(candidate)
         return candidate
     for row in existing.get('elements', []):
-        schema(row, ('key', 'name', 'static', 'trigger'), ('key',), 'existing.elements')
+        schema(row, ('key', 'name', 'static', 'trigger', 'creature'), ('key',), 'existing.elements')
         key = _key(row['key'], 'existing.elements.key')
         if key in element_keys:
             raise ValueError(f'元件名 {key} 重复')
@@ -269,10 +273,16 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                                           'default': v.get('default', {'integer': 0, 'boolean': False, 'float': 0.0, 'string': ''}[v['type']])}
                                          for v in level_variables]})
 
-    systems = Systems(game, out, take, fresh)
-    for section, build_section in (('economy', systems.economy), ('statuses', systems.statuses), ('paths', systems.paths), ('skies', systems.skies)):
+    systems = Systems(game, out, take, fresh, earlier)
+    for kind, names in earlier_names.items():       # new content can use what the level already has
+        if kind in systems.names:
+            systems.names[kind] |= names
+    for section, build_section in (('statuses', systems.statuses), ('cameras', systems.cameras), ('records', systems.records), ('paths', systems.paths),
+                                   ('skies', systems.skies)):
         if section in game:
             build_section(game[section])
+    if 'economy' in game:
+        systems.economy(game['economy'], element_keys)
     systems.surroundings(sky, lights)
     if 'skills' in game:
         systems.skills(game['skills'], element_keys)
@@ -321,7 +331,7 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                 operations.append({'op': 'add_box_trigger', 'section': section, 'entity_id': {'ref': ref}, **trigger})
         if 'logic' in item:
             mount(item['logic'], label, section, ref)
-        made = element_parts(item, label)
+        made = systems.parts(item, label, key)
         if made:
             parts.append({'op': 'native_components', 'section': section, 'entity_id': {'ref': ref}, **made})
         if 'shop' in item:
@@ -329,6 +339,8 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
                 raise ValueError(f"{label}.shop：economy.shops 里没有 {item['shop']}")
             parts.append({'op': 'native_economy_binding', 'kind': 'shop', 'section': section, 'entity_id': {'ref': ref},
                           'resource_id': {'ref': 'shop:' + item['shop']}})
+        if 'loot' in item:
+            parts.append(systems.loot(item['loot'], {'ref': ref}, label + '.loot'))
         heard = {k: item[k] for k in HEARD if k in item}
         if {'on_enter', 'on_leave'} & set(heard) and 'trigger' not in item and not (kept and kept.get('trigger')):
             raise ValueError(f"{label}：{'on_enter' if 'on_enter' in heard else 'on_leave'} 需要同时写 trigger（触发区大小）")
@@ -353,9 +365,10 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     # Rules become ordinary Graph Code files under source/logic/rules, mounted like hand-written logic.
     world = World(declared, {row['name']: row for row in game.get('signals', []) if isinstance(row, dict)}, {k for k in object_keys if k},
                   level={v['name']: v['type'] for v in level_variables}, look_up=look_up,
-                  names={**systems.names, 'template': element_keys | creature_keys, 'control': set(controls),
+                  names={**systems.names, 'template': element_keys | creature_keys, 'control': set(controls) | earlier_names.get('control', set()),
                          'element': creature_keys | {key for key, _, _, heard, _, _ in rules if 'on_defeated' in heard}})
-    world.music_seconds = music_seconds
+    world.music_seconds, world.riding = music_seconds, systems.riding
+    world.pictures = {op['key'] for op in systems.after if op['op'] == 'native_picture'}
     listed_rules = game.get('rules', [])
     if not isinstance(listed_rules, list):
         raise ValueError('rules 须是列表，每项写 when 和 do')
@@ -408,8 +421,17 @@ def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
     for n, item in enumerate(ui_spec.get('hud', []), 1):
         if 'do' in item:
             book.when({'when': {'button': item['name']}, 'do': item['do']}, f'ui.hud[{n}]')
+    for name, actions, where in systems.used:
+        book.when({'when': {'use': name}, 'do': actions}, where + '.on_use')
     for item in chosen:
         book.choices(item['key'], item['cards'], item['label'])
+    # Effects a graph shows on a thing need the thing to have an effect player; characters and creatures come with one.
+    models = {obj['key']: obj.get('model') for obj in scene.get('objects', []) if isinstance(obj, dict) and 'key' in obj}
+    models.update({row['key']: row.get('element') for row in existing.get('objects', [])})
+    shown = {models.get(name, name) for name in world.shows_effects} & element_keys
+    able = {op['entity_id']['ref'] for op in parts if 'effects' in op}
+    parts += [{'op': 'native_components', 'section': 4, 'entity_id': {'ref': 'template:' + name}, 'effects': []}
+              for name in sorted(shown) if 'template:' + name not in able]
     mounted.update({'timer': ('logic/rules/player-timer.py', 'game_timer', 4, 'template:player'), 'player': ('logic/rules/player.py', 'game_player', 4, 'template:player'),
                     'character': ('logic/rules/character.py', 'game_character', 4, 'template:character'), 'level': ('logic/rules/level.py', 'game_level', 5, 'entity:level')})
     for key, sheet in book.sheets.items():
@@ -572,6 +594,8 @@ def _normalized(game: dict[str, Any], base: Path, scene_base: Path, copied: dict
     for item in game.get('skills', []):
         if 'graph' in item:
             item['graph'] = local(item['graph'], base)
+    if 'records' in game.get('existing', {}):
+        game['existing']['records'] = {name: f'records/{name}.json' for name in game['existing']['records']}
     if 'logic' in game:
         game['logic'] = logic(game['logic'])
     if isinstance(game.get('ui'), dict) and 'script' in game['ui']:
@@ -581,6 +605,7 @@ def _normalized(game: dict[str, Any], base: Path, scene_base: Path, copied: dict
 
 def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None = None) -> dict[str, Any]:
     """Expand a game description into OUT/source and produce the level into OUT/level."""
+    from game_play import trial
     from miliastra.production import produce
 
     out = Path(out).resolve()
@@ -602,10 +627,31 @@ def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None 
                       'level': 'level/level.gil', 'preview': 'level/scene/preview.html'}
     if write_play(source, out / 'level'):
         report['game']['play'] = 'level/play.json'
+    report['trial'] = trial(out / 'level' / 'level.gil', read_json(source / 'game.json').get('goals'))
     return report
 
 
 BASELINE = 'built-source.zip'
+
+
+def _existing_records(files: Any, base: Path, out: Path, earlier: Path | None) -> dict[str, set[str]]:
+    """Copy the files of what the level already has. Returns the keys new content can name, by kind."""
+    from game_existing import FILES, FOLDER, KIND_OF, USABLE
+
+    if not isinstance(files, dict) or set(files) - set(KIND_OF):
+        raise ValueError('existing.records 可写 ' + '、'.join(FILES.values()))
+    names: dict[str, set[str]] = {}
+    for name, path in files.items():
+        source = resolve(base, path)
+        if not source.is_file() and earlier:    # a description kept away from its files leaves them as they were
+            source = earlier / FOLDER / f'{name}.json'
+        rows = read_json(source)
+        if not isinstance(rows, dict) or name != 'settings' and any(not isinstance(row, dict) for row in rows.values()):
+            raise ValueError(f'{path} 须是“名字：设置”的对象')
+        _copy(source, out / FOLDER / f'{name}.json')
+        if KIND_OF[name] in USABLE:
+            names.setdefault(USABLE[KIND_OF[name]], set()).update(rows)
+    return names
 
 
 def keep_baseline(source: Path, level_dir: Path) -> None:

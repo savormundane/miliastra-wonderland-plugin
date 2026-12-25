@@ -1,6 +1,6 @@
 # 本地开发与检查
 
-从[工作原理](../how-it-works.md)和[源码索引](../../scripts/README.md)找到负责模块。以 `origin/main` 为基线，按改动范围运行检查，提交并按分支保护规则推送，查看对应提交的 Actions 结果。 [GitHub Actions](https://github.com/savormundane/miliastra-wonderland-plugin/actions)
+从[工作原理](../how-it-works.md)和[源码索引](../../scripts/README.md)找到负责模块。以 `origin/dev` 为基线，按改动范围运行检查，提交并按分支保护规则推送，查看对应提交的 Actions 结果。 [GitHub Actions](https://github.com/savormundane/miliastra-wonderland-plugin/actions)
 
 普通开发在 CHANGELOG 的 `Unreleased` 记录面向创作者的行为变更。版本同步、标签与分发包归[定版流程](maintenance.md#定版与发行)。临时产物放到源码外，核对验证结果后清理可重建的副本及已合并分支。 [变更记录](../../CHANGELOG.md)
 
@@ -38,6 +38,7 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | 玩法实例、参数覆盖与恢复、同局对照和接入计划 | `& $miliastraPython -B scripts/test_components.py -v` |
 | 组合实例、成员覆盖、控件绑定和复盘归因 | `& $miliastraPython -B scripts/test_compositions.py -v` |
 | 游戏描述：出整关、组件装配、复盘导出写回、读回与写回已有关卡 | `& $miliastraPython -B scripts/test_game_build.py -v` |
+| 自动试玩和联合场景 | `& $miliastraPython -B scripts/test_play.py -v` |
 | 接口与接线、动作报告、判定用例和参数预期 | `& $miliastraPython -B scripts/test_interfaces.py -v` |
 | 中文 API 检索、资料与节点查询 | `& $miliastraPython -B scripts/test_chinese_lookup.py -v` |
 | 物件变换与字段保护 | `& $miliastraPython -B scripts/test_native_entity_transform.py -v` |

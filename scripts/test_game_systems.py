@@ -178,8 +178,9 @@ class LevelTests(unittest.TestCase):
             update(self.tmp / 'again.json', self.tmp / 'first', self.tmp / 'third', base=self.tmp / 'second' / 'level' / 'level.gil')
         del value['statuses'][0]
         write_json(self.tmp / 'less.json', value)
-        with self.assertRaisesRegex(UpdateRefused, '去掉了单位状态 减速'):
-            update(self.tmp / 'less.json', self.tmp / 'first', self.tmp / 'fourth')
+        report = update(self.tmp / 'less.json', self.tmp / 'first', self.tmp / 'fourth')
+        self.assertIn('删掉状态 减速', report['changes'])
+        self.assertNotIn('status:减速', self.ids(self.tmp / 'fourth'))
 
     def test_enemies_and_buttons_go_into_a_level_made_elsewhere(self):
         from game_read import read
@@ -199,6 +200,154 @@ class LevelTests(unittest.TestCase):
             self.assertIn(part, said)
         read(self.tmp / 'more' / 'level' / 'level.gil', self.tmp / 'again', name='改过的关卡')
         self.assertEqual(read_json(self.tmp / 'again' / 'source' / 'game.json')['existing']['objects'][0]['color'], '#FF0000')
+
+
+EFFECTS = {'effect': '黄色球形光晕', 'offset_m': [0, 1, 0]}
+FULL = {
+    'schema': 'miliastra-game/v1', 'name': '试验场',
+    'scene': {'models': {'schema': 1, 'elements': [BOX(k) for k in ('crate', 'car', 'potion', 'sword', 'arrow')]}, 'objects': [
+        {'key': 'ground', 'name': '地面', 'shape': 'cube', 'position_m': [0, -0.25, 0], 'scale': [60, 0.5, 60]},
+        {'key': 'crate1', 'name': '木箱', 'model': 'crate', 'position_m': [5, 0, 5]},
+        {'key': 'car1', 'name': '车', 'model': 'car', 'position_m': [0, 0, 10]},
+        {'key': 'potion1', 'name': '药', 'model': 'potion', 'position_m': [3, 0, -3]}]},
+    'cameras': [{'key': '背后', 'mode': 'over_shoulder'}, {'key': '俯视', 'mode': 'top_down', 'distance_m': 18}, {'key': '跟车', 'mode': 'object'}],
+    'records': {'leaderboards': [{'key': '用时', 'shows': 'time'}, {'key': '总分'}], 'achievements': [{'key': '百箱斩', 'goal': 100, 'rarity': 'gold'}]},
+    'players': {'variables': [{'name': '积分', 'type': 'integer'}], 'class': {'health': 300, 'camera': '背后'}, 'skills': ['三连斩', '连环拳', '重击', '瞄准']},
+    'economy': {'currencies': [{'key': '金币'}],
+                'items': [{'key': '药水', 'rarity': 'green', 'drop': 'potion', 'cooldown_seconds': 3, 'on_use': [{'heal': 100}]}],
+                'equipment': [{'key': '铁剑', 'type': '武器', 'stats': {'attack': 20, 'speed_percent': 10}, 'drop': 'sword'}],
+                'shops': [{'key': '铺子', 'sell': [{'item': '铁剑', 'currency': '金币', 'price': 5}]}], 'start': {'药水': 2}},
+    'creatures': [{'key': '小兵', 'creature': '打手丘丘人', 'health': 80, 'loot': {'药水': 1}, 'placed': [{'position_m': [-10, 0, 0]}]}],
+    'skills': [
+        {'key': '三连斩', 'combo': {'weapon': 'sword'}, 'hit': {'coefficient': 1}, 'held': '单手剑01'},
+        {'key': '连环拳', 'combo': {'weapon': 'fists', 'steps': [{'hit': {'damage': 10}}, {'hit': {'damage': 40, 'level': 'launch'}}]}},
+        {'key': '重击', 'hold': {'longest_seconds': 5, 'charged': {'after_seconds': 1.5, 'hit': {'damage': 100, 'level': 'heavy'}}}, 'hit': {'damage': 30, 'level': 'none'}},
+        {'key': '瞄准', 'aim': {'fov_deg': 40}, 'shoot': 'arrow'}],
+    'behaviors': [
+        {'element': 'crate', 'hurtbox': {'size_m': [1, 1, 1]}, 'health': 50, 'hit_effects': {'hit': '白色烟尘'}, 'trigger_source': {'size_m': [1, 1, 1]},
+         'loot': {'铁剑': 1}, 'effects': [EFFECTS], 'sounds': [{'sound': 10024, 'active': False}], 'scan': {'range_m': [0, 12]}, 'cursor_box': {'size_m': [1, 1, 1]},
+         'on_hit': [{'achieve': '百箱斩'}, {'sound_on': 'self'}, {'leaderboard': '总分', 'value': '积分'}]},
+        {'element': 'car', 'camera': '跟车', 'options': [{'text': '坐上去', 'do': [{'camera': '跟车', 'on': 'car1'}]}, {'text': '下来', 'do': [{'camera': 'back'}]}]},
+        {'element': 'arrow', 'projectile': {'velocity': [0, 0, 20]}, 'strike': {'damage': 30}}],
+    'rules': [{'when': 'join', 'do': [{'if': {'achieved': '百箱斩'}, 'then': [{'camera': '俯视'}]}]},
+              {'when': {'use': '药水'}, 'do': [{'effect': '白色烟尘', 'on': 'car1'}]}],
+}
+
+
+class WiderDescriptionTests(unittest.TestCase):
+    def test_mistakes_with_cameras_records_gear_and_skills(self):
+        def wrong(edit, message):
+            value = copy.deepcopy(FULL)
+            edit(value)
+            tmp = Path(tempfile.mkdtemp())
+            write_json(tmp / 'game.json', value)
+            with self.assertRaisesRegex(ValueError, message):
+                expand(tmp / 'game.json', tmp / 'source')
+        wrong(lambda g: g['players']['class'].update(camera='跟车'), '跟着物件')
+        wrong(lambda g: g['rules'][0]['do'].append({'camera': '跟车'}), '要写 on')
+        wrong(lambda g: g['records'].update(score_groups=[{'key': '默认组', 'win': 10, 'lose': -5}]), '只能用一种')
+        wrong(lambda g: g['economy']['items'][0].pop('on_use'), 'on_use')
+        wrong(lambda g: g['creatures'][0].update(loot={'金币': 1}), 'loot')
+        wrong(lambda g: g['skills'][0].update(hold=True), '只写一种')
+        wrong(lambda g: g['skills'][1]['combo'].update(steps=[{'hit': {}}] * 4), '1–3')
+        wrong(lambda g: g['skills'][2]['hold']['charged'].update(after_seconds=9), '不超过 5')
+
+
+@unittest.skipUnless(__import__('capabilities').doctor()['node'], 'native production needs Node')
+class WiderLevelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from game_build import build
+
+        cls.tmp = Path(tempfile.mkdtemp())
+        write_json(cls.tmp / 'game.json', FULL)
+        build(cls.tmp / 'game.json', cls.tmp / 'first')
+
+    def test_the_level_holds_every_part(self):
+        from level_inventory import container, fields, unique, vals
+        from miliastra.native.core import get
+        from miliastra.native.scene import typed_record
+
+        _, root = container((self.tmp / 'first' / 'level' / 'level.gil').read_bytes())
+        self.assertLessEqual({'背后', '俯视', '跟车'}, {get(get(row, 2), 1).decode() for row in vals(fields(unique(root, 18)), 1)})
+        kept = unique(root, 25)
+        self.assertEqual([get(row, 4).decode() for row in vals(fields(get(kept, 4)), 3)], ['用时', '总分'])   # the empty example is gone
+        self.assertEqual([get(row, 2).decode() for row in vals(fields(get(kept, 3)), 4)], ['百箱斩'])
+        ids = {name: row['id'] for name, row in read_json(self.tmp / 'first' / 'level' / 'bindings.json')['bindings'].items()}
+        templates = {get(row, 1, 0): row for row in vals(fields(unique(root, 4)), 1)}
+        crate = templates[ids['template:crate']]
+        for kind in (6, 23, 29, 39, 45):     # effects, trigger source, sounds, scan tags, cursor box
+            self.assertIsNotNone(typed_record(crate, 8, kind), kind)
+        self.assertIsNotNone(typed_record(templates[ids['template:car']], 8, 13))
+        self.assertIsNotNone(typed_record(templates[ids['template:car']], 8, 6))     # a rule shows an effect on it
+        self.assertEqual(get(templates[ids['template:potion']], 9, 0), 2)     # something to pick up
+
+    def test_all_of_it_changes_in_place(self):
+        from game_update import update
+
+        value = copy.deepcopy(FULL)
+        value['cameras'][1]['distance_m'] = 25
+        value['records']['achievements'][0]['goal'] = 50
+        value['economy']['equipment'][0]['stats']['attack'] = 35
+        value['skills'][2]['hold']['charged']['after_seconds'] = 1
+        value['skills'][1]['combo']['steps'].append({'hit': {'damage': 60}})
+        write_json(self.tmp / 'changed.json', value)
+        said = '；'.join(update(self.tmp / 'changed.json', self.tmp / 'first', self.tmp / 'second')['changes'])
+        for part in ('改了镜头 俯视', '改了成就 百箱斩', '铁剑', '重击', '连环拳'):
+            self.assertIn(part, said)
+
+
+class PictureTests(unittest.TestCase):
+    """Pictures of the interface: on the screen and as the face of a button, drawn with controls and changed in place."""
+
+    def test_pictures_go_into_the_level_and_change_under_the_same_ids(self):
+        from PIL import Image, ImageDraw
+        from game_build import build
+        from game_update import update
+        from level_inventory import container, fields, unique, vals
+        from miliastra.native.core import get
+
+        tmp = Path(tempfile.mkdtemp())
+        icon = Image.new('RGBA', (32, 32))
+        ImageDraw.Draw(icon).ellipse((3, 3, 28, 28), fill=(200, 60, 40, 255))
+        icon.save(tmp / 'icon.png')
+        drawing = {'canvas': [200, 60], 'elements': [{'type': 'capsule', 'size': [200, 60], 'color': '#204060'}, {'type': 'text', 'size': [160, 40], 'text': '守住营地'}]}
+        write_json(tmp / 'banner.json', drawing)
+        game = {'schema': 'miliastra-game/v1', 'name': '画面', 'ui': {'hud': [
+            {'name': '徽章', 'picture': 'icon.png', 'shapes': 4, 'size': [64, 64], 'anchor': 'top-left', 'offset_px': [80, -80]},
+            {'name': '横幅', 'picture': 'banner.json', 'anchor': 'top', 'hidden': True},
+            {'name': '开始', 'button': '开始', 'picture': 'icon.png', 'shapes': 4, 'size': [96, 96], 'do': [{'show_ui': '横幅'}, {'hide_ui': '徽章'}]}]}}
+        write_json(tmp / 'game.json', game)
+        build(tmp / 'game.json', tmp / 'first')
+
+        def ids(out):
+            return {name: row['id'] for name, row in read_json(tmp / out / 'level' / 'bindings.json')['bindings'].items() if name.startswith('control')}
+
+        def members(out, group):
+            _, root = container((tmp / out / 'level' / 'level.gil').read_bytes())
+            record = next(row for row in vals(fields(unique(root, 9)), 502) if get(row, 501, 0) == group)
+            return get(record, 503)
+
+        first = ids('first')
+        self.assertLessEqual({'control_group:徽章', 'control_group:横幅', 'control:开始'}, set(first))
+        self.assertTrue(members('first', first['control_group:徽章']))
+        made = tmp / 'first/source/pictures'
+        self.assertEqual(len([p for p in made.glob('*.json') if p.with_suffix('.png').is_file()]), 3)   # each with a preview
+
+        game['ui']['hud'][0]['offset_px'] = [120, -80]
+        drawing['elements'][1]['text'] = '再来一局'
+        write_json(tmp / 'banner.json', drawing)
+        write_json(tmp / 'game.json', game)
+        said = '；'.join(update(tmp / 'game.json', tmp / 'first', tmp / 'second')['changes'])
+        self.assertIn('徽章', said)
+        self.assertIn('横幅', said)
+        self.assertNotIn('开始', said)
+        self.assertEqual(ids('second'), first)
+
+        for change, message in (({'shapes': 0}, 'shapes'), ({'picture': 'missing.png'}, 'missing')):
+            write_json(tmp / 'wrong.json', {**game, 'ui': {'hud': [{**game['ui']['hud'][0], **change}]}})
+            with self.assertRaisesRegex((ValueError, OSError), message):
+                build(tmp / 'wrong.json', tmp / 'wrong')
 
 
 class OlderSaveTests(unittest.TestCase):

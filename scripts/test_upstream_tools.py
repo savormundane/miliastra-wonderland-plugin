@@ -1,5 +1,5 @@
-"""Upstream tools bundled unchanged: GIL script export and graph layout, composite interface
-shapes, the 2D image and sound index, and picture-to-block scenes."""
+"""Upstream tools bundled unchanged: GIL script export and graph layout, the 2D image
+and sound index, and picture-to-block scenes."""
 import hashlib
 import json
 import math
@@ -10,21 +10,15 @@ from pathlib import Path
 from authoring_io import PLUGIN, read_json
 from level_authoring import export_scripts, graph_layout, register_script
 from miliastra.native.scene import read_gia
-from miliastra.native.ui_gia import normalize
 import resource_catalogue
 
 VENDORED = {
-    'qianxing-pintu-algorithm': 'MIT',
     'miliastra-2d-lua-skill': 'MIT',
     'genshin-miliastra-mcp-models': 'MIT',
     'miliastra-crazyworld': 'GPL-3.0',
 }
 ENTRANCE = PLUGIN / 'samples' / 'creator-demos' / 'gil' / 'entrance.gil'
 GRAPHS = PLUGIN / 'scripts/test-levels/graphs.gil'
-
-
-def element(kind, **fields):
-    return normalize({'elements': [dict(type=kind, **fields)]})['elements']
 
 
 class VendoredFilesTests(unittest.TestCase):
@@ -42,10 +36,6 @@ class VendoredFilesTests(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(data).hexdigest(), record['sha256'], name)
                 blob = hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
                 self.assertEqual(blob, record['git_blob_sha1'], name)
-
-    def test_unbundled_upstream_parts_stay_out(self):
-        pintu = PLUGIN / 'vendor' / 'qianxing-pintu-algorithm'
-        self.assertEqual({p.suffix for p in pintu.iterdir()} - {'', '.json', '.py'}, set())
 
 
 class LevelScriptTests(unittest.TestCase):
@@ -75,40 +65,6 @@ class LevelScriptTests(unittest.TestCase):
         node = layout['graphs'][0]['nodes'][0]
         self.assertEqual(set(node), {'nodeIndex', 'nodeId', 'x', 'y'})
         self.assertEqual(graph_layout(ENTRANCE)['graph_count'], 0)
-
-
-class CompositeShapeTests(unittest.TestCase):
-    def test_rounded_rectangle_is_two_rectangles_and_four_corners(self):
-        parts = element('rounded_rect', name='btn', center={'x': 10, 'y': 20}, size={'width': 40, 'height': 20}, radius=5, color='#336699')
-        kinds = sorted(p['type'] for p in parts)
-        self.assertEqual(kinds, ['ellipse'] * 4 + ['rectangle'] * 2)
-        corners = sorted((p['center']['x'], p['center']['y']) for p in parts if p['type'] == 'ellipse')
-        self.assertEqual(corners, [(-5.0, 15.0), (-5.0, 25.0), (25.0, 15.0), (25.0, 25.0)])
-        self.assertTrue(all(p['name'].startswith('btn_') for p in parts))
-
-    def test_horizontal_capsule_keeps_its_ends_on_the_x_axis(self):
-        parts = element('capsule', center={'x': 0, 'y': 0}, size={'width': 60, 'height': 20}, color='#FFFFFF')
-        ends = sorted(p['center']['x'] for p in parts if p['type'] == 'ellipse')
-        self.assertEqual(ends, [-20.0, 20.0])
-        body = next(p for p in parts if p['type'] == 'rectangle')
-        self.assertAlmostEqual(abs(body['rotation']['z']) % 180, 90)
-
-    def test_composites_must_be_opaque(self):
-        with self.assertRaisesRegex(ValueError, '不透明'):
-            element('rounded_rect', center={'x': 0, 'y': 0}, size={'width': 10, 'height': 10}, radius=2, color='#FFFFFF', alpha=128)
-
-    def test_polygon_triangles_cover_the_outline(self):
-        outline = [[0, 0], [30, 0], [30, 10], [10, 10], [10, 30], [0, 30]]
-        triangles = element('polygon', points=outline, color='#00FF00')
-        self.assertTrue(all(p['type'] == 'triangle' for p in triangles))
-        area = sum(p['size']['width'] * p['size']['height'] / 2 for p in triangles)
-        self.assertAlmostEqual(area, 500, delta=5)
-
-    def test_line_rotation_is_counter_clockwise_with_y_up(self):
-        drawing = {'schema': 1, 'size': [6, 6], 'shapes': [
-            {'kind': 'line', 'points': [0, 5, 3, 2], 'width': 1, 'color': [0, 0, 0, 255]}]}
-        line, = normalize(drawing)['elements']
-        self.assertAlmostEqual(line['rotation']['z'], 45)
 
 
 class TwoDIndexTests(unittest.TestCase):

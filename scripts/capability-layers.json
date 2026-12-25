@@ -240,11 +240,11 @@
     "asset_fit": {
       "rules": {
         "implementation": "implemented",
-        "scope": "fit parameters, budget, resume and region guards"
+        "scope": "layer files, control budget and mount settings"
       },
       "generation": {
         "implementation": "implemented",
-        "scope": "deterministic premultiplied RGBA search"
+        "scope": "deterministic search with turned rectangles, ellipses and triangles"
       },
       "readback": {
         "implementation": "implemented",

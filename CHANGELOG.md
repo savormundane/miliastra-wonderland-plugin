@@ -4,6 +4,16 @@
 
 ## Unreleased
 
+- 关卡做好或改好后会自动玩几遍，报告胜利和失败能不能玩到、哪些节点出错、哪些图不可能运行，走不到时指出卡在哪个判断。已有关卡用 `game play` 也能试；改关卡时只报这次多出来的问题。[用法](references/workflows/level-play.md)
+- 联合场景的 `server` 改为直接运行整个关卡，只写 `source`、`players` 和 `seed`；步骤可以写玩家走路、选选项、按按钮、选卡牌和用技能。MCP 的 `simulate` 收到 GIL 时自动试玩，写 `mapping` 才只检查脚本启动。[写法](references/workflows/joint-simulation.md)
+- `game read` 能读出关卡里已有的技能、状态、怪物、道具、装备、商店、界面控件、元件功能和关卡设置，每类一个文件，改一项只写回那一项。已有内容可以改名和删除，新规则可以直接用它们。[写法](references/workflows/game.md#已有内容的设置)
+- 天空可以调主光源、天际线、背景色、环境色、太阳和月亮，也能按一天的时间变化。[写法](references/workflows/game-systems.md#天空和灯光)
+- 修正天空的星星、银河和云写了强度时，没有按新版编辑器的存法写进关卡。
+- 修正读回关卡时漏掉造物，以及原本就有引用问题的关卡不能用 `game update`。
+- 游戏描述新增镜头、排行榜、成就、段位、装备、能用的道具和掉落物，技能可以写连招、长按和瞄准，元件可以带特效、音效和受击特效。[写法](references/workflows/game-systems.md)
+- 修正技能受击反应写 `heavy`、`launch` 或 `none` 时编译失败，以及规则在插件生成的元件上播放特效不显示。
+- 图片可以直接写进关卡界面，也能当按钮的外观，不用再导出素材组。[写法](references/workflows/game-systems.md#图片)
+- 图片转界面控件换了新算法，用旋转的矩形、椭圆和三角形拼图，同样控件数下更接近原图。`assets fit` 的配置只需写控件预算，不再有检查点续算；试算候选 `shapes-N` 取代 `adaptive-rects` 和 `contour-rects`。[用法](references/assets/asset-fit.md)
 - 去掉改名前留下的兼容：不再识别旧的 `UGC_*` 环境变量；删除 `scripts/asset_core.py`、`scripts/asset_pipeline.py` 和 `scripts/client_check.py` 三个旧脚本入口，素材和 Lua 检查都走 `scripts/qianxing.py` 的 `assets` 和 `client` 命令。
 - 制作计划和试玩报告的 `domain` 改为 `miliastra-wonderland`，步骤的 `owner` 只认现在的 Skill、流程和能力名，素材清单的 `generator` 只认 `miliastra-wonderland-assets`，不再接受改名前的写法。
 - Codex 改用通用插件格式，不再需要单独的 `.codex-plugin`。Codex 不把终端里的环境变量传给插件，代理和插件设置写进 `runtime.json` 的新字段 `environment`。[写法](docs/runtime-environment.md#运行绑定文件-runtimejson)

@@ -22,9 +22,9 @@ MCP 的 `produce` 接收同一配置的路径、SHA-256 校验值和新输出目
 | 客户端 | `client.source` 指向单文件，或用 `client.assembly` [装配脚本](../editor/lua/client-assembly.md)。`client_check.spec` 可声明额外的 [Lua API 和绑定检查](../editor/lua/client-check.md)。 |
 | 关卡基底 | `level.spec` [创建新关卡](../gil/native-authoring.md)，或用 `native.base` 和 `native.spec`／`native.plan` [修改已有 GIL](../gil/native-changes.md)。有 `level` 时，`native.spec` 可省略 `base` 和 `base_sha256`，直接修改本轮新建的关卡；`spec` 与 `plan` 二选一。 |
 | 图、协议与存档 | `graphs.spec` [编译或替换节点图](../graph-code/node-graph-workflow.md)；`graphs.include_sources:true` 交付可编辑图源码。`protocol` 声明[信号合同](protocol-v2.md)，用 `protocol_native:true` 生成原生声明。`storage.spec` [生成存档](storage-authoring.md)，可选客户端或服务端传输。 |
-| 场景与素材 | `scene.spec` 创建[静态场景 GIA](../editor/native-scene.md)，`scene.whitebox` 导出白盒。`assets` 可生成[单件或批量图元](../assets/image-to-primitives.md)、[拟合素材](../assets/asset-fit.md)或导入 [GIA 素材](../assets/native-assets.md)。`animation` 负责[帧数据](../assets/animation.md)。 |
+| 场景与素材 | `scene.spec` 创建[静态场景 GIA](../editor/native-scene.md)，`scene.whitebox` 导出白盒。`assets` 可生成[单件或批量图元](../assets/image-to-primitives.md)、[分层图片](../assets/asset-fit.md)或导入 [GIA 素材](../assets/native-assets.md)。`animation` 负责[帧数据](../assets/animation.md)。 |
 | Lua 写回与界面 | `gil.mapping` 选择最终脚本的唯一映射名。Lua 写回以最近产出的 GIL 为基底；图阶段只输出 GIA 时沿用它的输入 GIL。`ui.spec` 声明[原生界面检查或调整](../editor/native-ui-layout.md)。 |
-| 检查与观察 | `platform.spec`、`project.spec` 和 `resources.spec` 分别执行[平台规则](../platform/platform-profiles.md)、[工程对象和引用](../editor/project-index.md)及[资源](../platform/resource-catalogue.md)检查。`simulation.spec`、`beyond.spec`、`experiment.spec` 分别接入[联合模型](joint-simulation.md)、[Beyond](beyond-backend.md)和[观察实验](algorithms-experiments.md)。 |
+| 检查与观察 | `platform.spec`、`project.spec` 和 `resources.spec` 分别执行[平台规则](../platform/platform-profiles.md)、[工程对象和引用](../editor/project-index.md)及[资源](../platform/resource-catalogue.md)检查。`simulation.spec`、`beyond.spec`、`experiment.spec` 分别接入[联合场景](joint-simulation.md)、[Beyond](beyond-backend.md)和[观察实验](algorithms-experiments.md)。 |
 
 ```json
 {
@@ -45,7 +45,7 @@ MCP 的 `produce` 接收同一配置的路径、SHA-256 校验值和新输出目
 - 支持具名引用的配置字段可用 `{"ref":"类型:键"}`。例如挂图目标用 `{"ref":"entity:gate"}`，白盒模板用 `{"ref":"template:sign"}`。Graph Code 用 `native_id("currency:coin")`，编译副本解析为整数，交付保留原始源码。数字 ID 仍可用。编译器检查基底、对象类别和实际身份。 [图绑定与校验](../graph-code/node-graph-workflow.md)
 - 基底变化时，从目标工程读取对象键或[重绑已有绑定](../graph-code/node-graph-workflow.md)。无 GIL 的快检和独立 GIA 构建可用 schema 1 绑定表，绑定身份为待查。
 - `place_static_scene` 的 `source:"@scene"` 指向本轮布景 GIA；重复布设与下一轮基底的 `layout-bindings.json` 用法见[原生场景](../editor/native-scene.md#重复布设)。
-- 拟合阶段用 `kind:"fit"` 命名并绑定基底、图片模板与容器。随后在 `bind_client_lua` 用 `source:"@asset:NAME"` 接入生成的 Lua，声明新增的 `mapping` 及允许改动的字段 `9`、`50`。批量素材用 `kind:"batch"` 接续预算试算，结果在 `asset-batches/<name>/`。导入 GIL 时，`append_client_ui.asset_data` 指向其中的 `data.json`。 [拟合挂载合同](../assets/asset-fit.md#生成可挂载的-lua-和软件预览) · [追加客户端界面](../gil/native-authoring.md#追加客户端界面模块)
+- 分层图片用 `kind:"fit"` 命名并绑定基底、图片模板与容器。随后在 `bind_client_lua` 用 `source:"@asset:NAME"` 接入生成的 Lua，声明新增的 `mapping` 及允许改动的字段 `9`、`50`。批量素材用 `kind:"batch"` 接续预算试算，结果在 `asset-batches/<name>/`。导入 GIL 时，`append_client_ui.asset_data` 指向其中的 `data.json`。 [拟合挂载合同](../assets/asset-fit.md#生成可挂载的-lua-和软件预览) · [追加客户端界面](../gil/native-authoring.md#追加客户端界面模块)
 
 `native.after_graphs` 可引用第二份 schema 2 补丁，其 `base_sha256:"@level"` 绑定初次写入和编译后的 GIL。用它给新编译的技能图追加原生技能等后置资源。仍须声明 `allowed_top_level_fields`。结果见 `native-final-report.json` 和 `native-final-diff.json`。 [原生玩法](../editor/native-gameplay.md)
 

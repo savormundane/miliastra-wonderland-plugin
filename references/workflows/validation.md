@@ -33,5 +33,5 @@ python scripts/qianxing.py capabilities --evidence CHECKS.json --tests-root TEST
 
 - **节点与挂载**。从最终产物核对源输出类型、消费者端口、声明身份和保护字段。 [原生数据流](../graph-code/native-dataflow-validation.md)
 - **界面与素材**。核对透明边缘、坐标、锚点、尺寸、顺序、颜色和实际控件数。用长名称、目标设备和重要输入动作检查命中。 [游玩检查](playability-workflow.md) · [素材检查](../assets/asset-inspection.md)
-- **多人和持久化**。覆盖身份、过期和重复、非法输入、超时、掉线和恢复。把离线模型和同版本实测各自登记。 [联合模型](joint-simulation.md) · [存储](storage-authoring.md)
+- **多人和持久化**。覆盖身份、过期和重复、非法输入、超时、掉线和恢复。把离线模型和同版本实测各自登记。 [联合场景](joint-simulation.md) · [存储](storage-authoring.md)
 - **交付完整性**。新目录保存文件，从清单检查输入、产物和保护范围；携带交付重建再核对输入闭包和确定性产物。 [可迁移重建](portable-delivery.md)

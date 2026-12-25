@@ -1,6 +1,14 @@
 {
   "schema": "miliastra-game/v1",
   "name": "月亮棋",
+  "goals": {
+    "win": {
+      "text": "你赢了"
+    },
+    "lose": {
+      "text": "少女赢了"
+    }
+  },
   "ui": {
     "script": "moon.lua",
     "templates": [

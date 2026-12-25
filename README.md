@@ -32,7 +32,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 | 二维：图片拼成界面图标 | 三维：白盒拼成机甲 |
 | --- | --- |
-| [![同一枚翠鸟胸针的三种做法。左为 3350 个矩形逐像素还原，中为 240 个矩形拟合，右为 115 个文本框运行挂载脚本的素材预览。下排放大同一处羽翼。](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针) | [![同一台原创机甲的三张插件三维预览。左为按部件拆开的 994 个白盒零件，中为拼成一个元件的整机，拄灯戟、举盾，右为头胸近景，斜面装甲由三棱柱和长方体拼出。](samples/creator-demos/mech/preview.png)](samples/creator-demos/mech/README.md) |
+| [![同一枚翠鸟胸针的三种做法。左为 3350 个矩形逐像素还原，中为 240 个旋转图元拟合，右为 115 个文本框运行挂载脚本的素材预览。下排放大同一处羽翼。](samples/creator-demos/png/kingfisher-comparison.png)](samples/creator-demos/png/README.md#翠鸟胸针) | [![同一台原创机甲的三张插件三维预览。左为按部件拆开的 994 个白盒零件，中为拼成一个元件的整机，拄灯戟、举盾，右为头胸近景，斜面装甲由三棱柱和长方体拼出。](samples/creator-demos/mech/preview.png)](samples/creator-demos/mech/README.md) |
 
 [从翠鸟原图做到翼缘动画](samples/creator-demos/png/README.md#翠鸟胸针) · [用白盒拼一台机甲](samples/creator-demos/mech/README.md) · [审阅并另存 GIL](samples/creator-demos/gil/README.md#审阅并另存) · [排查 Lua 报错](samples/creator-demos/lua/README.md)
 
@@ -107,20 +107,31 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 - 感谢 Miliastra-knowledge 整理平台资料。[Miliastra-knowledge](https://github.com/1475505/Miliastra-knowledge)
 - 感谢 genshin-miliastra-mcp 整理音效、特效资料和场景样例。[genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)
 - 感谢 miliastra-2d-lua-skill 整理界面图片和音效索引。[miliastra-2d-lua-skill](https://github.com/HarukaTea/miliastra-2d-lua-skill)
+
+**文件格式与生成**
+
+- 感谢 UGC-File-Generate-Utils 分享用代码生成 GIA、GIL 文件的工具。[UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)
+- 感谢 miliastra-crazyworld-3d-modeling 提供白盒建模方法、设计指南和实测尺寸，并公开白盒元件 GIA 的字段说明。[miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)
+
+<details>
+<summary>历史参考&灵感来源</summary>
+
+**平台资料与素材**
+
 - 感谢没空放肆分享 GEIMG 的图元处理资料和拟 L2D 案例，插件可以直接导入 GEIMG 导出的图元。[GEIMG Wiki](https://docs.lumkfs.cn/GEIMG-WIKI/)
 
 **文件格式与生成**
 
 - 感谢 genshin-miliastra-file-format 整理千星奇域导出文件的二进制格式。[genshin-miliastra-file-format](https://github.com/script-1024/genshin-miliastra-file-format)
-- 感谢 miliastra-gil-toolkit 提供读取 GIL 内嵌脚本和节点图的工具。[miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit)
-- 感谢 UGC-File-Generate-Utils 分享用代码生成 GIA、GIL 文件的工具。[UGC-File-Generate-Utils](https://github.com/luern0313/UGC-File-Generate-Utils)
-- 感谢 Miliastra-image-editor-webui 提供生成界面素材组 GIA 的脚本。[Miliastra-image-editor-webui](https://github.com/duduk233/Miliastra-image-editor-webui)
-- 感谢 qianxing-pintu-algorithm 提供把圆角矩形、胶囊和多边形拆成基础图形的几何算法。[qianxing-pintu-algorithm](https://github.com/333zzz33364/qianxing-pintu-algorithm)
+- 感谢 miliastra-gil-toolkit 公开 GIL 内嵌脚本和节点图的读法。[miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit)
+- 感谢 Miliastra-image-editor-webui 公开界面素材组 GIA 的写法。[Miliastra-image-editor-webui](https://github.com/duduk233/Miliastra-image-editor-webui)
+- 感谢 qianxing-pintu-algorithm 分享把圆角矩形、胶囊和多边形拆成基础图形的思路。[qianxing-pintu-algorithm](https://github.com/333zzz33364/qianxing-pintu-algorithm)
 - 感谢 Miliastra-toolbox-primitive-shape 分享经典与超限模式 GIA 的转换方法。[Miliastra-toolbox-primitive-shape](https://github.com/duduk233/Miliastra-toolbox-primitive-shape)
 - 感谢 XingGou 分享静态 GIA 和坐标转换的研究。[XingGou](https://github.com/Crazyfourrrrrrrrrrr/XingGou)
 - 感谢 Miliastra-Tools 分享白盒枢轴的做法。[Miliastra-Tools](https://github.com/Ayn1631/Miliastra-Tools)
-- 感谢 miliastra-crazyworld-3d-modeling 提供白盒建模方法、设计指南和实测尺寸，并公开白盒元件 GIA 的字段说明。[miliastra-crazyworld-3d-modeling](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)
 - 感谢 miliastra-3d-model-to-gia 公开编辑器导出的元件 GIA 样本。[miliastra-3d-model-to-gia](https://github.com/Interverse/miliastra-3d-model-to-gia)
+
+</details>
 
 ## 许可证
 

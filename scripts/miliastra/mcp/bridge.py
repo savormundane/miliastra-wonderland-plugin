@@ -30,7 +30,7 @@ READ_FILE_OPERATIONS={
     'resources_lookup':('query','mode','limit','catalogue','catalogue_sha256','resource_type'),
     'scene_preview':('sha256','before','before_sha256'),
     'asset_preview':('sha256','max_controls','step','display','alpha_min','control_context','target','max_bytes'),
-    'asset_fit':('sha256','spec_sha256','resume','resume_sha256','initial','initial_sha256','steps','preview'),
+    'asset_fit':('sha256','spec_sha256','preview'),
 }
 OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,
                  'api_lookup':('version',),'native_plan':('patch','spec','spec_sha256','summary'),'produce':('summary',),
@@ -220,13 +220,13 @@ class Bridge:
                 raise ValueError('Resource lookup limit must be from 1 to 100')
         digest_fields=(('catalogue','catalogue_sha256'),('input','sha256'),
                        ('spec','spec_sha256' if operation in ('native_plan','asset_fit') else 'sha256'),
-                       ('resume','resume_sha256'),('initial','initial_sha256'),('other','other_sha256'),
+                       ('other','other_sha256'),
                        ('plan','plan_sha256'),('report','report_sha256'),('contract','contract_sha256'),('job','job_sha256'),
                        ('bindings','bindings_sha256'),('before','before_sha256'),('source_map','source_map_sha256'),
                        ('recording','recording_sha256'))
         for field,digest_field in digest_fields:
             if field not in args:
-                if field in ('job','bindings','resume','initial','source_map') and digest_field in args:raise ValueError(field+' path required')
+                if field in ('job','bindings','source_map') and digest_field in args:raise ValueError(field+' path required')
                 continue
             path=self.path(args[field],project,output_root);actual=sha_file(path)
             if not automatic or digest_field in args:

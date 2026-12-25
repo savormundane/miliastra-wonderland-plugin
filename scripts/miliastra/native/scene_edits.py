@@ -8,12 +8,11 @@ from level_inventory import container, entity_graph_ids, fields, unique, vals
 from level_authoring import flt, integer, msg, set_section, stream, text, vi
 from miliastra.native.core import get, replace_message
 from miliastra.native.scene import (
-    GIL_HEADER, OBJECT_ID_END, OBJECT_ID_START, TRS, encode_vector, is_object_id, ordinary_object,
+    CREATURE_ID_END, CREATURE_ID_START, GIL_HEADER, OBJECT_ID_END, OBJECT_ID_START, TRS, encode_vector, is_creature_id, is_object_id, ordinary_object,
     placed_details, read_gia, read_templates, read_transform, read_vector, singular, typed_record, vector,
 )
 
 WHITEBOX = {10009001: '长方体', 10009002: '球体', 10009008: '圆柱', 10009009: '圆锥'}
-CREATURE_ID_START, CREATURE_ID_END = 0x40800001, 0x408FFFFF
 DECORATION_START = 0x40000001
 DECORATION_END = 0x400FFFFF
 
@@ -407,7 +406,7 @@ def patch_entity_transform(target, changes):
 
 def set_entity_transform(data, op):
     schema(op, ('op', 'section', 'entity_id', *TRS), ('op', 'section', 'entity_id'))
-    if type(op['section']) is not int or op['section'] != 5 or not is_object_id(op['entity_id']):
+    if type(op['section']) is not int or op['section'] != 5 or not (is_object_id(op['entity_id']) or is_creature_id(op['entity_id'])):
         raise ValueError('请选段 5 里摆放的物件')
     changes = {n: vector(op[name], name, positive=name == 'scale')
                for n, name in enumerate(TRS, 1) if name in op}
@@ -420,7 +419,7 @@ def set_entity_transform(data, op):
     section = singular(root, 5, default=b'')
     target = select_record(section, 1, ident, 'Placed entity')
     singular(fields(target), 1, 0)
-    templates = read_templates(root)
+    templates = read_templates(root, creatures=is_creature_id(ident))
     before = placed_details(target, templates)
     if not before['transform_editable']:
         raise ValueError('这个物件的位置记录格式或缩放超出了能安全写入的范围')

@@ -83,7 +83,7 @@ python scripts/qianxing.py level bind CURRENT.gil --control CONTROL_GUID --scrip
 
 ## 将生成的 Lua 挂到现有关卡
 
-用 [图片拟合](../assets/asset-fit.md#生成可挂载的-lua-和软件预览) 从目标关卡读取图片模板和客户端容器，再用 `native_plan` 审阅挂载。把返回的 `mount.gil_binding.control_guid` 用在操作中。原生补丁使用相同的关卡摘要，允许顶层字段 `9`、`50`。
+用 [`assets fit`](../assets/asset-fit.md#生成可挂载的-lua-和软件预览) 从目标关卡读取图片模板和客户端容器，再用 `native_plan` 审阅挂载。把返回的 `mount.gil_binding.control_guid` 用在操作中。原生补丁使用相同的关卡摘要，允许顶层字段 `9`、`50`。
 
 ```json
 {"op":"bind_client_lua","control_guid":1073745924,"source":"fitted/mounted.lua","mapping":"marker.lua","fit_catalog":"fitted/catalog.json"}

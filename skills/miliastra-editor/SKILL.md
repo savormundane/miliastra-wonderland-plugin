@@ -13,7 +13,8 @@ description: "查询原神千星奇域（UGC）平台资料和客户端 API，�
 - 创作者要的是一个能直接打开的关卡时，用 produce 把 level 和 scene（含白盒元件 models）做成同一个 GIL；只在他们要单独素材时才单独导出 GIA。
 - 创作者要一个能玩的完整游戏时，写一份[游戏描述](../../references/workflows/game.md)交给 produce：场景、物件的触发区和规则、玩家变量、信号和界面写在一起，按名字互相引用，一次出一个 GIL。敌人、技能、状态、商店、按钮、选择、队伍、天空也写在里面，[写法](../../references/workflows/game-systems.md)。常见规则用动作写，规则写不出的逻辑再手写 Graph Code 挂上。
 - 游戏生成后要改，先改上次交付里的 source/game.json：关卡还没在编辑器里动过就重新 produce；已经导入并改过，就用 miliastra-game-update/v1 任务把改动写进创作者导出的关卡，不要推倒重来覆盖他们在编辑器里的修改。
-- 要改进创作者已有的关卡（编辑器做的、别人做的都算）时，先用 miliastra-game-read/v1 任务把关卡读回成游戏描述，改其中的 existing 物件和新增内容，再用 miliastra-game-update/v1 写回；已有节点图、信号和界面保持原样。
+- 要改进创作者已有的关卡（编辑器做的、别人做的都算）时，先用 miliastra-game-read/v1 任务把关卡读回成游戏描述，改其中的 existing 物件、source/records 里的设置（技能、状态、怪物、道具、界面等，能写哪些看 settings.md）和新增内容，再用 miliastra-game-update/v1 写回；没改的内容保持原样。
+- produce 和 game update 的结果里有 trial，是关卡做好后[自动试玩](../../references/workflows/level-play.md)的报告：error 改掉再交付；某个结局没有玩到时按给出的图、判断和数值找原因，确实是模拟的玩家打不过再放行，并告诉创作者。输赢只在 Lua 里判断的游戏在描述里写 goals。
 - 用白盒零件建模或摆布景时，交付前先看 preview.png 四视图核对比例和穿插；物件目录里的模型尺寸来自第三方记录，导入后以编辑器为准。
 - 建模或布景的结果要给创作者看时，把 preview.html 交给他们：浏览器里能转动缩放，手机也能打开，不用先导入编辑器。
 - 风车、门、转台这类要动的部件，单独做成元件并把转轴放在原点，在布局里给它的摆放加 motion（spin、swing、move 或 path），用 produce 写进关卡；交付前在 preview.html 里看动作。

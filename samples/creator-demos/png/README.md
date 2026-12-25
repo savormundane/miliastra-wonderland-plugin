@@ -4,17 +4,17 @@
 
 把这枚 192 × 192 的透明胸针放进界面的 96 × 96 图标位。假设整个界面还能放 240 个控件，怎样保住翠鸟的金色翼缘和细喙？ [下载原画](kingfisher.png)
 
-![上排同为 96 × 96 的翠鸟，下排将同一处鸟翼放大三倍。左为 3350 个矩形逐像素重绘，中为 240 个矩形拟合，右为 115 个文本框执行挂载 Lua 后的素材预览。](kingfisher-comparison.png)
+![上排同为 96 × 96 的翠鸟，下排将同一处鸟翼放大三倍。左为 3350 个矩形逐像素重绘，中为 240 个旋转图元拟合，右为 115 个文本框执行挂载 Lua 后的素材预览。](kingfisher-comparison.png)
 
-左图用 3350 个矩形还原目标尺寸的每个像素，供比较细节。中图用 240 个矩形，鸟翼上的金线已并入色块。右图用 115 个文本框，每行方块字符都能分段着色，金线和喙尖在截图中仍可辨认。三图取同一位置，第二排将细节放大三倍。
+左图用 3350 个矩形还原目标尺寸的每个像素，供比较细节。中图用 240 个旋转的矩形、椭圆和三角形，金线和喙尖都保住了。右图用 115 个文本框，每行方块字符都能分段着色，细节更接近左图。三图取同一位置，第二排将细节放大三倍。
 
-> 把 kingfisher.png 做成 96 × 96 的界面胸针。我扣除已有控件和预留后，最多还能增加 240 个。请比较矩形和文本框，给我看翼缘细节，再用我提供的文本框模板索引生成挂载脚本并运行软件预览。
+> 把 kingfisher.png 做成 96 × 96 的界面胸针。我扣除已有控件和预留后，最多还能增加 240 个。请比较图片框和文本框，给我看翼缘细节，再用我提供的文本框模板索引生成挂载脚本并运行软件预览。
 
 **复现对照。** 让助手用 `asset_preview` 比较 `display=[96,96]`、`max_controls=240`、`target="compare"` 下的候选。选中彩色文本行 `rgba-rows` 后，助手把同一份源图、试算报告、校验值和文本框模板索引交给 `asset_generate`。设 `preview=true` 即可在对话中看到挂载脚本画出的胸针。同屏有多枚时，先把可用控件分给每一枚。 [预算与计数范围](../../../references/assets/image-to-primitives.md#界面还容得下多少个控件)
 
 **在自己的关卡接入。** 在「界面控件组库 → 客户端控件模板」创建一个以文本框为根的模板，记下索引。下载 [115 文本框版 kingfisher.lua](kingfisher.lua)，把第一行 `MOUNT` 的 `template_index` 换成该索引，再将这份脚本映射到居中的客户端容器。试玩时检查浅色翼缘、喙尖和字行接缝。实际字体会影响方块字形及间距。 [文本框界面控件](https://act.mihoyo.com/ys/ugc/tutorial/detail/mhnltrr3g966)
 
-右图由 Miliastra Assets 在 Windows 上运行随附 Lua 绘制。对目标 96 × 96 区域计算归一化预乘 RGBA 均方误差，逐像素矩形为 0，240 矩形为 0.005828，文本框截图为 0.000527。此例的挂载脚本为 41,772 字节，运行时展开的富文本合计 96,576 个 UTF-8 字节。游戏内显示和真机帧率仍需试玩确认。
+右图由 Miliastra Assets 在 Windows 上运行随附 Lua 绘制。对目标 96 × 96 区域计算归一化预乘 RGBA 均方误差，逐像素矩形为 0，240 个旋转图元为 0.00092，文本框截图为 0.000527。此例的挂载脚本为 41,772 字节，运行时展开的富文本合计 96,576 个 UTF-8 字节。游戏内显示和真机帧率仍需试玩确认。
 
 ### 让翼缘的金线动起来
 
@@ -24,102 +24,47 @@
 
 1. **保留底图。** [图层清单](kingfisher-layers.json) 继续读取上面的 [kingfisher.png](kingfisher.png)，用 `rgba-rows` 生成同样的 115 个文本框。上层用 [5 个图元](kingfisher-motion/glint.json) 叠出柔光、金色光晕、两道窄光和白色亮心。两层共用 192 × 192 的原画坐标。
 2. **让高光移动。** [动画配置](kingfisher-motion/fit.json) 把这 5 个图元挂在一个空容器下。2.4 秒内向翼根滑动、停驻、折返，最大位移为显示尺寸上的向右 21.5 像素、向下 6 像素。调节速度改 `motion.tracks` 的秒数，调整路线改 `dx, dy` 的源图像素值。
-3. **预览并接入。** 将整份 `png/` 样例复制到已授权的工程。让助手把图层清单和动画配置交给 `asset_fit`，指定新输出目录并设 `preview=true`，就能看到翼缘高光的取样帧，并取得绘制它的 `mounted.lua`。接入关卡时，将配置里的图片、文本框、空容器模板索引和实心圆资源 ID 换成自己的，再生成一次。三个模板各自只含一个根控件，将脚本映射到居中的胸针容器。[下载动图使用的 Lua](kingfisher-motion/mounted.lua)
+3. **预览并接入。** 将整份 `png/` 样例复制到已授权的工程。让助手把图层清单和动画配置交给 `asset_fit`，指定新输出目录并设 `preview=true`，就能看到翼缘高光的取样帧，并取得绘制它的 `mounted.lua`。接入关卡时，将配置里的图片、文本框、空容器模板索引换成自己的，再生成一次。三个模板各自只含一个根控件，将脚本映射到居中的胸针容器。[下载动图使用的 Lua](kingfisher-motion/mounted.lua)
 
 | 96 × 96 胸针 | 静态版 | 翼缘动画版 |
 | --- | ---: | ---: |
 | 示例同屏控件（含 1 个挂载根） | 116 | **122** |
 | 启动时写入的文本框及富文本字节 | 115 个，96,576 B | 115 个，96,576 B |
-| 挂载 Lua 文件 | 41,772 B | 48,129 B |
+| 挂载 Lua 文件 | 41,772 B | 48,292 B |
 | 播放时的控件写入 | 0 | 移动帧 1 次父容器位置，停驻帧 0 次 |
 
-这组模板新增 5 个图片和 1 个运动容器，按本例整屏上限 240 计，还可容纳 118 个其他控件。若目标界面已放置其他控件，也要从余量中扣除。`max_total_controls=239` 是预先扣掉挂载根后允许脚本新增的数量。
+这组模板新增 5 个图片和 1 个运动容器，按本例整屏上限 240 计，还可容纳 118 个其他控件。若目标界面已放置其他控件，也要从余量中扣除。`max_controls=239` 是预先扣掉挂载根后允许脚本新增的数量。
 
 上面的循环动图来自同一份挂载 Lua 在 Windows 素材预览中的连续截图。按 30 Hz 播放一轮共更新 72 次，60 次只移动父容器，12 次无控件写入。运行期间创建、销毁和重写文字均为 0。相对静态底图，每帧仅有翼缘的 39–48 个像素改变。整个循环里有 9,040 / 9,216 个像素始终与静态版一致，首尾全屏截图逐字节相同。对照 3,350 个矩形的静止参照，动画各帧的均方误差范围为 0.000598–0.000774，包含刻意画亮的高光。设备帧耗时、游戏字体和实际贴图仍需在目标关卡核对。
 
-## 检查点图标
+## 直接放进关卡界面
 
-这个 24 × 24 的小图标演示 20 个控件预算下的取舍，以及怎样在编辑器中准备模板。随附的 11 控件 Lua 可直接用来跟做挂载步骤。
+不需要自己挂脚本时，把图片写进游戏描述，它会和关卡一起生成。下面把翠鸟放在左上角，再把 24 × 24 的[检查点图标](checkpoint-marker.png)做成按钮：
 
-### 对 AI 怎么说
+<img src="checkpoint-marker.png" width="96" alt="透明底的检查点图标">
 
-下载[原图 checkpoint-marker.png](checkpoint-marker.png)，放进本机 AI 对话可以读取的工程目录。
+> 在我的关卡左上角放这只翠鸟，240 × 240，最多 240 个控件。再用 checkpoint-marker.png 做一个按钮，点了就把翠鸟收起来。
 
-<img src="checkpoint-marker.png" width="96" alt="原始透明底检查点标记">
-
-> 请用千星奇域插件把当前工程的 checkpoint-marker.png 转成矩形图元素材，最多 20 个控件。先比较原尺寸和候选方案的预览、控件数与误差，再按报告选择保真度最高的可用推荐方案，生成图元数据和 Lua 文件。告诉我产物放在哪、接下来怎么用。
-
-### 用本地 MCP 复现
-
-在已授权的工程目录放入样图，准备独立输出位置，再发送上面的提示。助手调用 `asset_preview` 比较预算和预览，选择方案后用 `asset_generate` 写入新目录。 [MCP 参数与摘要](../../../references/assets/image-to-primitives.md#单张-png-试算与生成)
-
-对照原 PNG，`adaptive-rects` 用 20 个控件保留更多细节，预乘 RGBA 误差约 0.01378。`grid-25` 用 11 个控件，误差约 0.04412。需要与下方随附 Lua 逐项对照时选 `grid-25`。
-
-确认 `asset_generate` 的结果包含 `data.lua`、`asset.json`、预览图和实际控件数。以 `grid-25` 生成后，从 Lua 中应能读回 **11 个矩形**。此前在仅使用 MCP 的 Codex 会话中完成过这两步，同一报告用 CLI 生成时五个交付文件逐字节一致。
-
-### 用终端复现
-
-下方对照图和交付文件来自 [v1.0.0](https://github.com/savormundane/miliastra-wonderland-plugin/tree/v1.0.0) 的 CLI 实测。从对应版本的源码根目录运行，替换输入和输出路径，并使用新的输出目录。
-
-```powershell
-$markerPng = 'C:\我的关卡\checkpoint-marker.png'
-$markerOut = 'C:\我的输出\checkpoint-demo'
-python -X utf8 -B scripts/qianxing.py assets preview $markerPng --max-controls 20 --display 144 144 --out "$markerOut\preview"
-python -X utf8 -B scripts/qianxing.py assets generate --from-preview "$markerOut\preview\report.json" --candidate grid-25 --out "$markerOut\generated"
+```json
+"ui": {"hud": [
+  {"name": "翠鸟", "picture": "kingfisher.png", "size": [240, 240], "shapes": 240, "anchor": "top-left", "offset_px": [150, -150]},
+  {"name": "收起", "button": "", "picture": "checkpoint-marker.png", "size": [96, 96], "shapes": 40, "anchor": "bottom", "offset_px": [0, 100], "do": [{"hide_ui": "翠鸟"}]}]}
 ```
 
-换图时，从新报告的 `recommendations` 里选候选名称。
+拼好的画面在输出目录的 `source/pictures` 里有预览。换图、改大小或挪位置后更新关卡，控件在原位修改。[全部写法](../../../references/workflows/game-systems.md#图片)
 
-### 看到了什么
+## 小图标的挂载脚本
 
-原图是 24 × 24 的透明底标记。试算共生成 14 个候选。下表使用首发版 CLI 生成的 144 × 144 对照图，列出原尺寸和两个预算内方案。
+[fit.json](fit.json) 把检查点图标限制在 20 个控件以内，并生成挂载 Lua：
 
-| 方案 | 离线软件预览 | 网格 | 矩形控件数 | 图像误差 |
-| --- | --- | --- | --- | --- |
-| 原尺寸 | ![原尺寸图元预览](preview-original.png) | 24 × 24 | 155 | 0 |
-| 首推 `grid-25` | ![11 个矩形图元的预览](preview-grid-25.png) | 6 × 6 | **11** | 约 0.04412 |
-| 更省控件的 `grid-12.5` | ![5 个矩形图元的预览](preview-grid-12-5.png) | 3 × 3 | 5 | 约 0.06782 |
+```text
+python scripts/qianxing.py assets fit samples/creator-demos/png/checkpoint-marker.png --spec samples/creator-demos/png/fit.json --preview --out checkpoint
+```
 
-在首发版的这些候选中，`grid-25` 在预算内误差最低。网格变粗后控件数量减少，原图中央十字的轮廓也变得模糊。生成时重新核对了源图摘要，共生成 11 个矩形图元。报告使用归一化预乘 RGBA 均方误差，值越小越接近参考图。
+看 `catalog.json` 里的控件数和误差，`image/preview.png` 是拼好的样子。挂载前按下面准备，并把配置里的模板索引换成自己的：
 
-### 拟合并预览可挂载的 Lua
+1. 在「界面控件组管理 → 界面布局」添加**客户端控件容器**，在里面放一个居中的**容器节点**，宽高各填 144。
+2. 在「界面控件组库 → 客户端控件模板」添加一个**图片**，将它作为根控件存为模板。图片源选「静态引用」，选一张可着色的白色实心图，关闭遮罩、边缘羽化和进度填充。抄下它的**控件模板索引**。 [官方控件设置](https://act.mihoyo.com/ys/ugc/tutorial/detail/mhbgxf0nynww) · [图片设置](https://act.mihoyo.com/ys/ugc/tutorial/detail/mh2oih9jou22)
+3. 为 `mounted.lua` 新建脚本映射，添加到容器节点的「脚本」页签。在沙箱日志窗口勾选「客户端脚本」后试玩，日志会显示创建了多少个图片控件。
 
-将原图和 [fit.json](fit.json) 放入会话已授权的工程，然后发送下面的请求。
-
-> 按 fit.json 把 checkpoint-marker.png 做成最多 20 个矩形的图标。给我看实际挂载效果，附上可用的 Lua，告诉我用了多少控件、哪些边缘需要调整。
-
-1. 用 `asset_fit` 传入原图和 `fit.json`，设置 `preview=true` 并输出到新目录。对话中会显示交付脚本画出的图标。
-2. 查看 `catalog.json` 中的控件数、实际误差和建议细化区域。分层目录中的 `image/preview.png` 可用于对照拟合结果。
-3. 如果要手动挂载，复制 `mounted.lua`，将副本中的 `template_index` 设置为当前关卡的图片模板索引，再按下方步骤映射。样例配置的索引对应随输出生成的软件模板。变更索引后需重新检查这份 Lua 和实际挂载。
-
-此前的样例验收使用 20 个矩形，误差约 0.04499，目标为 0.035。该次脚本日志确认创建 20 个矩形，运行截图和拟合图在 144 × 144 的显示区域逐像素吻合。当前拟合的误差和实际用量可在本轮的 `catalog.json` 查看。 [拟合配置和局部细化](../../../references/assets/asset-fit.md#生成可挂载的-lua-和软件预览)
-
-已有导出的 GIL 时，可说「将这张 PNG 拟合到这个关卡的 CheckpointMarker 容器，使用现有 MarkerRect 图片模板，最多 20 个控件。先预览，确认后另存」。工具按实际文件解析模板和容器，并将拟合结果交给同一关卡的挂载计划。检查点样例的拟合与回读回归确认 Lua 正文一致，原文件保持原字节。软件预览模拟同一份 Lua，关卡的实际画面在编辑器及游戏中确认。 [从 GIL 绑定拟合](../../../references/assets/asset-fit.md#生成可挂载的-lua-和软件预览) · [审阅并应用挂载](../../../references/gil/native-authoring.md#将生成的-lua-挂到现有关卡)
-
-### 接下来怎么用
-
-[checkpoint-marker.lua](checkpoint-marker.lua) 已包含 `grid-25` 的 11 个矩形和绘制代码。将它保存到本机，先在一张测试关卡里接入。
-
-#### 准备一个挂载节点和图片模板
-
-1. 在「界面控件组管理 → 界面布局」添加**客户端控件容器**，保持它激活且可见。选中它，从「画布设置 → 前往编辑」进入详情。添加一个客户端**容器节点**，命名为 `CheckpointMarker`，居中放置，宽高各填 **144**。
-2. 在「界面控件组库 → 客户端控件模板」添加一个**图片**，将它作为根控件存为模板 `MarkerRect`。图片源选「静态引用」，选一张可着色、白色实心、直角的单图。把尺寸临时调成长方形，确认图片能铺满矩形，然后关闭遮罩、边缘羽化和进度填充。
-3. 在模板库点选 `MarkerRect` 的图片根控件，抄下本关卡显示的**控件模板索引**。在下载的 Lua 中查找 `RECT_TEMPLATE_INDEX`，把 `0` 换成这个整数。 [官方控件设置](https://act.mihoyo.com/ys/ugc/tutorial/detail/mhbgxf0nynww) · [图片设置](https://act.mihoyo.com/ys/ugc/tutorial/detail/mh2oih9jou22)
-
-#### 挂载并试玩
-
-1. 在客户端脚本资源管理器中「新建脚本映射」，命名为 `checkpoint-marker.lua`，将映射路径关联到刚改好的本地 Lua 文件。
-2. 回到 `CheckpointMarker` 节点，在「脚本」页签点击「添加脚本」，选择该映射。保存关卡，在千星沙箱日志窗口勾选「客户端脚本」，开始试玩。
-3. 正常时，节点中央出现蓝绿色标记，浅色横带位于中间，四周为透明区域。日志会显示「检查点已创建 11 个矩形。」如果有这条日志但画面空白，先检查客户端控件容器是否可见，再检查模板图片是否能显示并着色。没有这条日志时，核对 `CheckpointMarker` 的挂载和脚本映射路径，查看日志中的具体错误。 [软件对照图](preview-grid-25.png)
-
-#### 换图、调尺寸或挪位置
-
-- **换图。** 用前面的试算和生成流程取得新的 `data.lua`。在 `checkpoint-marker.lua` 的 `MARKER DATA` 区域，用新 `data.lua` 的全文替换 `local MARKER = (function()` 与 `end)()` 之间的 `return {...}`。保留外层包装，保存后重新试玩。脚本映射继续关联这一份完整 Lua。
-- **尺寸和位置。** `DISPLAY_WIDTH` 和 `DISPLAY_HEIGHT` 控制显示框。默认 **144 × 144**，样例的 6 × 6 网格每格为 24 个设计单位。`OFFSET_X`、`OFFSET_Y` 以挂载节点中心为基准，向右和向上为正。代码会将素材从左上原点转成父节点中心坐标。
-- **预算。** 此样例最多创建 20 个图元控件，布局中的容器另计。收到超预算提示时，回到试算选择控件更少的方案。要查看原始调色板、网格坐标和实际控件数，打开 [素材数据](generated/asset.json) 和 [生成报告](generated/report.json)。
-
-#### 验证记录
-
-已用临时 GIL 回读图片模板与脚本挂载，通过 Lua 5.3 编译及离线控件模型。按模型输出的 11 个矩形重建画面，与软件对照图一致。模型中停用会隐藏图元，重新启用复用原控件。编辑器接入和游戏内显示待试玩验证。
-
-维护样例时，将 `ui` 模块、生成的 `generated/data.lua` 和绘制源码依次交给 `client assemble`，生成可挂载的单个 Lua 文件。 [绘制源码](checkpoint-marker-render.lua) · [装配与回读检查](../../../scripts/test_release_behaviors.py)
+已有导出的 GIL 时，配置里改写关卡文件、模板和容器的名称，工具会自己找到索引，并把结果交给同一关卡的挂载计划。[从 GIL 绑定](../../../references/assets/asset-fit.md#生成可挂载的-lua-和软件预览) · [审阅并应用挂载](../../../references/gil/native-authoring.md#将生成的-lua-挂到现有关卡)

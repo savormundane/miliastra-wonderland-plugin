@@ -419,11 +419,9 @@ class InterfacePreviewTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write_json(root / 'group.json', {'canvas': {'width': 400, 'height': 200}, 'elements': [
-                {'type': 'rectangle', 'center': {'x': 100, 'y': 0}, 'size': {'width': 80, 'height': 40},
-                 'color': '#D03020'},
-                {'type': 'rounded_rect', 'center': {'x': -100, 'y': 0}, 'size': {'width': 120, 'height': 60},
-                 'radius': 12, 'color': '#2050C0'}]})
+            write_json(root / 'group.json', {'canvas': [400, 200], 'elements': [
+                {'type': 'rectangle', 'center': [100, 0], 'size': [80, 40], 'color': '#D03020'},
+                {'type': 'rounded_rect', 'center': [-100, 0], 'size': [120, 60], 'radius': 12, 'color': '#2050C0'}]})
             run_image_group(root / 'group.json', root / 'out')
             with Image.open(root / 'out/preview.png') as preview:
                 self.assertEqual(preview.size, (400, 200))

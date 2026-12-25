@@ -45,6 +45,7 @@ SUITES = {
     "test_release_behaviors test_ui_gia": ("asset*", "miliastra/assets/*", "pixel_to_lua.py"),
     "test_mcp_native_workflow": ("miliastra/mcp/*", "mcp_worker.py", "project_index.py", "portable_delivery.py"),
     "test_playtest test_release_behaviors test_client_types": ("client_simulator.*", "lua_host.*", "joint_simulator.py"),
+    "test_play": ("miliastra/play/*", "game_play.py", "lua_host.*", "joint_simulator.py"),
     "test_release": ("validation-contract.json",),
     "test_distribution test_release": ("*_release.py", "check_repository.py"),
     "test_public_scope": ("check_public_scope.py",),
