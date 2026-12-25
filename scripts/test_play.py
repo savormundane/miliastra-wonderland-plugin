@@ -72,6 +72,64 @@ def timed(needed):
 class PlayTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def test_report_cannot_replace_a_level_or_goal_input(self):
+        level = self.tmp / 'level/level.gil'
+        level.parent.mkdir()
+        shutil.copyfile(Path(__file__).parents[1] / 'samples/creator-demos/gil/entrance.gil', level)
+        description = self.tmp / 'source/game.json'
+        description.parent.mkdir()
+        goals = self.tmp / 'goals.json'
+        write_json(goals, {'win': {'variable': 'score', '>=': 1}})
+        write_json(description, {'goals': read_json(goals)})
+        alias = self.tmp / 'alias.json'
+        alias.hardlink_to(level)
+        for source, out, given in ((level, level, None), (level, alias, None), (level, goals, goals),
+                                   (self.tmp, description, None), (self.tmp, level, None)):
+            with self.subTest(out=out):
+                original = out.read_bytes()
+                with self.assertRaisesRegex(ValueError, '不能覆盖'):
+                    play(source, out, goals=given)
+                self.assertEqual(original, out.read_bytes())
+
+    def test_goal_changes_alone_refresh_the_trial_without_changing_the_level(self):
+        from game_update import update
+
+        value = game(behaviors=[{'element': 'coin', 'trigger': game()['behaviors'][0]['trigger'],
+                                 'on_enter': [{'add': 'score'}, {'destroy': 'self'}]}])
+        del value['ui'], value['signals']
+        made(self.tmp, value)
+        previous = self.tmp / 'out'
+        original = (previous / 'level/level.gil').read_bytes()
+        for target in (1, 2, None):
+            if target is None:
+                del value['goals']
+            else:
+                value['goals'] = {'win': {'variable': 'score', '>=': target}}
+            write_json(self.tmp / 'game.json', value)
+            out = self.tmp / f'goal-{target}'
+            report = update(self.tmp / 'game.json', previous, out)
+            self.assertEqual(['更新试玩胜负条件'], report['changes'])
+            self.assertEqual(original, (out / 'level/level.gil').read_bytes())
+            self.assertEqual(value.get('goals'), read_json(out / 'source/game.json').get('goals'))
+            trial = read_json(out / 'level/trial.json')
+            self.assertEqual(value.get('goals', {}), trial['goals'])
+            if target:
+                self.assertTrue(trial['endings']['win']['reached'])
+            self.assertNotIn('lost_ending', [row['kind'] for row in trial['problems']])
+            previous = out
+
+    def test_old_trials_without_goal_provenance_are_replayed(self):
+        from game_play import played
+        import hashlib
+
+        level = self.tmp / 'level.gil'
+        shutil.copyfile(Path(__file__).parents[1] / 'samples/creator-demos/gil/entrance.gil', level)
+        stale = {'level_sha256': hashlib.sha256(level.read_bytes()).hexdigest(), 'goals': {'win': {'text': '旧目标'}}}
+        write_json(self.tmp / 'trial.json', stale)
+        with played(level, None, 3) as result:
+            self.assertEqual({}, result()['goals'])
 
     def test_a_made_game_is_played_to_both_ends(self):
         report = made(self.tmp, timed(2))
@@ -100,6 +158,12 @@ class PlayTests(unittest.TestCase):
         self.assertIn('选不到', evaluate(scene, self.tmp)['error'])
 
     def test_planted_mistakes_are_found(self):
+        import asyncio
+        import subprocess
+        import sys
+        from authoring_io import sha_file
+        from miliastra.mcp.bridge import Bridge
+
         value = timed(5)
         value['players']['logic'] = [f'{name}.py' for name in BROKEN]
         report = made(self.tmp, value, {f'{name}.py': HEAD.format(name) + text for name, text in BROKEN.items()})
@@ -114,6 +178,20 @@ class PlayTests(unittest.TestCase):
         self.assertEqual(found['silent_graph']['where'], '等不到')
         self.assertIn('没有节点启动定时器', found['silent_graph']['text'])
         self.assertEqual(report['trial']['errors'], 1)
+        level = self.tmp / 'out/level/level.gil'
+        cli = self.tmp / 'failed.json'
+        process = subprocess.run([sys.executable, '-B', str(Path(__file__).with_name('qianxing.py')),
+                                  'game', 'play', str(level), '--out', str(cli)], capture_output=True)
+        self.assertEqual(process.returncode, 1, process.stderr)
+        self.assertEqual(read_json(cli)['status'], 'failed')
+        outputs = self.tmp / 'outputs'
+        outputs.mkdir()
+        response = asyncio.run(Bridge(self.tmp / 'out', outputs).call('simulate', {
+            'spec': str(level), 'sha256': sha_file(level), 'output': 'failed-trial'}))
+        self.assertEqual(response['status'], 'failed')
+        saved = read_json(outputs / 'failed-trial/simulation.json')
+        self.assertEqual(saved['status'], 'failed')
+        self.assertIn('endless_events', [p['kind'] for p in saved['problems'] if p['level'] == 'error'])
         self.assertTrue(any(line.startswith('胜利：没有玩到') for line in report['trial']['found']))
 
     def test_a_change_answers_only_for_what_it_broke(self):

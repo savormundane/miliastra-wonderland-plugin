@@ -365,6 +365,56 @@ class TimerFixture:
             self.assertNotIn(source, configs)  # no references to rewrite inside the drawing
             self.assertIn(manifest, configs)
 
+    def test_inspect_fitted_hd_images_and_keep_grid_limits(self):
+        from miliastra.assets.inspection import color_count, inspect
+
+        pixels = Image.new('RGBA', (4, 1))
+        pixels.putdata([(1, 2, 3, 4), (1, 2, 3, 5), (1, 2, 3, 4), (255, 255, 255, 255)])
+        with patch('miliastra.assets.inspection.MAX_GRID_PIXELS', 2):
+            self.assertEqual(color_count(pixels), 3)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            write_json(root / 'fit.json', {'schema': 2, 'max_controls': 2})
+            for w, h in ((1024, 1024), (1025, 1024), (1920, 1080)):
+                source, out = root / 'source.png', root / str(w)
+                Image.new('RGBA', (w, h), 'red').save(source)
+                build(source, root / 'fit.json', out)
+                asset = out / 'image/asset.json'
+                self.assertEqual(inspect(source)['size'], [w, h])
+                self.assertEqual(inspect(asset)['status'], 'passed')
+                self.assertEqual(inspect(asset)['rgba_sha256'], inspect(out / 'image/preview.png')['rgba_sha256'])
+            payload = read_json(asset)
+            for target, size in [('shapes', [4097, 4096]), ('rectangles', [1025, 1024])]:
+                write_json(asset, {**payload, 'target': target, 'grid_size': size})
+                with self.assertRaisesRegex(ValueError, 'dimensions'):
+                    inspect(asset)
+
+    def test_legacy_ellipse_inspection_and_capabilities(self):
+        from capabilities import SUPPORT
+        from miliastra.assets.core import ASSET_GENERATOR
+        from miliastra.assets.inspection import inspect
+
+        support = SUPPORT['asset_inspection']
+        self.assertTrue({'native-ellipses_schema2', 'shapes_schema1'} <= set(support['formats']))
+        self.assertIn('software_shape_reference', support['operations'])
+        data = {'w': 8, 'h': 8, 'palette': [[255, 0, 0, 255]], 'ellipses': [[0, 3, 6, 2, 1, 90]]}
+        payload = {'schema': 2, 'generator': ASSET_GENERATOR, 'target': 'native-ellipses',
+                   'grid_size': [8, 8], 'controls': 1, 'data': data}
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / 'asset.json'
+            write_json(path, payload)
+            old = inspect(path)
+            self.assertEqual(old['status'], 'passed')
+            self.assertEqual(read_json(path), payload)
+            write_json(path, {**payload, 'schema': 1, 'target': 'shapes',
+                              'data': {'palette': data['palette'], 'shapes': [[100002, 3, 4, 6, 2, 90, 1]]}})
+            self.assertEqual(old['rgba_sha256'], inspect(path)['rgba_sha256'])
+            for invalid in ({'w': 7}, {'ellipses': [[0, 0, 6, 2, 1, 90]]}, {'ellipses': [[0, 3, 6, 2, 0, 90]]}):
+                write_json(path, {**payload, 'data': {**data, **invalid}})
+                with self.assertRaises(ValueError):
+                    inspect(path)
+
     def test_shape_asset_inspection_and_comparison(self):
         from miliastra.assets.core import ASSET_GENERATOR
         from miliastra.assets.inspection import difference, inspect

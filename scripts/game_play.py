@@ -53,6 +53,9 @@ def trial(level: Path, goals: Any = None, *, base: Path | None = None, budget: f
             report = examine(raw, goals=goals, budget=budget * 2)
         if before:
             report = compare(report, before)
+        # 'goals' includes inferred endings. Keep the request separately so removing
+        # an explicit goal cannot reuse a trial run with that goal.
+        report['requested_goals'] = goals
     except Exception as exc:
         report = {'plays': [], 'endings': {}, 'problems': [], 'error': f'{type(exc).__name__}: {exc}'}
     write_json(level.with_name(REPORT), report)
@@ -68,7 +71,7 @@ def played(base: Path | None, goals: Any, budget: float) -> Iterator[Callable[[]
     kept = base.with_name(REPORT)
     if kept.is_file():
         found = read_json(kept)
-        if found.get('level_sha256') == hashlib.sha256(base.read_bytes()).hexdigest() and (goals is None or found.get('goals') == goals):
+        if 'requested_goals' in found and found['requested_goals'] == goals and found.get('level_sha256') == hashlib.sha256(base.read_bytes()).hexdigest():
             yield lambda: found
             return
     with tempfile.TemporaryDirectory(prefix='miliastra-trial-') as folder:
@@ -110,16 +113,26 @@ def play(path: str | Path, out: str | Path | None = None, *, goals: str | Path |
     from miliastra.play.report import examine, told
 
     path = Path(path).resolve()
+    inputs = [Path(goals)] if goals else []
     given = read_json(goals) if goals else None
     if path.is_dir():
         description = path / 'source' / 'game.json'
+        inputs.append(description)
         if given is None and description.is_file():
             given = read_json(description).get('goals')
         path = path / 'level' / 'level.gil'
     if path.suffix.lower() != '.gil' or not path.is_file():
         raise ValueError('game play 需要一个关卡 GIL，或者 game build 的输出目录')
+    if out:
+        target = Path(out).resolve()
+        for source in [path, *inputs]:
+            if target == source.resolve() or (target.exists() and source.exists() and target.samefile(source)):
+                raise ValueError(f'试玩报告不能覆盖输入文件：{source}')
     report = examine(path.read_bytes(), goals=checked_goals(given) if given else None, seconds=seconds, budget=budget, players=players)
-    report = {'status': 'passed', 'level': str(path), 'found': told(report), **report}
+    errors = [row['text'] for row in report['problems'] if row['level'] == 'error']
+    report = {'kind': 'game_play', 'status': 'failed' if errors else 'passed', 'level': str(path), 'found': told(report), **report}
+    if errors:
+        report['error'] = errors[0]
     if out:
         write_json(out, report)
     return report

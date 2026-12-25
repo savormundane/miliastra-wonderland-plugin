@@ -19,6 +19,8 @@ python scripts/qianxing.py game play BUILD_DIR
 
 ## 报告
 
+单独执行 `game play` 或通过 MCP `simulate` 试玩 GIL 时，只要发现一项 `error`，`status` 就是 `failed`，`error` 字段说明首个错误。只有警告或提示时为 `passed`。试玩完成后即使验收失败，CLI 仍会写出指定的 `--out` 报告并返回退出码 1，MCP 仍会保存 `simulation.json`。制作和更新关卡时，试玩结果单独记录在 `trial.json`，不影响已生成的关卡。
+
 | 字段 | 内容 |
 | --- | --- |
 | `endings` | 胜利、失败各自有没有玩到。没玩到时写明卡在哪张图的哪个判断，判断的两边各是多少。 |

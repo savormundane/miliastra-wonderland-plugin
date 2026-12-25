@@ -717,8 +717,6 @@ CASE_COMPARE = {'==': '==', '>': '>', '>=': '>=', '<': '<', '<=': '<='}
 
 def _lua_text(template: str, fields: list[str], values: str, label: str) -> str:
     """Turn 'coins {score} / 10' into a Lua concatenation over the signal's field values."""
-    import re
-
     parts, at = [], 0
     for match in re.finditer(r'\{([^{}]+)\}', template):
         if match.start() > at:
@@ -738,7 +736,6 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
     if not isinstance(labels, list) or not labels:
         raise RuleError('ui.labels 须是非空列表')
     import math
-    import re
 
     templates, lines, handlers, names, counters = [], [], {}, set(), []
     lines += ['local labels = {}', '', 'local function place(template, name, ax, ay, x, y, w, h)',
@@ -782,7 +779,8 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
             if set(re.findall(r'\{([^{}]+)\}', label['text'])) - {'left'}:
                 raise RuleError(f'{where}：倒计时文字只能用 {{left}}（剩余秒数）')
             counters.append((key, seconds, label['text']))
-            lines.append(f"    labels[{key}].text = {_lua_text(label['text'], ['left'], 'values', where).replace('tostring(values["left"])', str(math.ceil(seconds)))}")
+            initial = _lua_text(label['text'], ['left'], 'values', where).replace('tostring(values["left"])', str(math.ceil(seconds)))
+            lines.append(f"    labels[{key}].text = {initial}")
             continue
         signal_name = label.get('on')
         if signal_name is None:

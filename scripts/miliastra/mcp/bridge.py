@@ -338,7 +338,8 @@ class Bridge:
             await asyncio.sleep(0)
             status=result.get('status', 'failed'if result.get('passed')is False else'passed')
             completed_experiment = operation == 'experiment_run' and result.get('kind') == 'experiment'
-            if destination and status != 'passed' and not completed_experiment:
+            completed_trial = operation == 'simulate' and result.get('kind') == 'game_play'
+            if destination and status != 'passed' and not (completed_experiment or completed_trial):
                 response={'schema':2,'operation':operation,'status':status,'result':result,'output':None}
                 if 'error' in result:response['error']=result['error']
                 if 'diagnostics' in result:response['diagnostics']=result['diagnostics']
