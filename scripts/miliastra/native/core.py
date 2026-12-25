@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Callable
 import argparse
 import json
+import struct
 from functools import lru_cache
 from typing import Any
 from level_inventory import (
@@ -1436,6 +1437,25 @@ def _findings(report):
 
     return Counter(json.dumps(item, sort_keys=True, ensure_ascii=False, default=str)
                    for item in report.get('issues', []) + report.get('unresolved', []))
+
+
+def constant(value):
+    """What a stored constant of a node graph stands for."""
+    cls=get(value,1,0)
+    if cls==10000:return constant(get(get(value,110,default=b''),2,default=b''))
+    if cls in (1,2,6):
+        n=get(get(value,{1:101,2:102,6:106}[cls],default=b''),1,0,0)
+        return n-2**64 if cls==2 and n>=2**63 else n
+    if cls==4:
+        raw=get(get(value,104,default=b''),1,5)
+        return struct.unpack('<f',raw)[0]if raw else 0.0
+    if cls==5:return get(get(value,105,default=b''),1,default=b'').decode('utf-8')
+    if cls==7:
+        vector=get(get(value,107,default=b''),1,default=b'')
+        return {name:struct.unpack('<f',get(vector,i,5))[0]if get(vector,i,5)is not None else 0.0 for i,name in enumerate(('x','y','z'),1)}
+    if cls in (10001,10002):return [constant(v)for v in vals(fields(get(value,108 if cls==10001 else 109,default=b'')),1)]
+    if cls is None:return 0
+    raise ValueError('Unsupported native constant class '+str(cls))
 
 
 def main(argv=None):

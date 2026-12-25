@@ -112,7 +112,7 @@ python scripts/qianxing.py capabilities --platform 7.2 --mode classic --evidence
 
 `implementation` 表示该能力在相应验证层级的登记情况，`status` 表示本轮证据状态。软件预览、编辑器导入、游戏内运行和用户验收各有单独的层级，报告按实际证据填写。
 
-通过证据必须满足[验证证据](../workflows/validation.md#核对验证证据)并实际执行该层required_cases。scope限定其覆盖范围，例如原生图模型仅覆盖已实现节点，不包含复合调用执行。选择平台仅附加配置上下文，platform_version_verified仍为false；编辑器和宿主不会由离线用例升级为通过。
+通过证据必须满足[验证证据](../workflows/validation.md#核对验证证据)并实际执行该层required_cases。scope限定其覆盖范围，例如自动试玩不包含地形、寻路和元素反应。选择平台仅附加配置上下文，platform_version_verified仍为false；编辑器和宿主不会由离线用例升级为通过。
 
 宿主验证需导入实际文件，核对配置和运行表现。
 

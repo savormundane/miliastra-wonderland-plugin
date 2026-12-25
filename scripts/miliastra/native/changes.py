@@ -5,7 +5,7 @@ from copy import deepcopy
 import os
 from authoring_io import sha,sha_file,canonical,schema,resolve
 from level_inventory import calibrated_container,container,fields,vals
-from miliastra.native.core import get,slot,ref,apply
+from miliastra.native.core import constant,get,slot,ref,apply
 from project_index import index_with_records, key
 
 
@@ -27,7 +27,6 @@ def snapshot(data):
                 if value is not None:
                     item['value_bytes']=value.hex()
                     if get(value,1,0)in(1,2,5,6):
-                        from miliastra.native.model import constant
                         item['literal']=constant(value)
                 ports.append(item)
             objects[target].update(ports=sorted(ports,key=lambda p:p['port']),version=get(n,9,0,0),

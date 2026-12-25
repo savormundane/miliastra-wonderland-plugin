@@ -152,16 +152,10 @@ class NativeWorkflowTests(unittest.TestCase):
         async def run():
             async with Client(self.server) as client:
                 params = {'spec': gil.name, 'sha256': sha_file(gil)}
-                unselected = await self.call(client, 'simulate', {**params, 'output': 'choose'}, 'failed')
-                diag = unselected['result']['diagnostics'][0]
-                self.assertEqual(diag['code'], 'lua_mapping_required')
-                self.assertEqual(set(diag['available_mappings']), set(scripts))
-                entrance = self.project / 'entrance.gil'
-                empty = await self.call(client, 'simulate', {
-                    'spec': entrance.name, 'sha256': sha_file(entrance), 'output': 'empty',
-                }, 'not_applicable')
-                self.assertEqual(empty['result']['diagnostics'][0]['code'], 'lua_no_scripts')
-                self.assertIsNone(empty['output'])
+                # Without a script chosen the whole level is played.
+                whole = await self.call(client, 'simulate', {**params, 'output': 'whole'})
+                self.assertEqual([row['kind'] for row in whole['result']['problems']], ['no_ending'])
+                self.assertTrue((self.outputs / 'whole' / 'simulation.json').is_file())
                 for name, status in (('main.lua', 'passed'), ('other.lua', 'failed')):
                     report = (await self.call(client, 'client_check', {'input': gil.name, 'mapping': name}))['result']
                     startup_args = report['startup_arguments']

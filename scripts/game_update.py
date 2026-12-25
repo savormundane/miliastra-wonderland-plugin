@@ -510,14 +510,18 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
             write_json(level_dir / KNOWN, known)
         write_json(level_dir / 'native-audit.json', checked)
         from game_build import write_play
+        from game_play import trial
+
         write_play(out / 'source', level_dir)
+        (level_dir / 'trial.json').unlink(missing_ok=True)
+        tried = trial(level_dir / 'level.gil', read_json(out / 'source' / 'game.json').get('goals'), budget=30)
         report = {'schema': 1, 'kind': 'miliastra-game-update', 'status': 'passed',
                   'base': str(base_path), 'base_sha256': original_sha, 'level_sha256': sha(raw),
                   'changes': summary, 'keys_missing_in_base': gone,
                   'native_operations': [op['op'] for op in (native_report or {}).get('operations', [])],
                   'graphs_written': [Path(g).name for g in changes['graphs_replaced'] + changes['graphs_added']],
                   'checks': {'native_audit': 'passed', 'playtest_cases': cases, 'editor': 'not_checked', 'host': 'not_checked'},
-                  'output_directory': str(level_dir)}
+                  'trial': tried, 'output_directory': str(level_dir)}
         write_json(level_dir / 'update-report.json', report)
         return report
     finally:
@@ -683,7 +687,19 @@ def main(argv=None):
     reading.add_argument('level', help='关卡 GIL，编辑器导出的或其他工具做的都可以')
     reading.add_argument('--name', help='关卡名，默认用文件名')
     reading.add_argument('--out', required=True, help='新目录')
+    trying = sub.add_parser('play', help='自动试玩：把关卡从头玩到尾，报告走不到的结局、出错的节点和没有运行的图')
+    trying.add_argument('level', help='关卡 GIL，或者 build、update 的输出目录')
+    trying.add_argument('--goals', help='怎样算赢和输的 JSON，默认用游戏描述里的 goals')
+    trying.add_argument('--players', type=int, help='几个人玩，默认按关卡要求的最少人数')
+    trying.add_argument('--seconds', type=float, default=900, help='每一遍最多玩多久（关卡里的秒数）')
+    trying.add_argument('--budget', type=float, default=45, help='一共最多花多久（秒）')
+    trying.add_argument('--out', help='完整报告写到这个 JSON')
     args = parser.parse_args(argv)
+    if args.operation == 'play':
+        from game_play import play
+
+        report = play(args.level, args.out, goals=args.goals, seconds=args.seconds, budget=args.budget, players=args.players)
+        return {key: report[key] for key in ('status', 'level', 'found', 'plays', 'nodes', 'left_out')}
     if args.operation == 'read':
         from game_read import read
 

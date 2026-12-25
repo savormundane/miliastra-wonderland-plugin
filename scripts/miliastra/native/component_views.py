@@ -312,7 +312,7 @@ SIDE = View(faction=at('1', Named('faction')))
 # name: (carrier in a template, kind, view, the list to show in place of an object that holds only that list)
 PARTS = {
     **{name: (6, kind, view, 'rows' if name == 'attacks' else None) for name, (kind, view) in WAYS.items()},
-    'visible': (7, 4, View(usual={'on': True}, on=at('1', Flag())), 'on'), 'solid': (7, 5, View(on=at('1', Flag()), climbable=at('2', Flag())), None),
+    'created_at_start': (7, 4, View(usual={'on': True}, on=at('1', Flag())), 'on'), 'solid': (7, 5, View(on=at('1', Flag()), climbable=at('2', Flag())), None),
     'sleeps_far_away': (7, 12, View(on=Twin('1', Flag(), ('501', Flag(), lambda on: not on))), 'on'),
     'faction': (7, 6, SIDE, 'faction'), 'combat': (7, 7, FIGHT, None), 'graphs': (7, 3, View(rows=MOUNT(20000)), 'rows'),
     'variables': (8, 1, View(rows=Rows('1', Variable(), make=Variable.make)), 'rows'), 'movers': (8, 4, View(rows=Movers()), 'rows'), 'triggers': (8, 5, TRIGGERS, 'rows'),

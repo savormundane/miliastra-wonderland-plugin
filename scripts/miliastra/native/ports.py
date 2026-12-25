@@ -2,7 +2,7 @@
 from functools import lru_cache
 import re
 
-from miliastra.native.core import get,slot,ref,definition_id,node_records,put
+from miliastra.native.core import constant,get,slot,ref,definition_id,node_records,put
 from level_inventory import fields,vals
 from node_table import CLIENT_TYPES,FLOWS,SIDES,fill,nodes,specialisations,type_number
 
@@ -222,7 +222,6 @@ def resolve_dynamic(n,definitions,signals,roles):
     if meta is not None:
         value=get(meta,3)
         if value is None or vals(fields(meta),5):return n,'dynamic selector must be a constant'
-        from miliastra.native.model import constant
         name=constant(value)
         if not isinstance(name,str):return n,'dynamic selector must be a string'
     if ident in definitions:
@@ -264,7 +263,6 @@ def exists(n,kind,index,definitions,*,stored=False):
             p=next((p for p in vals(fields(n),4)if slot(p)==(3,1)),None)
             if p is None:return index==0
             if vals(fields(p),5)or get(p,3)is None:return None
-            from miliastra.native.model import constant
             cases=constant(get(p,3))
             if not isinstance(cases,list):return False
             return index<=len(cases)
@@ -283,7 +281,6 @@ def exists(n,kind,index,definitions,*,stored=False):
         expanded=editor_list_storage(n)
         if p is None:return 1<=index<=EDITOR_LIST_CAPACITY if expanded else None
         if vals(fields(p),5)or get(p,3)is None:return None
-        from miliastra.native.model import constant
         count=constant(get(p,3))
         if type(count)!=int or not 0<=count<=EDITOR_LIST_CAPACITY:return False
         item=pins.get((kind,index),b'')

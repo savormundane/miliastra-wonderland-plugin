@@ -9,9 +9,9 @@ python scripts/qianxing.py simulate preview samples/beyond-button/preview.json -
 python scripts/qianxing.py simulate run SCENE.json --out NEW_REPORT.json
 ```
 
-`check` 在 Lua 运行时中挂载脚本，按 `OnInit`、`OnEnable`、`OnStart` 的顺序调用已定义的回调。报告返回脚本身份、日志和可定位的首条错误行。通过 MCP 调 `simulate` 时，将 Lua 或 GIL 文件传给 `spec`，同时提供其 SHA-256 校验值和一个新的输出目录。若刚做过 `client_check`，可复用 `startup_arguments` 并补上 `output`。GIL 有一个脚本时会自动选中；有多个时从可用列表里选取 `mapping`，没有脚本时会说明这项检查不适用。通过后可在 `simulation.json` 查看日志，失败时诊断随调用返回。
+`check` 在 Lua 运行时中挂载脚本，按 `OnInit`、`OnEnable`、`OnStart` 的顺序调用已定义的回调。报告返回脚本身份、日志和可定位的首条错误行。通过 MCP 调 `simulate` 时，将 Lua 或 GIL 文件传给 `spec`，同时提供其 SHA-256 校验值和一个新的输出目录。若刚做过 `client_check`，可复用 `startup_arguments` 并补上 `output`。查 GIL 里的脚本时写 `mapping`；GIL 不写 `mapping` 时改为[自动试玩](level-play.md)整个关卡。通过后可在 `simulation.json` 查看日志，失败时诊断随调用返回。
 
-想看画面、点击或动画效果时，传入[界面预览配置](beyond-backend.md)并设 `preview=true`。需按多客户端或节点场景检查行为时，使用 [schema 2 联合场景](joint-simulation.md)。联合场景断言为空或必需覆盖不足时报告 `not_checked`。这三种检查的观察范围分别是启动回调、软件画面和场景行为。
+想看画面、点击或动画效果时，传入[界面预览配置](beyond-backend.md)并设 `preview=true`。想知道关卡能不能从头玩到尾，用[自动试玩](level-play.md)。按固定步骤检查几个客户端和关卡时，使用[联合场景](joint-simulation.md)，断言为空时报告 `not_checked`。
 
 ## 运行时
 

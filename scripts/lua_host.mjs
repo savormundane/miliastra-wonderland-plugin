@@ -9,14 +9,17 @@ const here = dirname(fileURLToPath(import.meta.url));
 const runtimeEntry = process.env.MILIASTRA_LUA_RUNTIME || join(here, '..', 'vendor', 'beyond', 'client', 'lua-runtime', 'src', 'index.js');
 const { createRuntime, walkControls } = await import(pathToFileURL(runtimeEntry).href);
 const { lua, lauxlib, to_luastring, withLuaStack } = await import(pathToFileURL(join(dirname(runtimeEntry), '..', 'wasm', 'index.js')).href);
+const { canvasBox, computeRect, composeRectSpace, projectRectSpace, applyMatrix, invertMatrix } = await import(pathToFileURL(join(here, '..', 'vendor', 'beyond', 'studio', 'ui', 'layout.js')).href);
+const { imageTypeAccess } = await import(pathToFileURL(join(here, '..', 'vendor', 'beyond', 'studio', 'assets', 'catalog.js')).href);
 const { toJs, luaString } = await import(pathToFileURL(join(dirname(runtimeEntry), 'lua-bridge.js')).href);
 
 // Our binding kinds to the runtime's control kinds.
 const KINDS = { container: 'container', text: 'textbox', image: 'image', area: 'cursor', button: 'button', 'client-root': 'container' };
+const described = ({ kind, children, ...spec }) => ({ active: true, ...spec, kind: KINDS[kind] || 'container', ...(children ? { children: children.map(described) } : {}) });
 const ACCESSOR = 'function __miliastra_value(p) local v=_G for k in string.gmatch(p,"[^.]+") do if v==nil then return nil end v=v[k] end return v end ';
 
 let rt = null, script = null, root = null, logged = 0;
-const sent = [];
+const sent = [], layered = new Map();
 
 function plain(value, depth = 0) {
   if (value === null || value === undefined) return null;
@@ -53,6 +56,42 @@ function control(path) {
   return target;
 }
 
+// Every visible control in the order the pointer meets them, with its box and its place on the canvas.
+function layers() {
+  const rows = [];
+  function visit(one, parentBox, parentSpace) {
+    if (!one.alive || one.active === false || one.visible === false) return;
+    const cell = one._gridCell;
+    const outer = !cell ? parentBox : { width: cell.width, height: cell.height, left: parentBox.left + cell.x - cell.width / 2, bottom: parentBox.top + cell.y - cell.height / 2 };
+    const box = computeRect(outer, one), space = composeRectSpace(parentSpace, box, one);
+    for (const child of one.children) visit(child, box, space);
+    rows.push({ one, box, matrix: projectRectSpace(space) });
+  }
+  const canvas = canvasBox({ width: rt.canvasWidth, height: rt.canvasHeight });
+  for (const top of [...rt.roots].reverse()) visit(top, canvas, null);
+  return rows;
+}
+
+const spot = (row, sx, sy) => applyMatrix(row.matrix, row.box.left + row.box.width * sx, row.box.bottom + row.box.height * sy);
+
+// The control the pointer reaches at a point: the first one that takes the pointer there.
+function reached(rows, at) {
+  return rows.find(({ one, box, matrix }) => {
+    if (one.kind !== 'button' && !(one.kind === 'cursor') && !one.raycastTarget) return false;
+    const inverse = invertMatrix(matrix), local = inverse && applyMatrix(inverse, at.x, at.y);
+    return local && local.x >= box.left && local.x <= box.right && local.y >= box.bottom && local.y <= box.top;
+  });
+}
+
+const PRESSES = ['CursorDown', 'CursorUp', 'CursorClick'];
+const listens = target => PRESSES.some(name => target.cursorListeners.get(name)?.length);
+
+function words(target) {
+  const found = [];
+  walkControls(target, one => { if (one.alive && one.activeInHierarchy && one.visible !== false && one.text) found.push(String(one.text)); });
+  return found.join(' ');
+}
+
 // Load a chunk with the same Lua build; returns the error message, or null when it compiles.
 function loadChunk(L, source, name) {
   const buf = to_luastring(String(source).replace(/^\uFEFF/, ''));
@@ -83,7 +122,7 @@ function evaluate(code) {
 const commands = {
   compile({ sources }) { return { errors: compileErrors(sources) }; },
   setup({ width, height, templates, params, variables, mapping, source }) {
-    rt = createRuntime({ canvasWidth: width, canvasHeight: height });
+    rt = createRuntime({ canvasWidth: width, canvasHeight: height, imageTypeAccess });
     rt.serverBridge = {
       receiveFromClient(name, packed) {
         sent.push({ name, params: packed.map(p => plain(p.value)), types: packed.map(p => p.type) });
@@ -94,14 +133,15 @@ const commands = {
       rt.serverVars[scope][rest.join(':')] = value;
     }
     for (const [guid, spec] of Object.entries(templates || {})) {
-      rt.registerTemplate(Number(guid), { name: spec.name, kind: KINDS[spec.kind] || 'container', active: true });
+      rt.registerTemplate(Number(guid), described(spec));
     }
     root = rt.addRoot({ name: mapping, kind: 'container', active: true });
     // The accessor shares the first line, so reported line numbers stay those of the source.
     script = rt.mountScript({ path: mapping.replace(/\.lua$/, ''), source: ACCESSOR + source, control: root, params: params || {} });
     return {};
   },
-  tick({ dt }) { rt.step(dt); return {}; },
+  // TAKE: hand over what was sent and what the screen says in the same answer.
+  tick({ dt, take }) { rt.step(dt); return take ? { ...commands.packets(), ...commands.words() } : {}; },
   lifecycle({ name }) {
     if (name === 'OnEnable' || name === 'OnDisable') {
       script.enabled = name === 'OnEnable';
@@ -125,7 +165,49 @@ const commands = {
     }));
     return {};
   },
-  receive({ name, params }) { rt.sendClientSignal(name, params); return {}; },
+  // A whole screen: every script of the level can be required, each layer is put up with the scripts on its controls.
+  open({ width, height, templates, files, variables }) {
+    rt = createRuntime({ canvasWidth: width, canvasHeight: height, imageTypeAccess });
+    rt.serverBridge = { receiveFromClient(name, packed) { sent.push({ name, params: packed.map(p => plain(p.value)), types: packed.map(p => p.type) }); } };
+    for (const row of variables) rt.serverVars[row.scope][row.name] = row.value;
+    for (const [guid, spec] of Object.entries(templates)) rt.registerTemplate(Number(guid), described(spec));
+    for (const [path, source] of Object.entries(files)) rt.registerScriptFile(path, source);
+    return {};
+  },
+  layer({ guid, spec, scripts }) {
+    const top = rt.addRoot(described(spec));
+    layered.set(guid, top);
+    for (const { path, source, on, params } of scripts) {
+      let target = top;
+      walkControls(top, one => { if (one.authoringId === on) target = one; });
+      rt.mountScript({ path: path.replace(/\.lua$/, ''), source, control: target, params: params || {} });
+    }
+    return {};
+  },
+  show({ guid, active }) { layered.get(guid)?.SetActive(active); return {}; },
+  // What a player can press now, with what covers a control taken into account.
+  offers() {
+    const controls = [], deaf = [], keys = new Set(), rows = layers();
+    for (const row of rows) {
+      const { one, box } = row;
+      for (const [name, list] of one.keyListeners) if (list.length) keys.add(name);
+      if (!listens(one) || one.interactable === false) continue;
+      if (!rt.cursorEventsEnabled(one)) { deaf.push(one.name); continue; }
+      const at = spot(row, .5, .5), top = reached(rows, at);
+      controls.push({ id: one.Id, name: one.name, text: words(one).slice(0, 60), covered: !!top && top.one !== one, width: box.width, height: box.height, x: at.x, y: at.y });
+    }
+    return { controls, deaf, keys: [...keys] };
+  },
+  press({ id, share }) {
+    const row = layers().find(({ one }) => one.Id === id);
+    if (!row) return { pressed: false };
+    const { x, y } = spot(row, share[0], share[1]);
+    for (const type of PRESSES) if (row.one.alive) rt.injectCursor(row.one, type, rt.makeCursorEventData({ x, y }));
+    return { pressed: true };
+  },
+  words() { return { words: rt.roots.map(words).join(' ') }; },
+  key({ name }) { rt.injectKey(name); return {}; },
+  receive({ name, params, types }) { rt.sendClientSignal(name, params, types); return {}; },
   variables({ rows, notify }) {
     for (const row of rows) rt.serverVars[row.scope][row.name] = row.value;
     if (notify) for (const row of rows) rt.notifyVarHandlers(row.scope, row.name);
@@ -147,7 +229,7 @@ for await (const line of lines) {
   try {
     const result = commands[request.op](request);
     const errors = rt ? failures() : [];
-    reply = errors.length ? { ok: false, error: errors[0] } : { ok: true, ...result };
+    reply = errors.length && !request.soft ? { ok: false, error: errors[0] } : { ok: true, ...result, ...(request.soft ? { errors } : {}) };
   } catch (error) {
     if (rt) failures();
     reply = { ok: false, error: error && error.message ? error.message : String(error) };

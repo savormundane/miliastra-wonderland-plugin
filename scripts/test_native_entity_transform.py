@@ -362,6 +362,12 @@ class EntityTransformTests(unittest.TestCase):
         created = integer(1, 1) + msg(2, server_locator + integer(5, 71))
         graph = msg(1, server_locator + integer(5, graph_id)) + text(2, 'Creation check') + msg(3, created)
         data = set_section(data, 10, msg(1, msg(1, graph)))
+        _, root = container(data)
+        gate = next(row for row in vals(fields(unique(root, 5)), 1) if unique(fields(row), 1, 0) == DYNAMIC)
+        mount = msg(6, integer(1, 3) + integer(2, 1) + msg(13, msg(1, msg(1, integer(1, 1) + integer(2, graph_id)) + integer(2, 1))))
+        data = set_section(data, 5, msg(1, gate + mount))
+        shelf = msg(1, integer(1, 4) + msg(2, msg(5, integer(1, 800) + integer(2, graph_id))))
+        data = set_section(data, 6, unique(root, 6, default=b'') + shelf)
 
         async def run(root):
             project, outputs = root / 'project', root / 'outputs'
@@ -403,11 +409,7 @@ class EntityTransformTests(unittest.TestCase):
                         ],
                     }
                     if case == 'bound':
-                        scenario['server'] = {
-                            'source': '@level', 'graph_ids': [graph_id],
-                            'instances': [{'graph_id': graph_id, 'owner_entity': STATIC}],
-                        }
-                        scenario['steps'] = [{'op': 'entity_created', 'entity': STATIC}]
+                        scenario['server'] = {'source': '@level'}
                     write_json(scene, scenario)
                     terminal = await asyncio.to_thread(produce_cli, case + '-cli')
                     self.assertEqual(terminal.returncode, 0, terminal.stderr)
@@ -439,7 +441,7 @@ class EntityTransformTests(unittest.TestCase):
                             if case == 'bound':
                                 self.assertEqual(models[0]['artifact_sha256'], sha_file(moved / 'level.gil'))
                                 self.assertEqual(models[1]['bindings'][0]['source'], 'level.gil')
-                                self.assertEqual(simulation['executed_graphs'], [graph_id])
+                                self.assertEqual([row['id'] for row in simulation['level']['ran_graphs']], [graph_id])
                             self.assertEqual(set(simulation['inputs']), set(expected_sources))
                             for model in models:
                                 for binding in model['bindings']:

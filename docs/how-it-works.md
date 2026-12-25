@@ -61,7 +61,7 @@ MCP 工具（[`scripts/miliastra/mcp`](../scripts/miliastra/mcp)）和 CLI（[`s
 | | `native_diff` | 比较两份原生文件，核对保护范围 |
 | 制作玩法 | `produce` | 按[游戏描述](../references/workflows/game.md)或任务配置制作产物并另存，装配[玩法组件](../references/workflows/gameplay-components.md)，执行作者声明的[回归用例](../references/workflows/playtest-recording.md#回归用例)；读回已有关卡、把改动写回关卡也交给它 |
 | Lua 检查与模拟 | `client_check` | 定位 Lua 语法错误，按需检查 API 调用；装了 LuaLS 时可加查类型 |
-| | `simulate` | 离线启动检查、联合模拟、界面预览与[试玩复盘](../references/workflows/playtest-recording.md) |
+| | `simulate` | [自动试玩关卡](../references/workflows/level-play.md)、脚本启动检查、联合场景、界面预览与[试玩复盘](../references/workflows/playtest-recording.md) |
 | | `experiment_run` | 按种子和策略运行离线 Lua 模拟 |
 | | `experiment_compare` | 配对比较两份观察报告 |
 | 界面素材 | `asset_preview` | 按目标尺寸比较原图和图元方案 |

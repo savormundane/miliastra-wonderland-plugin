@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- 关卡做好或改好后会自动玩几遍，报告胜利和失败能不能玩到、哪些节点出错、哪些图不可能运行，走不到时指出卡在哪个判断。已有关卡用 `game play` 也能试。[用法](references/workflows/level-play.md)
+- 联合场景的 `server` 改为直接运行整个关卡，只写 `source`、`players` 和 `seed`；步骤可以写玩家走路、选选项、按按钮、选卡牌和用技能。MCP 的 `simulate` 收到 GIL 时自动试玩，写 `mapping` 才只检查脚本启动。[写法](references/workflows/joint-simulation.md)
 - `game read` 能读出关卡里已有的技能、状态、怪物、道具、装备、商店、界面控件、元件功能和关卡设置，每类一个文件，改一项只写回那一项。已有内容可以改名和删除，新规则可以直接用它们。[写法](references/workflows/game.md#已有内容的设置)
 - 修正读回关卡时漏掉造物，以及原本就有引用问题的关卡不能用 `game update`。
 - 游戏描述新增镜头、排行榜、成就、段位、装备、能用的道具和掉落物，技能可以写连招、长按和瞄准，元件可以带特效、音效和受击特效。[写法](references/workflows/game-systems.md)

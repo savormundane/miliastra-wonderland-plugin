@@ -8,7 +8,7 @@ file can be valid and still send a signal that nothing in it listens to.
 
 from typing import Any
 
-from miliastra.native.core import definition_id, get, ref, slot
+from miliastra.native.core import constant, definition_id, get, ref, slot
 from level_inventory import fields, vals
 
 # Editor caps as of game 7.1.0, from miliastra-search's LIMITS table.
@@ -53,7 +53,6 @@ def signal_roles(m):
 
 def selector_name(n):
     """The constant name on an unresolved generic signal node, if it has one."""
-    from miliastra.native.model import constant
 
     meta = next((p for p in vals(fields(n), 4) if slot(p) == (5, 0)), None)
     value = get(meta, 3) if meta is not None else None

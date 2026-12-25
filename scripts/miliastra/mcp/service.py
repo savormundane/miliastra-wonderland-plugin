@@ -396,17 +396,17 @@ def server(bridge):
         return await call('native_plan',ctx,input=input,sha256=sha256,output=output,patch=patch,spec=spec,spec_sha256=spec_sha256,summary=summary)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def simulate(
-        spec: Annotated[str, Field(description='Lua 或 GIL 可直接检查启动。联合模拟或界面预览使用对应的场景配置 JSON。')],
+        spec: Annotated[str, Field(description='GIL 会自动试玩整个关卡，写了 mapping 时只检查那个脚本的启动。Lua 直接检查启动。联合场景或界面预览使用对应的配置 JSON。')],
         sha256: SpecChecksum,
         output: OutputDirectory,
         ctx: Context,
         preview: Annotated[bool, Field(description='在插件中运行挂载的客户端 Lua，生成界面预览并返回图片。')] = False,
-        mapping: Annotated[str | None, Field(description='直接检查 GIL 启动时选定的脚本映射名称。')] = None,
+        mapping: Annotated[str | None, Field(description='只检查 GIL 里某个脚本的启动时，写它的映射名称。')] = None,
         recording: Annotated[str | None, Field(description='可选的桌面试玩 recording.json。用 preview=true 和本轮预览配置重放。')] = None,
         recording_sha256: Annotated[str | None, Field(description='recording 文件的 SHA-256，提供记录时必填。')] = None,
         compare: Annotated[bool, Field(description='允许在相同画布上对照新版产物。默认严格匹配原版。')] = False,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
-        """直接运行 Lua 或 GIL 脚本的离线启动检查，或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面，可能下载渲染依赖。
+        """自动试玩关卡 GIL，报告走不到的结局、出错的节点和没有运行的图；检查 Lua 启动；或按配置运行联合场景。preview=true 时按预览配置绘制界面，可能下载渲染依赖。
 
         先展示附带的图，再说明检查结果或失败原因和下一步。失败时也可能附图，是否通过看 status。
         """

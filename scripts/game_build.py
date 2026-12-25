@@ -83,9 +83,12 @@ def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None
     base = path.parent
     game = read_json(path)
     original = json.loads(json.dumps(game))
+    from game_play import checked_goals
     from game_systems import BEHAVIOUR_PARTS, SECTIONS, Systems, look_up, music_seconds
 
-    schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', *SECTIONS), ('schema', 'name'))
+    schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', 'goals', *SECTIONS), ('schema', 'name'))
+    if 'goals' in game:
+        checked_goals(game['goals'])
     if not isinstance(game['name'], str) or not game['name'].strip():
         raise ValueError('游戏描述需要 name')
     out = Path(source_dir)
@@ -602,6 +605,7 @@ def _normalized(game: dict[str, Any], base: Path, scene_base: Path, copied: dict
 
 def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None = None) -> dict[str, Any]:
     """Expand a game description into OUT/source and produce the level into OUT/level."""
+    from game_play import trial
     from miliastra.production import produce
 
     out = Path(out).resolve()
@@ -623,6 +627,7 @@ def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None 
                       'level': 'level/level.gil', 'preview': 'level/scene/preview.html'}
     if write_play(source, out / 'level'):
         report['game']['play'] = 'level/play.json'
+    report['trial'] = trial(out / 'level' / 'level.gil', read_json(source / 'game.json').get('goals'), budget=30)
     return report
 
 

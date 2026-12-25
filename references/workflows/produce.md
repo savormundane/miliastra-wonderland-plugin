@@ -24,7 +24,7 @@ MCP 的 `produce` 接收同一配置的路径、SHA-256 校验值和新输出目
 | 图、协议与存档 | `graphs.spec` [编译或替换节点图](../graph-code/node-graph-workflow.md)；`graphs.include_sources:true` 交付可编辑图源码。`protocol` 声明[信号合同](protocol-v2.md)，用 `protocol_native:true` 生成原生声明。`storage.spec` [生成存档](storage-authoring.md)，可选客户端或服务端传输。 |
 | 场景与素材 | `scene.spec` 创建[静态场景 GIA](../editor/native-scene.md)，`scene.whitebox` 导出白盒。`assets` 可生成[单件或批量图元](../assets/image-to-primitives.md)、[分层图片](../assets/asset-fit.md)或导入 [GIA 素材](../assets/native-assets.md)。`animation` 负责[帧数据](../assets/animation.md)。 |
 | Lua 写回与界面 | `gil.mapping` 选择最终脚本的唯一映射名。Lua 写回以最近产出的 GIL 为基底；图阶段只输出 GIA 时沿用它的输入 GIL。`ui.spec` 声明[原生界面检查或调整](../editor/native-ui-layout.md)。 |
-| 检查与观察 | `platform.spec`、`project.spec` 和 `resources.spec` 分别执行[平台规则](../platform/platform-profiles.md)、[工程对象和引用](../editor/project-index.md)及[资源](../platform/resource-catalogue.md)检查。`simulation.spec`、`beyond.spec`、`experiment.spec` 分别接入[联合模型](joint-simulation.md)、[Beyond](beyond-backend.md)和[观察实验](algorithms-experiments.md)。 |
+| 检查与观察 | `platform.spec`、`project.spec` 和 `resources.spec` 分别执行[平台规则](../platform/platform-profiles.md)、[工程对象和引用](../editor/project-index.md)及[资源](../platform/resource-catalogue.md)检查。`simulation.spec`、`beyond.spec`、`experiment.spec` 分别接入[联合场景](joint-simulation.md)、[Beyond](beyond-backend.md)和[观察实验](algorithms-experiments.md)。 |
 
 ```json
 {

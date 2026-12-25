@@ -441,7 +441,12 @@ def main():
 
             if args.get('preview'):
                 raise ValueError('直接检查脚本启动时无需 preview。要看画面，请提供界面预览配置。')
-            result = check_startup(args['spec'], args.get('mapping'))
+            if Path(args['spec']).suffix.lower() == '.gil' and not args.get('mapping'):
+                from game_play import play
+
+                result = play(args['spec'])
+            else:
+                result = check_startup(args['spec'], args.get('mapping'))
             if result['status'] == 'passed':
                 with output_directory(args['output']) as stage:
                     write_json(stage / 'simulation.json', result)

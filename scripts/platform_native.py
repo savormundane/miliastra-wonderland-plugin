@@ -2,9 +2,8 @@
 import math,struct
 from authoring_io import PLUGIN,sha
 from level_authoring import flt,msg,set_section
-from miliastra.native.core import model,get,ref,slot,replace_message
+from miliastra.native.core import constant,model,get,ref,slot,replace_message
 from miliastra.native.ports import reference_error
-from miliastra.native.model import constant
 from level_inventory import calibrated_container,fields,vals
 
 
