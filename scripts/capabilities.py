@@ -60,10 +60,11 @@ SUPPORT = {
             'diff',
             'RGBA_statistics',
             'rectangle_reconstruction',
+            'software_shape_reference',
             'native_ellipse_reference',
             'text_cost_statistics',
         ],
-        'formats': ['image', 'shape_schema1', 'miliastra-wonderland-assets_schema1', 'native-ellipses_schema2'],
+        'formats': ['image', 'shape_schema1', 'miliastra-wonderland-assets_schema1', 'shapes_schema1', 'native-ellipses_schema2'],
         'host_rendering': 'not_checked',
     },
     'asset_batch': {

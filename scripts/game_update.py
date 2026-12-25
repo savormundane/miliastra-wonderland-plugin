@@ -240,6 +240,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     # Playtest cases live next to the level, not in it: only play.json changes.
     play_keys = ('case', 'regressions', 'render_checks')
     changes['play'] = any(old_game.get('ui', {}).get(k) != new_game.get('ui', {}).get(k) for k in play_keys)
+    changes['goals'] = old_game.get('goals') != new_game.get('goals')
     return {'changes': changes, 'blocked': blocked}
 
 
@@ -278,6 +279,8 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
         lines.append('更新界面脚本 ' + changes['screen']['mapping'])
     if changes.get('play'):
         lines.append('更新试玩用例')
+    if changes.get('goals'):
+        lines.append('更新试玩胜负条件')
     return lines
 
 
@@ -480,7 +483,10 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
         checked = audit(raw)
         if checked['status'] != 'passed':
             # What the level already had when it came is the creator's; the update may add nothing.
-            found = lambda report: Counter(json.dumps(row, sort_keys=True, ensure_ascii=False) for row in report['issues'])
+            def found(report):
+                return Counter((field, json.dumps(row, sort_keys=True, ensure_ascii=False))
+                               for field in ('issues', 'unresolved') for row in report[field])
+
             if found(checked) - found(audit(base_path.read_bytes())):
                 raise ValueError('写入后的原生审计没有通过，未保存结果')
         cases = 'not_applicable'
@@ -520,7 +526,7 @@ def update(description: str | Path, previous: str | Path, out: str | Path, *, ba
                   'changes': summary, 'keys_missing_in_base': gone,
                   'native_operations': [op['op'] for op in (native_report or {}).get('operations', [])],
                   'graphs_written': [Path(g).name for g in changes['graphs_replaced'] + changes['graphs_added']],
-                  'checks': {'native_audit': 'passed', 'playtest_cases': cases, 'editor': 'not_checked', 'host': 'not_checked'},
+                  'checks': {'native_audit': checked['status'], 'playtest_cases': cases, 'editor': 'not_checked', 'host': 'not_checked'},
                   'trial': tried, 'output_directory': str(level_dir)}
         write_json(level_dir / 'update-report.json', report)
         return report
@@ -699,7 +705,7 @@ def main(argv=None):
         from game_play import play
 
         report = play(args.level, args.out, goals=args.goals, seconds=args.seconds, budget=args.budget, players=args.players)
-        return {key: report[key] for key in ('status', 'level', 'found', 'plays', 'nodes', 'left_out')}
+        return {key: report[key] for key in ('status', 'error', 'level', 'found', 'plays', 'nodes', 'left_out') if key in report}
     if args.operation == 'read':
         from game_read import read
 

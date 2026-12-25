@@ -138,6 +138,19 @@ class ExistingTests(unittest.TestCase):
         with self.assertRaisesRegex(UpdateRefused, '新状态'):
             update(folder / 'game.json', self.tmp / 'read', self.tmp / 'wrong')
 
+    def test_a_rename_checks_the_current_name_before_writing(self):
+        folder = self.edited('names')
+        rows = self.rows(folder, 'statuses')
+        rows['减速']['name'] = '编辑器改名'
+        self.put(folder, 'statuses', rows)
+        update(folder / 'game.json', self.tmp / 'read', self.tmp / 'names-base')
+        base = self.tmp / 'names-base/level/level.gil'
+        rows['减速']['name'] = '描述改名'
+        self.put(folder, 'statuses', rows)
+        with self.assertRaisesRegex(UpdateRefused, '减速 的 name'):
+            update(folder / 'game.json', self.tmp / 'read', self.tmp / 'names-out', base=base)
+        self.assertFalse((self.tmp / 'names-out').exists())
+
     def test_a_setting_changed_in_the_editor_since_is_not_overwritten(self):
         folder = self.edited('one')
         rows = self.rows(folder, 'statuses')
@@ -173,7 +186,41 @@ class ExistingTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, '审计'):
                         update(folder / 'game.json', self.tmp / 'read', self.tmp / 'faulty-more')
                 else:
-                    update(folder / 'game.json', self.tmp / 'read', self.tmp / 'faulty-out')
+                    report = update(folder / 'game.json', self.tmp / 'read', self.tmp / 'faulty-out')
+                    self.assertEqual('failed', report['checks']['native_audit'])
+
+    def test_audit_summary_matches_the_real_level_with_existing_issues(self):
+        source = self.tmp / 'structures'
+        read(Path(__file__).parent / 'test-levels/structures.gil', source)
+        rows = self.rows(source / 'source', 'classes')
+        next(iter(rows.values()))['name'] = '新职业名'
+        self.put(source / 'source', 'classes', rows)
+        out = self.tmp / 'structures-out'
+        update(source / 'source/game.json', source, out)
+        detail = read_json(out / 'level/native-audit.json')
+        self.assertEqual('failed', detail['status'])
+        self.assertEqual(detail['status'], read_json(out / 'level/update-report.json')['checks']['native_audit'])
+
+    def test_new_unresolved_nodes_block_an_update(self):
+        from unittest.mock import patch
+        from miliastra.native import core
+
+        folder = self.edited('unresolved')
+        rows = self.rows(folder, 'statuses')
+        rows['减速']['seconds'] = 4
+        self.put(folder, 'statuses', rows)
+        real, before = core.audit, self.level.read_bytes()
+
+        def audit(raw):
+            result = real(raw)
+            if raw != before:
+                result['status'] = 'failed'
+                result['unresolved'].append({'node': 123, 'error': 'unknown node definition'})
+            return result
+
+        with patch.object(core, 'audit', audit), self.assertRaisesRegex(ValueError, '审计'):
+            update(folder / 'game.json', self.tmp / 'read', self.tmp / 'unresolved-out')
+        self.assertFalse((self.tmp / 'unresolved-out').exists())
 
     def test_things_nobody_uses_can_go_and_others_say_who_uses_them(self):
         folder = self.edited('less')

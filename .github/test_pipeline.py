@@ -64,6 +64,19 @@ class CiPlan(unittest.TestCase):
         self.assertEqual(ci_plan.plan("pull_request", paths),
                          ("test_agent_protocols test_game_build test_interfaces test_mcp_native_workflow test_playtest", False))
 
+    def test_overlapping_suites_preserve_game_regressions(self):
+        for path, expected in {
+            "game_play.py": {"test_play", "test_game_build"},
+            "game_existing.py": {"test_game_existing", "test_game_build"},
+            "game_systems.py": {"test_game_systems", "test_game_build"},
+            "lua_host.py": {"test_play", "test_client_types"},
+            "joint_simulator.py": {"test_play", "test_playtest"},
+            "miliastra/native/readback.py": {"test_game_existing", "test_native_lint"},
+        }.items():
+            with self.subTest(path=path):
+                selected, _ = ci_plan.plan("pull_request", ["scripts/" + path])
+                self.assertTrue(expected <= set(selected.split()), selected)
+
     def test_full_ci_events(self):
         self.assertEqual(ci_plan.plan("push", version_changed=True), ("all", True))
         self.assertEqual(ci_plan.plan("workflow_dispatch"), ("all", True))

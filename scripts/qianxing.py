@@ -125,7 +125,7 @@ def main(argv=None):
             value = import_module(module).main(argv[1:])
             if isinstance(value, dict):
                 print(json.dumps(value, ensure_ascii=False, indent=2))
-                return 0
+                return 1 if argv[:2] == ['game', 'play'] and value.get('status') == 'failed' else 0
             return value
         a=p.parse_args(argv)
         if a.command in ('doctor','capabilities'):

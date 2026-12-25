@@ -447,7 +447,7 @@ def main():
                 result = play(args['spec'])
             else:
                 result = check_startup(args['spec'], args.get('mapping'))
-            if result['status'] == 'passed':
+            if result['status'] == 'passed' or result.get('kind') == 'game_play':
                 with output_directory(args['output']) as stage:
                     write_json(stage / 'simulation.json', result)
                     finish(stage, request['inputs'], kind='simulation')

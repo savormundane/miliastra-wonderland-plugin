@@ -3,6 +3,48 @@ from pathlib import Path
 import argparse,json,math,sys
 from authoring_io import read_json,sha
 from miliastra.assets.core import ASSET_GENERATOR
+from miliastra.assets.pipeline import MAX_GRID_PIXELS, MAX_SOURCE_PIXELS
+
+
+def legacy_ellipses(data, size):
+    """Translate schema 2 top-left boxes to the current centre-based image controls."""
+    if any(type(data.get(k)) is not int for k in ('w', 'h')) or [data['w'], data['h']] != size:
+        raise ValueError('原生椭圆数据的画布尺寸与图层不一致')
+    rows = data['ellipses']
+    if not isinstance(rows, list) or len(rows) > 10_000:
+        raise ValueError('原生椭圆须是最多 10,000 项的列表')
+    shapes = []
+    for n, row in enumerate(rows, 1):
+        if not isinstance(row, list) or len(row) != 6:
+            raise ValueError(f'第 {n} 个椭圆需要位置、尺寸、调色板编号和旋转角')
+        x, y, w, h, color, turn = row
+        if any(type(v) not in (int, float) or abs(v) > sys.float_info.max or not math.isfinite(v)
+               for v in (x, y, w, h, turn)) or w <= 0 or h <= 0:
+            raise ValueError(f'第 {n} 个椭圆的位置、尺寸或角度无效')
+        cx, cy = x + w / 2, y + h / 2
+        co, si = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        rx, ry = math.hypot(w * co, h * si) / 2, math.hypot(w * si, h * co) / 2
+        tolerance = max(size) * 1e-12
+        if min(cx - rx, cy - ry, size[0] - cx - rx, size[1] - cy - ry) < -tolerance:
+            raise ValueError(f'第 {n} 个椭圆旋转后的轮廓超出画布')
+        shapes.append([100002, cx, cy, w, h, turn, color])
+    return shapes
+
+
+def color_count(image):
+    """Count exact RGBA values without allocating a Python tuple for every HD pixel."""
+    colors = image.getcolors(min(MAX_GRID_PIXELS, image.width * image.height))
+    if colors is not None:
+        return len(colors)
+    # High-colour images can contain millions of distinct pixels. Count one bit per
+    # colour, allocating a page only for channel pairs that actually occur.
+    pages = {}
+    for value in memoryview(image.tobytes()).cast('I'):
+        key = value >> 16
+        if key not in pages:
+            pages[key] = bytearray(8192)
+        pages[key][(value & 65535) >> 3] |= 1 << (value & 7)
+    return sum(int.from_bytes(page, 'little').bit_count() for page in pages.values())
 
 
 def inspect(path):
@@ -14,19 +56,27 @@ def inspect(path):
         if isinstance(value,dict) and value.get('schema')==1 and 'shapes'in value:
             from miliastra.assets.pipeline import procedural
             image=procedural(value);representation='shapes'
-        elif isinstance(value, dict) and value.get('schema') == 1 and value.get('generator') == ASSET_GENERATOR and value.get('target') in ('rectangles', 'shapes', 'text'):
+        elif (isinstance(value, dict) and type(value.get('schema')) is int and value.get('generator') == ASSET_GENERATOR
+              and (value['schema'] == 1 and value.get('target') in ('rectangles', 'shapes', 'text')
+                   or value['schema'] == 2 and value.get('target') == 'native-ellipses')):
             representation=value['target'];data=value['data'];size=value['grid_size']
-            if len(size)!=2 or any(type(n)is not int or n<=0 for n in size) or math.prod(size)>1048576:raise ValueError('Invalid asset dimensions')
-            if representation in ('rectangles', 'shapes'):
+            limit = MAX_SOURCE_PIXELS if representation == 'shapes' else MAX_GRID_PIXELS
+            if not isinstance(size, list) or len(size)!=2 or any(type(n)is not int or n<=0 for n in size) or math.prod(size)>limit:raise ValueError('Invalid asset dimensions')
+            if representation in ('rectangles', 'shapes', 'native-ellipses'):
                 palette = data['palette']
                 if not isinstance(palette, list) or any(not isinstance(c,list) or len(c)!=4 or any(type(v)is not int or not 0<=v<=255 for v in c) for c in palette):raise ValueError('Invalid RGBA palette')
-            if representation == 'shapes':
+            if representation in ('shapes', 'native-ellipses'):
                 from miliastra.assets.shapes import unpack
                 from miliastra.native.ui_preview import render
+                if representation == 'native-ellipses':
+                    data = {**data, 'shapes': legacy_ellipses(data, size)}
                 if not isinstance(data['shapes'], list) or len(data['shapes']) > 10_000:raise ValueError('shapes 须是最多 10,000 项的列表')
                 image = render(unpack(data, size))
                 controls = len(data['shapes'])
                 extra = {'raster': 'software_shape_reference'}
+                if representation == 'native-ellipses':
+                    extra = {'raster': 'software_ellipse_reference',
+                             'geometry_sha256': sha(json.dumps([palette, data['ellipses']], separators=(',', ':')).encode())}
             elif representation=='rectangles':
                 rects=data['rects']
                 image=Image.new('RGBA',tuple(size));used=set()
@@ -69,12 +119,11 @@ def inspect(path):
     else:
         with Image.open(path)as original:
             if getattr(original,'n_frames',1)!=1:raise ValueError('Select a single animation frame')
-            if original.width*original.height>1048576:raise ValueError('Image exceeds inspection pixel limit')
+            if original.width*original.height>MAX_SOURCE_PIXELS:raise ValueError('Image exceeds inspection pixel limit')
             image=original.convert('RGBA')
     if image is not None:
         alpha = image.getchannel('A').histogram()
-        colors = image.getcolors(image.width * image.height)
-        extra.update({'size': list(image.size), 'rgba_colors': len(colors), 'transparent_pixels': alpha[0],
+        extra.update({'size': list(image.size), 'rgba_colors': color_count(image), 'transparent_pixels': alpha[0],
                       'partial_alpha_pixels': sum(alpha[1:255]), 'rgba_sha256': sha(image.tobytes())})
     return {'schema':1,'status':'failed' if diagnostics else 'passed','source_sha256':sha(raw),'source_bytes':len(raw),'representation':representation,'controls':controls,
             **extra,'checks':checks,'diagnostics':diagnostics,'scope':'input legality and representation statistics','platform_compatibility':'not_checked','host':'not_checked'}

@@ -175,18 +175,22 @@ def write(level: Level, changes: dict[str, Any]) -> bytes:
             raise Problem(f'{label} 在现在的关卡里找不到，可能已在编辑器里删除')
         if not isinstance(now, dict):
             raise Problem(f'{label} 须是对象')
+        rename = False
         if kind in LISTS:
             was, now = dict(was), dict(now)
             old_name, new_name = was.pop('name', key), now.pop('name', key)
-            if old_name != new_name:
-                level.rename(kind, key, new_name)
+            rename = old_name != new_name
         full = level.read(kind, key)
         own = _shown(kind, key, full)
         changed = [k for k in dict.fromkeys((*was, *now)) if was.get(k) != now.get(k) or (k in was) != (k in now)]
         moved = [k for k in changed if own.get(k) != was.get(k)]
+        if rename and (level.name_of(kind, key) or key) != old_name:
+            moved.append('name')
         if moved:
             touched.append(f"{label} 的 {'、'.join(moved)}")
             continue
+        if rename:
+            level.rename(kind, key, new_name)
         wanted = {k: v for k, v in full.items() if k not in changed or k in now}
         wanted.update({k: now[k] for k in changed if k in now})
         if own is not full and 'variables' in changed:

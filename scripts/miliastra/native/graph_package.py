@@ -1,4 +1,5 @@
 """One graph of a level as an importable GIA, with the signals, structures and composites it needs."""
+import os
 import re
 
 from level_authoring import integer, msg, pack, text
@@ -117,7 +118,10 @@ def package(contents, words, graph_id):
         units.append(msg(2, msg(1, structure_place(ident)) + b''.join(msg(2, place) for place in others)
                          + msg(3, name) + integer(5, 29) + msg(22, msg(1, stored[ident]))))
     label = re.sub(r'[\\/:*?"<>|\s]+', '_', main['name'])
-    tail = text(3, f'0-0-{graph_id}-\\{label}.gia') + text(5, VERSION)
+    epoch = int(os.environ.get('MILIASTRA_WONDERLAND_GRAPH_EXPORT_EPOCH', '0'))
+    if not 0 <= epoch <= 253402300799:
+        raise ValueError('Invalid graph export timestamp')
+    tail = text(3, f'0-{epoch}-{graph_id}-\\{label}.gia') + text(5, VERSION)
     return pack(b''.join(units) + tail, (1, 806, 3)), graphs[1:]
 
 

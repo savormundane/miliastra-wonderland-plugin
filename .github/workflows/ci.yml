@@ -34,6 +34,13 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
+          python-version: '3.11'
+      - name: Check syntax and game imports on the minimum Python version
+        run: |
+          python -X pycache_prefix="$RUNNER_TEMP/py311" -m compileall -q scripts
+          python -B -S -c "import sys; sys.path.insert(0, 'scripts'); import game_build, game_update"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
           python-version: '3.12'
       - name: Verify the public file scope and outgoing commit trees
         shell: bash

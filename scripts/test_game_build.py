@@ -156,6 +156,10 @@ class TimerAndSpawnTests(ExpandTests):
 
 class ScreenTests(unittest.TestCase):
     def test_countdown_label_counts_on_the_screen(self):
+        import ast
+        import game_rules
+
+        ast.parse(Path(game_rules.__file__).read_text(encoding='utf-8'), feature_version=(3, 11))
         code, _ = screen_script([{'name': '时间', 'text': '剩余 {left} 秒', 'size': [300, 60], 'countdown': 60}], {}, {})
         self.assertIn('labels["时间"].text = "剩余 " .. 60 .. " 秒"', code)
         self.assertIn('function OnUpdate(deltaTime)', code)

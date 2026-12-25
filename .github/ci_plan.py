@@ -32,6 +32,8 @@ MCP_CAPABILITIES = "test_mcp_native_workflow.NativeWorkflowTests.test_tool_metad
 SUITES = {
     f"{COMPONENT_TESTS} {MCP_CAPABILITIES}": ("miliastra/client/components.py", "miliastra/client/interfaces.py"),
     COMPONENT_TESTS: ("production_core.py", "miliastra/production/*", "game_*"),
+    "test_game_existing": ("game_existing.py", "game_read.py", "game_update.py", "game_build.py", "miliastra/native/*"),
+    "test_game_systems": ("game_systems.py", "game_rules.py", "game_build.py", "game_changes.py", "game_update.py"),
     "test_playtest test_interfaces": ("playtest*", "preview_player*", "qianxing_playtest.py", "miliastra/client/observations.py"),
     "test_playtest test_components test_compositions": ("miliastra/client/component_review.py",),
     "test_playtest test_game_build test_interfaces": ("miliastra/client/regressions.py",),
@@ -85,11 +87,10 @@ def plan(event, paths=(), *, draft=False, version_changed=False):
         if path.startswith("scripts/") and re.fullmatch(r"test_\w+\.py", name) and not adapter:
             tests.add(name[:-3] if (Path(__file__).resolve().parents[1] / path).is_file() else "all")
             continue
-        for group, patterns in SUITES.items():
-            if path.startswith("scripts/") and matches(name, patterns):
-                tests.update(group.split())
-                break
-        else:
+        groups = [group for group, patterns in SUITES.items() if path.startswith("scripts/") and matches(name, patterns)]
+        for group in groups:
+            tests.update(group.split())
+        if not groups:
             # Shared production code and unclassified changes retain the full Python suite.
             tests.add("test_agent_protocols" if adapter else "all")
     # A mixed PR can select both a single MCP test and its entire module.
