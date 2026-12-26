@@ -10,7 +10,9 @@
 .github/SECURITY.md
 .github/ci_plan.py
 .github/dependabot.yml
+.github/dsh_acceptance.py
 .github/release.py
+.github/sync_runtime.py
 .github/test_pipeline.py
 .github/workflows/ci.yml
 .github/workflows/pages.yml

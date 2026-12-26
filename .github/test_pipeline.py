@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,10 +10,65 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 import ci_plan
+import dsh_acceptance
 import release
+import sync_runtime
+
+
+class WorkflowPolicy(unittest.TestCase):
+    def test_actions_are_reviewed_and_pinned(self):
+        approved = {
+            "actions/checkout", "actions/setup-python", "actions/setup-node",
+            "actions/upload-artifact", "actions/download-artifact", "actions/configure-pages",
+            "actions/upload-pages-artifact", "actions/deploy-pages", "astral-sh/setup-uv",
+        }
+        for path in (ci_plan.ROOT / ".github/workflows").glob("*.y*ml"):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if line.lstrip().startswith("#") or not re.search(r"""\buses['"]?\s*:""", line):
+                    continue
+                with self.subTest(workflow=path.name, line=number):
+                    match = re.fullmatch(r"\s*(?:-\s+)?uses:\s+([\w.-]+/[\w.-]+)@[0-9a-f]{40}\s*(?:#.*)?", line)
+                    self.assertIsNotNone(match, line)
+                    self.assertIn(match[1], approved)
+
+    def test_lock_drift_never_writes_in_check_mode(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "scripts").mkdir()
+            target = root / "scripts/runtime-requirements.lock"
+            target.write_bytes(b"old")
+
+            def uv(command, **kwargs):
+                if command[1] == "export":
+                    self.assertIn("--locked", command)
+                    Path(command[-1]).write_bytes(b"updated")
+
+            with patch.object(sync_runtime.subprocess, "run", side_effect=uv) as run:
+                with self.assertRaises(SystemExit):
+                    sync_runtime.sync(root, check=True)
+                self.assertIn("--check", run.call_args_list[0].args[0])
+                self.assertEqual(target.read_bytes(), b"old")
+                sync_runtime.sync(root, check=False)
+                self.assertEqual(target.read_bytes(), b"updated")
+                sync_runtime.sync(root, check=True)
 
 
 class CiPlan(unittest.TestCase):
+    def test_shards_partition_nested_discovery_including_unknown_modules(self):
+        names = ["test_game_existing", "test_play", "test_mcp_native_workflow",
+                 "test_new_feature", "unittest.loader"]
+        cases = [type("Case", (unittest.TestCase,), {"__module__": name})() for name in names]
+        suite = unittest.TestSuite([unittest.TestSuite(cases[:2]), *cases[2:]])
+        with patch.object(unittest.defaultTestLoader, "discover", return_value=suite), \
+                patch.object(unittest.TextTestRunner, "run") as run:
+            for group in ci_plan.SHARDS:
+                self.assertEqual(ci_plan.run_shard(group), 0)
+            self.assertCountEqual([case for call in run.call_args_list for case in call.args[0]], cases)
+            run.return_value.wasSuccessful.return_value = False
+            self.assertEqual(ci_plan.run_shard("game"), 1)
+        with self.assertRaises(ValueError):
+            ci_plan.run_shard("typo")
+
     def test_repository_only(self):
         fast = ("", False)
         self.assertEqual(ci_plan.plan("pull_request", ["install.ps1"], draft=True), fast)
@@ -88,6 +144,41 @@ class CiPlan(unittest.TestCase):
         ]):
             self.assertEqual(ci_plan.for_revision("pull_request", "a" * 40)[0], ("test_agent_protocols", False))
             self.assertEqual(ci_plan.for_revision("push", "a" * 40)[0], ("all", True))
+
+
+class HostAcceptance(unittest.TestCase):
+    def test_only_same_verified_artifact_runtime_and_latest_are_reusable(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(dsh_acceptance.sys, "platform", "win32"), \
+                patch.object(dsh_acceptance.shutil, "which", return_value="npm.cmd"), \
+                patch.object(dsh_acceptance.subprocess, "check_output") as query, \
+                patch.object(dsh_acceptance, "exercise") as smoke, patch.object(release, "verify") as verify, \
+                patch.dict(dsh_acceptance.os.environ, {"GITHUB_STEP_SUMMARY": ""}):
+            folder = Path(tmp)
+            archive = folder / f"{release.PACKAGE}-1.2.3.tgz"
+            archive.write_bytes(b"candidate")
+            args = (folder, "1.2.3", "revision", "7")
+            query.side_effect = lambda cmd, **kw: "v24" if cmd[0] == "node" else '"0.3.0"'
+            dsh_acceptance.accept(*args, record=True)
+            smoke.assert_called_once()
+            smoke.reset_mock()
+            dsh_acceptance.accept(*args, record=False)
+            smoke.assert_not_called()
+            receipt = folder / "dsh-acceptance.json"
+            original = json.loads(receipt.read_bytes())
+            for key in original:
+                with self.subTest(field=key):
+                    receipt.write_text(json.dumps({**original, key: "changed"}))
+                    dsh_acceptance.accept(*args, record=False)
+                    smoke.assert_called_once()
+                    smoke.reset_mock()
+            receipt.unlink()
+            smoke.side_effect = RuntimeError("host failed")
+            with self.assertRaises(RuntimeError):
+                dsh_acceptance.accept(*args, record=True)
+            self.assertFalse(receipt.exists())
+            verify.side_effect = ValueError("bad digest")
+            with self.assertRaisesRegex(ValueError, "digest"):
+                dsh_acceptance.accept(*args, record=False)
 
 
 class Candidate(unittest.TestCase):
