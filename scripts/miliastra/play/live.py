@@ -57,6 +57,7 @@ class Session:
     def handle(self, message):
         kind = message.get('type')
         if kind == 'start':
+            self.drawn = {}
             return [{'type': 'ready'}, self.frame([])]
         if kind == 'fresh' and message.get('players') in self.scene['seats']:
             self.round = message.get('round', self.round + 1)
@@ -72,6 +73,10 @@ class Session:
         if kind == 'press' and self.game.world.ended is None:
             player = self.game.world.players[int(message['seat'])]
             reason = self.press(player, message['words'])
+            return [self.frame([]), *([{'type': 'hint', 'text': reason}] if reason else [])]
+        if kind == 'tap' and self.game.world.ended is None:
+            player = self.game.world.players[int(message['seat'])]
+            reason = self.tap(player, float(message['x']), float(message['y']))
             return [self.frame([]), *([{'type': 'hint', 'text': reason}] if reason else [])]
         if kind == 'plan':
             player = self.game.world.players[int(message['seat'])]
@@ -89,7 +94,7 @@ class Session:
     def fresh(self, players, record):
         if self.game:
             self.game.close()
-        self.game, self.tick = Run(self.book, players), 0
+        self.game, self.tick, self.drawn = Run(self.book, players), 0, {}
         self.trace = {'mode': 'walk', 'players': players, 'actions': [], 'ticks': 0} if record else None
 
     def advance(self, directions):
@@ -129,6 +134,35 @@ class Session:
             self.trace['actions'].append(['press', player.number, words])
         return None
 
+    def tap(self, player, x, y):
+        """A click on the screen a script draws: the control there is pressed the way a route presses it."""
+        screen = self.game.world.screens[player]
+        screen.settle()
+        row = screen.hit(x, y)
+        if not row:
+            return None
+        words = row.get('text') or row.get('name')
+        reason = self.press(player, words) if words else '这里没有能点的东西'
+        if reason:                        # two controls say the same: press the one under the pointer
+            screen.click(row['id'])
+            self.game.world.settle_queue()
+            reason = None
+        return reason
+
+    def picture(self, index, screen):
+        """What the scripts of a seat draw, when it changed since the page last got it."""
+        found = screen.picture()
+        if not found:
+            return None
+        hot = [{'x': row['x'], 'y': row['y'], 'w': row['width'], 'h': row['height']}
+               for row in screen.offers().get('controls', ()) if not row.get('covered')]
+        value = {'width': found['width'], 'height': found['height'], 'paint': found['paint'], 'hot': hot}
+        key = json.dumps(value, sort_keys=True)
+        if self.drawn.get(index) == key:
+            return None
+        self.drawn[index] = key
+        return value
+
     def observed(self):
         return [{key: state[key] for key in ('text', 'position_m', 'result')} for state in (self.game.state(p) for p in self.game.world.players)]
 
@@ -136,10 +170,13 @@ class Session:
         game, w = self.game, self.game.world
         w.space.catch_up()
         seats = []
-        for player in w.players:
+        for index, player in enumerate(w.players):
             state = game.state(player)
-            seats.append({'text': state['text'], 'position_m': state['position_m'], 'result': state['result'],
-                          'buttons': buttons(w.screens[player]) if w.ended is None else []})
+            seat = {'text': state['text'], 'position_m': state['position_m'], 'result': state['result'],
+                    'buttons': buttons(w.screens[player]) if w.ended is None else []}
+            if (picture := self.picture(index, w.screens[player])) is not None:
+                seat['screen'] = picture
+            seats.append(seat)
         owners = self.scene['owners']
         poses, visible = {}, {}
         for key in owners:
@@ -233,6 +270,7 @@ def page(data):
     import hashlib
 
     code = {key: (HERE / (key + '.mjs')).read_text(encoding='utf-8') for key in ('geometry', 'render', 'view', 'controls')}
+    code['canvas'] = (HERE.parent / 'client/runtime/canvas.mjs').read_text(encoding='utf-8')
     template = (HERE / 'index.html').read_text(encoding='utf-8')
     boot = template.split('<script>', 1)[1].split('</script>', 1)[0]
     digest = base64.b64encode(hashlib.sha256(boot.encode('utf-8')).digest()).decode('ascii')

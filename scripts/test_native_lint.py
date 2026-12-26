@@ -84,17 +84,27 @@ def composite_level(ordinary, composites):
     return pack(msg(10, b''.join(section)))
 
 
-def signal_level(*, legacy, send):
+def signal_level(*, legacy, send, row=None):
     model = core.model(editor_level('signals').read_bytes())
-    row = model['signals'][0]
-    declarations = b''.join(msg(2, msg(1, d)) for d in model['definitions'].values())
+    if row is None:
+        # The first signal of the saved level whose parameters need no structure, which this level leaves out.
+        for row in model['signals']:
+            if not core.audit(signal_level(legacy=False, send=True, row=row)[0])['issues']:
+                break
+    used = set()
+    for key, wire, value, _ in fields(row):          # every definition the registry row points at
+        try:
+            used.add(core.ref(value))
+        except (ValueError, TypeError, KeyError, IndexError):
+            pass
+    declarations = b''.join(msg(2, msg(1, d)) for ident, d in model['definitions'].items() if ident in used)
     uses = b''
     for role in ((7, 2) if send else (2,)):
         ident = core.ref(core.get(row, role))
         version = core.get(core.get(model['definitions'][ident], 4), 5, 0, 0)
         uses += graph_record(role, [node(ident) + integer(9, version)])
     registered = b''.join(raw for key, _, _, raw in fields(row) if key != 7 or not legacy)
-    registry = msg(3, registered) + b''.join(msg(3, other) for other in model['signals'][1:])
+    registry = msg(3, registered)
     return pack(msg(10, declarations + msg(5, registry) + uses)), core.get(row, 3).decode('utf-8')
 
 

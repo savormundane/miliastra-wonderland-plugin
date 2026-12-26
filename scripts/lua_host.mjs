@@ -166,6 +166,12 @@ const commands = {
     }
     return { controls, deaf, keys: [...keys] };
   },
+  // The control a click at X, Y (canvas units, y up) would reach, if it listens for clicks.
+  hit({ x, y }) {
+    const { control: one } = rt.hit(x, y);
+    if (!one || !listens(one) || one.v.interactable === false || !rt.cursorEventsEnabled()) return {};
+    return { id: one.id, name: one.v.name, text: words(one).slice(0, 60) };
+  },
   press({ id, share }) {
     const row = layers(rt).find(({ control: one }) => one.id === id);
     if (!row) return { pressed: false };

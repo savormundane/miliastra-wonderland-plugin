@@ -42,6 +42,7 @@ python scripts/qianxing.py game play BUILD_DIR
 | `missing_variable` | 读取了没有声明的自定义变量，取到的是默认值。 |
 | `silent_graph`、`silent_event` | 图或监听不可能运行，例如没有挂载、没有节点发送它等的信号、没有节点启动定时器。 |
 | `script`、`no_pointer`、`unheard_signal` | 脚本报错；脚本等着点击，但是容器没有打开 `showCursor`；脚本发出的信号没有图监听。 |
+| `text_overflow` | 界面脚本画的文字在框里没排下，玩家看到的会被截断。按本机字体排版，以游戏内为准。 |
 | `heavy_load`、`long_event` | 每秒的运算量或一次触发的节点数接近服务器上限。 |
 
 `error` 要改掉，自己刚写的内容里的 `warning` 也要改。结局的 `warning` 先看 `why` 里的数值：数值差得远，多半是条件写错了；只差一点，可能是模拟的玩家打不过，可以用[联合场景](joint-simulation.md)把关键几步写出来验证，或者进游戏试。
@@ -91,7 +92,7 @@ MCP 的 `simulate` 用 `routes` 参数传同样的内容。
 python scripts/qianxing.py game play BUILD_DIR --open
 ```
 
-在本机浏览器里打开一页，关卡在这台电脑上用同一套模拟运行，页面画出白盒、界面文字和按钮。方向键或 WASD 走动，点地面会绕开挡路的东西走过去，两人局可以在同一台电脑上分屏玩。`--no-browser` 只打印地址，`--port` 指定端口。半小时没有打开页面时自动结束。
+在本机浏览器里打开一页，关卡在这台电脑上用同一套模拟运行，页面画出白盒，界面脚本画的控件叠在场景上，可以直接点，编辑器里的按钮列在下方。方向键或 WASD 走动，点地面会绕开挡路的东西走过去，两人局可以在同一台电脑上分屏玩。`--no-browser` 只打印地址，`--port` 指定端口。半小时没有打开页面时自动结束。
 
 只在屏幕上玩、写了界面用例的游戏，打开的是制作时生成的 `level/play.html`，直接运行关卡里的界面脚本。
 

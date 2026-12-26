@@ -87,6 +87,7 @@ class Screen:
         self.world, self.player, self.controls = world, player, controls(world.book)
         self.state, self.added, self.cards, self.pages, self.shop, self.host, self.time = {}, set(), [], {}, None, None, world.now
         self.deaf, self.heard = set(), set()     # controls that wait for clicks while there is no pointer, and those that get them
+        self.unfit = set()                       # controls whose text did not fit when last looked
         self.text = None                     # what the scripts write, as long as nothing happened to them
         self.looked = 0.0                    # when a player last looked for something to click
         self.scripts, self.shown, self.sent, self.quiet, self.up = scripts, {}, 0, False, {}
@@ -190,7 +191,7 @@ class Screen:
     def _ask(self, op, **given):
         if not self.host:
             return {}
-        if op not in ('offers', 'words'):
+        if op not in ('offers', 'words', 'screen', 'hit'):
             self.text = None
         try:
             found = self.host.request(op, soft=True, **given)
@@ -248,6 +249,33 @@ class Screen:
             self.text = self._ask('words').get('words', '')
         return self.text
 
+    def picture(self):
+        """What the scripts draw now, as the drawing list of the plugin's runtime, or nothing without scripts."""
+        return self._ask('screen') if self.host else None
+
+    def hit(self, x, y):
+        """The control a click at X, Y (1600 × 900, y up) reaches: id, name and text, or nothing."""
+        return self._ask('hit', x=x, y=y) if self.host else {}
+
+    def look(self):
+        """Note text that does not fit its box now. Controls past the edges are left alone: backdrops reach past them on purpose."""
+        picture = self.picture()
+        if not picture:
+            return
+        from miliastra.client.draw import layout
+        width, height = picture['width'], picture['height']
+        for item in picture['paint']:
+            box, name = item['box'], item.get('name') or str(item.get('id'))
+            if item['left'] + item['width'] <= 0 or item['left'] >= width or item['bottom'] + item['height'] <= 0 or item['bottom'] >= height:
+                continue                 # nobody sees it, so nobody sees it cut short
+            if item.get('text') and item['kind'] in ('textbox', 'textwindow') and box['width'] > 0 and box['height'] > 0:
+                try:
+                    fits = layout(item)['fits']
+                except OSError:          # no font on this computer to measure with
+                    return
+                if not fits:
+                    self.unfit.add(name)
+
     def click(self, ident, share=(.5, .5)):
         self._ask('press', id=ident, share=list(share))
 
@@ -256,6 +284,10 @@ class Screen:
 
     def close(self):
         if self.host:
+            try:
+                self.look()
+            except (ValueError, KeyError, TypeError):
+                pass
             self.host.close()
             self.host = None
 

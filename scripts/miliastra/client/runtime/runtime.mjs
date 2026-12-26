@@ -21,7 +21,7 @@ const FLOAT32 = new Set(['anchoredPositionX', 'anchoredPositionY', 'sizeDeltaX',
   'localRotationY', 'localRotationZ', 'fillAmount', 'softEdgeWidthX', 'softEdgeWidthY', 'horizontalSoftRange', 'verticalSoftRange']);
 const FONT = new Set(['fontSize', 'minimumFontSize']);
 const BASE = {
-  name: '', active: true, visible: true, anchoredPositionX: 0, anchoredPositionY: 0, sizeDeltaX: 100, sizeDeltaY: 100,
+  name: '', active: true, visible: true, anchoredPositionX: 0, anchoredPositionY: 0, sizeDeltaX: 0, sizeDeltaY: 0,
   anchorMinX: .5, anchorMinY: .5, anchorMaxX: .5, anchorMaxY: .5, pivotX: .5, pivotY: .5, localScaleX: 1, localScaleY: 1,
   localScaleZ: 1, localRotationX: 0, localRotationY: 0, localRotationZ: 0, canControllerFocus: false,
 };

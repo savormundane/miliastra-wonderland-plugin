@@ -363,6 +363,9 @@ class Report:
         if deaf:
             names = '」「'.join(sorted(deaf)[:6])
             self.add('error', 'no_pointer', f'脚本等着点击「{names}」，但是外层容器一直没有打开 showCursor，点不到')
+        unfit = set().union(*(screen.unfit for screen in screens))
+        if unfit:
+            self.add('warning', 'text_overflow', f"界面上「{'」「'.join(sorted(unfit)[:6])}」的文字在框里没排下，玩家看到的会被截断")
 
     def _failing(self):
         rows, reading = {}, self.reading
