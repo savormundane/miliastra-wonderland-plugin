@@ -284,12 +284,11 @@ class TimerFixture:
             self.assertEqual([p.name for p in package.rglob('*') if p.is_file()], ['valid.py'])
             self.assertTrue((signals / 'draft.txt').is_file())
             artifact, = (out / 'build/graphs/gia').glob('*.gia')
-            # Graph packages have a canonical 0-0 prefix. The closure still binds the export
-            # epoch for older producers, but the current graph ID must come from the GIA.
+            # The package path must use both the pinned export time and the actual graph ID.
             from miliastra.native.core import model
             data = artifact.read_bytes()
             graph, = model(data)['graphs']
-            self.assertIn(f'0-0-{graph["id"]}-\\TimerFixture.gia'.encode(), data)
+            self.assertIn(f'0-1700000000-{graph["id"]}-\\TimerFixture.gia'.encode(), data)
             self.assertEqual(read_json(out / 'portable/portable.json')['graph_export_epoch'], 1700000000)
             moved = out.rename(root / 'moved')
             token = verify(moved, portable=True)['trusted_inputs_sha256']
