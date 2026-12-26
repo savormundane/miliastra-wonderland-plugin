@@ -307,11 +307,70 @@ runpy.run_path({str(ROOT / 'scripts/install_smoke.py')!r}, run_name='__main__')
 
 
 class ProtocolTests(unittest.TestCase):
-    @unittest.skipUnless(sys.platform == 'win32' and shutil.which('node'), 'Windows Node.js required')
+    def test_locked_targets_are_separate_from_interpreter_dependency_checks(self):
+        import runtime_policy
+
+        with patch.object(runtime_policy.sys, 'platform', 'linux'), \
+                patch.object(runtime_policy.platform, 'machine', return_value='x86_64'), \
+                patch.object(runtime_policy.platform, 'libc_ver', return_value=('glibc', '2.39')) as libc:
+            self.assertTrue(runtime_policy.supported_platform())
+            libc.return_value = ('musl', '1.2')
+            self.assertFalse(runtime_policy.supported_platform())
+        with patch.object(runtime_policy, 'version', return_value='0'):
+            with self.assertRaisesRegex(ValueError, 'mcp=='):
+                runtime_policy.probe()
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js required')
+    def test_launcher_discovers_virtualenv_path_and_prepared_runtime(self):
+        import mcp
+        from miliastra.mcp.workspace import data_directory
+
+        with tempfile.TemporaryDirectory(prefix='miliastra 启动 ') as temporary:
+            home = Path(temporary)
+            env = isolated_windows_path(home, home / 'explicit')
+            env.pop('MILIASTRA_WONDERLAND_INSTALL_ROOT')
+            env.update(LOCALAPPDATA=temporary, HOME=temporary, XDG_DATA_HOME=str(home / 'xdg'))
+            windows = os.name == 'nt'
+            root = home / 'Miliastra Wonderland' if windows else home / 'xdg/miliastra-wonderland'
+            with patch.dict(os.environ, env, clear=True):
+                self.assertEqual(data_directory(), root)
+                if not windows:
+                    os.environ['XDG_DATA_HOME'] = 'relative'
+                    self.assertEqual(data_directory(), home / '.local/share/miliastra-wonderland')
+
+            digest = hashlib.sha256((ROOT / 'uv.lock').read_text('utf-8').encode()).hexdigest()[:16]
+            managed = root / ('env' if windows else 'env/linux-x64') / digest
+            venv.EnvBuilder(with_pip=False).create(managed)
+            exe = managed / ('Scripts/python.exe' if windows else 'bin/python')
+            command = [shutil.which('node'), str(ROOT / 'scripts/mcp_launcher.cjs'), '--check']
+
+            def check(**variables):
+                return subprocess.run(command, env={**env, **variables}, capture_output=True,
+                                      encoding='utf-8', timeout=30)
+
+            # An explicit interpreter with missing packages must fail even when PATH has a good one.
+            broken = check(MILIASTRA_WONDERLAND_PYTHON=str(exe), PATH=str(Path(sys.executable).parent))
+            self.assertEqual(broken.returncode, 2, broken.stderr)
+            self.assertIn('Python 依赖版本需匹配锁定版本', broken.stderr)
+            installed = Path(mcp.__file__).resolve().parents[1]
+            site = managed / ('Lib' if windows else f'lib/python{sys.version_info.major}.{sys.version_info.minor}')
+            (site / 'site-packages/fixture.pth').write_text(
+                f'import site; site.addsitedir({ascii(str(installed))})\n', encoding='utf-8',
+            )
+            for options in ({'VIRTUAL_ENV': str(managed)}, {'PATH': str(exe.parent)}):
+                result = check(**options)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(str(exe.parent), result.stdout)
+            (managed / '.miliastra-ready').touch()
+            prepared = check()
+            self.assertEqual(prepared.returncode, 0, prepared.stderr)
+            self.assertIn(str(exe), prepared.stdout)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js required')
     def test_bound_python_probe_can_be_slow_without_extending_discovery(self):
         with tempfile.TemporaryDirectory(prefix='miliastra-python-probe-') as temporary:
             folder = Path(temporary)
-            python = folder / 'python.exe'
+            python = folder / ('python.exe' if os.name == 'nt' else 'python3')
             python.touch()
             binding = folder / 'runtime.json'
             binding.write_text(json.dumps({'schema': 1, 'python': str(python)}), encoding='utf-8')
@@ -357,7 +416,7 @@ child.spawnSync = (file, args, options) => {
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assertIn('Python 环境通过版本、依赖和导入检查', result.stdout)
 
-    @unittest.skipUnless(sys.platform == 'win32' and shutil.which('node'), 'Windows Node.js required')
+    @unittest.skipUnless(shutil.which('node'), 'Node.js required')
     def test_launcher_rejects_invalid_explicit_python(self):
         with tempfile.TemporaryDirectory(prefix='ugc launcher ') as temporary:
             env = {**os.environ, 'MILIASTRA_WONDERLAND_INSTALL_ROOT': temporary, 'MILIASTRA_WONDERLAND_PYTHON': 'relative.exe'}
@@ -387,7 +446,7 @@ child.spawnSync = (file, args, options) => {
             self.assertIn('Python 环境通过版本、依赖和导入检查', result.stdout)
             self.assertEqual(stray.read_text(encoding='ascii'), 'not a directory')
 
-    @unittest.skipUnless(sys.platform == 'win32' and shutil.which('node'), 'Windows Node.js required')
+    @unittest.skipUnless(shutil.which('node'), 'Node.js required')
     def test_standalone_check_reuses_runtime_failure(self):
         with tempfile.TemporaryDirectory(prefix='ugc 自检 ') as temporary:
             env = {key: value for key, value in os.environ.items()
@@ -403,16 +462,18 @@ child.spawnSync = (file, args, options) => {
             self.assertIn('未找到可用的 uv', check.stdout)
             self.assertIn('[runtime.python] 未找到可用的 Python 运行环境', check.stderr)
             self.assertIn('uv --version', check.stderr)
-            self.assertIn('PATH 上未找到可探测的 python.exe', check.stderr)
-            self.assertIn('PATH 上未找到 py.exe', check.stderr)
+            if os.name == 'nt':
+                self.assertIn('PATH 上未找到可探测的 python.exe', check.stderr)
+                self.assertIn('PATH 上未找到 py.exe', check.stderr)
+            else:
+                self.assertIn('PATH 上未找到可探测的 python3 或 python', check.stderr)
+                self.assertNotIn('py.exe', check.stderr)
             self.assertFalse((Path(temporary) / 'install').exists())
 
     @unittest.skipUnless(shutil.which('node'), 'Node.js required')
     def test_runtime_binding_supplies_environment_the_client_did_not_pass(self):
         # Codex starts MCP servers with a fixed set of variables, so runtime.json carries the rest.
-        script = ("Object.defineProperty(process,'platform',{value:'win32'});"
-                  "Object.defineProperty(process,'arch',{value:'x64'});"
-                  "process.argv[2]='--check';require(process.env.LAUNCHER)")
+        script = "process.argv[2]='--check';require(process.env.LAUNCHER)"
         with tempfile.TemporaryDirectory(prefix='miliastra-binding-') as temporary:
             data = Path(temporary)
             base = {key: value for key, value in os.environ.items() if not key.startswith('MILIASTRA_WONDERLAND_')}
@@ -430,7 +491,7 @@ child.spawnSync = (file, args, options) => {
             self.assertNotIn('需使用绝对路径', check(relative, MILIASTRA_WONDERLAND_INSTALL_ROOT=temporary))
             self.assertIn('environment 只能填写', check({'PATH': temporary}))
 
-    @unittest.skipUnless(sys.platform == 'win32' and shutil.which('node'), 'Windows Node.js required')
+    @unittest.skipUnless(shutil.which('node'), 'Node.js required')
     def test_standalone_check_reports_incomplete_plugin(self):
         with tempfile.TemporaryDirectory(prefix='ugc 不完整插件 ') as temporary:
             scripts = Path(temporary) / 'scripts'

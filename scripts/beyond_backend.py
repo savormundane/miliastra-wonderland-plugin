@@ -2,7 +2,7 @@
 from pathlib import Path
 import json,re,subprocess,tempfile,shutil
 from authoring_io import read_json,sha,sha_file,schema,resolve,output_directory,write_json,finish
-from beyond_native import LOCK_NAME, native_canvas_environment, native_library_path, read_native_lock
+from beyond_native import LOCK_NAME, WINDOWS_FILES, native_canvas_environment, native_library_path, read_native_lock
 PIN='2f88c2a5872d46fda3a48b924a037601d9fc2d7b'
 BUNDLED=Path(__file__).resolve().parent.parent/'vendor/beyond'
 REVISION_PIN = Path(__file__).with_name('beyond-revision.json')
@@ -27,7 +27,9 @@ def verify_bundle_files(backend, manifest, native_lock, *, allowed_changes=froze
     backend = backend.resolve()
     changes = {}
     for name, digest in manifest['files'].items():
-        if native_lock and name in native_lock['files']:
+        # The original file list describes the Windows ZIP. Its optional pair
+        # stays pinned by read_native_lock even on Linux source installations.
+        if native_lock and name in WINDOWS_FILES:
             continue
         target = (backend / name).resolve()
         if name in NON_RUNTIME_GITIGNORE and not target.exists():

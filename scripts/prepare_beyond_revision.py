@@ -24,9 +24,11 @@ def prepare(source: Path, output: Path, paths: list[str], reason: str) -> dict:
         if (name not in manifest['files'] or relative.parts[0] == 'node_modules'
                 or relative.suffix not in ('.js', '.mjs', '.cjs')):
             raise ValueError('Select an existing Beyond JavaScript source: ' + name)
-    native_lock = read_native_lock(backend)
+    native_lock = read_native_lock(backend, platform='win32')
     if native_lock:
         verify_native_files(backend, native_lock)
+        if native_lock['schema'] == 2:
+            verify_native_files(backend, read_native_lock(backend, platform='linux'))
     changes = verify_bundle_files(backend, manifest, native_lock, allowed_changes=set(paths))
     if set(changes) != set(paths):
         raise ValueError('Every selected Beyond source path must have a byte change')

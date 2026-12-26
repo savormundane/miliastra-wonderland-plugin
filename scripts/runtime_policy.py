@@ -19,9 +19,17 @@ def supported_python(version_info):
     return PYTHON_MIN <= tuple(version_info[:2]) < PYTHON_MAX
 
 
+def supported_platform():
+    """Platforms covered by the dependency locks; not a gate on portable tools."""
+    if sys.maxsize < 2**32:
+        return False
+    machine = platform.machine().lower()
+    if sys.platform == 'win32':
+        return machine in ('amd64', 'x86_64')
+    return sys.platform == 'linux' and machine == 'x86_64' and platform.libc_ver()[0] == 'glibc'
+
+
 def probe():
-    if sys.platform != 'win32' or platform.machine().lower() not in ('amd64', 'x86_64') or sys.maxsize < 2**32:
-        raise ValueError('完整插件需要 Windows x64。')
     if platform.python_implementation() != 'CPython' or not supported_python(sys.version_info):
         raise ValueError(f'请使用 CPython {PYTHON_RANGE}。')
     mismatches = []

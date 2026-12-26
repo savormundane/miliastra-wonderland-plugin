@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | `install.files` | 插件缺少启动所需文件 | 安装不完整，常见于只解压了 ZIP 的一部分。「详细原因」列出缺少的文件。通过原安装入口重装，或把原 ZIP 完整解压后再运行自检。 |
 | `install.files` | 无法识别 pyproject.toml 中的 Python 版本范围 | 插件目录里的 `pyproject.toml` 被改动或损坏。重新安装插件后再运行自检。 |
-| `runtime.platform` | 完整工具需要 Windows x64 和 x64 版 Node.js | 当前系统或 Node.js 不是 Windows x64。macOS、Linux 或 ARM 版 Windows 只能读 Skill 资料，本机工具无法启动。请在 Windows x64 上用 x64 版 Node.js 运行。 [运行要求](installation.md#运行要求) |
+| `runtime.platform` | 当前平台无法自动安装锁定依赖 | 自动准备支持 Windows x64 和 Linux x86_64（glibc）。其他平台可以指定已装好依赖的 Python 尝试核心工具，原生画布须单独满足平台要求。 [运行要求](installation.md#运行要求) |
 | `runtime.node` | 当前 Node.js 版本过低 | 需要 Node.js 22 或更高版本，DeepSeek Harness 需要 24.9 或更高版本。升级后重新打开终端和客户端，旧窗口还会用旧的 PATH。 |
 | `runtime.binding` | 无法读取插件运行配置 | 运行绑定文件读不了，或 `MILIASTRA_WONDERLAND_RUNTIME_CONFIG`、`MILIASTRA_WONDERLAND_INSTALL_ROOT` 不是绝对路径。改成绝对路径，或清除这些变量后重试。 [运行环境](runtime-environment.md#连接-mcp-或切换工程) |
 | `runtime.python` | 指定的 Python 路径无效 | `MILIASTRA_WONDERLAND_PYTHON` 必须是绝对路径。改成绝对路径，或清除它，让启动器自己找 Python。 |

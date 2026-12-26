@@ -11,6 +11,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from ci_plan import SHARDS
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from check_public_scope import check_npm_metadata
 from package_release import agent_plugins_zip_name
@@ -19,6 +21,7 @@ REPO = "savormundane/miliastra-wonderland-plugin"
 PACKAGE = "dsh-miliastra-wonderland"
 REGISTRY = f"https://registry.npmjs.org/{PACKAGE}"
 CANDIDATE_JOBS = {"Repository and workflows", "Windows and Python 3.12.10", "Build and exercise packages"}
+FULL_REGRESSIONS = {f"{system} tests ({group})" for system in ("Windows", "Linux") for group in SHARDS}
 
 
 def api(path):
@@ -55,6 +58,10 @@ def select(commit, recovery=""):
                 continue
         # Native hosts use this exact artifact in Release, after candidate selection.
         elif not CANDIDATE_JOBS.issubset(passed):
+            continue
+        elif not recovery and not FULL_REGRESSIONS.issubset(passed):
+            # Reject partial or skipped matrices even if a summary job is green.
+            # npm recovery can predate the Linux matrix and only uses published ZIPs.
             continue
         for item in api(f"runs/{run_id}/artifacts?name=release-candidate")["artifacts"]:
             if item["name"] == "release-candidate" and not item["expired"]:

@@ -12,4 +12,4 @@
 
 在支持斜杠命令的 DSH 对话框输入 `/miliastra-check`，查看插件自检结果。不用发起模型对话，MCP 启动失败时也能用。
 
-完整工具需要 64 位 Windows，第一次准备依赖时要联网。 [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/) · [教程](https://savormundane.github.io/miliastra-wonderland-plugin/tutorials/) · [运行要求](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/installation.md#运行要求) · [常见报错](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/troubleshooting.md)
+支持 Windows x64 和 Linux x86_64（glibc），第一次准备依赖时要联网。 [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/) · [教程](https://savormundane.github.io/miliastra-wonderland-plugin/tutorials/) · [运行要求](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/installation.md#运行要求) · [常见报错](https://github.com/savormundane/miliastra-wonderland-plugin/blob/main/docs/troubleshooting.md)

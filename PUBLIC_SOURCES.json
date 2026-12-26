@@ -3333,6 +3333,12 @@
       "source_sha256": "7ad67bbe2bdd1c0c95634738e2339dffaf18c06ed5935361e1bc85ddfde5621d",
       "sha256": "826db7a026261255b47af2c39e48522d99120f1675b4165902f5cf6c009fc4ba",
       "reason": "Rebase the headless subset on upstream 2f88c2a (7.3 preview alignment, server logic GIA modules, playback time from the step count). Keep the existing local changes: relative module paths, preview duration, font metric reuse and Pixi-free regression tests; the server GIA modules also import the server simulator by relative path."
+    },
+    {
+      "path": "vendor/beyond/bundle.json",
+      "source_sha256": "826db7a026261255b47af2c39e48522d99120f1675b4165902f5cf6c009fc4ba",
+      "sha256": "3453997b11d53da1d446e9767388292dff517d4177301aefc39a5bf9c97dae76",
+      "reason": "Pin the optional Linux x64 glibc Canvas binary from @napi-rs/canvas-linux-x64-gnu 0.1.100 (MIT). The Windows ZIP contents stay unchanged."
     }
   ],
   "excluded_unverified_files": [

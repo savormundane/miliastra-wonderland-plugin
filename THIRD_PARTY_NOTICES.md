@@ -47,6 +47,7 @@
 | --- | --- | --- | --- |
 | @napi-rs/canvas | 0.1.100 | MIT | [LICENSE](vendor/beyond/node_modules/@napi-rs/canvas/LICENSE) |
 | @napi-rs/canvas-win32-x64-msvc | 0.1.100 | MIT | 参见包元数据及所属上游许可 |
+| @napi-rs/canvas-linux-x64-gnu | 0.1.100 | MIT | Linux 按需从 npm 获取，[校验清单](vendor/beyond/native-canvas.json) |
 | long | 5.3.2 | Apache-2.0 | [LICENSE](vendor/beyond/node_modules/long/LICENSE) |
 | protobufjs | 8.7.2 | BSD-3-Clause | [LICENSE](vendor/beyond/node_modules/protobufjs/LICENSE) |
 

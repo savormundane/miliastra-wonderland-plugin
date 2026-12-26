@@ -1,21 +1,27 @@
-"""Resolve the pinned Windows Canvas payload for Beyond."""
+"""Resolve verified Windows and Linux Canvas payloads for Beyond."""
 
 from pathlib import Path
 import os
 import re
 import shutil
+import sys
+import tarfile
 import tempfile
 from urllib.request import Request, urlopen
 import zipfile
 
 from authoring_io import PLUGIN, read_json, sha_file
 from miliastra.mcp.workspace import data_directory
+from runtime_policy import supported_platform
 
 
 LOCK_NAME = 'native-canvas.json'
-CANVAS_PACKAGE = 'node_modules/@napi-rs/canvas-win32-x64-msvc/'
-NATIVE_BINARY = CANVAS_PACKAGE + 'skia.win32-x64-msvc.node'
-NATIVE_FILES = {NATIVE_BINARY, CANVAS_PACKAGE + 'icudtl.dat'}
+WINDOWS_PACKAGE = 'node_modules/@napi-rs/canvas-win32-x64-msvc/'
+WINDOWS_BINARY = WINDOWS_PACKAGE + 'skia.win32-x64-msvc.node'
+WINDOWS_FILES = {WINDOWS_BINARY, WINDOWS_PACKAGE + 'icudtl.dat'}
+LINUX_BINARY = 'node_modules/@napi-rs/canvas-linux-x64-gnu/skia.linux-x64-gnu.node'
+NATIVE_BINARY = LINUX_BINARY if sys.platform == 'linux' else WINDOWS_BINARY
+NATIVE_FILES = {LINUX_BINARY} if sys.platform == 'linux' else WINDOWS_FILES
 MAX_PAYLOAD_BYTES = 64 * 1024 * 1024
 RELEASE_URL = (
     r'https://github\.com/savormundane/miliastra-wonderland-plugin/releases/download/'
@@ -23,27 +29,54 @@ RELEASE_URL = (
 )
 
 
-def read_native_lock(backend):
+def native_canvas_supported():
+    return supported_platform()
+
+
+def read_native_lock(backend, *, platform=None):
     """Validate the delivery identity against the Beyond file manifest."""
     path = backend / LOCK_NAME
     if not path.exists():
         return None
+    if platform is None:
+        if not native_canvas_supported():
+            raise ValueError('Beyond 画布需要 Windows x64 或 Linux x86_64 (glibc)。')
+        platform = sys.platform
     lock = read_json(path)
-    if (not isinstance(lock, dict) or set(lock) != {'schema', 'url', 'sha256', 'files'}
-            or type(lock['schema']) is not int or lock['schema'] != 1
-            or not isinstance(lock['url'], str) or not re.fullmatch(RELEASE_URL, lock['url'])
-            or not isinstance(lock['files'], dict) or set(lock['files']) != NATIVE_FILES
-            or any(not isinstance(value, str) or not re.fullmatch('[0-9a-f]{64}', value)
-                   for value in (lock['sha256'], *lock['files'].values()))):
+    if (not isinstance(lock, dict) or type(lock.get('schema')) is not int
+            or lock['schema'] not in (1, 2) or platform not in ('linux', 'win32')):
         raise ValueError('Invalid Beyond native Canvas lock')
-    bundled = read_json(backend / 'bundle.json')['files']
-    if any(bundled.get(name) != digest for name, digest in lock['files'].items()):
-        raise ValueError('Beyond native Canvas lock differs from the bundled file manifest')
+    manifest = read_json(backend / 'bundle.json')
+    linux = lock.pop('linux', None)
+    if set(lock) != {'schema', 'url', 'sha256', 'files'} or not isinstance(lock['url'], str):
+        raise ValueError('Invalid Beyond native Canvas lock')
+    release = re.fullmatch(RELEASE_URL, lock['url'])
+    if not release:
+        raise ValueError('Invalid Beyond native Canvas lock')
+    entries = [(lock, WINDOWS_FILES, manifest['files'])]
+    if lock['schema'] == 2:
+        version = release[1]
+        url = f'https://registry.npmjs.org/@napi-rs/canvas-linux-x64-gnu/-/canvas-linux-x64-gnu-{version}.tgz'
+        if (not isinstance(linux, dict) or set(linux) != {'url', 'files', 'sha256'}
+                or linux['url'] != url or manifest['packages']['@napi-rs/canvas'] != version):
+            raise ValueError('Invalid Linux Canvas lock')
+        entries.append((linux, {LINUX_BINARY}, manifest['linux_native_files']))
+    elif linux is not None or platform == 'linux' or 'linux_native_files' in manifest:
+        raise ValueError('Missing or unexpected Linux Canvas lock')
+    for entry, files, bundled in entries:
+        if (not isinstance(entry['files'], dict) or set(entry['files']) != files
+                or any(not isinstance(value, str) or not re.fullmatch('[0-9a-f]{64}', value)
+                       for value in (entry['sha256'], *entry['files'].values()))):
+            raise ValueError('Invalid Beyond native Canvas lock')
+        if any(bundled.get(name) != digest for name, digest in entry['files'].items()):
+            raise ValueError('Beyond native Canvas lock differs from the bundled file manifest')
+    if platform == 'linux':
+        return {'schema': 2, **linux}
     return lock
 
 
 def verify_native_files(root, lock):
-    """Verify both files together. Return false when neither is available."""
+    """Verify the whole payload. Return false only when no files are present."""
     root = root.resolve()
     paths = {root / name: digest for name, digest in lock['files'].items()}
     if any(path.resolve() != path for path in paths):
@@ -72,9 +105,29 @@ def download_native_archive(lock, path):
                 output.write(chunk)
     except OSError as error:
         raise ValueError(
-            'Beyond 原生渲染依赖下载失败。请检查 GitHub Release 的网络访问。'
-            f'需要代理时可配置 HTTPS_PROXY，也可使用完整 Windows ZIP。{error}'
+            f'Beyond 原生渲染依赖下载失败。请检查 {req.host} 的网络访问或配置 HTTPS_PROXY。{error}'
         ) from error
+
+
+def _extract_linux(archive, stage):
+    # Never extract arbitrary npm members or run package scripts.
+    binary = 'package/' + Path(LINUX_BINARY).name
+    expected = {'package/package.json', 'package/README.md', binary}
+    total = 0
+    with tarfile.open(archive, 'r:gz') as source:
+        for member in source:
+            total += member.size
+            if (member.name not in expected or not member.isfile() or member.size < 0
+                    or total > MAX_PAYLOAD_BYTES):
+                raise ValueError('Unexpected Beyond native Canvas archive entries')
+            expected.remove(member.name)
+            if member.name == binary:
+                path = stage / LINUX_BINARY
+                path.parent.mkdir(parents=True)
+                with source.extractfile(member) as stream, path.open('xb') as output:
+                    shutil.copyfileobj(stream, output)
+    if expected:
+        raise ValueError('Incomplete Beyond native Canvas archive')
 
 
 def extract_native_archive(lock, archive, destination):
@@ -87,22 +140,29 @@ def extract_native_archive(lock, archive, destination):
         stage = Path(temporary) / 'payload'
         stage.mkdir()
         try:
-            with zipfile.ZipFile(archive) as source:
-                members = source.infolist()
-                if (len(members) != len(lock['files'])
-                        or {member.filename for member in members} != lock['files'].keys()
-                        or sum(member.file_size for member in members) > MAX_PAYLOAD_BYTES):
-                    raise ValueError('Unexpected Beyond native Canvas archive entries')
-                for member in members:
-                    path = stage / member.filename
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    with source.open(member) as stream, path.open('xb') as output:
-                        shutil.copyfileobj(stream, output)
-        except zipfile.BadZipFile as error:
-            raise ValueError(f'Invalid Beyond native Canvas ZIP: {error}') from error
+            if LINUX_BINARY in lock['files']:
+                _extract_linux(archive, stage)
+            else:
+                _extract_windows(lock, archive, stage)
+        except (zipfile.BadZipFile, tarfile.TarError, EOFError) as error:
+            raise ValueError(f'Invalid Beyond native Canvas archive: {error}') from error
         if not verify_native_files(stage, lock):
             raise ValueError('Beyond native Canvas archive is empty')
         stage.rename(destination)
+
+
+def _extract_windows(lock, archive, stage):
+    with zipfile.ZipFile(archive) as source:
+        members = source.infolist()
+        if (len(members) != len(lock['files'])
+                or {member.filename for member in members} != lock['files'].keys()
+                or sum(member.file_size for member in members) > MAX_PAYLOAD_BYTES):
+            raise ValueError('Unexpected Beyond native Canvas archive entries')
+        for member in members:
+            path = stage / member.filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with source.open(member) as stream, path.open('xb') as output:
+                shutil.copyfileobj(stream, output)
 
 
 def native_cache_root():
@@ -116,14 +176,15 @@ def native_library_path(backend, *, lock=None):
         lock = read_native_lock(backend)
     if lock is None:
         return None
+    binary = LINUX_BINARY if LINUX_BINARY in lock['files'] else WINDOWS_BINARY
     if verify_native_files(backend, lock):
-        return backend / NATIVE_BINARY
+        return backend / binary
     staged = os.environ.get('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT')
     if staged:
         path = Path(staged)
         if not path.is_absolute() or not verify_native_files(path, lock):
             raise ValueError('Invalid staged Beyond native Canvas payload')
-        return path / NATIVE_BINARY
+        return path / binary
     root = native_cache_root()
     if root is None:
         raise ValueError('请设置绝对路径 MILIASTRA_WONDERLAND_PLUGIN_DATA 或 LOCALAPPDATA，以缓存 Beyond 原生渲染依赖。')
@@ -134,17 +195,17 @@ def native_library_path(backend, *, lock=None):
     if cache.exists():
         if not verify_native_files(cache, lock):
             raise ValueError(f'Beyond native Canvas cache is incomplete: {cache}')
-        return cache / NATIVE_BINARY
+        return cache / binary
     cache.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='download-', dir=cache.parent) as temporary:
-        archive = Path(temporary) / 'canvas.zip'
+        archive = Path(temporary) / ('canvas.tgz' if binary == LINUX_BINARY else 'canvas.zip')
         download_native_archive(lock, archive)
         try:
             extract_native_archive(lock, archive, cache)
         except OSError:
             if not verify_native_files(cache, lock):
                 raise
-    return cache / NATIVE_BINARY
+    return cache / binary
 
 
 def native_canvas_environment(binding):

@@ -285,7 +285,9 @@ class ReleaseTests(unittest.TestCase):
             zip_path = temp / 'plugin.zip'
             result = build_release(
                 root, zip_path, layout='agent-plugins',
-                beyond_native_archive=os.environ.get('MILIASTRA_TEST_BEYOND_ARCHIVE'),
+                beyond_native_archive=os.environ.get(
+                    'MILIASTRA_TEST_BEYOND_ARCHIVE' if sys.platform == 'win32' else 'MILIASTRA_TEST_WINDOWS_ARCHIVE'
+                ),
             )
             restored = extract(zip_path, result['sha256'], temp / 'extracted', plugin['version'])
             lock_path = root / 'vendor/beyond/native-canvas.json'

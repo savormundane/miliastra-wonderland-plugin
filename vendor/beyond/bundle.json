@@ -2,6 +2,9 @@
   "schema": 1,
   "commit": "2f88c2a5872d46fda3a48b924a037601d9fc2d7b",
   "platform": "win32-x64",
+  "linux_native_files": {
+    "node_modules/@napi-rs/canvas-linux-x64-gnu/skia.linux-x64-gnu.node": "059a0873c1114a8a59195f6c4bc76eab9c4e928251003cd501b59bc8aaaf3fa0"
+  },
   "upstream": "https://github.com/1475505/miliastra-beyond-simulator",
   "license": "GPL-3.0-only",
   "packages": {

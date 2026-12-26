@@ -36,21 +36,29 @@ class WorkflowPolicy(unittest.TestCase):
             root = Path(folder)
             (root / "scripts").mkdir()
             target = root / "scripts/runtime-requirements.lock"
-            target.write_bytes(b"old")
+            target.write_bytes(b"old\r\n")
+            payload = b"updated\n"
 
             def uv(command, **kwargs):
                 if command[1] == "export":
                     self.assertIn("--locked", command)
-                    Path(command[-1]).write_bytes(b"updated")
+                    self.assertEqual(Path(command[-1]).parent, target.parent)
+                    Path(command[-1]).write_bytes(payload)
 
             with patch.object(sync_runtime.subprocess, "run", side_effect=uv) as run:
                 with self.assertRaises(SystemExit):
                     sync_runtime.sync(root, check=True)
                 self.assertIn("--check", run.call_args_list[0].args[0])
-                self.assertEqual(target.read_bytes(), b"old")
+                self.assertEqual(target.read_bytes(), b"old\r\n")
                 sync_runtime.sync(root, check=False)
-                self.assertEqual(target.read_bytes(), b"updated")
+                self.assertEqual(target.read_bytes(), b"updated\r\n")
                 sync_runtime.sync(root, check=True)
+                self.assertEqual(target.read_bytes(), b"updated\r\n")
+                payload = b""
+                with self.assertRaisesRegex(SystemExit, "exported no dependencies"):
+                    sync_runtime.sync(root, check=False)
+                self.assertEqual(target.read_bytes(), b"updated\r\n")
+                self.assertEqual(list(target.parent.iterdir()), [target])
 
 
 class CiPlan(unittest.TestCase):
@@ -198,6 +206,11 @@ class Candidate(unittest.TestCase):
             {"name": "Repository and workflows", "conclusion": "success"},
             {"name": "Windows and Python 3.12.10", "conclusion": "success"},
         ]
+        self.regressions = [
+            {"name": f"{system} tests ({group})", "conclusion": "success"}
+            for system in ("Windows", "Linux") for group in ("host", "game", "core")
+        ]
+        self.jobs.extend(self.regressions)
         self.artifact = {"id": 9, "name": "release-candidate", "expired": False}
         mock = patch.object(release, "api", side_effect=self.api)
         mock.start()
@@ -240,8 +253,21 @@ class Candidate(unittest.TestCase):
             with patch.dict(item, {key: value}), self.assertRaises(ValueError):
                 release.select("revision")
 
+    def test_every_windows_and_linux_group_is_required_for_a_new_release(self):
+        for job in self.regressions:
+            for result in ("failure", "skipped", "cancelled"):
+                with self.subTest(job=job["name"], result=result), patch.dict(job, conclusion=result):
+                    with self.assertRaises(ValueError):
+                        release.select("revision")
+
     def test_npm_recovery_checks_original_run(self):
+        # Older releases have no Linux jobs. The original required checks still apply.
+        self.jobs = [job for job in self.jobs if job not in self.regressions]
         self.assertEqual(release.select("revision", "7"), (7, 9))
+        with self.assertRaises(ValueError):
+            release.select("revision")
+        with patch.dict(self.jobs[2], conclusion="skipped"), self.assertRaises(ValueError):
+            release.select("revision", "7")
         self.run.update(
             path=".github/workflows/release.yml", event="workflow_dispatch", conclusion="failure"
         )

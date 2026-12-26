@@ -67,6 +67,14 @@ def data_directory() -> Path | None:
     root = os.environ.get('MILIASTRA_WONDERLAND_INSTALL_ROOT')
     if root and Path(root).is_absolute():
         return Path(root)
+    if os.name != 'nt':
+        data = Path(os.environ.get('XDG_DATA_HOME', ''))
+        if not data.is_absolute():
+            try:
+                data = Path.home() / '.local/share'
+            except RuntimeError:
+                return None
+        return data / 'miliastra-wonderland' if data.is_absolute() else None
     local = os.environ.get('LOCALAPPDATA')
     return Path(local) / 'Miliastra Wonderland' if local and Path(local).is_absolute() else None
 
