@@ -298,7 +298,7 @@ class Bridge:
                         env.update({
                             name: value for name, value in os.environ.items()
                             if name.upper() in ('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY')
-                            or name == 'MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'
+                            or name in ('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT', 'QXQY_FONT_PATH', 'QXQY_FONT_CONFIG_PATH')
                         })
                     if (data:=data_directory()) is not None:env['MILIASTRA_WONDERLAND_PLUGIN_DATA']=str(data)
                     process=await asyncio.create_subprocess_exec(sys.executable,'-X','utf8','-B',str(PLUGIN/'scripts/mcp_worker.py'),

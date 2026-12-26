@@ -62,7 +62,7 @@ Windows 和 Linux 各自运行同一套完整回归，按测试模块并行分�
 
 Python 3.11 检查语法和关卡模块导入，Windows 和 Linux 完整回归及 Windows 发布验收使用 Python 3.12.10。若 DSH `latest` 超出 `engines.dsh` 的声明范围，先核对上游接口并更新兼容声明，禁止回退到旧宿主完成发布。
 
-修改导出器或重建逻辑时，可在本地设置 `MILIASTRA_TEST_GRAPH_REBUILD=1` 运行 `test_release_behaviors.py` 中的 `test_portable_graph_reuses_export_time_and_checks_exact_bytes`。
+CI 的回归都会做节点图便携重建。修改导出器或重建逻辑时，也可在本地设置 `MILIASTRA_TEST_GRAPH_REBUILD=1` 运行 `test_release_behaviors.py` 中的 `test_portable_graph_reuses_export_time_and_checks_exact_bytes`。
 
 根目录 `plugin.json` 是发行版本的来源。确认目标版本和 `Unreleased` 内容后，在以远端 `dev` 为基线的任务分支运行以下命令。它同步插件与 npm 清单、安装器、版本链接，并将待发行条目归入指定版本。
 

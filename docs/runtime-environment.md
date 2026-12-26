@@ -88,7 +88,7 @@ $miliastraPython = Join-Path $miliastraVenv 'Scripts\python.exe'
 
 ## 预览组件首次下载
 
-Windows x64 从项目发布页获取 Canvas ZIP，Linux x86_64（glibc）从 npm 获取对应的原生包。两者都验证归档和解包后的文件摘要，按归档摘要分开缓存。已缓存的组件可离线使用。云端无桌面时用 `simulate preview` 生成软件预览。
+Windows x64 从项目发布页获取 Canvas ZIP，Linux x86_64（glibc）从 npm 获取对应的原生包。两者都验证归档和解包后的文件摘要，按归档摘要分开缓存。Linux 预览另从 Noto CJK 项目获取固定版本的思源黑体（Noto Sans SC），同样校验后缓存；已用 `QXQY_FONT_PATH` 或 Beyond 字体设置指定字体时不下载。已缓存的组件可离线使用。云端无桌面时用 `simulate preview` 生成软件预览。
 
 首次运行挂载脚本的预览时，插件会查找本地 Canvas 组件，缺少时按版本下载。可在启动客户端前设置 `HTTPS_PROXY`、`HTTP_PROXY` 或 `NO_PROXY`，由客户端传给 MCP；客户端不传时写进 [`runtime.json`](#运行绑定文件-runtimejson) 的 `environment`。如果主机与容器的代理地址不同，请检查进程收到的大小写两组代理变量。若已解包对应版本的 Canvas 文件，可将 `MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT` 设为其绝对路径。目录内的相对路径和 SHA-256 以[锁定清单](../vendor/beyond/native-canvas.json)为准。
 

@@ -15,8 +15,8 @@ import zipfile
 
 from authoring_io import PLUGIN, read_json, sha, sha_file, write_json
 from beyond_native import (
-    LOCK_NAME, LINUX_BINARY, NATIVE_BINARY, WINDOWS_BINARY, WINDOWS_FILES, extract_native_archive,
-    native_library_path, read_native_lock,
+    FONT_NAME, LOCK_NAME, LINUX_BINARY, NATIVE_BINARY, WINDOWS_BINARY, WINDOWS_FILES, extract_native_archive,
+    native_canvas_environment, native_library_path, read_native_lock,
 )
 
 
@@ -105,6 +105,37 @@ class BeyondNativeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_native_lock(self.backend, platform='linux')
 
+    def test_linux_preview_font_is_pinned_cached_and_yields_to_a_user_choice(self):
+        font = b'OTTO pinned preview font'
+        config = self.root / 'config'
+        environment = {'MILIASTRA_WONDERLAND_PLUGIN_DATA': str(self.data), 'XDG_CONFIG_HOME': str(config)}
+        binding = self.root / 'canvas.node'
+        with (patch('os.environ', environment), patch('beyond_native.sys.platform', 'linux'),
+              patch('beyond_native.FONT_SHA256', sha(font)),
+              patch('beyond_native.download_native_archive',
+                    side_effect=lambda _lock, path: path.write_bytes(font)) as download):
+            self.assertNotIn('QXQY_FONT_PATH', native_canvas_environment(None))
+            path = Path(native_canvas_environment(binding)['QXQY_FONT_PATH'])
+            self.assertEqual(path, self.data / 'beyond-native' / sha(font) / FONT_NAME)
+            self.assertEqual(path.read_bytes(), font)
+            self.assertEqual(native_canvas_environment(binding)['QXQY_FONT_PATH'], str(path))
+            download.assert_called_once()
+            environment['QXQY_FONT_PATH'] = '/fonts/own.ttf'
+            self.assertEqual(native_canvas_environment(binding)['QXQY_FONT_PATH'], '/fonts/own.ttf')
+            del environment['QXQY_FONT_PATH']
+            (config / 'beyond-simulator').mkdir(parents=True)
+            (config / 'beyond-simulator/font.json').write_text('{"mode": "system"}', encoding='utf-8')
+            self.assertNotIn('QXQY_FONT_PATH', native_canvas_environment(binding))
+            (config / 'beyond-simulator/font.json').unlink()
+            path.write_bytes(b'OTTO tampered')
+            with self.assertRaisesRegex(ValueError, 'font cache is invalid'):
+                native_canvas_environment(binding)
+            shutil.rmtree(path.parent)
+            download.side_effect = lambda _lock, target: target.write_bytes(b'OTTO other')
+            with self.assertRaisesRegex(ValueError, 'font SHA-256 mismatch'):
+                native_canvas_environment(binding)
+            self.assertFalse(path.parent.exists())
+
     def test_linux_tgz_installs_only_the_pinned_binary(self):
         binary = b'Linux x64 test payload'
         archive = self.root / 'canvas.tgz'
@@ -154,6 +185,8 @@ class BeyondNativeTests(unittest.TestCase):
             'https_proxy': 'http://127.0.0.1:8443',
             'NO_PROXY': 'localhost',
             'MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT': str(self.root / 'provided-canvas'),
+            'QXQY_FONT_PATH': str(self.root / 'font.otf'),
+            'QXQY_FONT_CONFIG_PATH': str(self.root / 'font.json'),
         }
 
         async def worker(*args, **kwargs):
@@ -246,6 +279,10 @@ class BeyondNativeTests(unittest.TestCase):
         env['MILIASTRA_WONDERLAND_PLUGIN_DATA'] = str(self.data)
         if archive:
             env['MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'] = str(native_root)
+        if 'QXQY_FONT_CONFIG_PATH' not in env:
+            # Stay offline: no preview font download into the plugin data directory.
+            env['QXQY_FONT_CONFIG_PATH'] = str(self.root / 'font.json')
+            write_json(Path(env['QXQY_FONT_CONFIG_PATH']), {'mode': 'system'})
         server = StdioServerParameters(
             command=sys.executable,
             args=['-X', 'utf8', '-B', str(PLUGIN / 'scripts/qianxing.py'), 'mcp', 'serve',

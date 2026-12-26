@@ -27,7 +27,7 @@ node scripts/mcp_launcher.cjs --check
 
 客户端可通过标准输入输出启动 `node scripts/mcp_launcher.cjs`。在容器内配置[工程与输出目录](runtime-environment.md#连接-mcp-或切换工程)时，使用容器中实际可见的绝对路径。短生命周期环境可以把 `MILIASTRA_WONDERLAND_INSTALL_ROOT` 指向可持久化的独立目录。仅加载 Skill 的会话无法代替 MCP 进程。
 
-节点查询、关卡制作和 Lua 执行无需图形桌面。第一次运行下面的示例会下载并校验 Linux 画布。输出目录须尚未存在。中文界面建议安装 Noto CJK 字体。鼠标试玩另需图形桌面和带 Tcl/Tk 的 Python。
+节点查询、关卡制作和 Lua 执行无需图形桌面。第一次运行下面的示例会下载并校验 Linux 画布和预览字体。输出目录须尚未存在。中文固定用思源黑体（Noto Sans SC）显示，不依赖系统字体。鼠标试玩另需图形桌面和带 Tcl/Tk 的 Python。
 
 ```sh
 UV_PROJECT_ENVIRONMENT="$HOME/.cache/miliastra-cli" uv run --locked --no-build python -B scripts/qianxing.py simulate preview samples/beyond-button/preview.json --out "$HOME/miliastra-preview"

@@ -51,6 +51,12 @@
 | long | 5.3.2 | Apache-2.0 | [LICENSE](vendor/beyond/node_modules/long/LICENSE) |
 | protobufjs | 8.7.2 | BSD-3-Clause | [LICENSE](vendor/beyond/node_modules/protobufjs/LICENSE) |
 
+## 按需下载的字体
+
+| 字体 | 版本 | 许可证 | 来源 |
+| --- | --- | --- | --- |
+| Noto Sans SC Regular（思源黑体） | 2.004 | SIL OFL 1.1 | Linux 预览首次使用时从 [noto-cjk](https://github.com/notofonts/noto-cjk/tree/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans) 下载并校验，不随包 |
+
 Python 依赖按安装器的锁文件安装，适用各自的许可。 [依赖锁](scripts/runtime-requirements.lock)
 
 分发变更、移出条目的原 SHA-256、随包 Node 版本与许可文件路径由来源清单登记。 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json) · [上游维护与发行](docs/contributing/maintenance.md)

@@ -23,6 +23,12 @@ LINUX_BINARY = 'node_modules/@napi-rs/canvas-linux-x64-gnu/skia.linux-x64-gnu.no
 NATIVE_BINARY = LINUX_BINARY if sys.platform == 'linux' else WINDOWS_BINARY
 NATIVE_FILES = {LINUX_BINARY} if sys.platform == 'linux' else WINDOWS_FILES
 MAX_PAYLOAD_BYTES = 64 * 1024 * 1024
+# Linux has no game font to find. Previews use one pinned CJK font so that text
+# renders the same on every host, with or without system fonts.
+FONT_NAME = 'NotoSansSC-Regular.otf'
+FONT_URL = ('https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/'
+            'Sans/SubsetOTF/SC/' + FONT_NAME)
+FONT_SHA256 = 'faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9'
 RELEASE_URL = (
     r'https://github\.com/savormundane/miliastra-wonderland-plugin/releases/download/'
     r'beyond-canvas-v(\d+\.\d+\.\d+)/miliastra-beyond-canvas-\1-windows-x64\.zip'
@@ -208,9 +214,48 @@ def native_library_path(backend, *, lock=None):
     return cache / binary
 
 
+def native_font_path():
+    """Return the verified preview font, downloading it once into the cache."""
+    root = native_cache_root()
+    if root is None:
+        raise ValueError('请设置绝对路径 MILIASTRA_WONDERLAND_PLUGIN_DATA，以缓存 Beyond 预览字体。')
+    cache = root / FONT_SHA256
+    font = cache / FONT_NAME
+    if cache.exists():
+        if font.resolve() != font or not font.is_file() or sha_file(font) != FONT_SHA256:
+            raise ValueError(f'Beyond preview font cache is invalid: {cache}')
+        return font
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='download-', dir=cache.parent) as temporary:
+        stage = Path(temporary) / 'font'
+        stage.mkdir()
+        download_native_archive({'url': FONT_URL}, stage / FONT_NAME)
+        if sha_file(stage / FONT_NAME) != FONT_SHA256:
+            raise ValueError('Beyond preview font SHA-256 mismatch')
+        try:
+            stage.rename(cache)
+        except OSError:
+            if not (font.is_file() and sha_file(font) == FONT_SHA256):
+                raise
+    return font
+
+
+def _font_configured(env):
+    # A font chosen through QXQY_FONT_PATH or Beyond's saved settings wins.
+    if env.get('QXQY_FONT_PATH'):
+        return True
+    config = env.get('QXQY_FONT_CONFIG_PATH')
+    if not config:
+        base = env.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')
+        config = str(Path(base) / 'beyond-simulator' / 'font.json')
+    return Path(config).exists()
+
+
 def native_canvas_environment(binding):
     env = os.environ.copy()
     if binding is not None:
         env.pop('NAPI_RS_FORCE_WASI', None)
         env['NAPI_RS_NATIVE_LIBRARY_PATH'] = str(binding)
+        if sys.platform == 'linux' and not _font_configured(env):
+            env['QXQY_FONT_PATH'] = str(native_font_path())
     return env
