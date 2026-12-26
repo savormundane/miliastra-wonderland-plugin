@@ -21,7 +21,7 @@ OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'a
 
 READ_FILE_OPERATIONS={
     'level_inspect':('sha256','terrain_id'),'native_audit':('sha256',),
-    'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit'),
+    'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit','near_m','radius_m'),
     'native_diff':('sha256','other_sha256','allowed_top_level_fields'),
     'client_check':('sha256','contract','contract_sha256','mapping','check_api','check_types','source_map','source_map_sha256'),
     'diagnose':('sha256',), 'logs_diagnose':('sha256',),
@@ -196,6 +196,13 @@ class Bridge:
             if 'selector' not in args or type(args['transitive']) is not bool:
                 raise ValueError('transitive requires a selector and a boolean value')
         if operation == 'project_inspect':
+            if args.get('scope') == 'effects':
+                if 'query' not in args or 'kind' in args:
+                    raise ValueError('effects requires an effect query without kind')
+                if 'radius_m' in args and 'near_m' not in args:
+                    raise ValueError('radius_m requires near_m')
+            elif 'near_m' in args or 'radius_m' in args:
+                raise ValueError('near_m and radius_m require effects')
             if 'query' in args and ('selector' in args or args.get('summary')):
                 raise ValueError('Project search cannot be combined with a selector or summary')
             if 'query' not in args and ('limit' in args or 'kind' in args):

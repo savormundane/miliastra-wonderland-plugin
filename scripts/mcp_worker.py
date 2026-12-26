@@ -325,12 +325,16 @@ def main():
             path=Path(args['input'])
             if op=='project_inspect':
                 from project_index import build,consumers,inspect,inspect_summary,search
-                if path.suffix.lower()=='.json' or 'scope'in args:
+                if args.get('scope') == 'effects':
+                    from project_index import effect_search
+                    result = effect_search(path, args['query'], near_m=args.get('near_m'),
+                                           radius_m=args.get('radius_m'), limit=args.get('limit', 20))
+                elif path.suffix.lower()=='.json' or 'scope'in args:
                     result=inspect(path,scope=args.get('scope'),include_defaults=True)
                 else:
                     result=build(path.read_bytes(),include_defaults=True)
                     result['inputs']={str(path):result['artifacts']['level']['sha256']}
-                if 'query' in args:
+                if 'query' in args and args.get('scope') != 'effects':
                     result=search(result,args['query'],args.get('kind'),args.get('limit',20))
                 elif 'selector' in args:
                     result=consumers(result,args['selector'],args.get('transitive',False))
@@ -359,7 +363,10 @@ def main():
             result = preview(args['input'], output, before=args.get('before'))
             result['_inline_previews'] = [
                 _inline_png((output / name).read_bytes(), caption)
-                for name, caption in (('top.png', '场景俯视图'), ('side.png', '场景侧视图'))
+                for name, caption in (('top.png', '场景俯视图'), ('side.png', '场景侧视图'),
+                                      ('before-appearance.png', '改动前的关卡积木外观，软件近似'),
+                                      ('appearance.png', '关卡积木外观，按启动前的摆放绘制，软件近似'))
+                if (output / name).is_file()
             ]
         elif op == 'scene_build':
             from scene_authoring import build

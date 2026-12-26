@@ -202,14 +202,14 @@ def server(bridge):
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
         """将场景草案或 GIL 布局画成俯视图和侧视图，另存图片和报告。可按同一比例对比旧版布局。
 
-        先展示附带的图，再说明检查结果和下一步。
+        有可用的关卡积木时附外观图。只展示与委托有关的画面，AI 自行核对位置、外观和差异。
         """
         response = await call('scene_preview', ctx, input=input, output=output, before=before,
                               sha256=sha256, before_sha256=before_sha256)
         summary = None
         if response['status'] == 'passed':
             count = response['result']['objects']
-            summary = f'布局预览已生成，报告记录了 {count} 个已定位对象。请核对点位和轮廓后再继续调整。'
+            summary = f'已按文件里的摆放绘图，定位到 {count} 个物件。启动后的显隐和动作另行验证。'
         return _preview_result(response, summary=summary, error_on_failure=False)
 
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
@@ -317,15 +317,17 @@ def server(bridge):
         sha256: OptionalInputChecksum = None,
         selector: Annotated[dict[str, str | StrictInt] | None, Field(description='定位已知对象的选择器。与 query 二选一。')] = None,
         transitive: Annotated[bool | None, Field(description='给出 selector 时，可包含间接引用。')] = None,
-        scope: Annotated[Literal['scene', 'gameplay'] | None, Field(description='scene 查场景，gameplay 查玩法。')] = None,
+        scope: Annotated[Literal['scene', 'gameplay', 'effects'] | None, Field(description='按实际行为定位用 effects 搭配 query。scene 查场景，gameplay 查玩法。')] = None,
         summary: Annotated[bool, Field(description='返回工程概览。与 query 互斥。')] = False,
-        query: Annotated[str | None, Field(description='用对象名或关键词查找工程对象。')] = None,
+        query: Annotated[str | None, Field(description='effects 用操作或事件关键词（如传送、结算、运动器），其他范围用对象名或关键词。')] = None,
         kind: Annotated[str | None, Field(description='给出 query 时，按对象类型筛选。')] = None,
         limit: Annotated[StrictInt | None, Field(description='给出 query 时，限制返回的对象数。')] = None,
+        near_m: Annotated[list[float] | None, Field(strict=True, description='effects 可按与世界坐标 [x,y,z] 的距离排序。')] = None,
+        radius_m: Annotated[float | None, Field(strict=True, description='effects 可筛选 near_m 周围的半径，单位为米。')] = None,
     ) -> dict[str, Any]:
-        """查看关卡对象之间的引用，或按名称、关键词查找对象。"""
+        """按挂载事件、执行效果和位置找现场物件，或查对象之间的引用。"""
         return await call('project_inspect',ctx,input=input,sha256=sha256,selector=selector,transitive=transitive,
-                          scope=scope,summary=summary,query=query,kind=kind,limit=limit)
+                          scope=scope,summary=summary,query=query,kind=kind,limit=limit,near_m=near_m,radius_m=radius_m)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def client_check(
         input: Annotated[str, Field(description='待检查的 Lua 源文件或包含 Lua 的 GIL 路径。')],

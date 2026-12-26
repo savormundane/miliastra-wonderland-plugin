@@ -347,6 +347,67 @@ class CreatorJourneys(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, '0.03'):
                 TimerClock().command('start', 1, 'beat', False, times)
 
+    def test_find_the_plate_that_teleports_even_when_another_plate_is_named_teleport(self):
+        from miliastra.native.effects import search_effects
+        from miliastra.native.scene_edits import set_object_look
+
+        for case, jumps in [('original', [1]), ('decoy', [1]), ('first', [0]), ('both', [0, 1]), ('none', [])]:
+            with self.subTest(case=case):
+                objects, rules = [], []
+                names = ['传送板', '普通板'] if case == 'decoy' else ['甲', '乙']
+                for i, name in enumerate(names):
+                    objects.append({'key': name, 'name': name, 'shape': 'cube', 'color': '#74BFA0',
+                                    'scale': [2, 0.1, 2], 'position_m': [0, 0, 4 + 5 * i]})
+                    steps = [{'add': 'flags'}]
+                    if i in jumps:
+                        steps.append({'teleport': [0, 1, 7 + 6 * i]})
+                    rules.append({'object': name, 'trigger': {'size_m': [2, 2, 2], 'offset_m': [0, 1, 0]},
+                                  'on_enter': [{'if': {'var': 'flags', '==': i}, 'then': steps}]})
+                write_json(self.description, {'schema': 'miliastra-game/v1', 'name': '风标',
+                    'players': {'variables': [{'name': 'flags', 'type': 'integer'}]},
+                    'scene': {'objects': objects}, 'behaviors': rules})
+                dest = self.root / case
+                produce(self.description, dest)
+                source = dest / 'level/level.gil'
+                raw = source.read_bytes()
+                found = search_effects(raw, '传送')
+                self.assertEqual(found['resolution'], ('no_match', 'unique', 'multiple')[len(jumps)])
+                self.assertEqual([m['name'] for m in found['matches']], [names[i] for i in jumps])
+                for i, item in zip(jumps, found['matches']):
+                    self.assertEqual(item['inputs']['目标位置'], [0, 1, 7 + 6 * i])
+                    self.assertEqual(item['conditions'][0]['dependencies'][0]['inputs']['输入2'], i)
+                    self.assertEqual(item['dependencies'][0]['operation'], '获取角色归属的玩家实体')
+                if case == 'both':
+                    brief = search_effects(raw, 'Teleport', limit=1)
+                    self.assertEqual(brief['resolution'], 'multiple')
+                    self.assertTrue(brief['truncated'])
+                    found = search_effects(raw, '传送', near_m=[0, 0, 9], radius_m=1)
+                    self.assertEqual(found['resolution'], 'unique')
+                    self.assertEqual(found['matches'][0]['name'], '乙')
+                if found['resolution'] == 'unique':
+                    ident = found['matches'][0]['entity_id']
+                    copy, _ = set_object_look(raw, {'op': 'set_object_look', 'section': 5, 'entity_id': ident,
+                                                   'color': '#F4BD36'})
+                    self.assertNotEqual(copy, raw)
+                    self.assertEqual(search_effects(copy, '传送')['matches'],
+                                     search_effects(raw, '传送')['matches'])
+                    if case == 'decoy':
+                        from scene_preview import preview
+                        from miliastra.native.world import read_world, world_parts
+                        painted = self.root / 'gold.gil'
+                        painted.write_bytes(copy)
+                        view = self.root / 'view'
+                        preview(painted, view, before=source)
+                        changes = [r for r in read_json(view / 'layout.json')['changes'] if 'unresolved' not in r['kinds']]
+                        self.assertEqual([(r['key'], r['kinds']) for r in changes],
+                                         [(found['matches'][0]['key'], ['appearance_changed'])])
+                        self.assertNotEqual((view / 'appearance.png').read_bytes(),
+                                            (view / 'before-appearance.png').read_bytes())
+                        colors = {p['entity_id']: p['colour']['rgb'] for p in world_parts(read_world(copy))}
+                        self.assertEqual(colors.pop(ident), 0xf4bd36)
+                        self.assertEqual(list(colors.values()), [0x74bfa0])
+                self.assertEqual(source.read_bytes(), raw)
+
     def test_ferry_waits_for_the_bridge_it_placed(self):
         from miliastra.native.core import model
         from miliastra.native.graph_file import Words, write

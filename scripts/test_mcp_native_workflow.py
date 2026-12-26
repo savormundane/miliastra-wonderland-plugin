@@ -1578,6 +1578,46 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_find_the_light_operating_the_bridge_from_just_the_finished_file(self):
+        from production_core import produce
+
+        produce(PLUGIN / 'samples/creator-demos/ferry/game.json', self.root / 'draft')
+        source = self.root / 'draft/level/level.gil'
+        shutil.copyfile(source, self.project / '旧作.gil')
+
+        async def run():
+            async with Client(self.server) as client:
+                request = {'input': '旧作.gil', 'scope': 'effects', 'query': '激活实体组件上的基础运动器'}
+                found = (await self.call(client, 'project_inspect', request))['result']
+                self.assertEqual(found['resolution'], 'unique')
+                self.assertEqual(found['base_sha256'], sha_file(source))
+                self.assertFalse(found['runtime_checked'])
+                light, = found['matches']
+                self.assertEqual(light['event'], '进入碰撞触发器时')
+                self.assertEqual(light['name'], '踏灯')
+                destination, = light['referenced_entities']
+                stopped = (await self.call(client, 'project_inspect', dict(
+                    request, query='运动器停止', near_m=[0, 0, 5], radius_m=0.5)))['result']
+                self.assertEqual(stopped['matches'][0]['entity_id'], destination['entity_id'])
+                self.assertEqual(stopped['matches'][0]['part_count'], 17)
+                self.assertNotEqual(light['entity_id'], destination['entity_id'])
+                none = (await self.call(client, 'project_inspect', dict(
+                    request, near_m=[0, 0, 5], radius_m=0.5)))['result']
+                self.assertEqual(none['resolution'], 'no_match')
+                invalid = await client.call_tool('project_inspect', dict(request, radius_m=0.5))
+                self.assertTrue(invalid.is_error, invalid)
+                self.assertIn('radius_m requires near_m', str(invalid.content))
+                self.assertFalse(list(self.outputs.iterdir()))
+                preview = await client.call_tool('scene_preview', {'input': '旧作.gil', 'output': '外观'})
+                self.assertFalse(preview.is_error, preview)
+                manifest = preview.structured_content['result']
+                self.assertEqual(manifest['coverage']['current']['appearance']['parts'], 68)
+                images = [i for i in preview.content if isinstance(i, types.ImageContent)]
+                self.assertEqual(len(images), 3)
+                self.assertEqual(sha(b64decode(images[-1].data)), manifest['files']['appearance.png'])
+
+        asyncio.run(run())
+
     def test_trace_preview_write_and_verify(self):
         sample = PLUGIN / "samples/creator-demos/gil"
         self.assertEqual(self.raw, (sample / "entrance.gil").read_bytes())

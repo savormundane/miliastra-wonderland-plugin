@@ -265,6 +265,7 @@ scripts/miliastra/native/core.py
 scripts/miliastra/native/creatures.py
 scripts/miliastra/native/declarations.py
 scripts/miliastra/native/economy.py
+scripts/miliastra/native/effects.py
 scripts/miliastra/native/gameplay.py
 scripts/miliastra/native/gameplay_index.py
 scripts/miliastra/native/graph_composite.py
@@ -307,6 +308,7 @@ scripts/miliastra/native/ui.py
 scripts/miliastra/native/ui_gia.py
 scripts/miliastra/native/ui_preview.py
 scripts/miliastra/native/variables.py
+scripts/miliastra/native/world.py
 scripts/miliastra/production/__init__.py
 scripts/miliastra/production/checks.py
 scripts/miliastra/production/client.py

@@ -12,7 +12,7 @@ python scripts/qianxing.py native apply BEFORE.gil --plan PLAN.json --out NEW.gi
 
 ## 审阅并另存已有工程
 
-1. 用 `project_inspect` 按名称查找。遇到同名对象时先列出候选，再用完整对象键或明确的 `selector` 核对目标和引用。保存 `inputs_sha256.input` 返回的原文件 SHA-256 校验值。
+1. 创作者按效果描述时，用 `project_inspect` 的 [effects 范围](../editor/project-index.md) 查找来源和受影响的物件。核对位置、条件和关联，不能只信名称。保存 `inputs_sha256.input` 返回的原文件 SHA-256 校验值。
 2. 调用 `native_plan`，传原文件 `input`、上述 `sha256` 和新的 `output`。内联 `patch` 使用 schema 2，声明 `allowed_top_level_fields` 和 `operations`。服务从已校验的输入填入原文件的校验值。使用补丁文件时传 `spec` 和 `spec_sha256`。
 3. 审阅 `result.difference`，核对计划操作和保护字段。确认后，取同一响应中的 `result.apply_arguments`，补上新的 `output` 调用 `native_apply`。这些参数已绑定基底和实际保存的计划文件，创作者只需确认修改内容。
 4. 应用报告的 `operations` 记录执行结果，`difference` 给出实际变动。输出 GIL 写完关闭后，工具重新读取磁盘文件，确认 SHA-256 与计划中的预期结果相同。`readback` 给出文件名、校验值、变化字段、保护范围及已识别引用的检查结论。副本、`native-report.json` 和交付清单保存在同一目录。
