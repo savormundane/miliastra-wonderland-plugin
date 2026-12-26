@@ -300,6 +300,35 @@ def workspace(project, output, roots=(), arguments=None):
     return context
 
 
+def creation_route(runtime, context, *, file_tools=None, interactive=None):
+    """Separate host declarations, workspace binding and what has actually run."""
+    if any(value is not None and type(value) is not bool for value in (file_tools, interactive)):
+        raise ValueError('file_tools and interactive must be booleans when known')
+    bound = context.get('status') == 'ready' and bool(context.get('project_root'))
+    output = bound and bool(context.get('output_root'))
+    studio = runtime.get('beyond', {}).get('studio') is True
+    if runtime.get('status') != 'passed' or not runtime.get('lua_runtime'):
+        route, action = 'runtime_required', '当前依赖检查未通过，先解决运行环境问题。'
+    elif not bound:
+        route, action = 'workspace_required', '还不能制作。请在当前会话打开并授权目标作品文件夹，新建作品可用空文件夹。'
+    elif not output:
+        route, action = 'inspect_only', '可以检查现有作品。另存前需要可用的独立输出目录。'
+    elif file_tools is None:
+        route, action = 'check_host', 'AI 核对当前会话能否创建和编辑工程文件，再按实际能力传 file_tools。'
+    elif not file_tools:
+        route, action = 'inline_game', '可用 create_game 直接提交自包含描述与界面脚本。需要外部文件的任务仍需已有工程。'
+    else:
+        route, action = 'workspace_copy', '在隔离副本中制作和自测。仅在实际打开交互窗口后提供试玩。'
+    return {
+        'route': route, 'action': action, 'workspace_bound': bound, 'output_bound': output,
+        'host_report': {'file_tools': file_tools, 'interactive': interactive},
+        'candidate_delivery': ('local_window' if studio and interactive else
+                               'replay' if studio else 'files') if output and route != 'runtime_required' else None,
+        'trial': 'test_creation' if output and route != 'runtime_required' and studio else None,
+        'verified': {k: 'not_checked' for k in ('write', 'startup', 'interaction', 'window', 'editor')},
+    }
+
+
 def workspace_outputs(data, project):
     name = sha(os.path.normcase(str(project)).encode())[:20]
     return data / 'outputs' / name

@@ -1,0 +1,33 @@
+{
+  "schema": "miliastra-game/v1",
+  "name": "一盏小灯",
+  "ui": {
+    "script": "screen.lua",
+    "templates_as": "LIGHT",
+    "templates": [
+      {"name":"Paper","kind":"image","image":100001,"size":[80,80]},
+      {"name":"Moon","kind":"image","image":100002,"size":[80,80]},
+      {"name":"Words","kind":"text","size":[480,90]},
+      {"name":"Tap","kind":"area","size":[244,260]}
+    ],
+    "fullscreen": true,
+    "case": {
+      "format": "qxqy-autotest",
+      "version": 1,
+      "name": "先点夜空，再点灯笼",
+      "duration": 1,
+      "events": [
+        {"t":0.2,"kind":"pointer","source":"desktop","payload":{"type":"down","x":290,"y":450}},
+        {"t":0.2,"kind":"pointer","source":"desktop","payload":{"type":"up","x":290,"y":450}},
+        {"t":0.6,"kind":"pointer","source":"desktop","payload":{"type":"down","x":800,"y":450}},
+        {"t":0.6,"kind":"pointer","source":"desktop","payload":{"type":"up","x":800,"y":450}}
+      ],
+      "asserts": [
+        {"at":0.1,"kind":"control","name":"State","field":"text","equals":"轻点灯笼，照亮小院"},
+        {"at":0.4,"kind":"control","name":"State","field":"text","equals":"轻点灯笼，照亮小院"},
+        {"at":0.8,"kind":"control","name":"State","field":"text","equals":"灯亮了，再点一次熄灯"}
+      ]
+    },
+    "render_checks": [{"name":"State","text":"灯亮了，再点一次熄灯"}]
+  }
+}

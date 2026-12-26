@@ -1,6 +1,7 @@
 """Independent offline image metadata, rich-text pixel tiles and read-only GIL layouts."""
 from pathlib import Path
-import argparse, hashlib, json, sys, tempfile, os
+import argparse, hashlib, json, sys, tempfile
+from authoring_io import commit_output
 
 LIBRARY_ROOT = 1073741838    # the root of the control library, which is not a layout
 
@@ -63,7 +64,7 @@ def convert(source, output, **options):
                 cells.append(f'<i style="left:{(x+dx)*value["cell"]}px;top:{y*value["cell"]}px;background:rgb({r},{g},{b})"></i>')
         (stage/'preview.html').write_text('<!doctype html><meta charset="utf-8"><title>Pixel reference</title><style>i{position:absolute;width:%spx;height:%spx}</style>'%(value['cell'],value['cell'])+''.join(cells),encoding='utf-8')
         if hashlib.sha256(source.read_bytes()).hexdigest()!=original:raise ValueError('Source changed during compilation')
-        os.rename(stage,output)
+        commit_output(stage, output)
     return {k:v for k,v in value.items() if k!='tiles'}
 
 def main(argv=None):

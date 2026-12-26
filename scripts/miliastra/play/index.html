@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@' blob: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>@@TITLE@@ · 本机试玩</title>
+<style>
+:root{font:15px/1.45 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:#fcf9ed;--glass:#102834df;--white:#fff8e8;--amber:#ffd384;--green:#7ae6cd}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;height:100dvh;overflow:hidden;background:#75b7c2;user-select:none}
+#back,canvas,#vignette{position:fixed;inset:0;width:100%;height:100%;display:block}
+#back{background:radial-gradient(ellipse at 50% 31%,#fff8cb 0,#dbf4e3 18%,transparent 54%),linear-gradient(#6dabad 0%,#b2dace 31%,#78b0b5 82%)}
+.sunset #back{background:radial-gradient(ellipse at 54% 18%,#ffecab 0%,#f8c297 24%,transparent 68%),linear-gradient(#c3838c,#eca77e 26%,#9c7e94 57%,#475977 95%)}
+#vignette{pointer-events:none;background:linear-gradient(180deg,#12263950,transparent 19%,transparent 77%,#13273477)}
+canvas{touch-action:none;cursor:crosshair;outline:none}
+button,textarea{font:inherit}
+button{border:0;color:inherit;cursor:pointer;min-height:42px;background:var(--glass);padding:9px 17px;border-radius:15px;font-weight:600;box-shadow:0 4px 10px #091e2524}
+button:hover{filter:brightness(1.15)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.48;cursor:progress}
+button:focus-visible,textarea:focus-visible{outline:3px solid white;outline-offset:3px}
+header{position:fixed;inset:22px 26px auto;display:grid;grid-template-columns:1fr minmax(290px,1.7fr) 1fr;gap:18px;align-items:start;pointer-events:none}
+header button{pointer-events:auto}
+#title{font-size:21px;letter-spacing:.07em;font-weight:800;overflow-wrap:anywhere;text-shadow:0 2px 6px #0c142977}
+#about{justify-self:start;border-left:3px solid var(--amber);padding-left:13px;filter:drop-shadow(0 1px 3px #0d192180)}
+#about small{letter-spacing:.05em;font-size:12px}
+#hud{justify-self:center;display:flex;align-items:center;flex-direction:column;text-align:center;max-width:100%;gap:6px}
+#task{background:var(--glass);padding:12px 24px;border-radius:16px;box-shadow:inset 0 0 0 1px #ffffff27,0 4px 14px #44273520;font-weight:700;font-size:clamp(17px,1.6vw,23px);letter-spacing:.02em;white-space:pre-line;overflow-wrap:anywhere}
+#task > div+div{font-weight:500;font-size:.8em;opacity:.86;margin-top:3px}
+#time,#recording{font-variant-numeric:tabular-nums;font-weight:600;background:#133445da;padding:6px 14px;border-radius:18px;font-size:14px;letter-spacing:.04em}
+#recording{color:#ffd198}
+#toolbar{display:flex;gap:8px;justify-self:end;align-items:center}
+#reset,#pause{width:43px;padding:6px;display:grid;place-items:center}
+#toolbar svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#bottom{display:flex;justify-content:space-between;align-items:flex-end;position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:26px;right:26px;pointer-events:none;gap:10px}
+#bottom button{pointer-events:auto}
+#tools{display:flex;align-items:center;gap:8px}
+#who{display:flex;flex-direction:column;align-items:flex-end;gap:9px}
+#hint{display:flex;align-items:center;gap:5px;padding:9px 16px 9px 9px;box-shadow:inset 0 0 0 1px #ffffff2a;border-radius:16px;background:#112a36bb;font-size:14px}
+kbd{font:600 14px system-ui;display:inline-block;min-width:26px;text-align:center;padding:4px 5px;color:#f6faef;border:1px solid #ffffff54;box-shadow:0 2px #0002;border-radius:7px;background:#ffffff1c}
+#hint span{margin-left:7px}
+#status{font-weight:500;color:#fff5da;background:#102834e3;position:fixed;bottom:112px;left:50%;transform:translateX(-50%);border-radius:18px;padding:8px 18px;pointer-events:none;text-align:center;max-width:80vw;box-shadow:0 3px 10px #14292f26}
+#seat{display:flex;gap:10px;align-items:center}
+#seat i,.pin{display:inline-grid;place-items:center;border-radius:50%;width:26px;height:26px;color:#172c34;background:#ffb764;font:bold 16px system-ui}
+.pin{position:absolute;box-shadow:0 0 0 2px #fff0cf,0 1px 7px #0006;pointer-events:none;transform:translate(-50%,-50%)}
+.pin.active:after{content:"";position:absolute;top:calc(100% + 6px);width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid white}
+#p2,#seat.alt i{background:#6adec9}
+.primary{background:var(--amber);color:#293035}
+#done{width:max-content;position:fixed;bottom:20%;left:50%;transform:translateX(-50%);padding:18px 24px;border-radius:22px;background:var(--glass);display:flex;align-items:center;gap:24px;text-align:center;box-shadow:0 15px 35px #0c172644;max-width:94vw}
+#outcome{font-size:23px;font-weight:700;color:var(--amber);white-space:nowrap}
+#done small{white-space:nowrap;display:block;color:#dee6e4;font-size:14px}
+dialog{background:#142e39;color:white;padding:25px 27px;border-radius:24px;border:1px solid #ffffff36;width:min(415px,95vw);box-shadow:0 16px 60px #0004;user-select:text}
+dialog::backdrop{background:#11283b75;backdrop-filter:blur(3px)}
+h2{font-size:22px;margin:0 0 12px;letter-spacing:.04em}
+p{line-height:1.7;color:#cbdedd;margin:10px 0 16px}
+.line{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
+dialog button{background:#274651}
+textarea{padding:12px;width:100%;height:92px;resize:vertical;border:1px solid #57707c;border-radius:14px;background:#fbf7e9;color:#132d32}
+dialog small{display:block;color:#b3caca;margin-top:8px}
+#screen{position:fixed;inset:0;background:linear-gradient(145deg,#172f3f,#204752);display:grid;align-content:center;justify-items:center;text-align:center;padding:32px;line-height:1.8}
+#screen span{max-width:480px}
+#stick{position:relative;width:117px;height:117px;border:2px solid #fff7;border-radius:60px;background:#16354177;display:none;pointer-events:auto;touch-action:none}
+#stick:after,#stick:before{content:"";position:absolute;left:50%;top:5%;height:90%;border-left:2px solid #fff4}
+#stick:after{transform:rotate(90deg)}
+#nub{display:block;position:absolute;width:50px;height:50px;left:calc(50% - 25px);top:calc(50% - 25px);background:#ffedc4;border-radius:50%;box-shadow:0 2px 8px #18313b52;z-index:2}
+@media(pointer:coarse),(max-width:760px){#hint{display:none}#stick{display:block}#bottom{left:16px;right:16px}#status{bottom:165px;font-size:13px}#done{bottom:30%}}
+@media(max-width:980px){
+header{top:14px;left:16px;right:16px;grid-template-columns:1fr auto;gap:9px}
+#hud{grid-column:1 / -1;grid-row:2;max-width:min(480px,94vw)}
+#title{font-size:17px}#task{font-size:16px;padding:9px 16px}#about small{font-size:11px}
+#outcome{font-size:18px}#done{gap:12px;padding:16px}
+button{padding:8px 13px;font-size:14px;white-space:nowrap}
+#toolbar{gap:5px}#seat kbd{display:none}
+}
+@media(max-width:360px){#done{gap:9px;padding:12px}#done small{font-size:12px}#again{padding:6px 10px}}
+@media(max-height:520px){
+header{grid-template-columns:1fr 2fr 1fr}
+#hud{grid-row:1;grid-column:2}#task{font-size:14px}
+#about{max-width:140px}#stick{height:90px;width:90px}
+#done{bottom:15%}#status{bottom:80px}
+}
+#peer{display:none}
+#partner{display:flex;align-items:center;justify-content:center;gap:8px}
+.paired canvas{inset:0 auto 0 0;width:calc(50vw - 1px)}
+.paired #peer{display:block;left:auto;right:0}
+.paired #vignette{box-shadow:inset 0 -20px 90px #15274933}
+.paired #tools,.paired #about{display:none}
+.paired #bottom{justify-content:center}
+.paired #partner{background:#142e39e8;font-size:13px;min-height:39px}
+.paired header{display:block;inset:0;pointer-events:none}
+.paired #toolbar{position:fixed;left:50%;top:max(13px,env(safe-area-inset-top));transform:translateX(-50%)}
+.paired #task,.paired #task2{
+  position:fixed;top:76px;transform:translateX(-50%);width:max-content;max-width:45vw;
+  padding:10px 17px 12px;border-radius:16px;line-height:1.33;letter-spacing:.01em;
+  background:var(--glass);box-shadow:inset 0 0 0 1px #ffffff2a,0 5px 15px #0a26311a;
+  color:var(--white);font-weight:600;font-size:clamp(15px,1.32vw,21px);white-space:pre-line;overflow-wrap:anywhere
+}
+.paired #task{left:25%}
+.paired #task2{left:75%}
+.paired #task:before,.paired #task2:before{
+  content:"1 号   ·   W A S D";display:block;font-size:13px;font-weight:700;color:var(--amber);margin-bottom:4px
+}
+.paired #task2:before{content:"2 号   ·   方向键";color:var(--green)}
+.paired #task > div+div,.paired #task2 > div+div{font-weight:500;font-size:.9em;opacity:.94;margin-top:2px}
+.paired #recording,.paired #time{position:fixed;bottom:75px;background:var(--glass)}
+.paired #time{bottom:115px}
+.paired #done{bottom:16%}
+@media (pointer:coarse){
+  .paired #task:before{content:"1 号 · 轻点或拖动"}
+  .paired #task2:before{content:"2 号 · 轻点或拖动"}
+}
+@media (max-aspect-ratio:4/5){
+  .paired canvas{width:100%;height:calc(50dvh - 1px);inset:0 0 auto}
+  .paired #peer{top:auto;bottom:0}
+  .paired #toolbar{top:calc(50dvh - 20px);left:14px;transform:none;gap:4px}
+  .paired #toolbar button{min-height:40px;padding:6px 12px}
+  .paired #bottom{bottom:calc(50dvh - 20px);justify-content:flex-end}
+  .paired #task,.paired #task2{max-width:92vw;top:10px;left:50%;font-size:14px;padding:6px 15px}
+  .paired #task2{top:calc(50dvh + 32px)}
+  .paired #recording,.paired #time{bottom:12px;font-size:12px}
+  .paired #time{bottom:47px}
+  .paired #done{bottom:max(9px,env(safe-area-inset-bottom));padding:9px 14px}
+  .paired:has(#done:not([hidden])) #recording{bottom:calc(50dvh + 28px)}
+}
+@media (max-height:520px) and (min-aspect-ratio:4/5){
+  .paired #task,.paired #task2{top:10px;max-width:calc(50vw - 112px);font-size:13px;padding:6px 10px;transform:none}
+  .paired #task{left:10px}
+  .paired #task2{left:auto;right:10px}
+  .paired #task:before,.paired #task2:before{font-size:11px}
+}
+</style>
+</head>
+<body>
+<div id="back"></div>
+<canvas tabindex="0" aria-label="三维试玩场景。点地面或用方向键移动。"></canvas>
+<div id="vignette"></div>
+<div class="pin" id="p1" hidden>1</div><div class="pin" id="p2" hidden>2</div>
+<header>
+<div id="about"><div id="title"></div><small>本机试玩 · 简化物理</small></div>
+<div id="hud" aria-live="polite"><div id="task" hidden></div><div id="task2" hidden></div><div id="time" hidden></div><div id="recording" hidden>正在记录本局</div></div>
+<div id="toolbar">
+<button id="pause" title="暂停与玩法" aria-label="暂停与玩法"><svg viewBox="0 0 24 24"><path d="M8 5v14 M16 5v14" stroke-width="4"/></svg></button>
+<button id="reset" aria-label="重开" title="重开"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2.2 7M4 4v6h6"/></svg></button>
+<button id="feedback">反馈</button>
+</div>
+</header>
+<div id="status" role="status" hidden></div>
+<div id="bottom">
+<div id="tools">
+  <div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动，也可点地面</span></div>
+  <div id="stick" aria-label="拖动方向盘移动"><i id="nub"></i></div>
+</div>
+<div id="who"><button id="partner" hidden aria-pressed="false">分屏同玩</button><button id="seat" hidden><i>1</i><span>换人</span><kbd>Q</kbd></button></div>
+</div>
+<div id="done" hidden><div><div id="outcome"></div><small id="both"></small></div><button class="primary" id="again">再来一局</button></div>
+<dialog id="menu">
+<h2>已暂停</h2>
+<p>点地面、拖动方向盘或用方向键走动。开始移动后计时，按 R 重开。</p>
+<p id="duo" hidden>这是同一台设备上的两名玩家。按 Q 或点「换人」切换，另一人会留在原地。</p>
+<p>这里只模拟平地步行、触发区、脚本提示和已支持的机关。角色外观、镜头和碰撞是本地近似，真实联机与编辑器效果仍需实测。</p>
+<div class="line"><button id="mode" hidden>换人数</button><button class="primary" id="resume">继续玩</button></div>
+</dialog>
+<dialog id="notes">
+<h2>这一局想改什么？</h2>
+<textarea id="note" maxlength="1200" placeholder="例如，等桥落下的时间有点长。"></textarea>
+<small id="privacy">默认只保存留言和作品版本。文件留在本机，不会自动发送。</small>
+<div class="line"><button id="record">重开并记录本局操作</button><button id="erase" hidden>停止并清除记录</button></div>
+<small>开启后会记录本局所有玩家的移动与最后状态，最多两分钟。双人同玩时先征得同伴同意。把保存的文件交给 AI 后可以复现这一局。</small>
+<div class="line"><button id="cancel">返回</button><button id="save" class="primary">保存反馈</button></div>
+</dialog>
+<div id="screen"><h2>正在核对这一版</h2><span>用成品里的规则走一遍路线…</span></div>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+(async () => {
+  const screen = document.getElementById('screen')
+  const fail = message => {
+    screen.hidden = false
+    screen.querySelector('h2').textContent = '本机试玩暂时没有启动'
+    screen.querySelector('span').textContent = String(message).slice(0,240)
+  }
+  try {
+    const {scene,code,runtime} = JSON.parse(document.getElementById('data').textContent)
+    // An offline file and its worker can have different opaque origins. Make
+    // one self-contained worker from the fixed modules, without cross-origin imports.
+    const bundle = ['native','geometry','journey','steer','engine'].map(key => code[key]
+      .replace(/^import .+ from '\.\/[a-z]+\.mjs'$/gm,'')
+      .replace(/^export \{[^}]+\}$/gm,'')
+      .replace(/^export /gm,'')).join('\n')
+    const engine = URL.createObjectURL(new Blob([bundle],{type:'text/javascript'}))
+    const modules = new Map()
+    for (const key of ['geometry','render','view','controls']) {
+      const src = code[key].replace(/from '\.\/([a-z]+)\.mjs'/g, (_,dep) => {
+        if (!modules.has(dep)) throw Error('未找到随包离线组件')
+        return 'from ' + JSON.stringify(modules.get(dep))
+      })
+      modules.set(key,URL.createObjectURL(new Blob([src],{type:'text/javascript'})))
+    }
+    const {start} = await import(modules.get('controls'))
+    start(scene,runtime,engine,fail)
+  } catch (e) { fail(e.message) }
+})()
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 import os
 import re
 from pathlib import Path, PurePosixPath
-from authoring_io import DiagnosticError, PLUGIN, read_json, sha, canonical, inventory
+from authoring_io import DiagnosticError, PLUGIN, read_json, sha, sha_file, canonical
 
 
 def listed_path(root, name, checked=None):
@@ -22,6 +22,38 @@ def listed_path(root, name, checked=None):
         if checked is not None:checked.add(part)
     # Canonical relative components + no linked ancestor already establish containment.
     return target
+
+
+def toolchain_inventory(root):
+    """Select the shipped runtime by name. Never enumerate a developer's whole checkout."""
+    from beyond_native import read_native_lock, verify_native_files
+    from check_public_scope import POLICY, private_name, read_policy
+    from package_release import distribution_exclusions
+
+    root = Path(root).resolve()
+    checked = set()
+    approved = read_policy(listed_path(root, POLICY, checked).read_bytes())
+    listed_path(root, 'distribution.json', checked)
+    prefixes, exclusions = distribution_exclusions(root, required=True)
+    metadata = {POLICY, 'distribution.json', 'plugin.json', 'pyproject.toml', 'uv.lock',
+                'LICENSE', 'THIRD_PARTY_NOTICES.md', 'PUBLIC_SOURCES.json'}
+    selected = {}
+    for name in sorted(approved):
+        if name not in metadata and not name.startswith(('scripts/', 'vendor/', 'references/')):
+            continue
+        if name in exclusions or name.startswith(tuple(prefixes)) or private_name(name):
+            continue
+        path = listed_path(root, name, checked)
+        if not path.is_file():
+            raise ValueError('Missing portable toolchain input: ' + name)
+        selected[name] = sha_file(path)
+    backend = root / 'vendor/beyond'
+    lock = read_native_lock(backend)
+    if lock and verify_native_files(backend, lock):
+        selected.update({'vendor/beyond/' + key: digest for key, digest in lock['files'].items()})
+    if 'scripts/qianxing.py' not in selected:
+        raise ValueError('Missing portable toolchain entry')
+    return selected
 
 
 def closure(bundle):
@@ -72,7 +104,7 @@ def trusted_execution(bundle, approval):
     if approval != token:
         raise ValueError('Project execution requires explicit trusted_inputs_sha256 from the static report')
     packaged = {name[len('workspace/toolchain/'):]: digest for name, digest in record['files'].items() if name.startswith('workspace/toolchain/')}
-    current = inventory(PLUGIN)
+    current = toolchain_inventory(PLUGIN)
     if packaged != current:
         raise DiagnosticError(
             'portable.toolchain_mismatch',
@@ -88,5 +120,6 @@ def trusted_execution(bundle, approval):
 
 
 def child_environment():
-    names = ('SYSTEMROOT','WINDIR','PATH','PATHEXT','COMSPEC','LOCALAPPDATA','APPDATA','USERPROFILE','HOME','LANG','LC_ALL')
+    names = ('SYSTEMROOT','WINDIR','PATH','PATHEXT','COMSPEC','LOCALAPPDATA','APPDATA','USERPROFILE','HOME','LANG','LC_ALL',
+             'PROCESSOR_ARCHITECTURE', 'PROCESSOR_ARCHITEW6432')
     return {name: os.environ[name] for name in names if name in os.environ}

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@' blob: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>@@TITLE@@ · 试玩</title>
+<style>
+:root{color-scheme:light;--ink:#163734;--mint:#10685b;--line:#cbdad3;--soft:#526d65}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f0;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(96vw,1200px, max(720px, (100vh - 230px)*16/9));margin:auto;padding:clamp(10px,3vh,34px) 0}
+header,section,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(22px,3vw,30px);letter-spacing:.025em;line-height:1.3;overflow-wrap:anywhere}
+h2{font-size:22px}
+small,.note,summary,footer{font-size:13px;color:var(--soft)}
+header{padding:0 3px 15px}
+#stage{position:relative;isolation:isolate;overflow:hidden;border-radius:16px;aspect-ratio:16/9;background:#223235;box-shadow:0 7px 22px #274d4221;display:grid;place-items:center;color:white}
+#stage>*{grid-area:1/1}
+canvas,img{display:block;width:100%;height:100%;object-fit:contain}
+canvas{touch-action:none;user-select:none}
+#stage i{position:absolute;width:24px;height:24px;border-radius:50%;border:2px solid white;background:#22b9a8aa;transform:translate(-50%,-50%);box-shadow:0 0 0 5px #035f5f77;pointer-events:none}
+button,textarea{font:inherit;color:inherit}
+button{min-height:42px;cursor:pointer;background:white;border:1px solid var(--line);border-radius:11px;font-weight:600;padding:7px 16px}
+button:hover{border-color:var(--mint)}
+button.main{color:white;background:var(--mint);border-color:var(--mint)}
+button.main:hover{background:#0a5146}
+button:disabled{opacity:.48;cursor:default}
+button:focus-visible,summary:focus-visible{outline:3px solid #da893a;outline-offset:2px}
+section{padding:17px 1px 14px}
+nav{gap:8px}
+#status{color:var(--mint);font-weight:600}
+footer{border-top:1px solid var(--line);padding-top:11px}
+summary{cursor:pointer}
+details{margin-top:8px}
+footer button{margin:8px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+dialog{width:min(430px,92vw);border:none;border-radius:16px;padding:24px;color:inherit}
+dialog::backdrop{background:#0c2927a6}
+dialog p{margin:10px 0}
+textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;resize:vertical;margin:8px 0}
+[hidden]{display:none!important}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:650px){
+main{width:94vw}header{gap:5px}header small{font-size:12px}section{gap:9px;padding:12px 0}
+button{padding:6px 12px;font-size:14px}nav{width:100%;gap:5px}nav button{flex:1}#stage{border-radius:9px}
+}
+@media(max-height:520px) and (orientation:landscape){
+main{padding:4px 0;width:min(96vw,(100vh - 68px)*16/9)}header{display:none}section{padding:7px 0}
+section .note{display:none}nav{width:auto}#status{font-size:13px}footer{margin-top:20px}
+}
+</style>
+<main>
+  <header><h1 id="title">本地试玩</h1><small>千星奇域 · 单人界面试玩　/　@@REVISION@@</small></header>
+  <figure id="stage">
+    <p id="loading">正在试跑第一局…</p>
+    <canvas hidden aria-label="直接点击或轻触画面试玩" id="screen"></canvas>
+    <img hidden id="still" alt="本次关卡的本地模拟截图">
+    <i hidden id="point"></i>
+  </figure>
+  <div id="labels" class="sr" aria-live="polite"></div>
+  <section>
+    <div><p id="status" role="status">正在核对这一版的操作结果</p><p class="note" id="hint">通过自检后会自动开始。</p></div>
+    <nav aria-label="试玩操作">
+      <button disabled id="again">重新开始</button>
+      <button disabled id="demo">看一遍</button>
+      <button disabled class="main" id="mark">这里不对</button>
+    </nav>
+  </section>
+  <footer>
+    只在本机运行。画面、触控和时机以官方编辑器内的实际效果为准。
+    <details><summary>想让 AI 重现问题？</summary>
+      <p>默认不记录操作。选择记录后会从头开始，只在内存保留本局画面内的按压、移动和松开，最多 2 分钟或 600 次。超限或重开会清空。点「这里不对」可选择保存反馈，文件需要你自己交给 AI。</p>
+      <button disabled id="record">从头记录这一局</button>
+    </details>
+    <details><summary>模拟器及许可</summary>
+      <p id="credit"></p><button id="source">保存模拟器源码与许可</button>
+      <pre id="license"></pre>
+    </details>
+  </footer>
+</main>
+<dialog id="feedback" aria-labelledby="caption">
+  <h2 id="caption">想改哪里？</h2>
+  <p>把保存的反馈和作品文件夹一起交给 AI，就能对上这一版。</p>
+  <label for="note">用自己的话描述一下</label>
+  <textarea id="note" maxlength="1200" rows="4" placeholder="比如，快速点两下时多算了一次"></textarea>
+  <p id="privacy" class="note"></p>
+  <div class="row"><button id="cancel">返回</button><button class="main" id="save">保存反馈</button></div>
+</dialog>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const {runtime, game} = JSON.parse($('data').textContent)
+const canvas = $('screen'), stage = $('stage'), dot = $('point')
+const context = canvas.getContext('2d')
+const feedback = $('feedback')
+let worker, state = 'waiting', mode = 'play', activePointer, lastBeat, pulse, trace, labels = []
+$('title').textContent = game.title
+$('license').textContent = runtime.license
+$('credit').textContent = 'Beyond · ' + runtime.commit + ' · 已适配浏览器离线运行。'
+$('source').onclick = () => save('studio-source.json', {...runtime, wasm: undefined})
+function save(name, value) {
+  const a = document.createElement('a')
+  a.download = name
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(value)], {type:'application/json'}))
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+}
+function status(title, hint) {
+  $('status').textContent = title
+  $('hint').textContent = hint
+}
+function controls(inactive) {
+  for (const id of ['again', 'demo', 'mark', 'record']) $(id).disabled = inactive
+}
+function fail(detail) {
+  if (state === 'failed') return
+  state = 'failed'
+  if (worker) worker.terminate()
+  console.warn(detail)
+  controls(true)
+  dot.hidden = canvas.hidden = true
+  if (game.fallback) {
+    $('still').src = 'data:image/png;base64,' + game.fallback
+    $('still').hidden = false
+    $('loading').hidden = true
+  } else {
+    $('loading').hidden = false
+    $('loading').textContent = '未能启动'
+  }
+  status(game.fallback ? '当前只显示截图，无法操作' : '当前浏览器未通过自检', '请用新版桌面浏览器打开，或告诉 AI 试玩没有启动。')
+}
+function setMode(next) {
+  mode = next
+  $('again').textContent = next === 'demo' ? '我来玩' : '重新开始'
+  $('demo').disabled = next === 'demo'
+  $('record').disabled = next === 'record'
+  if (next === 'demo') status('正在回放', '点「我来玩」可以从头开始。')
+  else if (next === 'record') status('正在记录本局操作', '点「这里不对」可保存。重新开始会清空记录。')
+  else status('轮到你了', '直接点击或轻触画面。需要时可以先看一遍。')
+}
+function message({data}) {
+  if (state === 'failed') return
+  lastBeat = Date.now()
+  if (data.type === 'failed') return fail(data.detail)
+  if (data.type === 'frame') {
+    if (canvas.width !== data.bitmap.width || canvas.height !== data.bitmap.height) {
+      canvas.width = data.bitmap.width
+      canvas.height = data.bitmap.height
+      stage.style.aspectRatio = canvas.width + ' / ' + canvas.height
+    }
+    context.clearRect(0,0,canvas.width,canvas.height)
+    context.drawImage(data.bitmap, 0, 0)
+    data.bitmap.close()
+    $('loading').hidden = true
+    canvas.hidden = false
+    labels = data.labels
+    $('labels').textContent = labels.join(' ')
+  } else if (data.type === 'started') {
+    state = 'running'
+    controls(false)
+    setMode(data.mode)
+  } else if (data.type === 'point') {
+    dot.style.left = 100 * data.x / canvas.width + '%'
+    dot.style.top = 100 * (1 - data.y / canvas.height) + '%'
+    dot.hidden = false
+    clearTimeout(pulse)
+    pulse = setTimeout(() => dot.hidden = true, 170)
+  } else if (data.type === 'finished') {
+    status('回放结束', '点「我来玩」可以从头开始。')
+    $('demo').disabled = false
+  } else if (data.type === 'discarded') {
+    setMode('play')
+    status('已停止记录，仍可继续玩', '达到上限，本局操作已清空。')
+  } else if (data.type === 'marker') {
+    trace = data.trace
+    $('privacy').textContent = trace
+      ? '会保存版本、留言、本局画面内的操作和当前显示的文字，不会自动上传。'
+      : '只保存版本和留言。未记录操作，不会自动上传。'
+    feedback.showModal()
+    $('note').focus()
+  }
+}
+function start(next) {
+  if (state !== 'running') return
+  state = 'waiting'
+  activePointer = null
+  dot.hidden = true
+  controls(true)
+  worker.postMessage({type:'start',mode:next})
+}
+for (const [id, next] of [['again','play'],['demo','demo'],['record','record']]) $(id).onclick = () => start(next)
+$('mark').onclick = () => worker.postMessage({type:'mark'})
+$('cancel').onclick = () => feedback.close()
+feedback.onclose = () => {
+  trace = null
+  worker.postMessage({type:'resume'})
+}
+$('save').onclick = () => {
+  const value = {schema:'miliastra-feedback/v1', ...game.id, note:$('note').value}
+  if (trace) value.trace = {...trace, labels}
+  save('feedback-' + game.id.revision.slice(0,8) + '.json', value)
+  $('note').value = ''
+  feedback.close()
+  $('hint').textContent = '反馈已交给浏览器保存，请将文件发给 AI。'
+}
+function input(e) {
+  if (state !== 'running' || mode === 'demo' || feedback.open) return
+  if (e.type === 'pointerdown') {
+    if (e.button !== 0 || activePointer != null) return
+    activePointer = e.pointerId
+    canvas.setPointerCapture(activePointer)
+  }
+  if (activePointer !== e.pointerId) return
+  e.preventDefault()
+  const r = canvas.getBoundingClientRect()
+  const x = Math.min(canvas.width, Math.max(0, (e.clientX - r.left) * canvas.width / r.width))
+  const y = Math.min(canvas.height, Math.max(0, (r.bottom - e.clientY) * canvas.height / r.height))
+  const action = e.type.slice('pointer'.length)
+  worker.postMessage({type:'input',action,x,y})
+  if (action === 'up' || action === 'cancel') activePointer = null
+}
+for (const e of ['pointerdown','pointermove','pointerup','pointercancel']) canvas.addEventListener(e, input)
+try {
+  if (!context || !self.OffscreenCanvas || !self.Worker) throw new Error('Unsupported browser')
+  const url = URL.createObjectURL(new Blob([runtime.worker], {type:'text/javascript'}))
+  worker = new Worker(url)
+  worker.onerror = e => fail(e.message || 'Worker error')
+  worker.onmessage = message
+  worker.postMessage({type:'init',runtime,game})
+  lastBeat = Date.now()
+  document.addEventListener('visibilitychange', () => { lastBeat = Date.now() })
+  setInterval(() => {
+    if (!document.hidden && Date.now() - lastBeat > 15000) fail('Startup or playback timed out')
+  }, 3000)
+} catch (e) { fail(e) }
+</script>
+</html>

@@ -14,8 +14,10 @@ from level_inventory import fields, vals
 # Editor caps as of game 7.1.0, from miliastra-search's LIMITS table.
 LIMITS = {'game_version': '7.1.0', 'signals': 99, 'composites': 1000, 'graph_nodes': 3000}
 SEND, LISTEN = 'send', 'listen'
-# Registry fields of a GIL signal: 1 server send, 2 listen, 7 client send to server.
-REGISTRY_ROLES = {1: SEND, 2: LISTEN, 7: SEND}
+# A field-9 signal is sent to a client script. Looking for a server listener
+# for it would mark valid HUD updates as unused or broken.
+SCRIPT_SEND = 'send_to_script'
+REGISTRY_ROLES = {1: SEND, 2: LISTEN, 7: SEND, 9: SCRIPT_SEND}
 GENERIC_ROLES = {300000: SEND, 300001: LISTEN}
 LARGEST_GRAPHS = 5
 
@@ -225,7 +227,7 @@ def findings(facts) -> dict[str, Any]:
     if full_level:
         uses = {}
         for u in facts['signal_uses']:
-            uses.setdefault(u['signal'], {SEND: [], LISTEN: []})[u['role']].append(where(u))
+            uses.setdefault(u['signal'], {SEND: [], LISTEN: [], SCRIPT_SEND: []})[u['role']].append(where(u))
         for name in sorted(set(facts['signals']) | set(uses)):
             sent, heard = (uses.get(name, {}).get(r, []) for r in (SEND, LISTEN))
             if sent and not heard:
@@ -234,7 +236,7 @@ def findings(facts) -> dict[str, Any]:
             elif heard and not sent:
                 advisories.append({'level': 'info', 'type': 'signal-listened-never-sent',
                                    'signal': name, 'listeners': heard})
-            elif not sent and not heard:
+            elif not sent and not heard and not uses.get(name, {}).get(SCRIPT_SEND):
                 advisories.append({'level': 'info', 'type': 'signal-never-used', 'signal': name})
         called = {c for g in graphs for c in g['calls']}
         for g in graphs:

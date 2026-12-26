@@ -200,6 +200,7 @@ SUPPORT = {
             'set_decoration',
             'append_decorations',
             'add_box_trigger',
+            'set_box_trigger',
             'set_linear_motion',
             'place_static_scene',
             'duplicate_entities',
@@ -221,6 +222,9 @@ SUPPORT = {
             'set_level_settings',
             'set_native_teams',
             'native_unit_status',
+            'native_picture',
+            'retime_path_mover',
+            'add_native_movers',
             'native_camera',
             'native_leaderboard',
             'native_achievement',
@@ -236,6 +240,7 @@ SUPPORT = {
             'native_economy_binding',
             'create_native_drop',
             'add_native_global_timer',
+            'set_player_countdown',
             'native_hud',
             'set_native_hud_control',
             'append_client_ui',
@@ -536,6 +541,9 @@ CAPABILITY_GROUPS = {
         'scripts/miliastra/mcp/bridge.py',
         'scripts/miliastra/mcp/workspace.py',
         'scripts/mcp_worker.py',
+        'scripts/game_draft.py',
+        'samples/creator-demos/lantern/game.json',
+        'samples/creator-demos/lantern/screen.lua',
         'scripts/capability_index.py',
         'scripts/capability-layers.json',
         'scripts/capabilities.py',
@@ -583,6 +591,8 @@ CAPABILITY_GROUPS = {
         'scripts/graph_resources.py',
         'scripts/miliastra/native/bindings.py',
         'scripts/protocol_codegen.py',
+        'scripts/miliastra/native/model.py',
+        'scripts/miliastra/native/timers.py',
         'scripts/miliastra/play/bags.py',
         'scripts/miliastra/play/book.py',
         'scripts/miliastra/play/client_nodes.py',
@@ -773,6 +783,7 @@ def capability_snapshot(legacy_files, compare):
 
 
 def doctor(compare=None):
+    from miliastra.mcp.workspace import creation_route
     node = shutil.which('node')
     node_version = None
     if node:
@@ -859,6 +870,8 @@ def doctor(compare=None):
         'scripts/lua_host.py',
         'scripts/lua_host.mjs',
         'scripts/joint_simulator.py',
+        'scripts/miliastra/native/model.py',
+        'scripts/miliastra/native/timers.py',
         'scripts/miliastra/play/bags.py',
         'scripts/miliastra/play/book.py',
         'scripts/miliastra/play/client_nodes.py',
@@ -901,7 +914,7 @@ def doctor(compare=None):
         'scripts/miliastra/production/deliver.py',
         'vendor/beyond/bundle.json',
     )
-    return {
+    report = {
         'schema': 2,
         'status': status,
         'project_context': project_context(
@@ -933,6 +946,8 @@ def doctor(compare=None):
         'mcp_host_loading': 'not_checked',
         'global_configuration_changed': False,
     }
+    report['creation'] = creation_route(report, report['project_context'])
+    return report
 
 
 def capabilities_summary():
@@ -947,6 +962,8 @@ def capabilities_summary():
         'version': read_json(PLUGIN / 'plugin.json')['version'],
         'platform_versions': list(read_json(CATALOGUE)['profiles']),
         'component_library': library_summary(),
+        'start': 'doctor',
+        'scope': '插件提供的操作目录。实际可用范围取决于本次工程授权和自测。',
         'tasks': tasks,
         'task_labels': {name: task['label'] for name, task in TASK_ENTRYPOINTS.items()},
         'other_tools': [tool for tool in OPERATIONS if tool not in routed],

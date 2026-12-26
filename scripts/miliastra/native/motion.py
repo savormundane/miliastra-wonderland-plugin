@@ -41,6 +41,10 @@ def _fields(spec, allowed, required, label):
 
 def waypoints(motion, label='motion'):
     """(waypoints, loop) for a motion; each waypoint has position_m, rotation_deg and seconds."""
+    if isinstance(motion, dict) and 'active' in motion:
+        if type(motion['active']) is not bool:
+            raise ValueError(f'{label}.active 须为 true 或 false')
+        motion = {k: v for k, v in motion.items() if k != 'active'}
     if not isinstance(motion, dict) or len(motion) != 1:
         raise ValueError(f'{label} 只写一种：spin、swing、move 或 path')
     (kind, spec), = motion.items()
@@ -95,9 +99,9 @@ def waypoints(motion, label='motion'):
 
 
 def mover(motion, name, label='motion'):
-    """One entry for `add_native_movers`: a named, active path mover."""
+    """One named path mover with its initial activation state."""
     steps, loop = waypoints(motion, label)
     for step in steps:
         if step['seconds'] > 600:
             raise ValueError(label + ' 每段不能超过 600 秒，请缩短周期')
-    return {'name': name, 'active': True, 'waypoints': steps, 'loop': loop}
+    return {'name': name, 'active': motion.get('active', True), 'waypoints': steps, 'loop': loop}

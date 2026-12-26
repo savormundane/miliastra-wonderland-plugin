@@ -561,6 +561,19 @@ child.spawnSync = (file, args, options) => {
         self.assertTrue((ROOT / 'scripts/mcp_launcher.cjs').is_file())
         self.assertTrue((ROOT / 'references/README.md').is_file())
 
+    def test_default_requests_describe_games_and_feedback(self):
+        manifest = installer.read_json(ROOT / 'plugin.json')
+        prompts = manifest['extensions']['com.openai']['interface']['defaultPrompt']
+        self.assertTrue(prompts)
+        for prompt in prompts:
+            self.assertNotRegex(prompt, r'端口|节点|变量名|模板编号|Lua|SHA-256')
+        rules = (ROOT / 'skills/miliastra-editor/SKILL.md').read_text(encoding='utf-8')
+        self.assertIn('file_tools', rules)
+        self.assertIn('只问可行性', rules)
+        self.assertIn('最终成品', rules)
+        self.assertNotIn('请创作者补选', rules)
+        self.assertNotIn('作为知识库使用', (ROOT / 'README.md').read_text(encoding='utf-8'))
+
     def test_generated_configs_preserve_native_contracts(self):
         home = Path.cwd() / 'prepared with spaces 托管'
         config = home / 'runtime.json'

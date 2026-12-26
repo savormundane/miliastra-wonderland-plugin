@@ -1,9 +1,19 @@
 # 工程对象与引用索引
 
+要把“拿到第一面旗以后踩上去会传送的那块”改成金色，AI 先调用 `project_inspect(input=..., scope="effects", query="传送")`。它沿原生关卡的事件和执行连线检索，不执行源文件。用 `conditions` 和 `dependencies` 检查旗数、真假分支、所属玩家，用 `inputs` 看传送落点。要找“让桥落下的灯”时，搜索“激活实体组件上的基础运动器”，核对触发源和 `referenced_entities` 指向的桥。查询只匹配操作或事件，AI 负责把玩家的描述转为查询。
+
+可用 `near_m` 按与世界坐标的三维距离排序，结合 `radius_m` 限定范围。结果以实际摆放的服务端挂载为准，模板不重复计数。`resolution` 取值为 `unique`、`multiple`、`no_match` 或 `incomplete`，先看总数和未解析原因，再决定是否能定位。只按证据另存已确定的目标。多个候选都符合时，先用上下文消歧，仍有歧义才询问玩家看到的区别。无证据时保留原件，继续检查来源。
+
+每个事件到对应动作只给一条静态路径。未展开复合节点、跨图信号、客户端脚本和游戏内调度，不能用此结果证明实际触发。检查 `static` 标记与动态行为是否一致。对照计划和另存后的读回结果，实际触发另行验证。
+
+用 `scene_preview` 对照原件和副本。支持的白盒积木会从实际摆放和零件读取颜色，另存 `before-appearance.png` 和 `appearance.png`。这些是事件启动前的静态近似，未还原特殊材质、光影、运行时显隐及复杂模型。
+
 `project-index` 的入口为 `scripts/project_index.py` 和 `qianxing.py project`，依赖 Python 标准库和随包原生定义。只读GIL/GIA或显式多文件清单；原生语义与客户端映射检查复用现有读取器。
 
 ```text
 python scripts/qianxing.py project inspect LEVEL.gil
+python scripts/qianxing.py project search LEVEL.gil 传送 --scope effects
+python scripts/qianxing.py project search LEVEL.gil 运动器 --scope effects --near-m 0 0 5 --radius-m 4
 python scripts/qianxing.py project search LEVEL.gil QUERY --scope scene --kind entity --limit 20
 python scripts/qianxing.py project inspect LEVEL.gil --scope scene
 python scripts/qianxing.py project inspect LEVEL.gil --scope scene --key level/entity/1077936389

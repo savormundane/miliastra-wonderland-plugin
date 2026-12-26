@@ -696,6 +696,10 @@ def read_box_trigger(data, entity, trigger_id):
     rows = fields(singular(fields(carriers[0]), 15, default=b''))
     trigger = one([raw for raw in vals(rows, 1) if singular(fields(raw), 1, 0) == trigger_id],
                   'Calibrated character trigger')
+    return box_dimensions(trigger, trigger_id)
+
+
+def box_dimensions(trigger, trigger_id):
     area = fields(singular(fields(trigger), 4, default=b''))
     shape = singular(area, 11)
     if shape is None:
@@ -706,6 +710,34 @@ def read_box_trigger(data, entity, trigger_id):
     if min(size) <= 0 or max(size) > 500 or trigger != box_trigger_record(trigger_id, offset, size):
         raise ValueError('Route coverage requires the calibrated unrotated character-entry box')
     return offset, size
+
+
+def set_box_trigger(data, op):
+    """Resize or offset an existing calibrated box without recreating its component."""
+    schema(op, ('op', 'section', 'entity_id', 'size_m', 'offset_m'), ('op', 'section', 'entity_id'))
+    if 'size_m' not in op and 'offset_m' not in op:
+        raise ValueError('请给出触发区的大小或偏移')
+    number, section, owner, _ = dynamic_target(data, op)
+    carrier = 8 if number == 4 else 7
+    block = typed_record(owner, carrier, 5, strict=True)
+    if block is None or singular(fields(block), 2, 0) != 1:
+        raise ValueError('没有可确认的独立触发区')
+    body = singular(fields(block), 15, default=b'')
+    original = one(vals(fields(body), 1), '唯一的触发区')
+    offset, size = box_dimensions(original, 1)
+    new_size = vector(op.get('size_m', size), 'Trigger size', positive=True)
+    new_offset = vector(op.get('offset_m', offset), 'Trigger offset')
+    if max(new_size) > 500:
+        raise ValueError('触发区每边不能超过 500 米')
+    changed = box_trigger_record(1, new_offset, new_size)
+    updated = replace_message(block, 15, body, replace_message(body, 1, original, changed))
+    result = set_section(data, number, replace_message(section, 1, owner,
+                                                      replace_message(owner, carrier, block, updated)))
+    _, _, after, _ = dynamic_target(result, op)
+    if typed_record(after, carrier, 5, strict=True) != updated:
+        raise ValueError('触发区写入前后不一致')
+    return result, {'section': number, 'entity_id': op['entity_id'], 'trigger_id': 1,
+                    'before': {'size_m': size, 'offset_m': offset}, 'size_m': new_size, 'offset_m': new_offset}
 
 
 def add_box_trigger(data, op):
@@ -732,6 +764,85 @@ def add_box_trigger(data, op):
     }
 
 
+PATH_LOOPS = {'once': 1000, 'bounce': 1001, 'restart': 1002}
+
+
+def read_path_movers(data, entity, section=5):
+    """Read the path and startup switch actually placed on an object, or inherited if absent."""
+    number, _, target, inherited = dynamic_target(data, {'entity_id': entity, 'section': section})
+    carrier = 8 if number == 4 else 7
+    block = typed_record(target, carrier, 4, strict=True)
+    if block is None:
+        block = typed_record(inherited, 8, 4, strict=True)
+    if block is None:
+        return []
+    if singular(fields(block), 2, 0) != 1:
+        raise ValueError('运动器组件未启用')
+    result = []
+    seen = set()
+    loops = {v: k for k, v in PATH_LOOPS.items()}
+    for raw in vals(fields(singular(fields(block), 14, default=b'')), 3):
+        info = fields(raw)
+        motion_id = singular(info, 501, 0)
+        name = singular(info, 1, default=b'').decode('utf-8')
+        active = singular(info, 2, 0, 0)
+        body = fields(singular(info, 511, default=b''))
+        path = fields(singular(body, 502, default=b''))
+        loop = loops.get(singular(path, 2, 0))
+        if (not motion_id or motion_id in seen or not name or name in seen or active not in (0, 1)
+                or singular(body, 1, 0) != 2 or loop is None):
+            raise ValueError('需要唯一、可辨认的路径运动器')
+        points = []
+        for raw_point in vals(path, 501):
+            point = fields(raw_point)
+            seconds = struct.unpack('<f', singular(point, 4, 5, b'\0' * 4))[0]
+            if not 0 < seconds <= 600 or singular(point, 5, 0) != 900:
+                raise ValueError('暂时不能确认这个路径点的时长或插值')
+            points.append({'position_m': read_vector(singular(point, 2, default=b'')),
+                           'rotation_deg': read_vector(singular(point, 3, default=b'')), 'seconds': seconds})
+        if not 1 <= len(points) <= 20:
+            raise ValueError('不能识别这段运动的路径点')
+        result.append({'name': name, 'motion_id': motion_id, 'active': bool(active), 'loop': loop,
+                       'waypoints': points})
+        seen.update((motion_id, name))
+    return result
+
+
+def retime_path_mover(data, op):
+    """Patch just the seconds at each existing native waypoint. Require an explicit owner."""
+    schema(op, ('op', 'section', 'entity_id', 'name', 'seconds'), ('op', 'section', 'entity_id', 'name', 'seconds'))
+    number, records, target, _ = dynamic_target(data, op)
+    carrier = 8 if number == 4 else 7
+    block = typed_record(target, carrier, 4, strict=True)
+    if block is None:
+        raise ValueError('没有可独立修改的本地路径')
+    ident, name, durations = op['entity_id'], op['name'], op['seconds']
+    before = read_path_movers(data, ident, number)
+    path = one((p for p in before if p['name'] == name), 'Path mover')
+    if (not isinstance(durations, list) or len(durations) != len(path['waypoints'])
+            or any(type(s) not in (int, float) or not 0 < s <= 600 for s in durations)):
+        raise ValueError('每个已有路径点需要一个大于零且不超过 600 秒的时长')
+    times = [struct.unpack('<f', struct.pack('<f', v))[0] for v in durations]
+    if min(times) <= 0:
+        raise ValueError('路径点时长太短')
+    motions = get(block, 14)
+    record = one((r for r in vals(fields(motions), 3) if get(r, 501, 0) == path['motion_id']), 'Path record')
+    body = get(record, 511)
+    iterator = iter(times)
+    steps = b''.join(msg(501, patch_fields(value, {4: (5, next(iterator))})) if (key, wire) == (501, 2)
+                     else raw for key, wire, value, raw in fields(get(body, 502)))
+    changed = patch_fields(record, {511: (2, patch_fields(body, {502: (2, steps)}))})
+    newer = patch_fields(block, {14: (2, replace_message(motions, 3, record, changed))})
+    placed = replace_message(target, carrier, block, newer)
+    updated = set_section(data, number, replace_message(records, 1, target, placed))
+    original = [p['seconds'] for p in path['waypoints']]
+    for waypoint, seconds in zip(path['waypoints'], times):
+        waypoint['seconds'] = seconds
+    if read_path_movers(updated, ident, number) != before:
+        raise ValueError('运动时长读回不符')
+    return updated, {'section': number, 'entity_id': ident, 'name': name, 'before': original, 'after': times}
+
+
 def add_native_movers(data, op):
     from authoring_io import PLUGIN, sha_file
     from miliastra.native.gameplay import name_value, number
@@ -747,7 +858,7 @@ def add_native_movers(data, op):
         raise ValueError('请写运动；跟随组件用 native_components 的 follow')
     if any(typed_record(target,field,k) is not None or typed_record(inherited,8,k) is not None for k in (4,9)):
         raise ValueError('这个对象已经有运动器（自己的或从元件继承的）')
-    loops = {'once':1000,'bounce':1001,'restart':1002}
+    loops = PATH_LOOPS
     baseline = msg(502,integer(2,1000)+msg(502))
     rotation_body = (msg(1,encode_vector([1,0,1]))+msg(2)+integer(3,5501)+flt(4,1)
                      +integer(6,5600)+flt(7,1))
@@ -871,5 +982,5 @@ def set_linear_motion(data, op):
 
 SCENE_EDITS = {fn.__name__: fn for fn in (
     duplicate_entities, set_object_look, set_object_transform, set_entity_transform, set_decoration, append_decorations,
-    add_box_trigger, add_native_movers, set_linear_motion, set_native_preset_state,
+    add_box_trigger, set_box_trigger, add_native_movers, retime_path_mover, set_linear_motion, set_native_preset_state,
 )}

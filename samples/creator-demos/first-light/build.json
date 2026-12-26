@@ -1,0 +1,20 @@
+{
+  "formats": [
+    "gil",
+    "gia"
+  ],
+  "graphs": [
+    {
+      "source": "light.py"
+    }
+  ],
+  "mounts": [
+    {
+      "entity_id": 1094713345,
+      "graph_name": "抢光",
+      "section": 5
+    }
+  ],
+  "project_resources": "resources",
+  "schema": 1
+}

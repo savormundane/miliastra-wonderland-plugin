@@ -10,9 +10,15 @@ from project_index import build_scene
 
 
 def scene_rows(path):
-    report = build_scene(path.read_bytes())
+    from miliastra.native.world import read_world
+
+    data = path.read_bytes()
+    report = build_scene(data)
     if report['artifacts']['level']['format'] != 'gil':
         raise ValueError('Scene layout preview requires a GIL')
+    places = {('entity', obj['id']): obj['spatial'] for obj in report['objects']
+              if obj['kind'] == 'entity' and obj.get('spatial')}
+    world = read_world(data, places)
     rows = {}
     for obj in report['objects']:
         if obj['kind'] != 'entity':
@@ -28,6 +34,8 @@ def scene_rows(path):
         transform = row['transform'] = spatial['transform']
         row['model'] = spatial['model']
         row['template'] = spatial['template']
+        if obj['id'] in world:
+            row['appearance'] = world[obj['id']]
         rx, ry, rz = transform['rotation_deg']
         if spatial['model']['id'] in WHITEBOX and min(transform['scale']) > 0 and rx % 360 == rz % 360 == 0:
             x, y, z = transform['scale']
@@ -150,7 +158,7 @@ def whitebox_draft(groups):
 
 
 def preview_draft(path, out):
-    from scene_authoring import scene_spec, static_layout
+    from scene_authoring import scene_elements, scene_spec, static_layout
 
     spec, inputs = scene_spec(path, allow_whitebox=True)
     rows = {}
@@ -159,7 +167,8 @@ def preview_draft(path, out):
         rows, groups = whitebox_draft(spec['groups'])
         details = {'scope': 'axis_aligned_whitebox_pivot_geometry', 'pivot_groups': groups}
     else:
-        layout, models = static_layout(path, spec, inputs, draft=True)
+        elements, instances = scene_elements(path, spec, inputs, draft=True), {}
+        layout, models = static_layout(path, spec, inputs, draft=True, elements=elements, instances=instances)
         spec.pop('_coplanar_fixed', None)
         pending = []
         for key, obj in layout:
@@ -169,6 +178,13 @@ def preview_draft(path, out):
             if selection != 'native_verified':
                 pending.append(key)
         details = {'scope': 'proposed_static_world_positions', 'pending_native_evidence': pending}
+        if instances:
+            details.update(scope='proposed_initial_world_positions', motion_playback='not_checked')
+            for key, item in instances.items():
+                rows[key] = {'key': key, 'name': item['name'], 'model': item['model'],
+                             'parts': len(elements[item['model']]['parts']),
+                             'transform': {k: item[k] for k in ('position_m', 'rotation_deg')},
+                             'motion': item.get('motion')}
     with output_directory(out) as stage:
         views = {name: render(stage / f'{name}.png', axes, rows, {}, {}, draft=True)
                  for name, axes in (('top', (0, 2)), ('side', (0, 1)))}
@@ -176,6 +192,22 @@ def preview_draft(path, out):
                        editor='not_checked', host='not_checked')
         write_json(stage / 'layout.json', {'schema': 1, 'objects': list(rows.values()), **details})
         return finish(stage, inputs, kind='scene-draft-preview', objects=len(rows), **details)
+
+
+def appearance_view(stage, rows, name):
+    from miliastra.native.world import world_parts
+    from model_preview import SCENE_VIEWS, MESHES, render as render_model, triangles
+
+    parts = world_parts({row['id']: row['appearance'] for row in rows.values() if 'appearance' in row})
+    if not parts:
+        return {'status': 'not_checked', 'reason': 'no_supported_geometry'}
+    # Bound software rasterization independently of the much cheaper position-only plots.
+    count = sum(len(MESHES[p['template_id']]) for p in parts)
+    if count > 60000:
+        return {'status': 'not_checked', 'reason': 'geometry_budget', 'triangles': count}
+    render_model(triangles(parts), stage / name, views=SCENE_VIEWS)
+    return {'status': 'rendered', 'file': name, 'parts': len(parts), 'triangles': count,
+            'basis': 'placed_whiteboxes_before_events', 'materials_and_lighting': 'approximate'}
 
 
 def preview(path, out, *, before=None):
@@ -209,6 +241,9 @@ def preview(path, out, *, before=None):
                     kinds.append('model_changed')
                 if old['name'] != new['name']:
                     kinds.append('renamed')
+                for field, kind in (('look', 'appearance_changed'), ('parts', 'parts_changed')):
+                    if old.get('appearance', {}).get(field) != new.get('appearance', {}).get(field):
+                        kinds.append(kind)
             if kinds:
                 changes[key] = kinds
     if not any(r['transform'] for r in (*current.values(), *previous.values())):
@@ -220,6 +255,9 @@ def preview(path, out, *, before=None):
     with output_directory(out) as stage:
         views = {name: render(stage / f'{name}.png', axes, current, previous, changes)
                  for name, axes in (('top', (0, 2)), ('side', (0, 1)))}
+        coverage_report['current']['appearance'] = appearance_view(stage, current, 'appearance.png')
+        if previous:
+            coverage_report['before']['appearance'] = appearance_view(stage, previous, 'before-appearance.png')
         write_json(stage / 'layout.json', {
             'schema': 1, 'basis': 'native_entity_key', 'views': views, 'objects': list(current.values()),
             'unresolved': report['unresolved'], 'issues': report['issues'],

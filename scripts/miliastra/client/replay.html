@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>操作回放 · 千星奇域</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:#1d3d39;background:#f3f4ee}
+main{width:min(95vw,1160px,max(760px,calc((100dvh - 246px) * 1.7778)));margin:0 auto;padding:16px 0}
+header,nav,.status,footer{display:flex;align-items:center;gap:12px}header{justify-content:space-between;margin:0 0 12px}
+h1{font-size:21px;letter-spacing:.035em;margin:0}header span,footer,.sub{color:#526762;font-size:14px}
+figure{position:relative;margin:0;aspect-ratio:16 / 9;border-radius:13px;overflow:hidden;background:#304842;box-shadow:0 4px 15px #172e2914}
+img{width:100%;height:100%;object-fit:contain;display:block}
+#pin{position:absolute;transform:translate(-50%,-50%);width:4.4%;aspect-ratio:1;border-radius:50%;border:3px solid #fff;background:#ed794c55;box-shadow:0 0 0 3px #d95d33,0 0 0 7px #fff4;pointer-events:none}
+#pin:before{content:"";display:block;width:22%;height:22%;background:#fff;border-radius:50%;margin:39%}
+.status{margin:12px 0 10px;min-height:35px}#person{font-size:14px;background:#d8e9d7;padding:5px 12px;border-radius:6px;white-space:nowrap;font-weight:600}
+#person.alt{background:#e1e4fc;color:#33447d}#result{font-size:16px;font-weight:600;line-height:1.5;overflow-wrap:anywhere;max-height:5em;overflow:auto}
+#action{white-space:nowrap}.sub{font-weight:400}#index{font-variant-numeric:tabular-nums;font-size:15px;margin-left:auto;white-space:nowrap}
+nav{border-block:1px solid #cfdbd3;padding:11px 0}input{flex:1;min-width:42px;height:28px;accent-color:#216355;cursor:pointer}
+button{font:inherit;font-size:15px;font-weight:600;color:#1d3d39;background:#fff;padding:9px 14px;border:1px solid #bdccc5;border-radius:9px;cursor:pointer;white-space:nowrap}
+button:disabled{opacity:.45;cursor:default}button:not(:disabled):hover{background:#e0ebdf}
+#play{background:#1c5a4c;color:white;border-color:#1c5a4c;min-width:90px}#play:hover{background:#327160}
+:focus-visible{outline:3px solid #db723b;outline-offset:3px}
+footer{justify-content:space-between;line-height:1.6;margin-top:8px}footer button{font-size:14px;padding:6px 9px;background:transparent}
+#reply{padding:10px 0 0}textarea{width:100%;margin:8px 0;padding:10px;background:#fff;color:#213e37;border:1px solid #adbbb3;line-height:1.6;border-radius:7px;font:inherit}
+@media(max-width:650px){main{width:94vw}h1{font-size:18px}header span{font-size:12px}
+nav{display:grid;gap:10px;grid-template-columns:1fr 1.4fr 1fr}input{grid-row:1;grid-column:1/4;width:100%}
+.status{flex-wrap:wrap;gap:7px}#result{order:5;width:100%;font-size:15px}footer{font-size:12px}#pin{border-width:2px;box-shadow:0 0 0 2px #d95d33}}
+</style></head>
+<body><main>
+<header><h1>操作回放</h1><span>千星奇域 · 本地模拟</span></header>
+<figure><img id="scene" alt="本次检查时的玩家画面"><i id="pin" hidden></i></figure>
+<div class="status" aria-live="polite"><span id="person"></span><span id="action" class="sub"></span><span id="result"></span><span id="index"></span></div>
+<nav aria-label="回放控制">
+<button id="prev">上一幕</button><button id="play">播放</button><button id="next">下一幕</button>
+<input aria-label="选择画面" id="position" type="range" min="1" value="1">
+</nav>
+<footer><span id="note">按操作顺序展示关键画面，可用左右键逐幕查看。圈出的是上次点击的位置。</span>
+<button id="share" aria-expanded="false" aria-controls="reply">反馈这一幕</button></footer>
+<div id="reply" hidden><label for="words">这幕想怎么改？</label>
+<textarea rows="2" id="words" maxlength="1500" placeholder="说说你希望看到什么变化"></textarea>
+<button id="copy">复制反馈</button> <span id="hint" role="status" class="sub">自动附上幕次和版本标记，不会发送或上传。</span>
+<textarea rows="3" aria-label="可复制的反馈" id="ref" readonly hidden></textarea></div>
+</main>
+<script id="evidence" type="application/json">@@STEPS@@</script>
+<script>
+'use strict'
+const byId = id => document.getElementById(id)
+const { frames, images, level, omitted } = JSON.parse(byId('evidence').textContent)
+let frame = 0, timer = null
+const drafts = new Map()
+const originalHint = byId('hint').textContent
+const bar = byId('position')
+bar.max = frames.length
+if (omitted) byId('note').textContent = '仅展示前 ' + frames.length + ' 幕，后续画面超出本地回放容量。'
+function stop() {
+  clearInterval(timer)
+  timer = null
+  byId('play').textContent = frame === frames.length - 1 ? '重播' : '播放'
+}
+function show(next) {
+  frame = Math.max(0, Math.min(next, frames.length - 1))
+  const it = frames[frame]
+  const seat = '玩家 ' + it.player
+  const pin = byId('pin')
+  byId('scene').src = 'data:image/png;base64,' + images[it.image]
+  byId('scene').alt = seat + ' 的画面，' + it.text.join('，')
+  pin.hidden = !it.point
+  if (it.point) {
+    pin.style.left = 100 * it.point[0] + '%'
+    pin.style.top = 100 * it.point[1] + '%'
+  }
+  byId('person').textContent = seat
+  byId('person').className = it.player % 2 ? '' : 'alt'
+  byId('action').textContent = it.point ? (it.taps > 1 ? '点击 ' + it.taps + ' 次后' : '点击后') :
+    it.action === 'restart_client' ? '重新进入后' : ''
+  byId('result').textContent = it.text.join('　·　')
+  byId('index').textContent = (frame + 1) + ' / ' + frames.length
+  byId('prev').disabled = !frame
+  byId('next').disabled = frame === frames.length - 1
+  byId('reply').hidden = true
+  byId('share').setAttribute('aria-expanded', 'false')
+  bar.value = frame + 1
+  if (!timer || frame === frames.length - 1) stop()
+}
+function go(target) { stop(); show(target) }
+function toggle() {
+  if (timer) return stop()
+  if (frame === frames.length - 1) show(0)
+  byId('play').textContent = '暂停'
+  timer = setInterval(() => show(frame + 1), 1900)
+}
+byId('prev').onclick = () => go(frame - 1)
+byId('next').onclick = () => go(frame + 1)
+byId('play').onclick = toggle
+bar.oninput = () => go(Number(bar.value) - 1)
+byId('share').onclick = () => {
+  stop()
+  const reply = byId('reply')
+  reply.hidden = !reply.hidden
+  byId('share').setAttribute('aria-expanded', String(!reply.hidden))
+  if (!reply.hidden) {
+    byId('ref').hidden = true
+    byId('words').value = drafts.get(frame) || ''
+    byId('hint').textContent = originalHint
+    byId('words').focus()
+  }
+}
+byId('words').oninput = e => {
+  drafts.set(frame, e.target.value)
+  byId('hint').textContent = originalHint
+  byId('ref').hidden = true
+}
+byId('copy').onclick = async () => {
+  const it = frames[frame], words = byId('words').value.trim()
+  if (!words) { byId('words').focus(); return }
+  const description = words + '\n回放第 ' + (frame + 1) + ' 幕，玩家 ' + it.player + ' · 版本 ' + level.slice(0,12)
+  try {
+    await navigator.clipboard.writeText(description)
+    byId('hint').textContent = '已复制，可以粘贴给 AI。'
+  } catch (error) {
+    const text = byId('ref')
+    text.value = description
+    text.hidden = false
+    text.focus()
+    text.select()
+    byId('hint').textContent = '请复制下面这段反馈。'
+  }
+}
+document.onkeydown = e => {
+  if (e.target.matches('input,textarea') || e.altKey || e.metaKey || e.ctrlKey) return
+  if (e.key === 'ArrowLeft') go(frame - 1)
+  else if (e.key === 'ArrowRight') go(frame + 1)
+  else if (e.key === ' ' && !e.target.matches('button')) toggle()
+  else return
+  e.preventDefault()
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop() })
+show(0)
+</script></body></html>

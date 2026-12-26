@@ -102,6 +102,7 @@ def command_parser():
     for name in DELEGATED:
         sub.add_parser(name, help=SUMMARY[name])
     doctor_parser=sub.add_parser('doctor');doctor_parser.add_argument('--compare',metavar='PLUGIN_ROOT')
+    doctor_parser.add_argument('--trial', metavar='WORK_DIR', help='在指定临时目录里制作一盏灯，按位置点亮并检查成品，完成后清理')
     capability=sub.add_parser('capabilities');capability.add_argument('--evidence')
     capability.add_argument(
         '--tests-root', type=Path, metavar='TEST_DIR',
@@ -133,6 +134,10 @@ def main(argv=None):
             value = doctor(a.compare) if a.command == 'doctor' else capabilities(
                 a.evidence, tests_root=a.tests_root, platform=a.platform, mode=a.mode,
             )
+            if a.command == 'doctor' and a.trial:
+                from game_draft import trial
+                from miliastra.mcp.workspace import directory
+                value['trial'] = trial(directory(a.trial))
         elif a.command=='produce':
             from production_core import produce,produce_summary
             value=produce(a.spec,a.out,a.next_output)

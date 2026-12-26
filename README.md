@@ -12,7 +12,7 @@
 
 </div>
 
-Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI 开发插件工具，开源免费，可在 ChatGPT/Codex、Claude、DeepSeek Harness（DSH）及其他兼容 Agent Plugins 的客户端中使用。用中文和 AI 对话，就能查节点和 Lua API、写节点图、排查 Lua 报错、审阅关卡 GIL、制作界面素材，再把做好的文件导入千星奇域编辑器。
+Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI 开发插件工具，开源免费，可在 ChatGPT/Codex、Claude、DeepSeek Harness（DSH）及其他兼容 Agent Plugins 的客户端中使用。告诉 AI 玩家要做什么，后续直接说你想改的地方。AI 在已授权的工程里制作、检查并另存副本。
 
 > [!TIP]
 > **第一次接触？** [新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/)有一步一步的安装说明、跟做教程、[名词解释](https://savormundane.github.io/miliastra-wonderland-plugin/glossary.html)和[常见问题](https://savormundane.github.io/miliastra-wonderland-plugin/faq.html)，不需要编程基础。
@@ -23,12 +23,11 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 ## 可以做什么
 
-| Skill | 适用任务 |
+| 你可以这样说 | AI 接手的工作 |
 | --- | --- |
-| [Miliastra Editor](skills/miliastra-editor/SKILL.md) | 查平台规则、客户端 Lua API，以及模型、模板、音效和特效资源；定位工程里的对象；从一句话做出可试玩的原型；编写和检查界面 Lua，在软件预览里试玩；搭建静态布景。 |
-| [Miliastra Graph Code](skills/miliastra-graph-code/SKILL.md) | 查节点签名、端口和事件；编写和检查服务端、客户端节点图及复合节点，编译成 GIA；需要时挂进已有关卡。 |
-| [Miliastra GIL](skills/miliastra-gil/SKILL.md) | 查看关卡 GIL 和资源 GIA 里的对象、变量和引用；审计类型、引用和编辑器上限；比较两个版本的差异；把节点图、脚本和界面接进已有关卡，审阅修改计划后另存副本并核对。 |
-| [Miliastra Assets](skills/miliastra-assets/SKILL.md) | 把 PNG 或 GEIMG 图层做成界面图标和拟 L2D 分层动画；按控件预算比较画质和控件数；预览效果，生成可挂载的 Lua。 |
+| 做个小朋友也能玩的花园邮局，送错不扣分。 | 设计一局投信玩法，制作界面，检查误投、连点和重开。 |
+| 踩亮岸灯，桥落下来，过河算赢。 | 搭渡口、放置机关，把点灯和通关规则写进同一关卡。[暮灯渡样例](samples/creator-demos/ferry/game.json) |
+| 只有出发点旁那块踏板要改成金色。 | 从位置和效果辨认目标，比较改动前后，保留原件。 |
 
 | 二维：图片拼成界面图标 | 三维：白盒拼成机甲 |
 | --- | --- |
@@ -54,28 +53,17 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 ## 快速开始
 
-启用插件后，在能调用本地工具的会话里，从下面三种用法中选一种开始。
+打开一个空文件夹或已有作品所在的文件夹，允许当前对话访问它。把玩法或你遇到的现象告诉 AI，不用选技能或找物件编号。
 
-### 作为知识库使用
+> 做一座傍晚的渡口。踩亮岸灯，桥放下来，过河算赢。
 
-直接问节点、Lua API 或平台规则，不用准备工程文件。
-节点端口、Lua API 和随包的规则要点可以离线查询。部分平台资料只收录了索引和官方链接，细节需要点开原文查看。
+试过以后，接着说「桥落得太快了，再慢两秒」。如果已有作品出了问题，也可以说「我和朋友一起跑，他没动也得分了，帮我修好，原来的路线留着」。
 
-> 我想让玩家踩到机关后过 3 秒再开门，节点图该怎么连？有哪些容易踩的坑？
+AI 会检查本次能用的工程和工具。可以亲手操作时，先给你试玩入口。只能离线检查时，交付副本和实际检查结果。官方编辑器导入、联机和真机手感要分别验证。
 
-### 从零开始做原型
+有试玩页时，直接打开 AI 给出的链接。界面小游戏可以点「看一遍」，支持步行的关卡可以点地面、踩机关，双人局可以分屏同玩，也能独自换人体验。想改哪里就说一句，也可以在页面上保存反馈，默认不记录操作。[试玩与反馈](references/workflows/playtest-recording.md)
 
-打开一个空文件夹作为工程，用一句话说清要做什么玩法、玩家怎么操作，就能做出第一版。
-
-> 做一个月亮棋。我和电脑对手「少女」轮流在 3×3 的夜空里放月亮，自己的三轮先连成一线获胜；每方最多三轮，放第四轮时自己最早的那轮落下。界面铺满全屏，有比分，结束后能再来一局。给我试玩，并保留可编辑的工程。
-
-[用自己的玩法开始](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [试玩月亮棋、改规则、接入大厅](samples/creator-demos/moon/README.md)
-
-### 审计、理解和修改已有项目
-
-打开已有工程，给出关卡文件或源码，告诉助手你想弄清楚什么、打算改什么。
-
-> 我这关玩家走到终点有时候不算通关，帮我找找是哪里出了问题，改好后另存一份给我。
+[试做一局，再改一处](samples/creator-demos/README.md) · [从自己的玩法开始](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [试玩月亮棋并改规则](samples/creator-demos/moon/README.md)
 
 ## 参与项目
 
@@ -90,7 +78,7 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 - **新手入门**。一步一步的安装说明、跟做教程、名词解释和常见问题。[新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/) · [常见问题](https://savormundane.github.io/miliastra-wonderland-plugin/faq.html)
 - **使用文档**。安装、排错、工程绑定、MCP 和终端工具。[文档目录](docs/README.md)
-- **工作原理**。插件由哪几部分组成，改关卡时怎样避免写坏原文件，工具能验证到哪一层，28 个 MCP 工具一览。[工作原理](docs/how-it-works.md)
+- **工作原理**。插件由哪几部分组成，改关卡时怎样避免写坏原文件，工具能验证到哪一层，MCP 工具一览。[工作原理](docs/how-it-works.md)
 - **教程与样例**。跟做月亮棋、关卡审阅、Lua 排错或图片转图元。[教程目录](samples/creator-demos/README.md)
 - **技术参考**。平台资料来源、文件格式、工具流程和验证范围。[参考目录](references/README.md)
 

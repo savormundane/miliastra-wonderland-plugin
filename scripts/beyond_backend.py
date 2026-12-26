@@ -23,6 +23,18 @@ def read_bundle_revision(backend, pin_path=REVISION_PIN):
     return pin, manifest
 
 
+def first_difference(problem):
+    """Give the agent a short repair target without echoing the entire control tree."""
+    when = problem.get('at', problem.get('time'))
+    target = problem.get('target') or problem.get('kind') or '画面'
+    parts = [f'{when:.3g} 秒' if type(when) in (int, float) else '检查时', str(target)]
+    if 'expected' in problem or 'actual' in problem:
+        parts.append(f"预期 {str(problem.get('expected'))[:100]}，实际 {str(problem.get('actual'))[:100]}")
+    if problem.get('message'):
+        parts.append(problem['message'][:180])
+    return ' '.join(parts)
+
+
 def verify_bundle_files(backend, manifest, native_lock, *, allowed_changes=frozenset()):
     backend = backend.resolve()
     changes = {}
@@ -65,11 +77,11 @@ def run(path,backend,out,*,final_gil=None,preview=False,interactive=False,record
         elif item.get('sha256')=='@level':raise ValueError('@level digest requires @level source')
     if type(spec.get('render',False)) is not bool:raise ValueError('render must be boolean')
     if preview:spec['render']=True
+    from miliastra.client.regressions import pointer_events, validate_paint
     if 'render_checks'in spec:
-        if not spec.get('render') or not isinstance(spec['render_checks'],list) or not spec['render_checks']:raise ValueError('Render checks require rendering and a nonempty list')
-        for check in spec['render_checks']:
-            schema(check,('name','width','height','text'),('name',))
-            if not isinstance(check['name'],str) or not check['name'] or len(check)==1:raise ValueError('Named render expectation required')
+        if not spec.get('render'):
+            raise ValueError('Render checks require rendering and a nonempty list')
+        validate_paint(spec['render_checks'])
     if out is not None and Path(out).exists():raise ValueError('Output exists; use a new directory')
     bundle=backend/'bundle.json';native_lock=None
     bundle_sha256 = None
@@ -145,7 +157,7 @@ def run(path,backend,out,*,final_gil=None,preview=False,interactive=False,record
     with tempfile.TemporaryDirectory(prefix='ugc-beyond-')as td:
         td = Path(td)
         job = {
-            'project': project_data, 'gil': gil, 'scripts': scripts, 'case': spec['case'],
+            'project': project_data, 'gil': gil, 'scripts': scripts, 'case': pointer_events(spec['case']),
             'render': spec.get('render', False), 'render_checks': spec.get('render_checks', []),
         }
         if backend != BUNDLED:
@@ -189,10 +201,15 @@ def run(path,backend,out,*,final_gil=None,preview=False,interactive=False,record
             if not preview and summary['status'] != 'passed':
                 from authoring_io import DiagnosticError
                 failures = [r for r in summary['cases'] if r['status'] != 'passed']
-                raise DiagnosticError('regression_failed', '回归用例未通过。' + '、'.join(r['id'] for r in failures),
+                first = failures[0]
+                raise DiagnosticError('regression_failed', '回归用例未通过。' + '、'.join(r['id'] for r in failures)
+                                      + '。' + first['name'] + ' ' + first_difference(first.get('failure', {})),
                                       phase='beyond', cases=summary['cases'], details=result['diagnostics'])
         if not preview and (not passed or result['checks']['assertions']['executed']==0):
-            raise ValueError('Beyond scenario checks failed: '+json.dumps(result,ensure_ascii=False))
+            from authoring_io import DiagnosticError
+            problem = next(iter(result['diagnostics']), {'message': '未执行任何断言'})
+            raise DiagnosticError('scenario_failed', '试玩未通过。' + first_difference(problem),
+                                  phase='beyond', details=result['diagnostics'], checks=result['checks'])
         status='passed' if passed else 'failed'
         destination=Path(out).resolve()
         if not passed:destination=destination.with_name(destination.name+'.diagnostics')

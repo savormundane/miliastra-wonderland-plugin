@@ -120,6 +120,10 @@ PowerShell 卸载需要能运行对应客户端的命令和一个可用的 Pytho
 
 ## 安装自检
 
+启动环境正常后，在新会话里授权一个空作品文件夹，直接说「做个点一下会亮灯的小院」。AI 会先核对它在本次会话能做的事。只有产出作品并从成品看到交互反馈，才能说明这条制作路径可用。
+
+本机制作自检由 AI 调用 `test_creation`。它在授权输出区临时制作并点击[一盏小灯](../samples/creator-demos/lantern/README.md)，完成后清理。首次渲染可能下载锁定的画布依赖。维护者也可用 `python scripts/qianxing.py doctor --trial 临时文件夹` 指定已有的临时目录。自检不打开窗口，也不启动官方编辑器。
+
 在支持斜杠命令的 DeepSeek Harness 对话框里输入 `/miliastra-check`，可以直接看到本地运行检查的结果。MCP 启动失败时也能用。
 
 其他客户端连不上工具时，在 Windows PowerShell 里进入要检查的插件目录：

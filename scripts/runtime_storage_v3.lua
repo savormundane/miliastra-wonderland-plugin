@@ -4,9 +4,14 @@ return function(Runtime,fields,send,timeout,retries)
  tx=Runtime.transaction(fields,function(kind,request,values)
   send(kind,request,values,tx.session,tx.revision)
  end,timeout,retries)
- local read,write,receive=tx.read,tx.write,tx.receive
+ local read,write,receive,tick=tx.read,tx.write,tx.receive,tx.tick
  tx.ready=false
  function tx:read()self.ready=false return read(self)end
+ function tx:tick(dt)
+  local ok=tick(self,dt)
+  if not ok then self.ready=false end
+  return ok
+ end
  function tx:write(values,exitIntent)
   assert(self.ready and not self.error,'open storage successfully before writing')
   return write(self,values,exitIntent)

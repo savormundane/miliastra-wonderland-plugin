@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Miliastra Wonderland",
-    "description": "Look up node ports, diagnose Lua errors, compile graphs, review level edits, and create UI assets within a control budget for Genshin Impact's Miliastra Wonderland.",
+    "description": "Describe a game for Genshin Impact’s Miliastra Wonderland. Have AI build and test a prototype, then revise it while keeping your original.",
     "detail": "docs/dsh/overview.en.md"
   }
 }

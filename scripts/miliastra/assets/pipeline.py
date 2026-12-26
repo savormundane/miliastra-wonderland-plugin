@@ -1,7 +1,7 @@
 """Unified native static asset generation; no external fitter process is launched."""
 from pathlib import Path
-import argparse, hashlib, json, math, os, sys, tempfile
-from authoring_io import DiagnosticError, inventory, sha_file, output_directory, write_json, finish, missing_input, require_new_output
+import argparse, hashlib, json, math, sys, tempfile
+from authoring_io import commit_output, DiagnosticError, inventory, sha_file, output_directory, write_json, finish, missing_input, require_new_output
 from miliastra.assets.core import ASSET_GENERATOR, EDITOR_GROUP_CONTROLS, PLAYER_SCREEN_CONTROLS
 
 MAX_SOURCE_PIXELS = 16_777_216
@@ -325,7 +325,7 @@ def generate(source, output, *, from_preview=None, candidate=None, template_inde
         files=inventory(stage)
         (stage/'manifest.json').write_text(json.dumps({'schema':1,'files_sha256':files,'source_sha256':original,'target':target},indent=2)+'\n',encoding='utf-8')
         if sha_file(source)!=original:raise ValueError('Source changed during generation')
-        os.rename(stage,output)
+        commit_output(stage, output)
     return report
 
 

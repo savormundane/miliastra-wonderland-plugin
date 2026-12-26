@@ -2,10 +2,11 @@
 from contextlib import nullcontext
 from pathlib import Path
 import argparse,asyncio,json,os,re,sys,tempfile,math
-from authoring_io import input_failure,DiagnosticError,PLUGIN,sha_file,schema,read_json,write_json,missing_input,require_new_output
+from authoring_io import commit_output,input_failure,DiagnosticError,PLUGIN,sha_file,schema,read_json,write_json,missing_input,require_new_output
 from miliastra.mcp.workspace import data_directory, mounted_path, workspace as project_context
 
 OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'api_lookup':('symbol',),'nodes_lookup':(),'resources_lookup':('version',),'diagnose':('spec',),
+            'test_creation':(), 'create_game':('game','output'),
             'level_inspect':('input',),'native_audit':('input',),
             'project_inspect':('input',),'client_check':('input',),'graph_check':('input',),'graph_build':('spec','output'),
             'native_diff':('input','other'), 'scene_preview':('input','output'), 'asset_preview':('input','output'),
@@ -20,8 +21,8 @@ OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'a
 
 READ_FILE_OPERATIONS={
     'level_inspect':('sha256','terrain_id'),'native_audit':('sha256',),
-    'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit'),
-    'native_diff':('sha256','other_sha256','allowed_top_level_fields'),
+    'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit','near_m','radius_m'),
+    'native_diff':('sha256','other_sha256','allowed_top_level_fields','scope'),
     'client_check':('sha256','contract','contract_sha256','mapping','check_api','check_types','source_map','source_map_sha256'),
     'diagnose':('sha256',), 'logs_diagnose':('sha256',),
     'scene_catalogue':('sha256',), 'experiment_compare':('sha256','other_sha256'),
@@ -33,8 +34,10 @@ READ_FILE_OPERATIONS={
     'asset_fit':('sha256','spec_sha256','preview'),
 }
 OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,
+                 'doctor':('file_tools','interactive'),
+                 'create_game':('screen_lua','input','sha256'),
                  'api_lookup':('version',),'native_plan':('patch','spec','spec_sha256','summary'),'produce':('summary',),
-                 'simulate':('preview','mapping','recording','recording_sha256','compare'), 'asset_generate':('template_index','preview'),
+                 'simulate':('preview','mapping','recording','recording_sha256','compare','trials'), 'asset_generate':('template_index','preview'),
                  'nodes_lookup':('query','scope','limit'),'verify':('rebuild','portable','trusted_inputs_sha256','artifacts_only')}
 BUILTIN_OPERATIONS = ('doctor', 'capabilities', 'docs_search', 'api_lookup', 'nodes_lookup', 'resources_lookup')
 TIMEOUT_SETTINGS = {
@@ -128,7 +131,7 @@ class Bridge:
         return resolved
 
     async def call(self,operation,arguments,progress=None,*,roots=()):
-        build=operation in ('produce','native_apply','asset_fit','graph_build') or operation=='verify' and arguments.get('rebuild')
+        build=operation in ('produce','create_game','test_creation','native_apply','asset_fit','graph_build') or operation=='verify' and arguments.get('rebuild')
         if operation == 'client_check' and arguments.get('check_types'):
             build = True  # LuaLS can take longer than the ordinary request timeout.
         kind = 'build' if build else 'ordinary'
@@ -166,11 +169,12 @@ class Bridge:
         args=dict(arguments);bound={};input_hashes={}
         automatic=operation in READ_FILE_OPERATIONS
         builtin = operation in BUILTIN_OPERATIONS and 'catalogue' not in args
-        context = project_context(self.project, self.output_root, roots, args) if not builtin or operation == 'doctor' else {}
+        context = project_context(self.project, self.output_root, roots, {} if operation == 'doctor' else args) if not builtin or operation == 'doctor' else {}
         project = Path(context['project_root']) if not builtin and context['project_root'] else None
         output_root = Path(context['output_root']) if not builtin and context['output_root'] else None
         project_required = not builtin and project is None
-        if project_required or ('output' in args and output_root is None):
+        trial = operation == 'test_creation'
+        if project_required or (('output' in args or trial) and output_root is None):
             if project_required:
                 code = 'mcp.workspace_ambiguous' if context['status'] == 'ambiguous' else 'mcp.workspace_required'
                 message, detail = context['message'], context.get('detail')
@@ -188,10 +192,23 @@ class Bridge:
                 raise ValueError('Provide patch, or provide spec with spec_sha256')
             if 'patch' in args and not isinstance(args['patch'],dict):
                 raise ValueError('patch must be a schema 2 object')
+        if operation == 'native_diff' and 'scope' in args:
+            if args['scope'] != 'storage' or 'allowed_top_level_fields' in args:
+                raise ValueError('存档比对只读两版文件，请单独检查其他原生变更')
         if operation=='project_inspect' and 'transitive' in args:
             if 'selector' not in args or type(args['transitive']) is not bool:
                 raise ValueError('transitive requires a selector and a boolean value')
         if operation == 'project_inspect':
+            if args.get('scope') == 'version':
+                if set(args) & {'kind', 'selector', 'limit', 'transitive'} or args.get('query') not in (None, 'sources'):
+                    raise ValueError('version 可选 query=sources 获取两版可编辑底稿')
+            if args.get('scope') == 'effects':
+                if 'query' not in args or 'kind' in args:
+                    raise ValueError('effects requires an effect query without kind')
+                if 'radius_m' in args and 'near_m' not in args:
+                    raise ValueError('radius_m requires near_m')
+            elif 'near_m' in args or 'radius_m' in args:
+                raise ValueError('near_m and radius_m require effects')
             if 'query' in args and ('selector' in args or args.get('summary')):
                 raise ValueError('Project search cannot be combined with a selector or summary')
             if 'query' not in args and ('limit' in args or 'kind' in args):
@@ -207,6 +224,12 @@ class Bridge:
         if 'before_sha256' in args and 'before' not in args:raise ValueError('Before path required')
         if 'preview' in args and type(args['preview']) is not bool:raise ValueError('preview must be a boolean')
         if operation == 'simulate':
+            if 'trials' in args:
+                if (Path(args['spec']).suffix.lower() != '.gil' or args.get('preview')
+                        or 'mapping' in args or 'recording' in args or args.get('compare')):
+                    raise ValueError('关卡路线只接收成品 GIL 和具名试玩用例，由工具从成品确认挂载')
+                if len(json.dumps(args['trials'], ensure_ascii=False, allow_nan=False).encode()) > 256 * 1024:
+                    raise ValueError('试玩路线总量超过 256 KiB，请分批核对')
             if type(args.get('compare', False)) is not bool:
                 raise ValueError('compare 必须是布尔值。')
             if 'recording' in args:
@@ -260,6 +283,13 @@ class Bridge:
         if operation=='verify' and any(type(args.get(k,False)) is not bool for k in ('rebuild','portable','artifacts_only')):
             raise ValueError('Verification flags must be boolean')
         destination = None
+        if operation == 'create_game':
+            from game_draft import validate
+            validate(args['game'], args.get('screen_lua'))
+            if ('input' in args) != ('sha256' in args):
+                raise ValueError('续改需要上一版 level/manifest.json 和对应的 sha256')
+        if trial and context['output_source'] == 'plugin_data':
+            output_root.mkdir(parents=True, exist_ok=True)
         if 'output' in args:
             default_output = context['output_source'] == 'plugin_data'
             destination = self.path(args['output'], project, output_root, output=True, default_output=default_output)
@@ -271,7 +301,7 @@ class Bridge:
         with (
             compiler as build_scratch,
             tempfile.TemporaryDirectory(
-                prefix='qianxing-mcp-', dir=output_root if destination else None,
+                prefix='qianxing-mcp-', dir=output_root if destination or trial else None,
             ) as temporary,
         ):
             scratch=Path(temporary);request=scratch/'request.json';result_path=scratch/'result.json'
@@ -282,7 +312,18 @@ class Bridge:
                 from miliastra.client.luals import find
                 executable, source = find()
                 luals = (str(executable) if executable else None, source)
-            write_json(request,{'operation':operation,'arguments':args,'inputs':bound,
+            canvas = operation in ('produce', 'create_game', 'test_creation') or (
+                operation in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview') is True)
+            if operation == 'simulate' and not canvas and Path(args['spec']).suffix.lower() == '.json':
+                # Read only the bound declaration. Resolve dependencies in the worker.
+                scenario = read_json(args['spec'])
+                if isinstance(scenario, dict):
+                    replay = scenario.get('replay', scenario)
+                    if isinstance(replay, dict) and replay.get('kind') == 'joint-simulation-replay':
+                        scenario = replay.get('scenario')
+                if isinstance(scenario, dict) and isinstance(scenario.get('steps'), list):
+                    canvas = any(isinstance(step, dict) and step.get('op') in ('tap', 'screen') for step in scenario['steps'])
+            write_json(request,{'operation':operation,'arguments':args,'inputs':bound,'canvas':canvas,
                                'luals':luals,
                                'project':str(project) if project else None,
                                'output_root':str(output_root) if output_root else None,'scratch':str(scratch),
@@ -294,7 +335,7 @@ class Bridge:
                 try:
                     from portable_trust import child_environment
                     env={**child_environment(),'PYTHONDONTWRITEBYTECODE':'1'}
-                    if operation == 'produce' or (operation in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
+                    if canvas:
                         env.update({
                             name: value for name, value in os.environ.items()
                             if name.upper() in ('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY')
@@ -319,7 +360,9 @@ class Bridge:
                 return {'schema':2,'operation':operation,'status':'failed','error':detail,'output':None}
             result=read_json(result_path)
             if operation == 'doctor':
+                from miliastra.mcp.workspace import creation_route
                 result['project_context'] = context
+                result['creation'] = creation_route(result, context, **args)
             if operation == 'client_check' and len(result.get('scripts', [])) == 1:
                 script = result['scripts'][0]
                 if script['status'] in ('passed', 'not_checked'):
@@ -356,7 +399,7 @@ class Bridge:
                             self.path(str(diagnostics), project, output_root, output=True)
                             field = 'files_sha256' if operation == 'asset_generate' else 'files'
                             hashes = {**read_json(manifest)[field], 'manifest.json': sha_file(manifest)}
-                            os.rename(delivery, diagnostics)
+                            commit_output(delivery, diagnostics)
                         except (ValueError, FileExistsError) as error:
                             response.setdefault('diagnostics', []).append({
                                 'code': 'diagnostics_output_unavailable',
@@ -371,7 +414,7 @@ class Bridge:
             if destination:
                 delivery=scratch/'delivery'
                 manifest = delivery / 'manifest.json'
-                if operation == 'produce':
+                if operation in ('produce', 'create_game'):
                     # Portable deliveries can list thousands of files. Keep the handoff compact.
                     # A game description delivers its level under level/ beside the expanded source/.
                     level = 'level/' if (delivery / 'level').is_dir() and (delivery / 'source').is_dir() else ''
@@ -380,8 +423,9 @@ class Bridge:
                     output_hashes = {report_name: sha_file(delivery / report_name)}
                     if (delivery / level / 'manifest.json').is_file():
                         output_hashes[level + 'manifest.json'] = sha_file(delivery / level / 'manifest.json')
-                    if (delivery / level / 'play.json').is_file():
-                        output_hashes[level + 'play.json'] = sha_file(delivery / level / 'play.json')
+                    for playable in ('play.json', 'play.html', 'replay.html', 'trials.json'):
+                        if (delivery / level / playable).is_file():
+                            output_hashes[level + playable] = sha_file(delivery / level / playable)
                 elif operation == 'asset_preview':
                     output_hashes = {
                         'report.json': sha_file(delivery / 'report.json'),
@@ -391,15 +435,16 @@ class Bridge:
                     field = 'files_sha256' if operation == 'asset_generate' else 'files'
                     output_hashes = {**read_json(manifest)[field], 'manifest.json': sha_file(manifest)}
                 self.path(str(destination),project,output_root,output=True)
-                os.rename(delivery,destination)
+                commit_output(delivery, destination)
                 if operation == 'native_plan':
                     result['apply_arguments'] = {
                         'input': args['input'], 'sha256': input_hashes['input'],
                         'plan': str(destination / 'plan.json'), 'plan_sha256': output_hashes['plan.json'],
                     }
-                if operation=='produce' and 'output_directory' in result:result['output_directory']=str(destination/'level' if any(k.startswith('level/') for k in output_hashes) else destination)
+                if operation in ('produce', 'create_game') and 'output_directory' in result:
+                    result['output_directory']=str(destination/'level' if any(k.startswith('level/') for k in output_hashes) else destination)
                 play = next((name for name in output_hashes if name in ('play.json', 'level/play.json')), None)
-                if operation in ('produce', 'native_apply') and play:
+                if operation in ('produce', 'create_game', 'native_apply') and play:
                     result['play_arguments'] = {
                         'spec': str(destination / play), 'sha256': output_hashes[play], 'preview': True,
                     }

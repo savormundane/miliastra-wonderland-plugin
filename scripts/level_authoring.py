@@ -394,14 +394,19 @@ def with_template_alias(code,alias,indices):
  if code.startswith(b'-- qianxing-template-alias:'):raise ValueError('源码含不同或过期模板前缀，请使用未生成的原始Lua输入')
  return prefix+code
 
-def compile_spec(spec,base):
+def compile_spec(spec,base,*,root_preamble=b''):
  if not isinstance(spec,dict) or set(spec)-{'schema','id','scripts','root_script','templates','map_size','hide_hud'} or spec.get('schema') not in SCHEMAS:raise ValueError('需要miliastra-level-spec/v1，存在未知或缺失字段')
  scripts=spec.get('scripts',[])
  if not isinstance(scripts,list):raise ValueError('scripts须为列表')
  data=initial_level(spec.get('id','qianxing_level'),spec.get('map_size',[20,20]));sources={};script_ids={};script_sources={};aliases={}
  for s in scripts:
   if not isinstance(s,dict) or set(s)-{'name','source','templates_as'} or not {'name','source'}<=set(s):raise ValueError('脚本项需要name/source，可选templates_as')
-  src=(Path(base)/s['source']).resolve();code=src.read_bytes();sources[str(src)]=hashlib.sha256(code).hexdigest();data,sid=register_script(data,s['name'],code);script_ids[s['name']]=sid
+  src=(Path(base)/s['source']).resolve();code=src.read_bytes();sources[str(src)]=hashlib.sha256(code).hexdigest()
+  if root_preamble and s['name']==spec.get('root_script'):
+   if code.decode('utf-8-sig').startswith('-- qianxing-template-alias:'):
+    raise ValueError('接入存档需要生成前的界面底稿')
+   code=root_preamble+code.decode('utf-8-sig').encode()
+  data,sid=register_script(data,s['name'],code);script_ids[s['name']]=sid
   script_sources[s['name']]=code
   if 'templates_as' in s:aliases[s['name']]=s['templates_as']
  name=spec.get('root_script')

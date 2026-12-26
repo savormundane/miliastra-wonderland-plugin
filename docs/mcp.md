@@ -2,6 +2,12 @@
 
 插件的本地工具（查资料、读取和审阅工程文件、制作关卡与素材）都通过一个 stdio MCP 服务提供。这一页写给要手动连接 MCP、自己写调用、查路径和校验值规则或调整超时的人。工具只负责生成和检查文件，导入编辑器和进游戏运行的结果要另外核对，见[验证等级](../references/workflows/validation.md)。
 
+## 从空白开始或接手续改
+
+先用 `doctor` 核对当前授权与工具。提供文件编辑和交互能力的实际情况，不按客户端名称假定。首次制作可用 `test_creation` 在隔离目录试点一盏灯。桌面会话正常编辑副本再用 `produce`。只有插件工具时，`create_game` 可以直接接收自包含描述与可选的 `screen_lua`，不用创作者准备配置文件。
+
+对已有作品，用 `project_inspect` 的 `scope=version` 找回约定、已有改动和上版证据，`query=sources` 可读取可续改的内容。先确认 `continuation.playtest.path` 在当前会话可用。网页反馈可用 `simulate` 和 `preview=true` 对应原版重放。改版时的 `compare=true` 仅用于有直接上版证据的步行或单人界面作品。见[试玩与反馈](../references/workflows/playtest-recording.md)。
+
 ## 依赖与启动
 
 客户端用 Node 运行 `scripts/mcp_launcher.cjs`。手动连接时，把启动器的绝对路径传给 `node` 即可。已经装好插件依赖的 Python 也可以直接启动 stdio 服务，命令如下。只查随包资料的话，可以不写后面两个目录参数。 [运行要求](installation.md#运行要求) · [工程绑定](runtime-environment.md#连接-mcp-或切换工程) · [Codex 手动配置示例](#调整客户端超时)
@@ -14,7 +20,7 @@ python scripts/qianxing.py mcp serve --project PATH_TO_PROJECT --output-root PAT
 
 ## 工具与参数
 
-想看有哪些工具、每个参数是什么类型、默认值是多少：客户端里用 `tools/list`，终端里用下面的命令，两边看到的是同一份。不知道某个任务该用哪个工具时，先调用 `capabilities`。29 个工具按用途分组的一览见[工作原理](how-it-works.md#mcp-工具一览)。 [创作者教程](../samples/creator-demos/README.md) · [任务路由](../scripts/capability_index.py)
+想看有哪些工具、每个参数是什么类型、默认值是多少：客户端里用 `tools/list`，终端里用下面的命令，两边看到的是同一份。不知道某个任务该用哪个工具时，先调用 `capabilities`。按用途分组的工具一览见[工作原理](how-it-works.md#mcp-工具一览)。 [创作者教程](../samples/creator-demos/README.md) · [任务路由](../scripts/capability_index.py)
 
 ```text
 python scripts/qianxing.py mcp schema
@@ -22,6 +28,10 @@ python scripts/qianxing.py mcp schema native_plan
 ```
 
 [关卡修改](../references/gil/native-changes.md) · [素材试算与生成](../references/assets/image-to-primitives.md) · [自己编写可试玩玩法](../references/workflows/staged-production.md#从一句话到可试玩的客户端原型)
+
+### 保留旧版进度
+
+`native_diff` 默认比较原生文件。传入 `scope="storage"` 时，`input` 和 `other` 分别指向两版的制作清单 `manifest.json`，可单独检查存档布局。仅有 GIL 或单份存档配置时，能报告冲突，不能据此认定兼容。此模式不接受 `allowed_top_level_fields`。实际制作带上 `storage.previous`，生成后还会核对成品和演练结果。详见[存档制作与验证](../references/workflows/storage-authoring.md)。
 
 ## CLI 与 MCP 共同约定
 

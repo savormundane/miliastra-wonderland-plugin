@@ -39,7 +39,7 @@ def marketplace_files(root):
     if 'displayName' in claude:
         raise ValueError('Claude Code 2.1.62 does not accept displayName in its plugin manifest')
     description = claude['description']
-    english_description = "Look up node ports, diagnose Lua errors, compile graphs, review level edits, and create UI assets within a control budget for Genshin Impact's Miliastra Wonderland."
+    english_description = "Describe a game for Genshin Impact’s Miliastra Wonderland. Have AI build and test a prototype, then revise it while keeping your original."
     excluded_prefixes, excluded_files = distribution_exclusions(root, required=True)
     for path in excluded_prefixes + excluded_files:
         if path.startswith(('!', '#')) or any(char in path for char in '*?[]{}()'):
@@ -60,6 +60,7 @@ def marketplace_files(root):
             'cordis.patch.yml', 'plugin.json', 'locale/', 'assets/', 'docs/', 'references/',
             'skills/', 'scripts/', 'samples/', 'vendor/', 'pyproject.toml', 'uv.lock',
             'LICENSE', 'THIRD_PARTY_NOTICES.md', 'PUBLIC_SOURCES.json', 'VISION.md',
+            'public-files.txt', 'distribution.json',
         ] + exclusions,
         'dsh': {'bundle': {'patch': './cordis.patch.yml'}},
         'exports': {'./locale/*.json': './locale/*.json', './package.json': './package.json'},
@@ -127,7 +128,7 @@ def main():
         for relative, contents in marketplace_files(ROOT).items():
             target = ROOT / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(contents, encoding='utf-8')
+            target.write_text(contents, encoding='utf-8', newline='\n')
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f'Marketplace preparation failed: {error}\n')
 

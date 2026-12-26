@@ -10,6 +10,33 @@ from level_inventory import container,fields,vals,unique
 from level_authoring import msg,integer,pack,stream,inspect_bindings,text
 from miliastra.native.core import get
 
+def interactive_subtree(data, binding, mapping, canvas):
+    """Select the live default-layout entry, not the prototype or the library entry."""
+    from level_authoring import ui_records
+    preset = {(1600, 900): 'pc-16-9', (1280, 720): 'mobile-16-9'}.get(tuple(canvas))
+    if not preset:
+        raise ValueError('成品点击支持 1600×900 或 1280×720 画布')
+    scripts = {row['id'] for row in binding['scripts'] if row['name'] == mapping}
+    records = ui_records(data)
+    layouts = {unique(rec, 501, 0): stream(unique(rec, 503, default=b'')) for rec in records
+               if any((get(m, 501, 0), get(m, 502, 0)) == (5, 7) for m in vals(rec, 502))}
+    targets = []
+    for rec in records:
+        layout = unique(rec, 504, 0)
+        if layout not in layouts or unique(rec, 501, 0) not in layouts[layout]:
+            continue
+        for part in vals(rec, 505):
+            if (get(part, 501, 0), get(part, 502, 0)) == (62, 82):
+                targets.append(get(get(get(part, 503), 73), 501, 0))
+    if len(layouts) != 1 or len(targets) != 1 or not targets[0]:
+        raise ValueError('无法确认唯一生效的玩家界面')
+    result = convert(data, {'source': 'level.gil', 'sha256': sha(data), 'root_guid': targets[0],
+                            'canvas': preset}, include_mounted_templates=True)
+    if (len(result['bindings']) != 1 or result['bindings'][0]['control_guid'] != targets[0]
+            or result['bindings'][0]['script_guid'] not in scripts):
+        raise ValueError('坐标试玩需要本人界面唯一挂载的实际脚本')
+    return result
+
 def convert(data,config,*,include_mounted_templates=False):
     schema(config,('source','sha256','root_guid','canvas','template_names'),('source','sha256','root_guid','canvas'))
     if sha(data)!=config['sha256']:raise ValueError('GIL digest mismatch')

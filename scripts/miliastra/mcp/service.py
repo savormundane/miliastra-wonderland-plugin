@@ -8,7 +8,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 from authoring_io import DiagnosticError, PLUGIN, read_json
 from miliastra.mcp.bridge import BUILTIN_OPERATIONS
 from runtime_policy import REQUIREMENTS
@@ -112,9 +112,13 @@ def server(bridge):
         """检查工程文件，或直接用平台配置检查目标版本和模式的官方规则。"""
         return await call('diagnose',ctx,spec=spec,sha256=sha256)
     @app.tool(structured_output=True, annotations=READ_ONLY)
-    async def doctor(ctx: Context) -> dict[str, Any]:
-        """检查插件依赖、加载版本和已绑定的工程目录。"""
-        return await call('doctor',ctx)
+    async def doctor(
+        ctx: Context,
+        file_tools: Annotated[StrictBool | None, Field(description='AI 当前能否直接创建和编辑工程文件。未知可省略。')] = None,
+        interactive: Annotated[StrictBool | None, Field(description='AI 当前能否在创作者桌面打开窗口。未知可省略。')] = None,
+    ) -> dict[str, Any]:
+        """制作起点。按本次授权、运行环境和 AI 自报的宿主工具分流。不会证明已经写出或试玩。"""
+        return await call('doctor',ctx,file_tools=file_tools,interactive=interactive)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def capabilities(ctx: Context) -> dict[str, Any]:
         """查看插件版本、任务分组和可用工具。详细验证报告见返回的 CLI 命令。"""
@@ -198,14 +202,14 @@ def server(bridge):
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
         """将场景草案或 GIL 布局画成俯视图和侧视图，另存图片和报告。可按同一比例对比旧版布局。
 
-        先展示附带的图，再说明检查结果和下一步。
+        有可用的关卡积木时附外观图。只展示与委托有关的画面，AI 自行核对位置、外观和差异。
         """
         response = await call('scene_preview', ctx, input=input, output=output, before=before,
                               sha256=sha256, before_sha256=before_sha256)
         summary = None
         if response['status'] == 'passed':
             count = response['result']['objects']
-            summary = f'布局预览已生成，报告记录了 {count} 个已定位对象。请核对点位和轮廓后再继续调整。'
+            summary = f'已按文件里的摆放绘图，定位到 {count} 个物件。启动后的显隐和动作另行验证。'
         return _preview_result(response, summary=summary, error_on_failure=False)
 
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
@@ -307,15 +311,17 @@ def server(bridge):
         sha256: OptionalInputChecksum = None,
         selector: Annotated[dict[str, str | StrictInt] | None, Field(description='定位已知对象的选择器。与 query 二选一。')] = None,
         transitive: Annotated[bool | None, Field(description='给出 selector 时，可包含间接引用。')] = None,
-        scope: Annotated[Literal['scene', 'gameplay'] | None, Field(description='scene 查场景，gameplay 查玩法。')] = None,
+        scope: Annotated[Literal['scene', 'gameplay', 'effects', 'version'] | None, Field(description='接续委托用 version 读取 level/manifest.json，可加 query=sources。按行为定位用 effects 搭配 query。scene 查场景，gameplay 查玩法。')] = None,
         summary: Annotated[bool, Field(description='返回工程概览。与 query 互斥。')] = False,
-        query: Annotated[str | None, Field(description='用对象名或关键词查找工程对象。')] = None,
+        query: Annotated[str | None, Field(description='effects 用操作或事件关键词（如传送、结算、运动器），其他范围用对象名或关键词。')] = None,
         kind: Annotated[str | None, Field(description='给出 query 时，按对象类型筛选。')] = None,
         limit: Annotated[StrictInt | None, Field(description='给出 query 时，限制返回的对象数。')] = None,
+        near_m: Annotated[list[float] | None, Field(strict=True, description='effects 可按与世界坐标 [x,y,z] 的距离排序。')] = None,
+        radius_m: Annotated[float | None, Field(strict=True, description='effects 可筛选 near_m 周围的半径，单位为米。')] = None,
     ) -> dict[str, Any]:
-        """查看关卡对象之间的引用，或按名称、关键词查找对象。"""
+        """按挂载事件、执行效果和位置找现场物件，或查对象之间的引用。"""
         return await call('project_inspect',ctx,input=input,sha256=sha256,selector=selector,transitive=transitive,
-                          scope=scope,summary=summary,query=query,kind=kind,limit=limit)
+                          scope=scope,summary=summary,query=query,kind=kind,limit=limit,near_m=near_m,radius_m=radius_m)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def client_check(
         input: Annotated[str, Field(description='待检查的 Lua 源文件或包含 Lua 的 GIL 路径。')],
@@ -334,6 +340,22 @@ def server(bridge):
                           contract_sha256=contract_sha256,mapping=mapping,check_api=check_api,
                           check_types=check_types,source_map=source_map,source_map_sha256=source_map_sha256)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
+    async def test_creation(ctx: Context) -> dict[str, Any]:
+        """在授权输出区临时制作一盏灯，回读成品、试点空白处与灯笼并检查画面。自动清理，首次渲染可能下载画布。"""
+        return await call('test_creation', ctx)
+    @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
+    async def create_game(
+        game: Annotated[dict[str, Any], Field(description='自包含的 miliastra-game/v1 描述。界面用 ui.labels，或 ui.script 固定为 screen.lua。不可引用外部文件。')],
+        output: OutputDirectory,
+        ctx: Context,
+        screen_lua: Annotated[str | None, Field(description='可选的完整界面 Lua 源码。描述和脚本各限 256 KiB。')] = None,
+        input: Annotated[str | None, Field(description='续改自包含作品时传上次的 level/manifest.json。')] = None,
+        sha256: OptionalInputChecksum = None,
+    ) -> Annotated[types.CallToolResult, dict[str, Any]]:
+        """没有通用文件编辑工具时制作或续改自包含作品。续改请先用 project_inspect 读取 version 和清单摘要。优先给出可访问的 continuation.playtest.path。已有文件用 produce。"""
+        result = await call('create_game', ctx, game=game, output=output, screen_lua=screen_lua, input=input, sha256=sha256)
+        return _preview_result(result, images_first=True, error_on_failure=False)
+    @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def produce(
         spec: Annotated[str, Field(description='描述制作步骤及输入文件的任务配置 JSON 路径。')],
         sha256: SpecChecksum,
@@ -343,6 +365,7 @@ def server(bridge):
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
         """按可信的任务配置制作产物并另存。提交前取消会停止交付。
 
+        交付时优先给出 continuation.playtest.path 供本地试玩。若只有 continuation.replay.path，明确为操作回放。否则只说明已有的预览或关卡副本。
         continuation 给出原制作配置、读取的工程输入与交付关卡，供下一轮修改。任务已生成画面时会附图，
         并标明其来自本次关卡或独立场景。首次渲染可能下载依赖。信号和结构体使用静态声明。
         交付到已发布关卡时，改动存档模板或结构体可能让老玩家读档重置，交付前先向创作者说明。
@@ -367,11 +390,12 @@ def server(bridge):
         ctx: Context,
         sha256: OptionalInputChecksum = None,
         other_sha256: Annotated[str | None, Field(description='other 文件的 SHA-256 校验值。')] = None,
+        scope: Annotated[Literal['storage'] | None, Field(description='比对存档用 storage。优先给两版 manifest.json。单独 GIL 或存档配置只能部分核对。')] = None,
         allowed_top_level_fields: Annotated[list[StrictInt] | None, Field(description='可变化的顶层字段编号。其余字节纳入保护校验。')] = None,
     ) -> dict[str, Any]:
-        """比较两份原生文件，可检查允许范围外的字节是否原样保留。"""
+        """比较原生文件。老玩家进度用 scope=storage，输入旧版与候选制作清单。只做结构检查。"""
         return await call('native_diff',ctx,input=input,sha256=sha256,other=other,other_sha256=other_sha256,
-                          allowed_top_level_fields=allowed_top_level_fields)
+                          scope=scope, allowed_top_level_fields=allowed_top_level_fields)
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
     async def native_plan(
         input: Annotated[str, Field(description='用于生成修改计划的基底 GIL 路径。')],
@@ -401,19 +425,35 @@ def server(bridge):
         output: OutputDirectory,
         ctx: Context,
         preview: Annotated[bool, Field(description='在插件中运行挂载的客户端 Lua，生成界面预览并返回图片。')] = False,
-        mapping: Annotated[str | None, Field(description='只检查 GIL 里某个脚本的启动时，写它的映射名称。')] = None,
-        recording: Annotated[str | None, Field(description='可选的桌面试玩 recording.json。用 preview=true 和本轮预览配置重放。')] = None,
+        mapping: Annotated[str | None, Field(description='直接检查 GIL 启动时选定的脚本映射名称。')] = None,
+        recording: Annotated[str | None, Field(description='用 preview=true 重放。网页反馈用原版 manifest.json 作 spec，同屏试玩在交付目录，游戏试玩在 level 目录，桌面 recording.json 用本轮预览配置。')] = None,
         recording_sha256: Annotated[str | None, Field(description='recording 文件的 SHA-256，提供记录时必填。')] = None,
-        compare: Annotated[bool, Field(description='允许在相同画布上对照新版产物。默认严格匹配原版。')] = False,
+        compare: Annotated[bool, Field(description='默认在原版复现。对照网页反馈时 spec 用新版 level/manifest.json，只接受紧邻上一版的操作。桌面记录要求相同画布。')] = False,
+        trials: Annotated[dict[str, Any] | None, Field(description='对成品 GIL 直接试走关卡。按名称给出 players 和 steps，步骤用 walk、to、wait、reconnect 及 expect，自动读回挂载、玩家和界面。')] = None,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
-        """自动试玩关卡 GIL，报告走不到的结局、出错的节点和没有运行的图；检查 Lua 启动；或按配置运行联合场景。preview=true 时按预览配置绘制界面，可能下载渲染依赖。
+        """自动试玩关卡 GIL，报告走不到的结局、出错的节点和没有运行的图。提供 trials 时按实际挂载试走指定路线。也可检查 Lua 启动或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面。联合模拟可用 screen 取画面，tap 点画面，expect 核对已绘制的文字，restart_client 重开客户端。截图本身不算通过。绘制或坐标点击可能下载渲染依赖。
 
         先展示附带的图，再说明检查结果或失败原因和下一步。失败时也可能附图，是否通过看 status。
         """
         response = await call('simulate', ctx, spec=spec, sha256=sha256, output=output, preview=preview,
-                              mapping=mapping, recording=recording, recording_sha256=recording_sha256, compare=compare)
+                              mapping=mapping, recording=recording, recording_sha256=recording_sha256, compare=compare, trials=trials)
         summary = None
-        if recording and response['status'] == 'passed':
+        if trials is not None and response.get('result', {}).get('schema') == 'miliastra-trials/v1':
+            result = response['result']
+            passed = sum(c['status'] == 'passed' for c in result['cases'])
+            summary = f"离线关卡路线通过 {passed} / {len(result['cases'])}。官方物理、真实设备与联机仍需另验。"
+        elif recording and response.get('result', {}).get('kind') == 'game-feedback':
+            summary = {
+                'not_recorded': '已核对反馈版本。只有留言，没有操作记录。',
+                'matched_text': '已复现本局操作，反馈时刻记录的文字相同。画面与实际玩法仍需核对。',
+                'different_text': '重放时的文字与反馈不一致，尚未复现原结果。',
+                'matched_walk': '已按原版关卡重走，终点位置、文字和结算一致。仅核对本地简化模型。',
+                'different_walk': '原版关卡重走结果与反馈不同。先核对 differences 和穿过的区域，勿声称复现。',
+                'compared_walk': '已在上一版复现，再按相同方向和时长试走新版。请核对两次的阻挡、提示和结算，提前结算时停止。',
+                'compared_text': '已在上一版复现，再对新版使用相同操作。请按委托核对两张画面和文字，结果不同不等于修改正确。',
+                'no_text': '已重放操作，没有可比对的文字。',
+            }[response['result']['replay']]
+        elif recording and response['status'] == 'passed':
             result = response['result']
             difference = result['first_difference']
             detail = (f"首处差异在 {difference['at']:.3f} 秒。" if difference else '关键帧未发现画面、控件文字或按下目标差异。')

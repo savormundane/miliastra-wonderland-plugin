@@ -1,4 +1,4 @@
 interface:
   display_name: "Miliastra GIL"
-  short_description: "查找关卡对象和引用，审阅修改并另存副本"
-  default_prompt: "用 $miliastra-gil 看看这个关卡里「出生点」在哪里，哪些对象引用了它。"
+  short_description: "按玩家看见的效果定位和修改关卡，保留原件"
+  default_prompt: "用 $miliastra-gil 只把出生点旁边会传送的那块踏板改成金色，其余保持原样。"

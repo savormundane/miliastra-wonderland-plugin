@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {dirname,join} from 'node:path';
+import {studioProject, checkDrawing} from './studio_gil.mjs';
 
 function checkLuaExecution(studio) {
  const current = studio.playGet();
@@ -57,25 +58,44 @@ function describeFailure(result) {
  return {...result,kind:'decision',expected:decision==='b1',actual,message:path+'.'+action+' 第 '+occurrence+' 次判定'+reason};
 }
 
+function failureAt(result, spec) {
+ const failure=describeFailure(result);
+ if (failure.kind!=='control') return failure;
+ // The replay runner stops at the first failure. Its short result can omit
+ // the expected value. Only attach a source assertion if it is unambiguous.
+ const rows=spec.asserts.filter(a=>a.kind==='control' && (a.at??0)===failure.at);
+ if (rows.length!==1) return failure;
+ const [a]=rows;
+ return {...failure,target:a.name??a.id,field:a.field,expected:a.equals};
+}
+
 function runRegressions(studio, cases, diagnostics) {
  const rows=[];
  for (const [id, spec] of Object.entries(cases)) {
   // playRunCase starts a new session. No input, timer or Lua state crosses case boundaries.
   const row={id,name:spec.name||id,status:'failed',executed:0,expected:spec.asserts.length};
   try {
-   const result=studio.playRunCase(spec);
+   const {render_checks:paintChecks,...test}=spec;
+   const result=studio.playRunCase(test);
    const lua=checkLuaExecution(studio);
    const checks=result.results;
    row.executed=checks.length;
    const index=checks.findIndex(r=>!r.ok);
    if (index>=0) {
-    const failure=describeFailure(checks[index]);
-    row.failure={index:index+1,at:failure.at,kind:failure.kind,message:failure.message,
+    const failure=failureAt(checks[index],test);
+    row.failure={index:index+1,at:failure.at,kind:failure.kind,target:failure.target,field:failure.field,message:failure.message,
      expected:failure.expected,actual:failure.actual};
    } else if (lua.status!=='passed') {
     row.failure={message:lua.errors[0]?.message||'无法核对 Lua 执行状态'};
    } else if (!result.passed || row.executed!==row.expected || !row.executed) {
     row.failure={message:'未完整执行用例中的全部断言'};
+   } else if (paintChecks) {
+    const snap=studio.playGet({inspect:true,paint:true});
+    const drawn=drawCase(snap.paint,snap.canvasWidth,snap.canvasHeight,{background:'transparent'});
+    const problem=checkDrawing(snap,paintChecks,drawCase,drawn);
+    row.render_assertions={status:problem?'failed':'passed',expected:paintChecks.length};
+    if (problem) row.failure={kind:'render',at:snap.time,...problem};
+    else row.status='passed';
    } else row.status='passed';
   } catch(error) {
    row.failure={message:error.message};
@@ -93,31 +113,12 @@ const studioEntry = job.entry
  : new URL('../vendor/beyond/studio/index.js', import.meta.url);
 const {createStudio}=await import(studioEntry.href);
 const directory=dirname(process.argv[3]);
+const drawCase=Object.values(job.regressions||{}).some(test=>test.render_checks)
+ ? (await import(new URL('./host-png.js', studioEntry))).renderPaintPng : null;
 if(job.gil){
- const {importGia}=await import(new URL('./gia/codec.js', studioEntry));
- const imported=importGia(Buffer.from(job.gil.envelope,'base64'));
- if(imported.warnings.length!==1) throw Error('Unexpected conversion warnings: '+imported.warnings.join('; '));
- job.project=imported.project;
- job.project.canvasId=job.gil.canvas;
- job.project.meta.assetType='server-control-template';
- job.project.meta.sourceFormat='gil-subtree';
- const byGuid=new Map();
- function visit(node){if(node.guid)byGuid.set(node.guid,node);for(const child of node.children||[])visit(child)}
- visit(job.project.root);
- if(job.gil.guids.length!==byGuid.size || job.gil.guids.some(g=>!byGuid.has(g)))throw Error('Converted GUID inventory differs');
+ const {project,byGuid}=await studioProject(job.gil, studioEntry);
+ job.project=project;
  for(const script of job.scripts){script.controlId=byGuid.get(script.control_guid).id;script.controlAsset='server-control-template';delete script.control_guid}
- if (job.gil.templates_envelope) {
-  const templates = importGia(Buffer.from(job.gil.templates_envelope, 'base64'));
-  const client = templates.project;
-  const indices = new Set(client.root.children.map(node => node.guid));
-  const expected = Object.values(job.gil.template_indices);
-  if (templates.warnings.length !== 1 || indices.size !== expected.length || expected.some(guid => !indices.has(guid))) {
-   throw Error('动态模板的 GUID 与关卡绑定不一致。');
-  }
-  client.canvasId = job.gil.canvas;
-  job.project = {format: 'qxqy-simulator-save', version: 4, activeAssetType: 'server-control-template',
-   assets: {server: job.project, client}};
- }
  writeFileSync(join(directory,'converted-project.json'),JSON.stringify(job.project,null,2));
 }
 const studio=createStudio(job.project);
@@ -146,10 +147,10 @@ try {
  }
  const failedIndex=result.results.findIndex(row=>!row.ok);
  if(failedIndex>=0){
-  const first=result.results[failedIndex];
+  const first=failureAt(result.results[failedIndex],job.case);
   diagnostics.push({code:'beyond_assertion_failed',message:first.message||'Beyond case assertion failed',
    assertion_index:failedIndex+1,kind:first.kind,time:result.failedAt,frame:result.frame,
-   expected:first.expected,actual:first.actual});
+   target:first.target,field:first.field,expected:first.expected,actual:first.actual});
  }
  const assertions={status:failedIndex>=0?'failed':result.results.length?'passed':'not_checked',
   executed:result.results.length};
@@ -177,25 +178,9 @@ try {
    writeFileSync(join(directory,'preview.png'),rendered.data);
    previewGenerated=true;
    if(result.passed && job.render_checks.length){
-    rendering='passed';
-    for(const check of job.render_checks){
-     const matches=snap.paint.filter(p=>p.name===check.name);
-     if(matches.length!==1){
-      diagnostics.push({code:'beyond_render_target',message:'Render target missing or ambiguous: '+check.name,
-       target:check.name,expected:1,actual:matches.length});
-      rendering='failed';
-      break;
-     }
-     const mismatch=Object.entries(check).find(([key,value])=>key!=='name' && matches[0][key]!==value);
-     if(mismatch){
-      const [field,expected]=mismatch;
-      diagnostics.push({code:'beyond_render_assertion_failed',
-       message:'Render assertion failed: '+check.name+'.'+field,target:check.name,field,
-       expected,actual:matches[0][field]??null,frame:snap.frame,time:snap.time});
-      rendering='failed';
-      break;
-     }
-    }
+    const problem=checkDrawing(snap,job.render_checks,renderPaintPng,rendered);
+    rendering=problem?'failed':'passed';
+    if (problem) diagnostics.push(problem);
    }
    writeFileSync(join(directory,'render.json'),JSON.stringify({
     layer:'software_preview',checks:job.render_checks,status:rendering,

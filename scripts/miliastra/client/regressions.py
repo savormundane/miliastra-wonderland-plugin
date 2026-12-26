@@ -1,6 +1,7 @@
 """Prepare independent, author-specified checks against one final client build."""
 from copy import deepcopy
 import json
+import math
 
 from authoring_io import require_fields
 from miliastra.client.components import _names
@@ -84,6 +85,38 @@ def add_regressions(existing, extra):
     return {**existing, **extra}
 
 
+def validate_paint(checks):
+    if not isinstance(checks, list) or not checks:
+        raise ValueError('Render checks require rendering and a nonempty list')
+    for check in checks:
+        require_fields(check, ('name', 'width', 'height', 'left', 'bottom', 'text', 'visible_text'), ('name',))
+        if not isinstance(check['name'], str) or not check['name'] or len(check) == 1:
+            raise ValueError('Named render expectation required')
+        if 'visible_text' in check and (not isinstance(check['visible_text'], str) or
+                                        not check['visible_text'].strip() or 'text' in check):
+            raise ValueError('visible_text 需要预期看到的非空文字，不能同时设置 text。')
+
+
+def pointer_events(case):
+    """Expand a position into a real down/up pair. Never look up where a named button moved to."""
+    if not isinstance(case, dict) or not isinstance(case.get('events'), list):
+        return case
+    events = []
+    for event in case['events']:
+        if not isinstance(event, dict) or event.get('kind') != 'tap':
+            events.append(event)
+            continue
+        required = ('kind', 'x', 'y', 't')
+        require_fields(event, required, required)
+        if any(type(event[k]) not in (int, float) or not math.isfinite(event[k])
+               for k in ('x', 'y', 't')) or event['t'] < 0:
+            raise ValueError('tap 需要画面坐标 x、y 和非负时间 t。')
+        for action in ('down', 'up'):
+            events.append({'kind': 'pointer', 'source': 'desktop', 't': event['t'],
+                           'payload': {'type': action, 'x': event['x'], 'y': event['y']}})
+    return {**case, 'events': events}
+
+
 def resolve_regressions(cases, mapping):
     """Resolve explicit [instance, role] references for this build. Never derive expected values from playback."""
     _names(cases, 'regressions')
@@ -93,8 +126,10 @@ def resolve_regressions(cases, mapping):
     actions = action_index(instances) if mapping and mapping.get('wiring', {}).get('trace') else None
     result = deepcopy(cases)
     for key, case in result.items():
-        require_fields(case, ('name', 'events', 'asserts', 'dt', 'duration', 'format', 'version', 'playerCount'),
+        require_fields(case, ('name', 'events', 'asserts', 'dt', 'duration', 'format', 'version', 'playerCount', 'render_checks'),
                        ('events', 'asserts'))
+        if 'render_checks' in case:
+            validate_paint(case['render_checks'])
         if 'name' in case and not isinstance(case['name'], str):
             raise ValueError(f'回归用例 {key} 的名称需要是文本。')
         players = case.get('playerCount', 1)
@@ -124,4 +159,4 @@ def resolve_regressions(cases, mapping):
                 if instance not in instances or role not in instances[instance]['controls']:
                     raise ValueError(f'用例 {key} 找不到绑定 {instance}/{role}。')
                 row['name'] = instances[instance]['controls'][role]
-    return result
+    return {name: pointer_events(case) for name, case in result.items()}

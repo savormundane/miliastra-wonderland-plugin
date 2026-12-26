@@ -19,7 +19,7 @@ SHARDS = ("host", "game", "core")
 def shard(module):
     if module in {"test_mcp_native_workflow", "test_agent_protocols", "test_native_entity_transform"}:
         return "host"
-    if module in {"test_game_existing", "test_game_systems", "test_play"}:
+    if module in {"test_game_existing", "test_game_systems", "test_play", "test_game_versions", "test_creator_journeys"}:
         return "game"
     return "core"
 
@@ -70,6 +70,9 @@ MCP_CAPABILITIES = "test_mcp_native_workflow.NativeWorkflowTests.test_tool_metad
 SUITES = {
     f"{COMPONENT_TESTS} {MCP_CAPABILITIES}": ("miliastra/client/components.py", "miliastra/client/interfaces.py"),
     COMPONENT_TESTS: ("production_core.py", "miliastra/production/*", "game_*"),
+    "test_creator_journeys test_game_versions": ("game_*", "production_core.py", "miliastra/production/*", "miliastra/client/final.py",
+                              "authoring_io.py", "portable_*", "delivery_verify.py", "miliastra/native/*",
+                              "joint_simulator.py", "lua_host.*", "miliastra/play/*"),
     "test_game_existing": ("game_existing.py", "game_read.py", "game_update.py", "game_build.py", "miliastra/native/*"),
     "test_game_systems": ("game_systems.py", "game_rules.py", "game_build.py", "game_changes.py", "game_update.py"),
     "test_playtest test_interfaces": ("playtest*", "preview_player*", "qianxing_playtest.py", "miliastra/client/observations.py"),

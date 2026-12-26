@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import operator
 import re
 from typing import Any
 
@@ -81,7 +82,21 @@ class World:
         self.music_seconds = lambda ident: 600.0
         self.watched: set[str] = set()  # variables whose changes some rule waits for
         self.uses_sequence = False
+        self.sequences: set[str] = set()
+        self.motions: dict[str, str] = {}
         self.shows_effects: set[str] = set()   # objects and elements an effect is shown on
+
+    def sequence_for(self, signal):
+        """Snapshot channels can skip numbers. An ordered channel must have its own counter."""
+        key = SEQUENCE
+        if signal.get('policy') == 'ordered':
+            key += '·' + hashlib.sha256(signal['name'].encode()).hexdigest()[:12]
+            if key in self.variables and key not in self.sequences:
+                raise RuleError(f'玩家变量 {key} 与有序信号计数器重名')
+            self.variables[key] = 'integer'
+        self.uses_sequence = True
+        self.sequences.add(key)
+        return key
 
     def known(self, kind: str, value: Any, label: str, word: str) -> str:
         if value not in self.names.get(kind, ()):
@@ -137,6 +152,7 @@ HIT = ('hit', 'def on_受到攻击时(self, 事件源实体, 事件源GUID, 攻�
        ['玩家 = 获取角色归属的玩家实体(self.game, 攻击者实体)'])
 CREATED = ('created', 'def on_实体创建时(self, 事件源实体, 事件源GUID):')
 TIMER = ('timer', 'def on_定时器触发时(self, 事件源实体, 事件源GUID, 定时器名称, 定时器序列序号, 循环次数):')
+MOTION_STOP = ('motion_stop', 'def on_基础运动器停止时(self, 事件源实体, 事件源GUID, 运动器名称):')
 COUNTDOWN = ('countdown', 'def on_全局计时器触发时(self, 事件源实体, 事件源GUID, 计时器名称):')
 BUTTON = ('button', 'def on_界面控件组触发时(self, 事件源实体, 事件源GUID, 界面控件组组合索引, 界面控件组索引):')
 CHOSEN = ('chosen', 'def on_卡牌选择器完成时(self, 目标玩家, 选择结果列表, 完成原因, 卡牌选择器索引):')
@@ -444,6 +460,12 @@ class Writer:
         for line in self.book.later(self.sheet, _float(value, label + '.after', .1, 86400), action.get('do'), label + '.do', self.player):
             self.emit(depth, line)
 
+    def do_start_motion(self, value, action, depth, label):
+        if not isinstance(value, str) or value not in self.world.motions:
+            raise RuleError(f'{label}：{value!r} 没有配置等待触发的运动（motion.active 为 false）')
+        target = self.target(value, depth, label)
+        self.emit(depth, f'激活实体组件上的基础运动器(self.game, 目标实体={target}, 运动器名称={_text(self.world.motions[value])})')
+
     def do_each_player(self, value, action, depth, label):
         if self.player:
             raise RuleError(f'{label}：这条规则已经针对一名玩家，each_player 只写在不针对玩家的规则里；要影响所有人用 finish 的 others 或关卡变量')
@@ -611,9 +633,9 @@ class Writer:
                 arguments.append(f"{field['name']}={self.read(field['name'], depth, label)}")
             else:
                 raise RuleError(f"{label}：信号 {name} 的字段 {field['name']} 须是实体，或同名的玩家整数变量")
-        self.world.uses_sequence = True
-        sequence = self.read(SEQUENCE, depth, label)
-        self.write(SEQUENCE, f'{sequence} + 1', depth, label)
+        channel = self.world.sequence_for(signal)
+        sequence = self.read(channel, depth, label)
+        self.write(channel, f'{sequence} + 1', depth, label)
         self.emit(depth, f'发送信号(self.game, 信号名={_text(name)}, session_key={_text(name)}, round_id=1, sequence_id={sequence} + 1, ' + ', '.join(arguments) + ')')
 
     # ---- settling the round ----
@@ -701,6 +723,7 @@ class Writer:
 
 
 ACTIONS = {'add': ('by',), 'set': ('to',), 'if': ('then', 'else'), 'chance': ('then', 'else'), 'after': ('do',), 'each_player': (),
+           'start_motion': (),
            'destroy': (), 'hide': (), 'show': (), 'trigger_off': (), 'trigger_on': (), 'teleport': ('rotation_deg',),
            'spawn': ('at', 'count', 'spread_m', 'rotation_deg'),
            'heal': ('on',), 'hurt': ('on',), 'revive': (), 'status': ('on', 'layers'), 'clear_status': ('on',),
@@ -711,8 +734,8 @@ ACTIONS = {'add': ('by',), 'set': ('to',), 'if': ('then', 'else'), 'chance': ('t
            'rank': (), 'result': ('value', 'order'), 'finish': ('others', 'team')}
 
 
-LABEL_KEYS = ('name', 'text', 'size', 'anchor', 'offset_px', 'font_size', 'on', 'cases', 'countdown')
-CASE_COMPARE = {'==': '==', '>': '>', '>=': '>=', '<': '<', '<=': '<='}
+LABEL_KEYS = ('name', 'text', 'size', 'anchor', 'offset_px', 'font_size', 'on', 'cases', 'countdown', 'waiting')
+CASE_COMPARE = {'==': operator.eq, '>': operator.gt, '>=': operator.ge, '<': operator.lt, '<=': operator.le}
 
 
 def _lua_text(template: str, fields: list[str], values: str, label: str) -> str:
@@ -753,6 +776,10 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
         if not isinstance(name, str) or not name or name in names:
             raise RuleError(f'{where}：name 须唯一')
         names.add(name)
+        if not isinstance(label['text'], str) or not isinstance(label.get('cases', []), list):
+            raise RuleError(f'{where}：text 需要文字，cases 需要按顺序列出的规则')
+        if 'waiting' in label and (not label.get('on') or not isinstance(label['waiting'], str)):
+            raise RuleError(f'{where}：waiting 是首条消息前的提示文字，需要同时写 on')
         size = label['size']
         if not isinstance(size, list) or len(size) != 2 or any(type(v) not in (int, float) or v <= 0 for v in size):
             raise RuleError(f'{where}：size 须是 [宽, 高] 像素')
@@ -779,8 +806,9 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
             if set(re.findall(r'\{([^{}]+)\}', label['text'])) - {'left'}:
                 raise RuleError(f'{where}：倒计时文字只能用 {{left}}（剩余秒数）')
             counters.append((key, seconds, label['text']))
-            initial = _lua_text(label['text'], ['left'], 'values', where).replace('tostring(values["left"])', str(math.ceil(seconds)))
-            lines.append(f"    labels[{key}].text = {initial}")
+            initial_text = _lua_text(label['text'], ['left'], 'values', where)
+            initial_text = initial_text.replace('tostring(values["left"])', str(math.ceil(seconds)))
+            lines.append(f'    labels[{key}].text = {initial_text}')
             continue
         signal_name = label.get('on')
         if signal_name is None:
@@ -793,22 +821,30 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
             raise RuleError(f'{where}：没有叫 {signal_name!r} 的信号')
         fields = [f['name'] for f in signal['fields']]
         start = {f: defaults.get(f, 0) for f in fields}
-        initial = label['text']
-        for f, v in start.items():
-            initial = initial.replace('{' + f + '}', str(v))
-        lines.append(f'    labels[{key}].text = {json.dumps(initial, ensure_ascii=False)}')
+        # Before the first message (and again on reconnect) resolve the same
+        # first matching case using the declared player and level defaults.
+        initial = None
         body = []
         for j, case in enumerate(label.get('cases', []), 1):
             cwhere = f'{where}.cases[{j}]'
             ops = [op for op in CASE_COMPARE if op in case] if isinstance(case, dict) else []
-            if len(ops) != 1 or set(case) - {'field', 'text', ops[0]} or case.get('field') not in fields:
+            if (len(ops) != 1 or set(case) != {'field', 'text', ops[0]} or case.get('field') not in fields
+                    or not isinstance(case['text'], str)):
                 raise RuleError(f'{cwhere}：写 field（信号字段）、一个比较和 text')
             op = ops[0]
-            if type(case[op]) not in (int, float):
-                raise RuleError(f'{cwhere}：比较值须是数字')
+            if type(case[op]) not in (int, float) or not math.isfinite(case[op]):
+                raise RuleError(f'{cwhere}：比较值须是有限数字')
+            value = start[case['field']]
+            if initial is None and type(value) in (int, float) and CASE_COMPARE[op](value, case[op]):
+                initial = case['text']
             word = 'if' if j == 1 else 'elseif'
             body.append(f"        {word} values[{json.dumps(case['field'], ensure_ascii=False)}] {op} {case[op]} then")
             body.append(f"            labels[{key}].text = {_lua_text(case['text'], fields, 'values', cwhere)}")
+        initial = label['text'] if initial is None else initial
+        for f, v in start.items():
+            initial = initial.replace('{' + f + '}', str(v))
+        initial = label.get('waiting', initial)
+        lines.append(f'    labels[{key}].text = {json.dumps(initial, ensure_ascii=False)}')
         text = _lua_text(label['text'], fields, 'values', where)
         if body:
             body += ['        else', f'            labels[{key}].text = {text}', '        end']
@@ -819,16 +855,39 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
         key = json.dumps(signal_name, ensure_ascii=False)
         # Three envelope values come first; the declared fields follow in order.
         unpack = ', '.join(f'[{json.dumps(f, ensure_ascii=False)}] = params[{3 + n}]' for n, f in enumerate(fields, 1))
-        lines += [f'    script:RegisterServerSignalHandler({key}, function(_, params)',
-                  f'        local values = {{{unpack}}}', *body, '    end)']
+        # Each subscription has independent state. Reject a stale or malformed packet
+        # before it changes either the screen or the last accepted sequence.
+        lines += ['    do', '    local session, round, last = nil, -1, 0',
+                  f'    script:RegisterServerSignalHandler({key}, function(_, params)',
+                  '        local channel, turn, seq = params[1], params[2], params[3]',
+                  '        if type(channel) ~= "string" or (session and session ~= channel) then return end',
+                  '        if type(turn) ~= "number" or turn < 0 or turn % 1 ~= 0 or turn < round then return end',
+                  '        if type(seq) ~= "number" or seq < 1 or seq > 2147483647 or seq % 1 ~= 0 then return end',
+                  '        local previous = turn == round and last or 0']
+        if signals[signal_name].get('policy') == 'ordered':
+            lines.append('        if seq ~= previous + 1 then return end')
+        else:
+            lines.append('        if seq <= previous then return end')
+        for n, field in enumerate(signals[signal_name]['fields'], 4):
+            p = f'params[{n}]'
+            if field['type'] == 'integer':
+                lines.append(f'        if type({p}) ~= "number" or {p} % 1 ~= 0 then return end')
+            else:
+                lines.append(f'        if {p} == nil then return end')
+        lines += ['        session, round, last = channel, turn, seq',
+                  f'        local values = {{{unpack}}}', *body, '    end)', '    end']
     lines += ['end', '']
     if counters:
         # Counted on the player's screen from the moment it opens; the server keeps its own timer.
         lines.insert(0, 'local elapsed = 0')
+        start = lines.index('function OnStart()') + 1
+        lines[start:start] = ['    elapsed = 0', '    script:EnableUpdate(true)']
         lines += ['function OnUpdate(deltaTime)', '    elapsed = elapsed + deltaTime']
         for key, seconds, text in counters:
-            lines += [f'    do', f'        local values = {{["left"] = math.max(0, math.ceil({seconds} - elapsed))}}',
-                      f"        labels[{key}].text = {_lua_text(text, ['left'], 'values', 'countdown')}", '    end']
+            lines += ['    do', f'        local values = {{["left"] = math.max(0, math.ceil({seconds} - elapsed - 1e-6))}}',
+                      f"        local text = {_lua_text(text, ['left'], 'values', 'countdown')}",
+                      f'        if labels[{key}].text ~= text then labels[{key}].text = text end', '    end']
+        lines.append(f'    if elapsed >= {max(c[1] for c in counters)} then script:EnableUpdate(false) end')
         lines += ['end', '']
     lines += ['function OnDestroy()']
     lines += [f'    script:UnregisterServerSignalHandler({json.dumps(s, ensure_ascii=False)})' for s in handlers]

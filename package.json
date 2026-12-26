@@ -1,7 +1,7 @@
 {
   "name": "dsh-miliastra-wonderland",
   "version": "1.7.1",
-  "description": "Look up node ports, diagnose Lua errors, compile graphs, review level edits, and create UI assets within a control budget for Genshin Impact's Miliastra Wonderland.",
+  "description": "Describe a game for Genshin Impact’s Miliastra Wonderland. Have AI build and test a prototype, then revise it while keeping your original.",
   "keywords": [
     "miliastra-wonderland",
     "千星奇域",
@@ -47,6 +47,8 @@
     "THIRD_PARTY_NOTICES.md",
     "PUBLIC_SOURCES.json",
     "VISION.md",
+    "public-files.txt",
+    "distribution.json",
     "!.ruff_cache/**",
     "!node_modules/**",
     "!samples/seeds/**",
@@ -55,7 +57,6 @@
     "!vendor/beyond/node_modules/gifuct-js/demo/**",
     "!vendor/beyond/node_modules/js-binary-schema-parser/example/**",
     "!runtime.json",
-    "!public-files.txt",
     "!.claude-plugin/marketplace.json"
   ],
   "dsh": {

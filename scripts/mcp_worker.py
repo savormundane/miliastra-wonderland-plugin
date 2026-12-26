@@ -9,6 +9,18 @@ def _inline_png(data, caption):
     return {'caption': caption, 'data': b64encode(data).decode('ascii')}
 
 
+def _write_observations(stage, result, pictures):
+    from base64 import b64decode
+    for row in result.get('screens', ()):
+        row['file'] = 'step-{}-player-{}.png'.format(row['step'], row['player'])
+        (stage / row['file']).write_bytes(b64decode(pictures[row['image']], validate=True))
+
+
+def _observations(result, pictures):
+    return [{'caption': '第 {} 步，玩家 {} 的本地画面'.format(r['step'], r['player']),
+             'data': pictures[r['image']]} for r in result.get('screens', ())[-2:]]
+
+
 def _comparison_font_path():
     if os.name == 'nt':
         fonts = Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'Fonts'
@@ -170,22 +182,47 @@ def _rendered_asset_images(output, result):
 
 
 def production_continuation(report, request):
-    spec = Path(request['arguments']['spec'])
+    output = Path(request['destination'])
+    spec = Path(request['arguments'].get('spec', output / 'source/game.json'))
     project = Path(request['project'])
     if not spec.is_relative_to(project) and spec.is_relative_to(request['output_root']):
         # Editable starters may live in a separately bound output directory.
         project = spec.parent
-    output = Path(request['destination'])
     if report.get('kind') in ('miliastra-game-update', 'miliastra-game-read') or 'game' in report:
         # A game description's level sits under level/; the expanded, editable description under source/.
         level = output / 'level' / 'level.gil'
-        return {'spec': str(spec), 'project_root': str(project),
+        continuation = {'spec': str(spec), 'project_root': str(project),
                 'level': {'path': str(level), 'sha256': report.get('level_sha256') or
                           report.get('files', report.get('files_sha256', {})).get('level.gil')},
                 'description': str(output / 'source' / 'game.json'),
-                'note': '改游戏时编辑 description 那份游戏描述；已导入编辑器又改过的关卡，用 miliastra-game-update/v1 任务把改动写进现在的关卡'}
+                'note': '续改时在隔离副本中编辑 description，用最新导出的关卡合并，保留原件。'}
+        manifest = Path(request['arguments']['output']) / 'level/manifest.json'
+        if manifest.is_file():
+            from game_history import playtest_entry
+            if entry := playtest_entry(manifest.parent.parent, continuation['level']['sha256']):
+                continuation['playtest'] = {**entry, 'path': str(output / entry['path'])}
+            continuation['resume_arguments'] = {'input': str(output / 'level/manifest.json'),
+                                                'sha256': sha_file(manifest), 'scope': 'version'}
+        preview = Path(request['arguments']['output']) / 'level/beyond'
+        if (preview / 'preview.png').is_file() and (preview / 'external-simulation.json').is_file():
+            check = read_json(preview / 'external-simulation.json')
+            if continuation['level']['sha256'] and (check.get('gil_binding') or {}).get('sha256') == continuation['level']['sha256']:
+                continuation['preview'] = {'artifact_scope': 'final_gil',
+                                           'artifact_sha256': continuation['level']['sha256'],
+                                           'sha256': sha_file(preview / 'preview.png'),
+                                           'path': str(output / 'level/beyond/preview.png')}
+        return continuation
     inputs = report.get('inputs', report.get('source_sha256', {}))
     files = report.get('files', report.get('files_sha256', {}))
+    from portable_records import LAYOUT as PORTABLE_LAYOUT
+    packaged = report.get('source_layout') == PORTABLE_LAYOUT
+    staged_spec = spec
+    if packaged:
+        project = output / 'portable/workspace'
+        spec = output / report['specification']
+        staged_spec = Path(request['arguments']['output']) / report['specification']
+        inputs = {str(output / name): digest for name, digest in files.items()
+                  if name.startswith('portable/workspace/') and not name.startswith('portable/workspace/toolchain/')}
     bundled_example = spec.parent != PLUGIN and spec.parent.is_relative_to(PLUGIN)
     sources = {}
     for name, digest in inputs.items():
@@ -202,15 +239,28 @@ def production_continuation(report, request):
         'spec': str(spec), 'sha256': inputs[str(spec)], 'project_root': str(project),
         'project_inputs': {name: sources[name] for name in names[:24]}, 'project_input_count': len(names),
     }
+    if packaged:
+        continuation['note'] = '需要续改时先复制便携工作区的工程输入，在副本制作。原包保持可验证。'
     if 'level.gil' in files:
         continuation['level'] = {'path': str(output / 'level.gil'), 'sha256': files['level.gil']}
+    if 'play.html' in files and 'playtest' in report['evidence']:
+        entry = report['evidence']['playtest']
+        if (entry.get('level_sha256') != files.get('level.gil') or entry.get('status') != 'passed'
+                or not entry.get('interactive') or entry.get('path') != 'play.html'):
+            raise ValueError('试玩页与本次交付的关卡不一致')
+        continuation['playtest'] = {**entry, 'path': str(output / 'play.html'), 'sha256': files['play.html']}
+    if 'replay.html' in files:
+        replay = report['evidence']['replay']
+        if replay['level_sha256'] != files.get('level.gil'):
+            raise ValueError('回放对应的关卡已变化')
+        continuation['replay'] = {**replay, 'path': str(output / 'replay.html'), 'sha256':files['replay.html']}
     if 'beyond/preview.png' in files:
         preview = report['evidence']['external_software_preview']
         continuation['preview'] = {
             'path': str(output / 'beyond/preview.png'), 'sha256': files['beyond/preview.png'],
             'artifact_scope': preview['artifact_scope'], 'artifact_sha256': preview['artifact_sha256'],
         }
-        job_bytes = spec.read_bytes()
+        job_bytes = staged_spec.read_bytes()
         if sha(job_bytes) == continuation['sha256']:
             job = json.loads(job_bytes)
             if 'play.json' in files and set(job) - {'components'} == {'schema', 'level', 'beyond'}:
@@ -236,13 +286,13 @@ def main():
     read_only_files = set()
     if op == 'asset_preview' and (font := _comparison_font_path()):
         read_only_files.add(font.resolve())
-    production = op == 'produce'
+    production = op in ('produce', 'create_game', 'test_creation')
     if production or (op == 'verify' and args.get('rebuild')):
         # Portable production and rebuild fingerprint the executables selected by this worker.
         read_only_files.add(Path(sys.executable).resolve())
         if node := shutil.which('node'):
             read_only_files.add(Path(node).resolve())
-    if production or (op in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
+    if request.get('canvas') or production or (op in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
         from beyond_native import NATIVE_FILES, native_cache_root
         if override := os.environ.get('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'):
             root = Path(override)
@@ -316,16 +366,26 @@ def main():
             path=Path(args['input'])
             if op=='project_inspect':
                 from project_index import build,consumers,inspect,inspect_summary,search
-                if path.suffix.lower()=='.json' or 'scope'in args:
+                if args.get('scope') == 'version':
+                    from game_history import resume
+                    if path.name != 'manifest.json' or path.parent.name != 'level':
+                        raise ValueError('接续委托需要上次的 level/manifest.json')
+                    result = resume(path.parent.parent, include_sources=args.get('query') == 'sources')
+                elif args.get('scope') == 'effects':
+                    from project_index import effect_search
+                    result = effect_search(path, args['query'], near_m=args.get('near_m'),
+                                           radius_m=args.get('radius_m'), limit=args.get('limit', 20))
+                elif path.suffix.lower()=='.json' or 'scope'in args:
                     result=inspect(path,scope=args.get('scope'),include_defaults=True)
                 else:
                     result=build(path.read_bytes(),include_defaults=True)
                     result['inputs']={str(path):result['artifacts']['level']['sha256']}
-                if 'query' in args:
-                    result=search(result,args['query'],args.get('kind'),args.get('limit',20))
-                elif 'selector' in args:
-                    result=consumers(result,args['selector'],args.get('transitive',False))
-                if args.get('summary'):result=inspect_summary(result)
+                if args.get('scope') not in ('version', 'effects'):
+                    if 'query' in args:
+                        result=search(result,args['query'],args.get('kind'),args.get('limit',20))
+                    elif 'selector' in args:
+                        result=consumers(result,args['selector'],args.get('transitive',False))
+                    if args.get('summary'):result=inspect_summary(result)
             else:
                 if op=='level_inspect':
                     from level_report import report
@@ -341,6 +401,9 @@ def main():
                 contract=read_json(args['contract']) if 'contract' in args else None,
                 source_map=read_json(args['source_map']) if 'source_map' in args else None,
             )
+        elif op == 'native_diff' and args.get('scope') == 'storage':
+            from miliastra.storage_history import compare, read_release
+            result = compare(read_release(args['input']), read_release(args['other']))
         elif op=='native_diff':
             from miliastra.native.changes import difference
             result=difference(Path(args['input']).read_bytes(),Path(args['other']).read_bytes(),args.get('allowed_top_level_fields'))
@@ -350,7 +413,10 @@ def main():
             result = preview(args['input'], output, before=args.get('before'))
             result['_inline_previews'] = [
                 _inline_png((output / name).read_bytes(), caption)
-                for name, caption in (('top.png', '场景俯视图'), ('side.png', '场景侧视图'))
+                for name, caption in (('top.png', '场景俯视图'), ('side.png', '场景侧视图'),
+                                      ('before-appearance.png', '改动前的关卡积木外观，软件近似'),
+                                      ('appearance.png', '关卡积木外观，按启动前的摆放绘制，软件近似'))
+                if (output / name).is_file()
             ]
         elif op == 'scene_build':
             from scene_authoring import build
@@ -435,6 +501,18 @@ def main():
                 write_json(stage/'plan.json',result)
                 finish(stage,inputs,kind='native-plan')
             if args.get('summary'):result=plan_summary(result)
+        elif op == 'simulate' and 'trials' in args:
+            from authoring_io import finish, output_directory
+            from game_trials import run, summary
+            report = run(Path(args['spec']).read_bytes(), args['trials'])
+            result = summary(report)
+            if report['status'] == 'passed':
+                with output_directory(args['output']) as stage:
+                    write_json(stage / 'trials.json', report)
+                    finish(stage, request['inputs'], kind='mounted-playtest', status='passed')
+            else:
+                result['diagnostics'] = [{'code': 'game.trial_' + c['status'], **c}
+                                         for c in result['cases'] if c['status'] != 'passed']
         elif op == 'simulate' and Path(args['spec']).suffix.lower() in ('.lua', '.gil'):
             from authoring_io import finish, output_directory
             from client_simulator import check_startup
@@ -453,6 +531,26 @@ def main():
                     finish(stage, request['inputs'], kind='simulation')
         elif op == 'simulate' and 'mapping' in args:
             raise ValueError('mapping 仅用于选择 GIL 内要运行的脚本，场景配置由配置文件指定挂载。')
+        elif op == 'simulate' and 'recording' in args and Path(args['spec']).name == 'manifest.json':
+            from miliastra.client.feedback import review
+            manifest = Path(args['spec'])
+            panel = read_json(manifest).get('evidence', {}).get('playtest', {}).get('scope') == 'local_mounted_ui'
+            if not panel and manifest.parent.name != 'level':
+                raise ValueError('网页反馈需要对应作品 level 目录内的 manifest.json')
+            result = review(manifest.parent if panel else manifest.parent.parent, args['recording'],
+                            args['output'], expected_manifest=manifest, compare=args.get('compare', False))
+            if result.get('screens'):
+                result['_inline_previews'] = [_inline_png(
+                    (Path(args['output']) / s['file']).read_bytes(), '反馈时刻，玩家 {} 的本地重放'.format(s['player'])
+                ) for s in result['screens']]
+            if result.get('preview'):
+                png = Path(args['output']) / 'preview.png'
+                if result.get('original', {}).get('preview'):
+                    original = png.parent / result['original']['preview']
+                    result['_inline_previews'] = [_inline_png(original.read_bytes(), '上一版反馈时刻'),
+                                                  _inline_png(png.read_bytes(), '相同操作在新版的结果')]
+                else:
+                    result['_inline_previews'] = [_inline_png(png.read_bytes(), '反馈时刻的本地重放')]
         elif op == 'simulate' and 'recording' in args:
             from beyond_backend import run
             result = run(args['spec'], None, args['output'], preview=True,
@@ -479,11 +577,15 @@ def main():
             from joint_simulator import evaluate,load_scenario
             from authoring_io import output_directory,finish
             spec,base,inputs=load_scenario(args['spec'])
-            result=evaluate(spec,base,expected_inputs=inputs)
+            result=evaluate(spec,base,expected_inputs=inputs,capture='screens')
+            pictures = result.pop('_observed_images', {})
             if result['status']=='passed':
                 with output_directory(args['output'])as stage:
+                    _write_observations(stage, result, pictures)
                     write_json(stage/'simulation.json',result)
                     finish(stage,{**request['inputs'],**result['inputs']},kind='simulation')
+            if pictures:
+                result['_inline_previews'] = _observations(result, pictures)
         elif op=='experiment_run':
             from experiments import build
             result=build(args['spec'],args['output'])
@@ -498,16 +600,24 @@ def main():
             if Path(args['input']).name!='manifest.json':raise ValueError('Verification input must be manifest.json')
             result=verify(Path(args['input']).parent,args.get('rebuild',False),args.get('portable',False),
                           args.get('trusted_inputs_sha256'),artifacts_only=args.get('artifacts_only',False))
-        elif op=='produce':
+        elif op == 'test_creation':
+            from game_draft import trial
+            result = trial(scratch)
+        elif op in ('produce', 'create_game'):
             from production_core import produce,produce_summary,ProductionError
             try:
-                result=produce(args['spec'],args['output'])
+                if op == 'create_game':
+                    from game_draft import create
+                    result = create(**args)
+                else:
+                    result=produce(args['spec'],args['output'])
                 continuation = production_continuation(result, request)
-                if args.get('summary'):result=produce_summary(result)
+                if op == 'create_game' or args.get('summary'):
+                    result=produce_summary(result)
                 result['continuation'] = continuation
                 if preview := continuation.get('preview'):
                     caption = '本次关卡的软件预览' if preview['artifact_scope'] == 'final_gil' else '独立场景的软件预览'
-                    png = Path(args['output']) / 'beyond/preview.png'
+                    png = Path(args['output']) / Path(preview['path']).relative_to(request['destination'])
                     result['_inline_previews'] = [_inline_png(png.read_bytes(), caption)]
             except ProductionError as exc:
                 result={'status':'failed','error':str(exc),'evidence':exc.production_evidence,

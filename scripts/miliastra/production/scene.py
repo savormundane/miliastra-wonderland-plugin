@@ -51,7 +51,16 @@ def run(ctx):
         ctx.compile_spec = compile_spec
 
         ctx.lp = ctx.track(resolve(ctx.base, ctx.job['level']['spec']))
-        ctx.raw, ctx.binding = ctx.compile_spec(read_json(ctx.lp), ctx.lp.parent)
+        alias = ctx.job.get('storage', {}).get('client_as')
+        preamble = b''
+        if alias:
+            adapter = (ctx.stage / 'storage/client_adapter.lua').read_bytes()
+            if sha(adapter) != ctx.storage_report['files']['client_adapter.lua']:
+                raise ValueError('接入界面前存档适配器发生变化')
+            preamble = b'local ' + alias.encode() + b'=(function()\n' + adapter + b'\nend)()\n'
+        ctx.raw, ctx.binding = ctx.compile_spec(read_json(ctx.lp), ctx.lp.parent, root_preamble=preamble)
+        if alias:
+            ctx.storage_screen = next(item for item in ctx.binding['scripts'] if item['name'] == ctx.level['root_script'])
         ctx.inputs.merge(ctx.binding['source_sha256'], 'level')
         write_json(ctx.stage / 'client-bindings.json', ctx.binding)
         ctx.state('level_generation')

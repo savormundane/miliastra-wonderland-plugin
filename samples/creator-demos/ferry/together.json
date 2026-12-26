@@ -1,0 +1,396 @@
+{
+  "behaviors": [
+    {
+      "object": "switch",
+      "on_enter": [
+        {
+          "if": {"<=":0,"var":"bridge_phase"},
+          "then": [
+            {"add":"left"},
+            {"show":"switchlit"},
+            {
+              "else": [{"set":"bridge_phase","to":-1}],
+              "if": {">":0,"var":"right"},
+              "then": [{"set":"bridge_phase","to":1},{"start_motion":"bridge"}]
+            }
+          ]
+        }
+      ],
+      "on_leave": [
+        {
+          "if": {"<=":0,"var":"bridge_phase"},
+          "then": [{"add":"left","by":-1},{"if":{"==":0,"var":"left"},"then":[{"hide":"switchlit"},{"set":"bridge_phase","to":0}]}]
+        }
+      ],
+      "trigger": {"offset_m":[0,1,0],"size_m":[2.6,2,1.7]}
+    },
+    {
+      "element": "drawbridge",
+      "on_motion_stop": [{"if":{"==":1,"var":"bridge_phase"},"then":[{"set":"bridge_phase","to":2},{"each_player":[{"notify":"crossing"}]}]}]
+    },
+    {
+      "object": "exit",
+      "on_enter": [
+        {
+          "if": {">=":2,"var":"bridge_phase"},
+          "then": [
+            {
+              "if": {"==":0,"var":"done"},
+              "then": [
+                {"set":"done","to":1},
+                {"add":"ashore"},
+                {"else":[{"set":"bridge_phase","to":3}],"if":{">=":2,"var":"ashore"},"then":[{"set":"bridge_phase","to":4}]}
+              ]
+            }
+          ]
+        }
+      ],
+      "trigger": {"offset_m":[0,1,0],"size_m":[3.85,2,2.1]}
+    },
+    {
+      "object": "switch2",
+      "on_enter": [
+        {
+          "if": {"<=":0,"var":"bridge_phase"},
+          "then": [
+            {"add":"right"},
+            {"show":"switchlit2"},
+            {
+              "else": [{"set":"bridge_phase","to":-2}],
+              "if": {">":0,"var":"left"},
+              "then": [{"set":"bridge_phase","to":1},{"start_motion":"bridge"}]
+            }
+          ]
+        }
+      ],
+      "on_leave": [
+        {
+          "if": {"<=":0,"var":"bridge_phase"},
+          "then": [{"add":"right","by":-1},{"if":{"==":0,"var":"right"},"then":[{"hide":"switchlit2"},{"set":"bridge_phase","to":0}]}]
+        }
+      ],
+      "trigger": {"offset_m":[0,1,0],"size_m":[2.6,2,1.7]}
+    }
+  ],
+  "intent": {"defaults":["调整为4.4秒"],"keep":["落桥四秒多","同一边挤两人不算","开桥前离开会灭灯","先到的人等同伴"],"request":"两个人各踩一边才开桥。桥要能从各自的灯下并肩直走，两人都上岸才赢。"},
+  "level": {
+    "variables": [
+      {"default":0,"name":"bridge_phase","type":"integer"},
+      {"name":"left","type":"integer"},
+      {"name":"right","type":"integer"},
+      {"name":"ashore","type":"integer"}
+    ]
+  },
+  "name": "暮灯渡",
+  "players": {"count":{"max":2,"min":2},"variables":[{"name":"done","type":"integer"}]},
+  "rules": [
+    {"do":[{"hide":"switchlit"},{"hide":"switchlit2"}],"when":"start"},
+    {"do":[{"each_player":[{"notify":"crossing"}]}],"when":{"==":-2,"var":"bridge_phase"}},
+    {"do":[{"each_player":[{"notify":"crossing"}]}],"when":{"==":-1,"var":"bridge_phase"}},
+    {"do":[{"each_player":[{"notify":"crossing"}]}],"when":{"==":0,"var":"bridge_phase"}},
+    {"do":[{"each_player":[{"notify":"crossing"}]}],"when":{"==":1,"var":"bridge_phase"}},
+    {"do":[{"each_player":[{"notify":"crossing"}]}],"when":{"==":3,"var":"bridge_phase"}},
+    {"do":[{"each_player":[{"notify":"crossing"}]},{"finish":"win"}],"when":{"==":4,"var":"bridge_phase"}},
+    {"do":[{"each_player":[{"notify":"crossing"}]}],"when":{"every":2}}
+  ],
+  "scene": {
+    "environment": {"lights":[{"intensity":2,"name":"归岸灯火","position_m":[0,2.5,17],"radius_m":0.25,"range_m":6}],"sky":{"hour":18}},
+    "models": {
+      "elements": [
+        {
+          "key": "drawbridge",
+          "name": "折桥",
+          "parts": [
+            {"color":"#593847","name":"桥心","position_m":[0,4,0],"scale":[4.85,8,0.2],"shape":"cube"},
+            {"color":"#BE7955","name":"桥板1","position_m":[0,0.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#CB8860","name":"桥板2","position_m":[0,1.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#BE7955","name":"桥板3","position_m":[0,2.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#CB8860","name":"桥板4","position_m":[0,3.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#BE7955","name":"桥板5","position_m":[0,4.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#CB8860","name":"桥板6","position_m":[0,5.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#BE7955","name":"桥板7","position_m":[0,6.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#CB8860","name":"桥板8","position_m":[0,7.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#DEAE64","name":"左栏","position_m":[-2.32,4,-0.76],"scale":[0.1,8,0.11],"shape":"cube"},
+            {"color":"#593847","name":"栏柱左0","position_m":[-2.32,0.18,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
+            {"color":"#593847","name":"栏柱左1","position_m":[-2.32,4,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
+            {"color":"#593847","name":"栏柱左2","position_m":[-2.32,7.82,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
+            {"color":"#DEAE64","name":"右栏","position_m":[2.32,4,-0.76],"scale":[0.1,8,0.11],"shape":"cube"},
+            {"color":"#593847","name":"栏柱右0","position_m":[2.32,0.18,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
+            {"color":"#593847","name":"栏柱右1","position_m":[2.32,4,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
+            {"color":"#593847","name":"栏柱右2","position_m":[2.32,7.82,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"}
+          ]
+        },
+        {
+          "key": "wick",
+          "name": "灯芯",
+          "parts": [
+            {"color":"#FFB635","name":"橙光","position_m":[0,0,0],"scale":[0.72,0.96,0.72],"shape":"cylinder","solid":false},
+            {"color":"#FFDA95","name":"灯下沿","position_m":[0,-0.46,0],"scale":[0.8,0.09,0.8],"shape":"cube"}
+          ]
+        },
+        {
+          "key": "beacon",
+          "name": "灯座",
+          "parts": [
+            {"color":"#593847","name":"立柱","position_m":[0,0.78,0],"scale":[0.21,1.56,0.21],"shape":"cube"},
+            {"color":"#342F43","name":"底托","position_m":[0,1.56,0],"scale":[0.88,0.12,0.88],"shape":"cube"},
+            {"color":"#21515B","name":"暗灯柱","position_m":[0,2.1,0],"scale":[0.44,0.98,0.44],"shape":"cube"},
+            {"color":"#342F43","name":"灯檐","position_m":[0,2.67,0],"scale":[1.08,0.17,1.08],"shape":"cube"},
+            {"color":"#DEAE64","name":"灯帽","position_m":[0,2.86,0],"scale":[0.69,0.22,0.69],"shape":"cube"}
+          ]
+        }
+      ],
+      "schema": 1
+    },
+    "objects": [
+      {"color":"#316A84","key":"river","name":"暮色河面","position_m":[0,-0.87,9],"scale":[36,0.12,8.6],"shape":"cube","solid":false},
+      {"color":"#37716D","key":"near","name":"灯岸","position_m":[0,-0.6,0.5],"scale":[14,1.2,9],"shape":"cube"},
+      {"color":"#AB6852","key":"nearwalk","name":"灯岸木径","position_m":[0,0.015,0.5],"scale":[4,0.06,8.88],"shape":"cube"},
+      {"color":"#DEAE64","key":"nearL","name":"灯岸铜条","position_m":[-2,0.06,0.5],"scale":[0.1,0.07,8.88],"shape":"cube"},
+      {"color":"#DEAE64","key":"nearR","name":"灯岸铜条","position_m":[2,0.06,0.5],"scale":[0.1,0.07,8.88],"shape":"cube"},
+      {"color":"#37716D","key":"far","name":"归岸","position_m":[0,-0.6,17.5],"scale":[14,1.2,9],"shape":"cube"},
+      {"color":"#AB6852","key":"farwalk","name":"归岸木径","position_m":[0,0.015,17.5],"scale":[4,0.06,8.88],"shape":"cube"},
+      {"color":"#DEAE64","key":"farL","name":"归岸铜条","position_m":[-2,0.06,17.5],"scale":[0.1,0.07,8.88],"shape":"cube"},
+      {"color":"#DEAE64","key":"farR","name":"归岸铜条","position_m":[2,0.06,17.5],"scale":[0.1,0.07,8.88],"shape":"cube"},
+      {
+        "color": "#70B2B9",
+        "key": "glint0",
+        "name": "波光0",
+        "position_m": [-3.3,-0.8,5.5],
+        "scale": [1.3,0.04,0.15],
+        "shape": "cube",
+        "solid": false
+      },
+      {
+        "color": "#9DACB1",
+        "key": "glint1",
+        "name": "波光1",
+        "position_m": [4.3,-0.8,6.6],
+        "scale": [1.3,0.04,0.15],
+        "shape": "cube",
+        "solid": false
+      },
+      {
+        "color": "#70B2B9",
+        "key": "glint2",
+        "name": "波光2",
+        "position_m": [-5.3,-0.8,7.7],
+        "scale": [1.3,0.04,0.15],
+        "shape": "cube",
+        "solid": false
+      },
+      {
+        "color": "#9DACB1",
+        "key": "glint3",
+        "name": "波光3",
+        "position_m": [3.3,-0.8,8.8],
+        "scale": [1.3,0.04,0.15],
+        "shape": "cube",
+        "solid": false
+      },
+      {
+        "color": "#70B2B9",
+        "key": "glint4",
+        "name": "波光4",
+        "position_m": [-4.3,-0.8,9.9],
+        "scale": [1.3,0.04,0.15],
+        "shape": "cube",
+        "solid": false
+      },
+      {
+        "color": "#9DACB1",
+        "key": "glint5",
+        "name": "波光5",
+        "position_m": [5.3,-0.8,11],
+        "scale": [1.3,0.04,0.15],
+        "shape": "cube",
+        "solid": false
+      },
+      {
+        "color": "#70B2B9",
+        "key": "glint6",
+        "name": "波光6",
+        "position_m": [-3.3,-0.8,12.1],
+        "scale": [1.3,0.04,0.15],
+        "shape": "cube",
+        "solid": false
+      },
+      {"color":"#342F43","key":"leftHinge","name":"左桥轴","position_m":[-2.63,0,5],"scale":[0.5,0.44,0.58],"shape":"cube"},
+      {"color":"#342F43","key":"rightHinge","name":"右桥轴","position_m":[2.63,0,5],"scale":[0.5,0.44,0.58],"shape":"cube"},
+      {
+        "key": "bridge",
+        "model": "drawbridge",
+        "motion": {"active":false,"path":{"loop":"once","waypoints":[{"rotation_deg":[90,0,0],"seconds":4.4}]}},
+        "name": "落桥",
+        "position_m": [0,0.01,5]
+      },
+      {"key":"switchpost","model":"beacon","name":"岸灯","position_m":[-3.68,0,2.9]},
+      {"key":"switchlit","model":"wick","name":"岸灯亮","position_m":[-3.68,2.13,2.9]},
+      {"color":"#F6A446","key":"switch","name":"踏灯","position_m":[-1.65,0.1,2.9],"scale":[2.55,0.11,1.6],"shape":"cube"},
+      {"color":"#3E968B","key":"exit","name":"归岸印","position_m":[0,0.12,16.9],"scale":[3.8,0.13,2],"shape":"cube"},
+      {"key":"farLP","model":"beacon","name":"归灯","position_m":[-2.91,0,17]},
+      {"key":"farLL","model":"wick","name":"归灯芯","position_m":[-2.91,2.13,17]},
+      {"key":"farRP","model":"beacon","name":"归灯","position_m":[2.91,0,17]},
+      {"key":"farRL","model":"wick","name":"归灯芯","position_m":[2.91,2.13,17]},
+      {"color":"#FFDA95","key":"arch","name":"渡口匾","position_m":[0,3.05,17],"scale":[5.5,0.38,0.32],"shape":"cube"},
+      {"color":"#8A8886","key":"Wrock","name":"青石W","position_m":[-5.3,0.29,-1.5],"scale":[1.75,0.56,1.37],"shape":"cylinder"},
+      {"color":"#593847","key":"Wtrunk","name":"松木W","position_m":[-5.3,0.98,-1.5],"scale":[0.26,1.88,0.26],"shape":"cube"},
+      {"color":"#B65F45","key":"Wleaf","name":"松冠W","position_m":[-5.3,2.2,-1.5],"scale":[2.25,1.55,2.12],"shape":"cylinder"},
+      {"color":"#8A8886","key":"Erock","name":"青石E","position_m":[4.8,0.29,2.3],"scale":[1.75,0.56,1.37],"shape":"cylinder"},
+      {"color":"#593847","key":"Etrunk","name":"松木E","position_m":[4.8,0.98,2.3],"scale":[0.26,1.88,0.26],"shape":"cube"},
+      {"color":"#37716D","key":"Eleaf","name":"松冠E","position_m":[4.8,2.2,2.3],"scale":[2.25,1.55,2.12],"shape":"cylinder"},
+      {"color":"#8A8886","key":"Grock","name":"青石G","position_m":[-5.6,0.29,16.9],"scale":[1.75,0.56,1.37],"shape":"cylinder"},
+      {"color":"#593847","key":"Gtrunk","name":"松木G","position_m":[-5.6,0.98,16.9],"scale":[0.26,1.88,0.26],"shape":"cube"},
+      {"color":"#37716D","key":"Gleaf","name":"松冠G","position_m":[-5.6,2.2,16.9],"scale":[2.25,1.55,2.12],"shape":"cylinder"},
+      {"color":"#8A8886","key":"Hrock","name":"青石H","position_m":[4.5,0.29,19.7],"scale":[1.75,0.56,1.37],"shape":"cylinder"},
+      {"color":"#593847","key":"Htrunk","name":"松木H","position_m":[4.5,0.98,19.7],"scale":[0.26,1.88,0.26],"shape":"cube"},
+      {"color":"#B65F45","key":"Hleaf","name":"松冠H","position_m":[4.5,2.2,19.7],"scale":[2.25,1.55,2.12],"shape":"cylinder"},
+      {"key":"switchpost2","model":"beacon","name":"东岸灯","position_m":[3.68,0,2.9]},
+      {"key":"switchlit2","model":"wick","name":"东灯亮","position_m":[3.68,2.13,2.9]},
+      {"color":"#5AD6CD","key":"switch2","name":"东踏灯","position_m":[1.65,0.1,2.9],"scale":[2.55,0.11,1.6],"shape":"cube"}
+    ]
+  },
+  "schema": "miliastra-game/v1",
+  "signals": [{"fields":[{"name":"viewer","type":"entity"},{"name":"bridge_phase","type":"integer"}],"name":"crossing","to":"viewer"}],
+  "spawn": {"position_m":[0,0.45,-2.3]},
+  "trials": {
+    "再踩不重放": {
+      "players": 2,
+      "steps": [
+        {"player":1,"to":"踏灯"},
+        {
+          "expect": {"level":{"bridge_phase":1},"objects":{"东灯亮":{"visible":true},"岸灯亮":{"visible":true}},"text":{"航标":"桥正在落下，请稍等"}},
+          "player": 2,
+          "to": "东踏灯"
+        },
+        {"expect":{"text":{"航标":"桥已落稳，走到对岸的双灯下"}},"wait":4.4},
+        {"player":2,"to":"@spawn"},
+        {"expect":{"level":{"bridge_phase":2},"objects":{"落桥":{"moving":false}}},"player":2,"to":"东踏灯"}
+      ]
+    },
+    "同一时刻反向到达": {
+      "faults": [
+        {"action":"delay","occurrence":1,"player":1,"seconds":1.2,"signal":"crossing"},
+        {"action":"duplicate","occurrence":2,"player":2,"signal":"crossing"}
+      ],
+      "players": 2,
+      "steps": [
+        {"expect":{"text":{"航标":"东灯亮了，等同伴踩橙色踏板"}},"player":2,"to":"东踏灯"},
+        {
+          "expect": {"level":{"bridge_phase":1},"objects":{"东灯亮":{"visible":true},"岸灯亮":{"visible":true}},"text":{"航标":"桥正在落下，请稍等"}},
+          "player": 1,
+          "to": "踏灯"
+        },
+        {"expect":{"text":{"航标":"桥正在落下，请稍等"}},"wait":1.2},
+        {"expect":{"text":{"航标":"桥正在落下，请稍等"}},"player":2},
+        {"expect":{"text":{"航标":"桥已落稳，走到对岸的双灯下"}},"wait":3.2},
+        {"expect":{"text":{"航标":"一人已上岸，等同伴过桥"}},"player":2,"to":"归岸印"},
+        {"expect":{"result":"win","text":{"航标":"两人都到了，渡河成功！"}},"player":1,"to":"归岸印"},
+        {"expect":{"result":"win","text":{"航标":"两人都到了，渡河成功！"}},"player":2}
+      ]
+    },
+    "换边与离开": {
+      "players": 2,
+      "steps": [
+        {"expect":{"text":{"航标":"西灯亮了，等同伴踩蓝色踏板"}},"player":1,"to":"踏灯"},
+        {
+          "expect": {"level":{"left":2},"objects":{"东灯亮":{"visible":false},"岸灯亮":{"visible":true}},"text":{"航标":"西灯亮了，等同伴踩蓝色踏板"}},
+          "player": 2,
+          "to": "踏灯"
+        },
+        {"expect":{"level":{"left":1},"text":{"航标":"西灯亮了，等同伴踩蓝色踏板"}},"player":2,"to":"@spawn"},
+        {
+          "expect": {"level":{"bridge_phase":0},"objects":{"东灯亮":{"visible":false},"岸灯亮":{"visible":false}},"text":{"航标":"一人踩一边，点亮两盏岸灯"}},
+          "player": 1,
+          "to": "@spawn"
+        },
+        {"expect":{"text":{"航标":"东灯亮了，等同伴踩橙色踏板"}},"player":1,"to":"东踏灯"},
+        {"expect":{"level":{"left":1,"right":0},"text":{"航标":"西灯亮了，等同伴踩蓝色踏板"}},"player":1,"to":"踏灯"},
+        {"expect":{"text":{"航标":"西灯亮了，等同伴踩蓝色踏板"}},"player":2}
+      ]
+    },
+    "掉包后两人都能看见": {
+      "faults": [{"action":"drop","occurrence":1,"player":2,"signal":"crossing"}],
+      "players": 2,
+      "steps": [
+        {"expect":{"text":{"航标":"西灯亮了，等同伴踩蓝色踏板"}},"player":1,"to":"踏灯"},
+        {"expect":{"text":{"航标":"一人踩一边，点亮两盏岸灯"}},"player":2},
+        {"expect":{"text":{"航标":"一人踩一边，点亮两盏岸灯"}},"player":1,"reconnect":true},
+        {"expect":{"text":{"航标":"西灯亮了，等同伴踩蓝色踏板"}},"wait":2},
+        {"expect":{"text":{"航标":"西灯亮了，等同伴踩蓝色踏板"}},"player":2}
+      ]
+    },
+    "沿河绕行": {
+      "players": 2,
+      "steps": [
+        {"player":1,"walk":[6.5,-0.6]},
+        {"expect":{"movement":{"reached":false,"reason":"gap"},"result":"playing"},"player":1,"walk":[6.5,12]},
+        {
+          "expect": {"level":{"bridge_phase":0},"objects":{"东灯亮":{"visible":false},"岸灯亮":{"visible":false}},"text":{"航标":"一人踩一边，点亮两盏岸灯"}},
+          "player": 2
+        }
+      ]
+    },
+    "两人从各自的灯直走": {
+      "players": 2,
+      "steps": [
+        {"player":1,"walk":"踏灯"},
+        {"player":2,"walk":"东踏灯"},
+        {"wait":4.4,"expect":{"level":{"bridge_phase":2}}},
+        {"player":1,"walk":[-1.65,16.9],"expect":{"variables":{"done":1},"result":"playing","movement":{"reached":true}}},
+        {"player":2,"walk":[1.65,16.9],"expect":{"variables":{"done":1},"result":"win","movement":{"reached":false,"reason":"settled"}}},
+        {"player":1,"expect":{"result":"win"}}
+      ]
+    },
+    "等落稳再走": {
+      "players": 2,
+      "steps": [
+        {
+          "expect": {"level":{"bridge_phase":0},"objects":{"东灯亮":{"visible":false},"岸灯亮":{"visible":false}},"text":{"航标":"一人踩一边，点亮两盏岸灯"}},
+          "player": 1
+        },
+        {"expect":{"text":{"航标":"西灯亮了，等同伴踩蓝色踏板"}},"player":1,"walk":"踏灯"},
+        {"expect":{"text":{"航标":"西灯亮了，等同伴踩蓝色踏板"}},"player":2},
+        {
+          "expect": {"level":{"bridge_phase":1},"objects":{"东灯亮":{"visible":true},"岸灯亮":{"visible":true}},"text":{"航标":"桥正在落下，请稍等"}},
+          "player": 2,
+          "walk": "东踏灯"
+        },
+        {"expect":{"text":{"航标":"桥正在落下，请稍等"}},"player":1},
+        {"player":1,"walk":[0,3.1]},
+        {"expect":{"movement":{"reached":false,"reason":"obstacle"},"result":"playing"},"player":1,"walk":"归岸印"},
+        {"expect":{"objects":{"落桥":{"moving":false,"rotation_deg":[90,0,0]}},"text":{"航标":"桥已落稳，走到对岸的双灯下"}},"wait":4.4},
+        {"expect":{"text":{"航标":"桥已落稳，走到对岸的双灯下"}},"player":2},
+        {"expect":{"level":{"ashore":1},"result":"playing","text":{"航标":"一人已上岸，等同伴过桥"}},"player":1,"walk":"归岸印"},
+        {"expect":{"text":{"航标":"一人已上岸，等同伴过桥"}},"player":2},
+        {"player":1,"walk":[0,14]},
+        {"expect":{"level":{"ashore":1}},"player":1,"walk":"归岸印"},
+        {"player":2,"walk":[0,3.1]},
+        {"expect":{"result":"win","text":{"航标":"两人都到了，渡河成功！"}},"player":2,"walk":"归岸印"},
+        {"expect":{"result":"win","text":{"航标":"两人都到了，渡河成功！"}},"player":1}
+      ]
+    }
+  },
+  "ui": {
+    "labels": [
+      {
+        "anchor": "top",
+        "cases": [
+          {"==":1,"field":"bridge_phase","text":"桥正在落下，请稍等"},
+          {"==":2,"field":"bridge_phase","text":"桥已落稳，走到对岸的双灯下"},
+          {"==":-1,"field":"bridge_phase","text":"西灯亮了，等同伴踩蓝色踏板"},
+          {"==":-2,"field":"bridge_phase","text":"东灯亮了，等同伴踩橙色踏板"},
+          {"==":0,"field":"bridge_phase","text":"一人踩一边，点亮两盏岸灯"},
+          {"==":3,"field":"bridge_phase","text":"一人已上岸，等同伴过桥"},
+          {"==":4,"field":"bridge_phase","text":"两人都到了，渡河成功！"}
+        ],
+        "font_size": 36,
+        "name": "航标",
+        "offset_px": [0,-44],
+        "on": "crossing",
+        "size": [740,88],
+        "text": "一人踩一边，点亮两盏岸灯"
+      }
+    ]
+  }
+}

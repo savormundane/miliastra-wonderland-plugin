@@ -4,13 +4,13 @@
     "name": "Miliastra Wonderland contributors"
   },
   "metadata": {
-    "description": "用中文查千星奇域规则和节点端口，排查 Lua 报错，编译节点图，审阅并另存关卡，按控件预算制作界面素材。"
+    "description": "告诉 AI 你想做的千星奇域玩法。先试一版，再说哪里想改。已有作品也能接着做，原版保留。"
   },
   "plugins": [
     {
       "name": "miliastra-wonderland",
       "source": "./",
-      "description": "用中文查千星奇域规则和节点端口，排查 Lua 报错，编译节点图，审阅并另存关卡，按控件预算制作界面素材。",
+      "description": "告诉 AI 你想做的千星奇域玩法。先试一版，再说哪里想改。已有作品也能接着做，原版保留。",
       "category": "productivity",
       "tags": [
         "miliastra-wonderland",

@@ -346,6 +346,11 @@ class NativeWorkflowTests(unittest.TestCase):
                 })
                 output = Path(delivery["output"])
                 self.assertEqual(output, self.outputs / "portable")
+                resume = delivery["result"]["continuation"]
+                self.assertEqual(Path(resume["project_root"]), output / "portable/workspace")
+                self.assertEqual(Path(resume["spec"]), output / "portable/workspace/project/portable.json")
+                self.assertEqual(resume["sha256"], sha_file(Path(resume["spec"])))
+                self.assertEqual(resume["project_inputs"]["project/client.lua"], sha_file(source))
                 snapshot = read_json(output / "portable/portable.json")
                 self.assertTrue(snapshot["backends"]["node"]["available"])
                 self.assertEqual(snapshot["backends"]["node"]["executable"], sha_file(node))
@@ -1557,6 +1562,63 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_find_the_light_operating_the_bridge_from_just_the_finished_file(self):
+        from production_core import produce
+
+        produce(PLUGIN / 'samples/creator-demos/ferry/game.json', self.root / 'draft')
+        source = self.root / 'draft/level/level.gil'
+        shutil.copyfile(source, self.project / '旧作.gil')
+
+        async def run():
+            async with Client(self.server) as client:
+                request = {'input': '旧作.gil', 'scope': 'effects', 'query': '激活实体组件上的基础运动器'}
+                found = (await self.call(client, 'project_inspect', request))['result']
+                self.assertEqual(found['resolution'], 'unique')
+                self.assertEqual(found['base_sha256'], sha_file(source))
+                self.assertFalse(found['runtime_checked'])
+                light, = found['matches']
+                self.assertEqual(light['event'], '进入碰撞触发器时')
+                self.assertEqual(light['name'], '踏灯')
+                destination, = light['referenced_entities']
+                stopped = (await self.call(client, 'project_inspect', dict(
+                    request, query='运动器停止', near_m=[0, 0, 5], radius_m=0.5)))['result']
+                self.assertEqual(stopped['matches'][0]['entity_id'], destination['entity_id'])
+                self.assertEqual(stopped['matches'][0]['part_count'], 17)
+                self.assertNotEqual(light['entity_id'], destination['entity_id'])
+                none = (await self.call(client, 'project_inspect', dict(
+                    request, near_m=[0, 0, 5], radius_m=0.5)))['result']
+                self.assertEqual(none['resolution'], 'no_match')
+                invalid = await client.call_tool('project_inspect', dict(request, radius_m=0.5))
+                self.assertTrue(invalid.is_error, invalid)
+                self.assertIn('radius_m requires near_m', str(invalid.content))
+                self.assertFalse(list(self.outputs.iterdir()))
+                preview = await client.call_tool('scene_preview', {'input': '旧作.gil', 'output': '外观'})
+                self.assertFalse(preview.is_error, preview)
+                manifest = preview.structured_content['result']
+                description = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')
+                authored = description['scene']
+                models = {m['key']: len(m['parts']) for m in authored['models']['elements']}
+                expected = sum(models[o['model']] if 'model' in o else 1 for o in authored['objects'])
+                self.assertEqual(manifest['coverage']['current']['appearance']['parts'], expected)
+                images = [i for i in preview.content if isinstance(i, types.ImageContent)]
+                self.assertEqual(len(images), 3)
+                self.assertEqual(sha(b64decode(images[-1].data)), manifest['files']['appearance.png'])
+
+                # The same export supports both automatic exploration and author-defined routes.
+                params = {'spec': '旧作.gil', 'sha256': sha_file(source)}
+                auto = await self.call(client, 'simulate', dict(params, output='自动试玩'))
+                self.assertEqual(auto['result']['kind'], 'game_play')
+                self.assertEqual(auto['result']['level_sha256'], params['sha256'])
+                self.assertTrue(auto['result']['plays'])
+                selected = await self.call(client, 'simulate', dict(
+                    params, trials=description['trials'], output='过桥复测'))
+                self.assertEqual(selected['result']['schema'], 'miliastra-trials/v1')
+                self.assertEqual(selected['result']['level_sha256'], params['sha256'])
+                self.assertEqual({row['name'] for row in selected['result']['cases']}, set(description['trials']))
+                self.assertEqual(sha_file(self.project / '旧作.gil'), params['sha256'])
+
+        asyncio.run(run())
+
     def test_trace_preview_write_and_verify(self):
         sample = PLUGIN / "samples/creator-demos/gil"
         self.assertEqual(self.raw, (sample / "entrance.gil").read_bytes())
@@ -1670,6 +1732,100 @@ class NativeWorkflowTests(unittest.TestCase):
                         "rebuild": False, "portable": False,
                     }, "failed")
                     self.assertEqual(stale["result"]["source_changes"], [str(reference)])
+
+        asyncio.run(run())
+
+    def test_inline_creation_uses_the_same_final_gil_and_leaves_no_project_files(self):
+        if not self.configure_canvas():
+            self.skipTest('需要锁定的 Canvas 运行库')
+        empty = self.root / '新委托'
+        empty.mkdir()
+        self.server.args[-3] = str(empty)
+        src = PLUGIN / 'samples/creator-demos/lantern'
+        game = read_json(src / 'game.json')
+        lua = (src / 'screen.lua').read_text(encoding='utf-8')
+
+        async def run():
+            async with Client(self.server, mode="legacy") as client:
+                trial = (await self.call(client, 'test_creation', {}))['result']
+                self.assertEqual(trial['verified']['interaction'], 'passed')
+                self.assertEqual(trial['verified']['window'], 'not_checked')
+                self.assertFalse(list(self.outputs.iterdir()))
+                bad = await self.call(client, 'create_game', {
+                    'game': game, 'screen_lua': lua.replace('"Lantern", 0, 0, 244', '"Lantern", 450, 0, 244'),
+                    'output': '错误版',
+                }, 'failed')
+                self.assertIn('0.8', bad['error'])
+                self.assertFalse(list(self.outputs.iterdir()))
+                made = await client.call_tool('create_game', {'game': game, 'screen_lua': lua, 'output': '初版'})
+                self.assertFalse(made.is_error)
+                self.assertEqual(sum(item.type == 'image' for item in made.content), 1)
+                result = made.structured_content['result']
+                saved = result['continuation']
+                self.assertEqual(saved['level']['sha256'], trial['level_sha256'])
+                self.assertEqual(sha_file(saved['level']['path']), trial['level_sha256'])
+                self.assertEqual(saved['preview']['artifact_scope'], 'final_gil')
+                self.assertTrue(Path(saved['description']).is_file())
+                entry = saved['playtest']
+                self.assertEqual(entry['scope'], 'local_ui')
+                self.assertEqual(entry['sha256'], sha_file(entry['path']))
+                self.assertEqual(entry['level_sha256'], trial['level_sha256'])
+                again = await self.call(client, 'simulate', {**result['play_arguments'], 'output': '再试'})
+                self.assertEqual(again['result']['checks']['assertions']['executed'], 3)
+                opened = await self.call(client, 'project_inspect', dict(saved['resume_arguments'], query='sources'))
+                state = opened['result']
+                self.assertEqual(state['current']['screen_lua'], lua)
+                self.assertEqual(state['playtest']['sha256'], entry['sha256'])
+                note = self.outputs / 'feedback.json'
+                write_json(note, {'schema': 'miliastra-feedback/v1', 'note': '灯再暖一些',
+                                  **{k: result['version'][k] for k in ('work_id', 'revision', 'level_sha256')}})
+                feedback = await self.call(client, 'simulate', {
+                    'spec': saved['resume_arguments']['input'], 'sha256': saved['resume_arguments']['sha256'],
+                    'recording': str(note), 'recording_sha256': sha_file(note), 'preview': True, 'output': '回访'})
+                self.assertEqual(feedback['result']['replay'], 'not_recorded')
+                self.assertFalse(state['unbuilt_changes'])
+                self.assertEqual(result['version']['revision'], state['version']['revision'])
+                spec = state['current']['game']
+                spec['intent'] = {'request': '保留点灯规则，给脚本补一句说明。', 'keep': ['点空白处不会亮']}
+                revised = await self.call(client, 'create_game', {
+                    'input': saved['resume_arguments']['input'], 'sha256': opened['inputs_sha256']['input'],
+                    'game': spec, 'screen_lua': lua + '\n-- 灯火\n', 'output': '改版'})
+                self.assertEqual(revised['result']['version']['parent'], result['version']['revision'])
+                self.assertTrue((self.outputs / '改版/history/level.gil').is_file())
+                self.assertEqual(revised['result']['checks']['playtest_cases'], 'passed')
+                self.assertFalse(list(empty.iterdir()))
+
+        asyncio.run(run())
+
+    def test_creation_follows_session_permissions_not_client_brand(self):
+        roots = []
+
+        async def list_roots(_):
+            return types.ListRootsResult(roots=[types.Root(uri=directory.as_uri()) for directory in roots])
+
+        async def run():
+            params = StdioServerParameters(command=sys.executable, args=self.server.args[:-4],
+                                           env=self.workspace_environment())
+            async with Client(params, list_roots_callback=list_roots, mode="legacy") as client:
+                async def route(expected, **host):
+                    result = (await self.call(client, "doctor", host))["result"]["creation"]
+                    self.assertEqual(result["route"], expected)
+                    self.assertEqual(set(result["verified"].values()), {"not_checked"})
+                    return result
+
+                first = await route("workspace_required", file_tools=True, interactive=True)
+                self.assertFalse(first["workspace_bound"])
+                self.assertIsNone(first["candidate_delivery"])
+                roots.append(self.project)
+                await route("check_host")
+                await route("inline_game", file_tools=False)
+                preview = await route("workspace_copy", file_tools=True, interactive=False)
+                self.assertIn(preview["candidate_delivery"], ("replay", "files"))
+                play = await route("workspace_copy", file_tools=True, interactive=True)
+                self.assertIn(play["candidate_delivery"], ("local_window", "files"))
+                roots.clear()
+                await route("workspace_required", file_tools=True)
+                self.assertFalse((self.root / "plugin-data").exists())
 
         asyncio.run(run())
 

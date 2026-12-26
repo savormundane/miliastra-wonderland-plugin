@@ -205,11 +205,11 @@ def _host(element):
     return asset + text(3, element['name']) + integer(5, 1) + msg(11, msg(1, core))
 
 
-def host_core(element):
+def host_core(element, *, static=True):
     ident = element['record_id']
     children = [part['record_id'] for part in element['parts']]
     props = (
-        integer(1, 1) + msg(11, text(1, element['name']) + integer(2, 1)),
+        integer(1, 1) + msg(11, text(1, element['name']) + (integer(2, 1) if static else b'')),
         integer(1, 13) + msg(22, integer(4, 0xffffffff)),
         integer(1, 14) + msg(23, msg(1, text(3, 'MPActionGroup'))),
         integer(1, 38) + msg(48, flt(1, 1.0)),
@@ -411,7 +411,9 @@ def add_elements_to_gil(data, elements):
             parts.append({**part, 'record_id': next_part})
             next_part += 1
         renamed = {**element, 'record_id': ident, 'parts': parts}
-        hosts.append(msg(1, host_core(renamed)))
+        # A GIL project template can acquire graphs, triggers and movers. Its label
+        # is copied to placements, where the standalone GIA flag means static.
+        hosts.append(msg(1, host_core(renamed, static=False)))
         bodies += [msg(1, decoration_body(part, ident)) for part in parts]
         mapping[element['key']] = ident
     library = append_library_entries(unique(root, 6, default=b''), 6, 100, list(mapping.values()))

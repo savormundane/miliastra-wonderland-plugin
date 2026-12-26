@@ -46,7 +46,10 @@ def run(ctx):
 
         ctx.sp = ctx.track(resolve(ctx.base, ctx.job['storage']['spec']))
         ctx.storage_spec = read_json(ctx.sp)
-        ctx.storage_report = ctx.build(ctx.sp, ctx.stage / 'storage', server_only=ctx.storage_server)
+        ctx.previous_storage = (resolve(ctx.base, ctx.job['storage']['previous'])
+                                if 'previous' in ctx.job['storage'] else None)
+        ctx.storage_report = ctx.build(ctx.sp, ctx.stage / 'storage', server_only=ctx.storage_server,
+                                       previous=ctx.previous_storage)
         ctx.inputs.merge(ctx.storage_report['inputs'], 'storage')
         ctx.state('storage_generation')
     ctx.fitted_assets = {}

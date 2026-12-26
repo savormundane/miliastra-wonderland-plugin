@@ -6,9 +6,13 @@ from authoring_io import PLUGIN,ProductionInputs,read_json,sha,sha_file,inventor
 from validation_evidence import backend_inventory
 
 
-def unbundled_canvas_lock(job, backend):
+def unbundled_canvas_lock(job, backend, base=None):
     if 'beyond' not in job:
-        return None
+        if 'simulation' not in job or base is None:
+            return None
+        scenario = read_json(base / job['simulation']['spec'])
+        if not any(step.get('op') == 'tap' for step in scenario['steps']):
+            return None
     from beyond_native import read_native_lock, verify_native_files
     lock = read_native_lock(backend)
     return lock if lock is not None and not verify_native_files(backend, lock) else None
@@ -25,6 +29,13 @@ def copy_canvas_payload(source, destination, lock):
     verify_native_files(destination, lock)
 
 
+def directory_listing(root, graphs):
+    if not graphs:
+        return inventory(root)
+    from graph_resources import merge_resources
+    return {Path(path).relative_to(root).as_posix(): digest for path, digest in merge_resources([root]).items()}
+
+
 def collect(path,options,*,snapshot_root=None,inputs=None):
     path=Path(path).resolve();base=path.parent
     schema(options,('roots','dependencies'))
@@ -35,7 +46,7 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
         if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*',name)or name in roots:raise ValueError('Unique portable root name required')
         roots[name]=(base/value).resolve()
     files={};configs={};bindings=[];directories={}
-    def add(source,digest=None):
+    def add(source,digest=None,*,graphs=False):
         source = Path(source).absolute()
         # Check the spelling supplied by the job before resolving aliases or links.
         for part in (source, *source.parents):
@@ -51,7 +62,8 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
         if not owners:raise ValueError('Input outside declared portable roots: '+str(source))
         name,root=max(owners,key=lambda item:len(item[1].parts))
         if source.is_dir():
-            listing=inventory(source);directories[source]=(name+'/'+source.relative_to(root).as_posix(),listing)
+            listing = directory_listing(source, graphs)
+            directories[source] = (name + '/' + source.relative_to(root).as_posix(), listing, graphs)
             for relative,bound_digest in listing.items():add(source/relative,bound_digest)
         elif source.is_file():
             files[source]=name+'/'+source.relative_to(root).as_posix()
@@ -64,7 +76,7 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
         value=container[key]
         if value=='@level'or value.startswith('@asset:'):return
         raw=config.parent/value
-        target=add(raw);bindings.append((config,container,key,target))
+        target=add(raw,graphs=key=='project_resources');bindings.append((config,container,key,target))
         if kind:visit(target,kind)
     def visit(source,kind):
         source=add(source)
@@ -77,6 +89,9 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
         if kind == 'fit_layers' and isinstance(value, dict) and 'layers' not in value:
             # A standalone shape drawing is input data. Preserve its exact bytes.
             return
+        if kind == 'storage_baseline':
+            from portable_records import storage_receipt
+            value = storage_receipt(value)
         configs[source]=(kind,value)
         if kind=='job':
             if value.get('schema')!=2:raise ValueError('Portable job requires schema 2')
@@ -88,6 +103,14 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
             if 'backend'in value.get('beyond',{}):raise ValueError('Portable Beyond requires the bundled backend; omit backend')
             for key in('level','storage','graphs','simulation','experiment','platform','project','client_check','ui','resources','beyond'):
                 if key in value:reference(source,value[key],'spec',key)
+            if 'previous' in value.get('storage', {}):
+                previous = source.parent / value['storage']['previous']
+                if not previous.is_file():
+                    raise ValueError('旧存档依据需要指向原版制作清单文件')
+                reference(source, value['storage'], 'previous', 'storage_baseline')
+                # Only the manifest-bound pair, never the old project folder.
+                add(previous.parent / 'level.gil')
+                add(previous.parent / 'storage/storage.json')
             if 'scene'in value:
                 scene=value['scene']
                 if 'spec'in scene:reference(source,scene,'spec','scene')
@@ -145,9 +168,20 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
     for item in options.get('dependencies',[]):
         raw=base/item
         add(raw)
-    # Include the complete independent plugin, including calibrations, official
-    # rules, backend definitions and licenses; omit only inventory's cache files.
-    if snapshot_root is None:add(PLUGIN)
+    if snapshot_root is None:
+        from portable_trust import toolchain_inventory
+
+        approved = toolchain_inventory(PLUGIN)
+        for source, relative in files.items():
+            if relative.startswith('toolchain/') and relative.removeprefix('toolchain/') not in approved:
+                raise ValueError('Input outside the distributed toolchain: ' + str(source))
+        for name, digest in approved.items():
+            source = PLUGIN / name
+            if source in files and not files[source].startswith('toolchain/'):
+                raise ValueError('Project and toolchain files overlap: ' + name)
+            files[source] = 'toolchain/' + name
+            if inputs is not None:
+                inputs.bind(source, digest, 'portable_toolchain')
     return path,roots,files,configs,bindings,directories
 
 def execute(bundle,out,trusted_inputs_sha256=None):
@@ -159,7 +193,8 @@ def execute(bundle,out,trusted_inputs_sha256=None):
     with tempfile.TemporaryDirectory(prefix='qianxing-portable-run-')as temporary:
         scratch=Path(temporary);trace=scratch/'trace';trace.mkdir()
         beyond_backend = PLUGIN / 'vendor/beyond'
-        native_lock = unbundled_canvas_lock(read_json(work / record['job']), beyond_backend)
+        active = work / record['job']
+        native_lock = unbundled_canvas_lock(read_json(active), beyond_backend, active.parent)
         env = child_environment()
         if 'graph_export_epoch' in record:
             env['MILIASTRA_WONDERLAND_GRAPH_EXPORT_EPOCH'] = str(record['graph_export_epoch'])
@@ -192,25 +227,35 @@ def produce(path,out,evidence,*,job=None,job_digest=None):
         job=json.loads(source.decode('utf-8-sig'));job_digest=sha(source)
     original=ProductionInputs({str(path):job_digest})
     path,roots,files,configs,bindings,directories=collect(path,job['portable'],inputs=original)
+    from portable_records import LAYOUT, derived_inputs, rebase
+    derived = derived_inputs(path, files, configs, bindings, job['portable'])
+    receipts = {relative: original[str(source)] for source, relative in files.items()}
     backends=backend_inventory()
     with output_directory(out)as stage:
         bundle=stage/'portable';work=bundle/'workspace';raw=bundle/'original'
-        for relative,_ in directories.values():(work/relative).mkdir(parents=True,exist_ok=True)
+        for relative,_,_ in directories.values():(work/relative).mkdir(parents=True,exist_ok=True)
         for source,relative in files.items():
-            target=work/relative;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(source,target)
+            target=work/relative;target.parent.mkdir(parents=True,exist_ok=True)
+            if relative in derived:
+                continue
+            shutil.copyfile(source,target)
+            if sha_file(target) != receipts[relative]:
+                raise ValueError('复制便携输入时文件内容发生了变化')
             if not relative.startswith('toolchain/'):
-                saved=raw/relative;saved.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(source,saved)
+                saved=raw/relative;saved.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(target,saved)
         relocations=[]
         for config,container,key,target in bindings:
             # Directories have no entry in files: derive their root ownership.
             name,root=max(((n,r)for n,r in roots.items()if target.is_relative_to(r)),key=lambda item:len(item[1].parts))
             relative=name+'/'+target.relative_to(root).as_posix()
             value=Path(os.path.relpath(work/relative,(work/files[config]).parent)).as_posix()
-            relocations.append({'configuration':files[config],'field':key,'original':container[key],'relocated':value})
+            before = {'absolute': True} if Path(container[key]).is_absolute() else {'original': container[key]}
+            relocations.append({'configuration':files[config],'field':key,**before,'relocated':value})
             container[key]=value
         for source,(_,value)in configs.items():write_json(work/files[source],value)
         beyond_backend = PLUGIN / 'vendor/beyond'
-        native_lock = unbundled_canvas_lock(job, beyond_backend)
+        active = work / files[path]
+        native_lock = unbundled_canvas_lock(read_json(active), beyond_backend, active.parent)
         if native_lock is not None:
             from beyond_native import NATIVE_BINARY, native_library_path
             binary = native_library_path(beyond_backend, lock=native_lock)
@@ -218,7 +263,7 @@ def produce(path,out,evidence,*,job=None,job_digest=None):
             copy_canvas_payload(native_root, bundle / 'native-canvas', native_lock)
         write_json(bundle / 'portable.json', {
             'schema': 1, 'job': files[path], 'backends': backends,
-            'original_inputs': original, 'relocations': relocations,
+            'original_inputs': receipts, 'derived_inputs': sorted(derived), 'relocations': relocations,
             'graph_export_epoch': int(time()),
             'files': inventory(bundle),
             'directories': sorted(p.relative_to(bundle).as_posix() for p in bundle.rglob('*') if p.is_dir()),
@@ -233,11 +278,18 @@ def produce(path,out,evidence,*,job=None,job_digest=None):
                 if item.name not in ('manifest.json', 'production-report.json'):
                     shutil.move(str(item), str(stage/item.name))
         if snapshot!=inventory(bundle):raise ValueError('Portable input snapshot changed during production')
-        if any(inventory(source)!=listing for source,(_,listing)in directories.items()):raise ValueError('Portable input directory changed during production')
-        evidence.update(inner['evidence']);evidence['portable_inputs']={'status':'passed','report':'portable/portable.json'}
+        if any(directory_listing(source, graphs) != listing for source, (_, listing, graphs) in directories.items()):raise ValueError('Portable input directory changed during production')
+        evidence.update(rebase(stage, inner));evidence['portable_inputs']={'status':'passed','report':'portable/portable.json'}
         if backend_inventory()!=backends:raise ValueError('Execution backend changed during portable production')
         from delivery_artifacts import roles
-        report=finish(stage,original,kind='production',specification=str(path),stages=inner['stages'],evidence=evidence,portable={'schema':1,'root':'portable','execution':execution})
+        def packaged(relative):
+            directory = 'workspace' if relative.startswith('toolchain/') or relative in derived else 'original'
+            return 'portable/' + directory + '/' + relative
+
+        report = finish(stage, original, kind='production', specification='portable/workspace/' + files[path],
+                        stages=inner['stages'], evidence=evidence, source_layout=LAYOUT,
+                        portable={'schema': 1, 'root': 'portable', 'execution': execution})
+        report['inputs'] = {packaged(name): report['files'][packaged(name)] for name in receipts}
         report_path = stage / 'production-report.json'
         write_json(report_path, report)
         report['files'][report_path.name] = sha_file(report_path)

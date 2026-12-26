@@ -163,7 +163,8 @@ class ScreenTests(unittest.TestCase):
         code, _ = screen_script([{'name': '时间', 'text': '剩余 {left} 秒', 'size': [300, 60], 'countdown': 60}], {}, {})
         self.assertIn('labels["时间"].text = "剩余 " .. 60 .. " 秒"', code)
         self.assertIn('function OnUpdate(deltaTime)', code)
-        self.assertIn('math.ceil(60 - elapsed)', code)
+        self.assertIn('script:EnableUpdate(true)', code)
+        self.assertIn('math.ceil(60 - elapsed - 1e-6)', code)
 
     def test_labels_follow_signal_fields(self):
         code, templates = screen_script([
@@ -179,6 +180,19 @@ class ScreenTests(unittest.TestCase):
         self.assertIn('"金币 " .. tostring(values["score"])', code)
         self.assertIn('place(SCREEN.Label1, "进度", 0, 1, 20, -20, 300, 60)', code)
         self.assertIn('script:UnregisterServerSignalHandler("score_changed")', code)
+
+    def test_labels_use_the_first_matching_case_before_any_signal_arrives(self):
+        label = {'name': '路标', 'text': '还没出发', 'size': [300, 60], 'on': 'score_changed',
+                 'cases': [{'field': 'score', '>=': 2, 'text': '带着 {score} 颗去交货'},
+                           {'field': 'score', '>': 0, 'text': '再找一颗'}]}
+        for score, text in [(0, '还没出发'), (1, '再找一颗'), (3, '带着 3 颗去交货')]:
+            code, _ = screen_script([label], {'score_changed': SIGNAL}, {'score': score})
+            self.assertIn(f'labels["路标"].text = "{text}"', code)
+        code, _ = screen_script([label | {'waiting': '同步中'}], {'score_changed': SIGNAL}, {'score': 3})
+        self.assertIn('labels["路标"].text = "同步中"', code)
+        for bad in [{'waiting': True}, {'text': None}, {'cases': {}}, {'cases': [{'field': 'score', '>': True, 'text': '走'}]}]:
+            with self.assertRaises(RuleError):
+                screen_script([label | bad], {'score_changed': SIGNAL}, {})
 
     def test_labels_are_made_once_the_screen_has_started(self):
         # The client gives no controls during OnInit; every playable script creates them in OnStart.
@@ -269,17 +283,18 @@ class ProduceTests(unittest.TestCase):
         self.assertEqual(sorted(play['component_map']['instances']), ['bonus', 'taps'])
         verify_map(play['component_map'], play['gil']['sha256'], code)
 
-        # A parameter changed on the review page goes back into the description, then into the same level.
-        from game_update import update, apply_review
+        # A replay edit belongs to the new version, never to the original draft.
+        from game_update import update
 
         write_json(tmp / 'edits.json', {'base_script_sha256': 'stale', 'edits': {'taps': {'set': {'step': 3}}}})
         with self.assertRaisesRegex(ValueError, '另一版界面脚本'):
-            apply_review(tmp / 'game.json', tmp / 'out', tmp / 'edits.json')
+            update(tmp / 'game.json', tmp / 'out', tmp / 'v2', review=tmp / 'edits.json')
         write_json(tmp / 'edits.json', {'base_script_sha256': play['component_map']['script_sha256'],
                                         'edits': {'taps': {'set': {'step': 3}}}})
-        self.assertEqual(apply_review(tmp / 'game.json', tmp / 'out', tmp / 'edits.json'), ['组件参数 taps'])
-        self.assertEqual(read_json(tmp / 'game.json')['ui']['components']['instances']['taps']['overrides'], {'step': 3})
-        report = update(tmp / 'game.json', tmp / 'out', tmp / 'v2')
+        report = update(tmp / 'game.json', tmp / 'out', tmp / 'v2', review=tmp / 'edits.json')
+        self.assertEqual(report['review_applied'], ['组件参数 taps'])
+        self.assertNotIn('overrides', read_json(tmp / 'game.json')['ui']['components']['instances']['taps'])
+        self.assertEqual(read_json(tmp / 'v2/source/game.json')['ui']['components']['instances']['taps']['overrides'], {'step': 3})
         self.assertEqual(report['changes'], ['更新界面脚本 screen-components.lua'])
         again = check_startup(tmp / 'v2' / 'level' / 'level.gil')
         self.assertEqual(again['logs'], ['taps 3 6', 'bonus 12'])

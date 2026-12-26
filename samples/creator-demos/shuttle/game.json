@@ -1,0 +1,214 @@
+{
+  "schema": "miliastra-game/v1",
+  "name": "白格折返",
+  "spawn": {"position_m":[0,0.2,0],"rotation_deg":[0,0,0]},
+  "scene": {
+    "objects": [
+      {"key":"ground","name":"跑道","shape":"cube","position_m":[0,-0.27,2],"scale":[14,0.5,16],"color":"#25425E"},
+      {"key":"target","name":"白色训练区","shape":"cube","position_m":[0,0.025,5],"scale":[4,0.05,3],"color":"#FFFFFF"},
+      {"key":"lane0","model":"lane","name":"路肩0","position_m":[-3,0,-2.6],"rotation_deg":[0,180,0]},
+      {"key":"cone0","model":"cone","name":"边角0","position_m":[-4,0,-2.6]},
+      {"key":"lane1","model":"lane","name":"路肩1","position_m":[3,0,-2.6],"rotation_deg":[0,0,0]},
+      {"key":"cone1","model":"cone","name":"边角1","position_m":[4,0,-2.6]},
+      {"key":"lane2","model":"lane","name":"路肩2","position_m":[-3,0,1.2],"rotation_deg":[0,180,0]},
+      {"key":"lane3","model":"lane","name":"路肩3","position_m":[3,0,1.2],"rotation_deg":[0,0,0]},
+      {"key":"lane4","model":"lane","name":"路肩4","position_m":[-3,0,5],"rotation_deg":[0,180,0]},
+      {"key":"cone4","model":"cone","name":"边角4","position_m":[-4,0,5]},
+      {"key":"lane5","model":"lane","name":"路肩5","position_m":[3,0,5],"rotation_deg":[0,0,0]},
+      {"key":"cone5","model":"cone","name":"边角5","position_m":[4,0,5]},
+      {"key":"lane6","model":"lane","name":"路肩6","position_m":[-3,0,8.8],"rotation_deg":[0,180,0]},
+      {"key":"lane7","model":"lane","name":"路肩7","position_m":[3,0,8.8],"rotation_deg":[0,0,0]},
+      {"key":"scoreboard","model":"lamps","name":"计分牌","position_m":[0,0,9]},
+      {"key":"light0","name":"进度灯1","shape":"cube","position_m":[-1.44,1.51,8.68],"scale":[0.74,0.74,0.12],"color":"#85EADB"},
+      {"key":"light1","name":"进度灯2","shape":"cube","position_m":[0,1.51,8.68],"scale":[0.74,0.74,0.12],"color":"#85EADB"},
+      {"key":"light2","name":"进度灯3","shape":"cube","position_m":[1.44,1.51,8.68],"scale":[0.74,0.74,0.12],"color":"#FFAF2B"}
+    ],
+    "models": {
+      "schema": 1,
+      "elements": [
+        {
+          "key": "lane",
+          "name": "路肩",
+          "parts": [
+            {"name":"灯带","shape":"cube","position_m":[0,0.022,0],"scale":[0.08,0.045,3.5],"color":"#85EADB"},
+            {"name":"边条","shape":"cube","position_m":[0.15,0.022,0],"scale":[0.05,0.045,3.5],"color":"#8AA8B7"}
+          ]
+        },
+        {
+          "key": "cone",
+          "name": "路锥",
+          "parts": [
+            {"name":"底托","shape":"cube","position_m":[0,0.066,0],"scale":[0.72,0.132,0.72],"color":"#253D5C"},
+            {"name":"标柱","shape":"cube","position_m":[0,0.34,0],"scale":[0.47,0.47,0.47],"color":"#FA9C3C"},
+            {"name":"反光带","shape":"cube","position_m":[0,0.6,0],"scale":[0.36,0.17,0.36],"color":"#FFF6DD"},
+            {"name":"标头","shape":"cube","position_m":[0,0.8,0],"scale":[0.27,0.29,0.27],"color":"#FA9C3C"}
+          ]
+        },
+        {
+          "key": "lamps",
+          "name": "计分架",
+          "parts": [
+            {"name":"赛道牌","shape":"cube","position_m":[0,1.55,0],"scale":[5.1,1.37,0.22],"color":"#253D5C"},
+            {"name":"顶条","shape":"cube","position_m":[0,2.16,-0.17],"scale":[5.1,0.1,0.18],"color":"#85EADB"},
+            {"name":"柱子","shape":"cube","position_m":[-2.15,0.52,0],"scale":[0.18,1.1,0.22],"color":"#FA9C3C"},
+            {"name":"柱子","shape":"cube","position_m":[2.15,0.52,0],"scale":[0.18,1.1,0.22],"color":"#FA9C3C"},
+            {"name":"灯座","shape":"cube","position_m":[-1.44,1.51,-0.18],"scale":[0.91,0.91,0.16],"color":"#37556D"},
+            {"name":"灯座","shape":"cube","position_m":[0,1.51,-0.18],"scale":[0.91,0.91,0.16],"color":"#37556D"},
+            {"name":"灯座","shape":"cube","position_m":[1.44,1.51,-0.18],"scale":[0.91,0.91,0.16],"color":"#37556D"}
+          ]
+        }
+      ]
+    }
+  },
+  "players": {
+    "count": {"min":1,"max":1},
+    "variables": [{"name":"score","type":"integer","default":0},{"name":"ended","type":"integer","default":0}],
+    "timer": {"name":"折返限时","seconds":30,"on_end":[{"if":{"var":"ended","==":0},"then":[{"set":"ended","to":1},{"notify":"score_changed"},{"finish":"lose"}]}]}
+  },
+  "behaviors": [
+    {
+      "object": "target",
+      "trigger": {"size_m":[4,2,3],"offset_m":[0,1,0]},
+      "on_enter": [
+        {
+          "if": {"var":"ended","==":0},
+          "then": [
+            {"add":"score","by":1},
+            {"if":{"var":"score","==":3},"then":[{"show":"light2"}]},
+            {"if":{"var":"score","==":2},"then":[{"show":"light1"}]},
+            {"if":{"var":"score","==":1},"then":[{"show":"light0"}]},
+            {"notify":"score_changed"},
+            {"if":{"var":"score",">=":3},"then":[{"set":"ended","to":1},{"finish":"win"}]}
+          ]
+        }
+      ]
+    }
+  ],
+  "rules": [{"when":{"every":2},"do":[{"each_player":[{"notify":"score_changed"}]}]},{"when":"start","do":[{"hide":"light0"},{"hide":"light1"},{"hide":"light2"}]}],
+  "signals": [{"name":"score_changed","to":"viewer","fields":[{"name":"viewer","type":"entity"},{"name":"score","type":"integer"},{"name":"ended","type":"integer"}]}],
+  "ui": {
+    "labels": [
+      {
+        "name": "折返进度",
+        "text": "离开白格再进入    {score} / 3",
+        "on": "score_changed",
+        "size": [600,72],
+        "font_size": 36,
+        "anchor": "top",
+        "offset_px": [0,-34],
+        "cases": [
+          {"field":"score",">=":3,"text":"白格折返    3 / 3    训练完成"},
+          {"field":"ended","==":1,"text":"时间到，完成了 {score} / 3"},
+          {"field":"score","==":0,"text":"先踩白格    0 / 3"}
+        ]
+      }
+    ],
+    "hud": [{"name":"剩余时间","anchor":"top","size":[200,60],"offset_px":[0,-116],"timer":"折返限时"}]
+  },
+  "intent": {"request":"做个30秒的白格折返挑战，踩三次就赢。","keep":["站着不会重复得分","得分只算实际进区的人","超时判负","重建界面后能恢复当前分数"]},
+  "trials": {
+    "停留和折返": {
+      "steps": [
+        {
+          "to": "白色训练区",
+          "expect": {
+            "variables": {"score":1,"ended":0},
+            "text": {"折返进度":"离开白格再进入    1 / 3"},
+            "result": "playing",
+            "objects": {"进度灯1":{"visible":true},"进度灯2":{"visible":false},"进度灯3":{"visible":false}}
+          }
+        },
+        {
+          "wait": 2,
+          "expect": {
+            "variables": {"score":1,"ended":0},
+            "text": {"折返进度":"离开白格再进入    1 / 3"},
+            "result": "playing",
+            "objects": {"进度灯1":{"visible":true},"进度灯2":{"visible":false},"进度灯3":{"visible":false}}
+          }
+        },
+        {
+          "to": "白色训练区",
+          "expect": {
+            "variables": {"score":1,"ended":0},
+            "text": {"折返进度":"离开白格再进入    1 / 3"},
+            "result": "playing",
+            "objects": {"进度灯1":{"visible":true},"进度灯2":{"visible":false},"进度灯3":{"visible":false}}
+          }
+        },
+        {
+          "to": "@spawn",
+          "expect": {
+            "variables": {"score":1,"ended":0},
+            "text": {"折返进度":"离开白格再进入    1 / 3"},
+            "result": "playing",
+            "objects": {"进度灯1":{"visible":true},"进度灯2":{"visible":false},"进度灯3":{"visible":false}}
+          }
+        },
+        {
+          "to": "白色训练区",
+          "expect": {
+            "variables": {"score":2,"ended":0},
+            "text": {"折返进度":"离开白格再进入    2 / 3"},
+            "result": "playing",
+            "objects": {"进度灯1":{"visible":true},"进度灯2":{"visible":true},"进度灯3":{"visible":false}}
+          }
+        },
+        {
+          "to": "@spawn",
+          "expect": {
+            "variables": {"score":2,"ended":0},
+            "text": {"折返进度":"离开白格再进入    2 / 3"},
+            "result": "playing",
+            "objects": {"进度灯1":{"visible":true},"进度灯2":{"visible":true},"进度灯3":{"visible":false}}
+          }
+        },
+        {
+          "to": "白色训练区",
+          "expect": {
+            "variables": {"score":3,"ended":1},
+            "text": {"折返进度":"白格折返    3 / 3    训练完成"},
+            "result": "win",
+            "objects": {"进度灯1":{"visible":true},"进度灯2":{"visible":true},"进度灯3":{"visible":true}}
+          }
+        }
+      ]
+    },
+    "擦边不算进区": {
+      "steps": [
+        {"to":[2,1,2],"expect":{"variables":{"score":0,"ended":0},"text":{"折返进度":"先踩白格    0 / 3"},"result":"playing"}},
+        {"to":[2,1,8],"expect":{"variables":{"score":0,"ended":0},"text":{"折返进度":"先踩白格    0 / 3"},"result":"playing"}},
+        {"to":[0,1,8],"expect":{"variables":{"score":0,"ended":0},"text":{"折返进度":"先踩白格    0 / 3"},"result":"playing"}},
+        {"to":[0,1,2],"expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}}
+      ]
+    },
+    "超时": {
+      "steps": [
+        {"to":"白色训练区","expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}},
+        {"wait":29.9,"expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}},
+        {"wait":0.1,"expect":{"variables":{"score":1,"ended":1},"result":"lose","text":{"折返进度":"时间到，完成了 1 / 3"}}}
+      ]
+    },
+    "补发与重建": {
+      "faults": [{"player":1,"signal":"score_changed","occurrence":1,"action":"drop"}],
+      "steps": [
+        {
+          "to": "白色训练区",
+          "expect": {"variables":{"score":1},"text":{"折返进度":"先踩白格    0 / 3"},"objects":{"进度灯1":{"visible":true},"进度灯2":{"visible":false},"进度灯3":{"visible":false}}}
+        },
+        {"wait":2,"expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}},
+        {"reconnect":true,"expect":{"text":{"折返进度":"先踩白格    0 / 3"}}},
+        {"wait":2,"expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}}
+      ]
+    },
+    "跑满三个来回": {
+      "steps": [
+        {"walk":"白色训练区","expect":{"objects":{"进度灯1":{"visible":true},"进度灯2":{"visible":false},"进度灯3":{"visible":false}}}},
+        {"walk":[0,1.9]},
+        {"walk":"白色训练区","expect":{"objects":{"进度灯1":{"visible":true},"进度灯2":{"visible":true},"进度灯3":{"visible":false}}}},
+        {"walk":[0,1.9]},
+        {"walk":"白色训练区","expect":{"objects":{"进度灯1":{"visible":true},"进度灯2":{"visible":true},"进度灯3":{"visible":true}},"result":"win"}}
+      ]
+    }
+  }
+}

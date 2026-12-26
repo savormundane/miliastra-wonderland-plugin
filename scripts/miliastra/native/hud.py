@@ -1,6 +1,7 @@
 """Author editor-native HUD layouts and controls driven by nodes and level data."""
 import math
 import re
+import struct
 
 from authoring_io import schema
 from level_authoring import (component, flt, integer, kind_meta, locator, msg, reverse_meta, self_meta, set_section,
@@ -567,4 +568,51 @@ def add_native_global_timer(data, op):
     return set_section(data,12,timers+msg(1,row)), {'name':label,'seconds':sec,'countdown':countdown,'entity_id':op['entity_id']}
 
 
-HUD_EDITS = {f.__name__: f for f in (native_hud,native_picture,native_card_selector,set_native_hud_control,add_native_global_timer)}
+def player_countdown(data, player, name):
+    """Require the native countdown to belong to this one player template and its copies."""
+    _, root = container(data)
+    templates = unique(root, 4)
+    holder = select_record(templates, 1, player, 'Player template')
+    if get(holder, 2, 0) != 1000000:
+        raise ValueError('计时器没有绑定到玩家')
+    timers = unique(root, 12)
+    key = name_value(name).encode('utf-8')
+    row = one((r for r in vals(fields(timers), 1) if get(r, 1) == key), '玩家倒计时')
+    if get(row, 3, 0) != 1 or get(row, 2, 5) is None:
+        raise ValueError(f'「{name}」不是可确认的倒计时')
+    for part, field in ((4, 8), (5, 7)):
+        for owner in vals(fields(unique(root, part)), 1):
+            if part == 4:
+                related = get(owner, 1, 0) == player
+            else:
+                slot = get(owner, 2, default=b'')
+                related = get(slot, 1, 0) == player and not get(slot, 2, 0, 0)
+            block = typed_record(owner, field, 16, strict=True)
+            if not block and related and part == 5:
+                continue  # inherits the template
+            names = vals(fields(get(block or b'', 26, default=b'')), 1)
+            if names.count(key) != int(related) or related and get(block, 2, 0) != 1:
+                raise ValueError(f'「{name}」关联了其他对象，或有玩家单独改变了绑定')
+    seconds = struct.unpack('<f', get(row, 2, 5))[0]
+    if not 0 < seconds <= 86400:
+        raise ValueError(f'「{name}」原始时长超出可核对的范围')
+    return timers, row, seconds
+
+
+def set_player_countdown(data, op):
+    schema(op, ('op', 'player_template_id', 'name', 'seconds'), ('player_template_id', 'name', 'seconds'))
+    player, name = op['player_template_id'], op['name']
+    timers, row, old = player_countdown(data, player, name)
+    sec = number(op['seconds'], 'Timer seconds')
+    if not 0 < sec <= 86400:
+        raise ValueError('倒计时应大于零且不超过一天')
+    changed = patch_fields(row, {2: (5, sec)})
+    result = set_section(data, 12, replace_message(timers, 1, row, changed))
+    _, written, actual = player_countdown(result, player, name)
+    if changed != written or struct.pack('<f', sec) != struct.pack('<f', actual):
+        raise ValueError('倒计时写入前后不一致')
+    return result, {'name': name, 'before': old, 'seconds': actual, 'player_template_id': player}
+
+
+HUD_EDITS = {f.__name__: f for f in (native_hud, native_picture, native_card_selector, set_native_hud_control,
+                                   add_native_global_timer, set_player_countdown)}

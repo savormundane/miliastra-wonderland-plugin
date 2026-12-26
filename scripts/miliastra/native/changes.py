@@ -55,9 +55,21 @@ def snapshot(data):
     return index,objects,raw,references
 
 
-def difference(before,after,allowed=None,*,include_spatial=True,include_points=True,include_gameplay=True,include_gameplay_references=True):
-    if allowed is not None and (not isinstance(allowed,list)or any(type(v)!=int or not 1<=v<=536870911 for v in allowed)or len(allowed)!=len(set(allowed))):
+def protected_bytes(before, after, allowed):
+    """Apply, preview and diff must all compare the same serialized candidate."""
+    if (not isinstance(allowed, list) or any(type(v) != int or not 1 <= v <= 536870911 for v in allowed)
+            or len(allowed) != len(set(allowed))):
         raise ValueError('Unique valid allowed top-level field numbers required')
+    bh, left = container(before)
+    ah, right = container(after)
+    original = b''.join(raw for n, _, _, raw in left if n not in allowed)
+    candidate = b''.join(raw for n, _, _, raw in right if n not in allowed)
+    return {'allowed_top_level_fields': allowed, 'before_sha256': sha(original), 'after_sha256': sha(candidate),
+            'unchanged': original == candidate and bh[1:4] == ah[1:4] and before[-4:] == after[-4:]}
+
+
+def difference(before,after,allowed=None,*,include_spatial=True,include_points=True,include_gameplay=True,include_gameplay_references=True):
+    protected = protected_bytes(before, after, allowed) if allowed is not None else None
     bh,bfields=container(before);ah,afields=container(after)
     left,lo,lr,le=snapshot(before);right,ro,rr,re=snapshot(after)
     if left['artifacts']['level']['format']!=right['artifacts']['level']['format']:raise ValueError('Native diff requires the same format')
@@ -72,12 +84,6 @@ def difference(before,after,allowed=None,*,include_spatial=True,include_points=T
     import json
     added=[{'reference':json.loads(k),'count':v}for k,v in sorted((rc-lc).items())]
     removed=[{'reference':json.loads(k),'count':v}for k,v in sorted((lc-rc).items())]
-    protected=None
-    if allowed is not None:
-        l=b''.join(raw for n,w,v,raw in bfields if n not in allowed)
-        r=b''.join(raw for n,w,v,raw in afields if n not in allowed)
-        protected={'allowed_top_level_fields':allowed,'before_sha256':sha(l),'after_sha256':sha(r),
-                   'unchanged':l==r and bh[1:4]==ah[1:4]and before[-4:]==after[-4:]}
     result={'schema':2,'kind':'native-diff','before_sha256':sha(before),'after_sha256':sha(after),
             'bytes_equal':before==after,'status':'passed'if right['status']=='passed'and(protected is None or protected['unchanged'])else'failed',
             'validation':{'before':{'status':left['status'],'issues':left['issues'],'unresolved':left['unresolved']},
@@ -229,6 +235,8 @@ def plan(data,spec,base,destination,*,source_roots=None):
                                'templates': operation['templates'], 'source_preview': source_preview,
                                'replay': target_replay(output, replay)}
     if changes:=arrangements(applied):result['arrangements']=changes
+    if 'instance_changes' in applied:
+        result['instance_changes'] = applied['instance_changes']
     result['plan_sha256']=fingerprint(result)
     return result
 
@@ -243,6 +251,8 @@ def plan_summary(record, destination='plan.json'):
             'changed_top_level_fields':sorted(int(change['key']) for change in diff['top_level_fields']),
             'diagnostics':diff['validation']['after']['issues']+diff['validation']['after']['unresolved']}
     if 'arrangements' in record:result['arrangements']=record['arrangements']
+    if 'instance_changes' in record:
+        result['instance_changes'] = record['instance_changes']
     if 'prototype' in record:
         result['prototype'] = {k: v for k, v in record['prototype'].items() if k != 'replay'}
     return result
@@ -251,7 +261,7 @@ def plan_summary(record, destination='plan.json'):
 def apply_plan(data,record,base,*,source_roots=None):
     calibrated_container(data)
     required=('schema','kind','patch','inputs','result_sha256','difference','plan_sha256')
-    schema(record,(*required,'arrangements','prototype'),required)
+    schema(record,(*required,'arrangements','prototype','instance_changes'),required)
     if record['kind']!='native-change-plan':raise ValueError('Unknown native plan kind')
     if not isinstance(record['inputs'],dict):raise ValueError('Plan inputs must be a token map')
     for token,item in record['inputs'].items():
@@ -286,6 +296,8 @@ def apply_plan(data,record,base,*,source_roots=None):
     output,report=apply(data,spec,base)
     if sha(output)!=record['result_sha256']:raise ValueError('Native plan result digest mismatch')
     if arrangements(report)!=record.get('arrangements',[]):raise ValueError('Native plan arrangement preview changed')
+    if 'instance_changes' in record and report.get('instance_changes') != record['instance_changes']:
+        raise ValueError('Native plan instance changes differ from the reviewed result')
     actual=difference(data,output,spec['allowed_top_level_fields'],
                       include_spatial='spatial_objects' in record['difference'],
                       include_points='scene_points' in record['difference'],

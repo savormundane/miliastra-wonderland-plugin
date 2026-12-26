@@ -21,6 +21,7 @@ const ACCESSOR = 'function __miliastra_value(p) local v=_G for k in string.gmatc
 let rt = null, script = null, root = null, logged = 0;
 const sent = [], layered = new Map();
 let clock = null;      // the time a played level tells its scripts, so that a play goes the same way every time
+let pointerSession = null, injectPointer = null, paint, render, checkDrawing, lastImage;
 
 function plain(value, depth = 0) {
   if (value === null || value === undefined) return null;
@@ -122,8 +123,26 @@ function evaluate(code) {
 
 const commands = {
   compile({ sources }) { return { errors: compileErrors(sources) }; },
-  setup({ width, height, templates, params, variables, mapping, source }) {
-    rt = createRuntime({ canvasWidth: width, canvasHeight: height, imageTypeAccess });
+  async setup({ width, height, templates, params, variables, mapping, source, pointer }) {
+    let layout, prototypes, device;
+    if (pointer) {
+      const { studioProject } = await import('./studio_gil.mjs');
+      const { compileProject } = await import('../vendor/beyond/studio/play/compile.js');
+      const { project } = await studioProject(pointer);
+      layout = compileProject(project.assets?.server ?? project);
+      if (width !== layout.canvasWidth || height !== layout.canvasHeight) throw Error('成品画布与点击尺寸不符');
+      device = layout.device;
+      prototypes = project.assets?.client ? compileProject(project.assets.client).templates : [];
+    }
+    rt = createRuntime({ canvasWidth: width, canvasHeight: height, imageTypeAccess, ...(device ? {device} : {}) });
+    if (pointer) {
+      const { injectPlayPointer, paintList } = await import('../vendor/beyond/studio/play/session.js');
+      paint = paintList;
+      ({ renderPaintPng: render } = await import('../vendor/beyond/studio/host-png.js'));
+      ({ checkDrawing } = await import('./studio_gil.mjs'));
+      pointerSession = { runtime: rt };
+      injectPointer = injectPlayPointer;
+    }
     rt.serverBridge = {
       receiveFromClient(name, packed) {
         sent.push({ name, params: packed.map(p => plain(p.value)), types: packed.map(p => p.type) });
@@ -133,10 +152,17 @@ const commands = {
       const [scope, ...rest] = key.split(':');
       rt.serverVars[scope][rest.join(':')] = value;
     }
-    for (const [guid, spec] of Object.entries(templates || {})) {
-      rt.registerTemplate(Number(guid), described(spec));
+    if (layout) {
+      for (const t of prototypes) rt.registerTemplate(t.prefabIndex, t);
+      const tree = rt.addRoot(layout.root);
+      walkControls(tree, c => { if (c.prefabIndex === pointer.root_guid) root = c; });
+      if (!root) throw new Error('找不到成品界面的挂载位置');
+    } else {
+      for (const [guid, spec] of Object.entries(templates || {})) {
+        rt.registerTemplate(Number(guid), described(spec));
+      }
+      root = rt.addRoot({ name: mapping, kind: 'container', active: true });
     }
-    root = rt.addRoot({ name: mapping, kind: 'container', active: true });
     // The accessor shares the first line, so reported line numbers stay those of the source.
     script = rt.mountScript({ path: mapping.replace(/\.lua$/, ''), source: ACCESSOR + source, control: root, params: params || {} });
     return {};
@@ -154,6 +180,33 @@ const commands = {
   invoke({ name, args }) {
     if (script.invoke('__miliastra_value', [name]) === null) throw new Error('脚本方法不存在：' + name);
     return { value: plain(script.invoke(name, args || [])) };
+  },
+  screen({ capture }) {
+    if (!pointerSession) throw new Error('坐标界面尚未启动');
+    const rows = paint(pointerSession);
+    const fields = rows.filter(p => p.text).slice(0, 24).map(p => Array.from(String(p.text)).slice(0, 128).join(''));
+    const image = capture && render(rows, rt.canvasWidth, rt.canvasHeight, { background: 'transparent' });
+    return { text: fields, image: image ? image.data.toString('base64') : null };
+  },
+  inspectText({ name, expected, capture }) {
+    if (!pointerSession) throw new Error('坐标界面尚未启动');
+    const snap = { paint: paint(pointerSession), canvasWidth: rt.canvasWidth, canvasHeight: rt.canvasHeight };
+    const key = JSON.stringify(snap.paint);
+    if (lastImage?.key !== key) {
+      const image = render(snap.paint, rt.canvasWidth, rt.canvasHeight, { background: 'transparent' });
+      lastImage = { key, image };
+    }
+    const { image } = lastImage;
+    const issue = checkDrawing(snap, [{name, visible_text:expected}], render, image);
+    if (issue) return { issue };
+    return { width: rt.canvasWidth, height: rt.canvasHeight, image: capture ? image.data.toString('base64') : null };
+  },
+  tap({ x, y }) {
+    if (!pointerSession) throw new Error('未启用坐标点击');
+    if (!(Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 &&
+          x < rt.canvasWidth && y < rt.canvasHeight)) throw new Error('点击位置在界面外');
+    const hit = injectPointer(pointerSession, 'click', x, y, { silent: true });
+    return { target: hit?.name ?? null };
   },
   fire({ path, family, event, data }) {
     const target = control(path);
@@ -227,6 +280,15 @@ const commands = {
   evaluate({ code }) { return { value: evaluate(code) }; },
   value({ path }) { return { value: plain(script.invoke('__miliastra_value', [path])) }; },
   packets() { return { packets: sent.splice(0) }; },
+  labels() {
+    const labels = [];
+    for (const top of rt.roots) walkControls(top, c => {
+      if (!c.alive || !c.activeInHierarchy || !['textbox', 'textwindow'].includes(c.kind)) return;
+      for (let p = c; p; p = p.parent) if (!p.visible) return;
+      labels.push({name: c.name, text: String(c.text ?? '')});
+    });
+    return {labels};
+  },
   state() {
     return { logs: rt.logs.filter(row => row.level !== 'lua-error').map(row => row.text), live_controls: liveControls() };
   },
@@ -238,7 +300,7 @@ for await (const line of lines) {
   const request = JSON.parse(line);
   let reply;
   try {
-    const result = commands[request.op](request);
+    const result = await commands[request.op](request);
     const errors = rt ? failures() : [];
     reply = errors.length && !request.soft ? { ok: false, error: errors[0] } : { ok: true, ...result, ...(request.soft ? { errors } : {}) };
   } catch (error) {

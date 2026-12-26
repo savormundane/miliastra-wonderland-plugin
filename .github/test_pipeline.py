@@ -126,7 +126,9 @@ class CiPlan(unittest.TestCase):
             "game_existing.py": {"test_game_existing", "test_game_build"},
             "game_systems.py": {"test_game_systems", "test_game_build"},
             "lua_host.py": {"test_play", "test_client_types"},
-            "joint_simulator.py": {"test_play", "test_playtest"},
+            "joint_simulator.py": {"test_play", "test_playtest", "test_creator_journeys"},
+            "game_update.py": {"test_game_versions", "test_game_existing", "test_game_systems"},
+            "miliastra/play/panel.py": {"test_play", "test_creator_journeys"},
             "miliastra/native/readback.py": {"test_game_existing", "test_native_lint"},
         }.items():
             with self.subTest(path=path):
