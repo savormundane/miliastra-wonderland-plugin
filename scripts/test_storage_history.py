@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 
@@ -110,6 +111,37 @@ class StorageHistory(unittest.TestCase):
             spec['fields'][i][key] = value
             self.assertEqual(compare(old, Release(None, spec))['status'], 'failed')
         self.assertEqual(compare(old, Release(old.data, old.spec, 'server'))['status'], 'failed')
+
+    def test_moved_copy_preserves_prior_evidence_without_private_history(self):
+        folder = self.root / 'private-workspace-466'
+        old = folder / 'previous'
+        path = job(folder, self.updated, old / 'manifest.json')
+        (old / 'storage').mkdir(parents=True)
+        for key in ('level.gil', 'storage/storage.json'):
+            shutil.copyfile(self.first / key, old / key)
+        original = dict(read_json(self.old), notes='do-not-share-qx71')
+        original['inputs']['X:/private-backlog-486.txt'] = '0' * 64
+        write_json(old / 'manifest.json', original)
+        write_json(path, dict(read_json(path), portable={}))
+        output = folder / 'export'
+        produce(path, output)
+        moved = output.rename(self.root / 'relocated')
+        check = verify(moved)
+        self.assertTrue(check['passed'], check)
+        self.assertEqual(check['source_check'], 'packaged_inputs')
+        self.assertTrue(verify(moved, portable=True)['passed'])
+        baseline = moved / 'portable/workspace/project/previous'
+        self.assertEqual(read_release(baseline).fingerprint(), read_release(old).fingerprint())
+        self.assertEqual(read_json(old / 'manifest.json'), original)
+        for manifest in moved.rglob('*.json'):
+            if 'toolchain' in manifest.parts:
+                continue
+            data = manifest.read_bytes()
+            for marker in (b'private-backlog-486', b'do-not-share-qx71', b'private-workspace-466',
+                           b'qianxing-stage-', b'qianxing-portable-output-'):
+                self.assertNotIn(marker, data, str(manifest.relative_to(moved)))
+        for key, digest in read_json(moved / 'dependency-graph.json')['final_artifacts'].items():
+            self.assertEqual(sha((moved / key).read_bytes()), digest, key)
 
     def test_wrong_descriptor_with_rehashed_manifest_is_not_proof(self):
         folder = self.root / '残缺'

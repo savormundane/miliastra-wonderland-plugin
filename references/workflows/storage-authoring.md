@@ -42,7 +42,7 @@ record_version可显式设为1..65535，默认1；原生记录增加保留的qx_
 {"schema":2,"level":{"spec":"level.json"},"storage":{"spec":"storage.json","previous":"old/manifest.json"}}
 ```
 
-- 先核对原版 `manifest.json` 登记的 `level.gil` 和 `storage/storage.json` 是否仍然匹配。再比对字段顺序、含义、类型、默认值、列表上限、确认方式、字典、槽位、容量、引用及传输方式。最后从生成的 GIL 核对结构体、存档模板和挂载。便携包会带入这三份原版文件，分享前需有相应权限。
+- 先核对原版 `manifest.json` 登记的 `level.gil` 和 `storage/storage.json` 是否仍然匹配。再比对字段顺序、名称、类型、默认值、列表上限、确认方式、字典、槽位、容量、引用及传输方式。最后从生成的 GIL 核对结构体、存档模板和挂载。便携包会带入原版关卡、存档配置及精简的校验清单，分享前需有相应权限。
 - `storage compare` 与 MCP `native_diff(scope="storage")` 只读两份输入。内容不符时为 `failed`。只给 GIL 或配置，即使相同也只能得到 `not_checked`。单独 `storage build` 只能预检配置。完整制作的比对报告在 `storage-comparison.json`。未提供旧版时不能将新建验收当成兼容证明。只有真正的新项目可以从零开始。
 - schema 3 客户端模式下，具备本地 Lua 运行时的制作任务在最终成品上执行合成演练。适配器连接到实际挂载的存档图，在旧图写入测试值，换新图读回。另测回执丢失后重试、迟到写入、重进、超时恢复及异常记录保护。有多名玩家或多槽位时抽查第二名玩家、末槽隔离。报告在 `storage-rehearsal.json`。这些测试没有接触真实玩家进度。schema 2、纯原生服务端或环境不足时要查看 `storage_rehearsal` 的未验标记。
 - 这一步独立运行生成的适配器。具体游戏的按钮、结算、重进和奖励逻辑需要用实际脚本再测。离线的 `passed` 不能代表平台配额、同一关卡的真实重进或升级成功。平台测试应使用隔离关卡和测试账号。

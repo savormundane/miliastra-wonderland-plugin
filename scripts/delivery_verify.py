@@ -34,11 +34,18 @@ def verify(root,rebuild=False,portable=False,trusted_inputs_sha256=None,*,artifa
     if not (portable or artifacts_only):
         from game_delivery import LAYOUT, source_path
 
+        from portable_records import LAYOUT as PACKAGED
+        layout = report.get('source_layout')
         for name, digest in report['inputs'].items():
-            path = source_path(root, name, checked) if report.get('source_layout') == LAYOUT else Path(name)
+            if layout == PACKAGED:
+                if not name.startswith(('portable/original/', 'portable/workspace/')):
+                    raise ValueError('便携输入必须来自包内')
+                path = listed_path(root, name, checked)
+            else:
+                path = source_path(root, name, checked) if layout == LAYOUT else Path(name)
             if not path.is_file() or sha_file(path) != digest:
                 source_changes.append(name)
-        source_check='failed' if source_changes else 'passed'
+        source_check='failed' if source_changes else 'packaged_inputs' if layout == PACKAGED else 'passed'
     result={'schema':2,'scope':'artifacts_only' if artifacts_only else 'portable' if portable else 'sources_and_artifacts',
             'artifact_check':'failed' if changed or missing else 'passed',
             'artifact_changes':changed,'missing':missing,'source_check':source_check,'source_changes':source_changes,

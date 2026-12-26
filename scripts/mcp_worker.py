@@ -202,6 +202,15 @@ def production_continuation(report, request):
         return continuation
     inputs = report.get('inputs', report.get('source_sha256', {}))
     files = report.get('files', report.get('files_sha256', {}))
+    from portable_records import LAYOUT as PORTABLE_LAYOUT
+    packaged = report.get('source_layout') == PORTABLE_LAYOUT
+    staged_spec = spec
+    if packaged:
+        project = output / 'portable/workspace'
+        spec = output / report['specification']
+        staged_spec = Path(request['arguments']['output']) / report['specification']
+        inputs = {str(output / name): digest for name, digest in files.items()
+                  if name.startswith('portable/workspace/') and not name.startswith('portable/workspace/toolchain/')}
     bundled_example = spec.parent != PLUGIN and spec.parent.is_relative_to(PLUGIN)
     sources = {}
     for name, digest in inputs.items():
@@ -218,6 +227,8 @@ def production_continuation(report, request):
         'spec': str(spec), 'sha256': inputs[str(spec)], 'project_root': str(project),
         'project_inputs': {name: sources[name] for name in names[:24]}, 'project_input_count': len(names),
     }
+    if packaged:
+        continuation['note'] = '需要续改时先复制便携工作区的工程输入，在副本制作。原包保持可验证。'
     if 'level.gil' in files:
         continuation['level'] = {'path': str(output / 'level.gil'), 'sha256': files['level.gil']}
     if 'beyond/preview.png' in files:
@@ -226,7 +237,7 @@ def production_continuation(report, request):
             'path': str(output / 'beyond/preview.png'), 'sha256': files['beyond/preview.png'],
             'artifact_scope': preview['artifact_scope'], 'artifact_sha256': preview['artifact_sha256'],
         }
-        job_bytes = spec.read_bytes()
+        job_bytes = staged_spec.read_bytes()
         if sha(job_bytes) == continuation['sha256']:
             job = json.loads(job_bytes)
             if 'play.json' in files and set(job) - {'components'} == {'schema', 'level', 'beyond'}:

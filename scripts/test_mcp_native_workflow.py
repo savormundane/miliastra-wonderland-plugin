@@ -352,6 +352,11 @@ class NativeWorkflowTests(unittest.TestCase):
                 })
                 output = Path(delivery["output"])
                 self.assertEqual(output, self.outputs / "portable")
+                resume = delivery["result"]["continuation"]
+                self.assertEqual(Path(resume["project_root"]), output / "portable/workspace")
+                self.assertEqual(Path(resume["spec"]), output / "portable/workspace/project/portable.json")
+                self.assertEqual(resume["sha256"], sha_file(Path(resume["spec"])))
+                self.assertEqual(resume["project_inputs"]["project/client.lua"], sha_file(source))
                 snapshot = read_json(output / "portable/portable.json")
                 self.assertTrue(snapshot["backends"]["node"]["available"])
                 self.assertEqual(snapshot["backends"]["node"]["executable"], sha_file(node))

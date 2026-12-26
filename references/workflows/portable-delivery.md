@@ -24,7 +24,9 @@ python scripts/qianxing.py produce JOB.json --out NEW_DIRECTORY
 python scripts/qianxing.py verify MOVED_DIRECTORY --portable --out NEW_REPORT.json
 ```
 
-- `portable/original/` 保存工程输入的原始字节。
+- `portable/original/` 保存工程输入原始字节。两类例外只保存工作副本和原文件摘要。含绝对引用的任务配置改用相对引用。作为存档升级依据的旧清单仅保留两份所需文件的摘要及传输方式，旧关卡和存档配置保留原字节。
+- 便携清单按包内路径核对输入。`derived_inputs` 列出已精简或转写的配置。生成报告中 `@build/` 和 `@host/` 只标识当时的中间文件和宿主程序。移动后普通核对报告 `packaged_inputs`，不会回到源机器读取旧路径。重建仍须单独核对完整包并明确授权。
+- 分享前先核对授权。便携工程包含可重新制作的关卡、脚本和声明的依赖，业务文本、日志和原始素材可能包含作者自己的信息。只需要请人试玩时，优先分享该版独立试玩文件。
 - `portable/workspace/` 保存构建用输入和当前插件的 `toolchain` 快照。已识别的配置路径改为副本之间的相对引用，源码、业务文本和协议保持原样。快照包含随包第三方依赖和许可证。
 - `portable/portable.json` 记录原文件 SHA-256、配置路径调整、环境指纹和文件清单。新交付还记录节点图导出时间 `graph_export_epoch`。首次制作和重建使用同一时间生成 GIA 标签，仍按完整文件校验。旧交付没有此字段，跨秒重建时标签可能不同。
 

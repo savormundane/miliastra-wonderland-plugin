@@ -376,6 +376,7 @@ scripts/playtest_review.html
 scripts/playtest_session.mjs
 scripts/playtest_session.py
 scripts/portable_delivery.py
+scripts/portable_records.py
 scripts/portable_trust.py
 scripts/prepare_beyond_revision.py
 scripts/prepare_node_table.py
