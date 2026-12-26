@@ -63,7 +63,7 @@ jobs:
             commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/v$VERSION" --jq .sha)
           fi
           echo "source_commit=$commit" >> "$GITHUB_OUTPUT"
-      - name: Locate the successful main build
+      - name: Locate the successful dev build
         id: candidate
         env:
           SOURCE_COMMIT: ${{ steps.scope.outputs.source_commit }}
@@ -110,24 +110,14 @@ jobs:
           github-token: ${{ github.token }}
           artifact-ids: ${{ needs.plan.outputs.artifact_id }}
           run-id: ${{ needs.plan.outputs.run_id }}
-      - name: Verify the exact release candidate on Windows
-        run: python -B .github/release.py verify
-      - name: Install DSH latest and record the resolved version
+      - name: Verify DSH latest and repeat host acceptance if the candidate or host changed
+        env:
+          CANDIDATE_RUN: ${{ needs.plan.outputs.run_id }}
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/runtime-requirements.lock
-          npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org pnpm@11.25.0
-          npm prefix --global >> $env:GITHUB_PATH
-          npm install --prefix "$env:RUNNER_TEMP/dsh" --prefer-online --no-audit --no-fund --ignore-scripts --no-package-lock --registry=https://registry.npmjs.org '@deepseek-ai/dsh@latest'
-          $manifest = "$env:RUNNER_TEMP/dsh/node_modules/@deepseek-ai/dsh/package.json"
-          $resolved = (Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).version
-          "DSH latest = $resolved · $(python --version) · plugin $env:VERSION · $env:SOURCE_COMMIT" >> $env:GITHUB_STEP_SUMMARY
-      - name: Install the candidate and call its tools in DSH
-        shell: pwsh
-        run: |
-          $dsh = "$env:RUNNER_TEMP/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
-          python -B scripts/test_dsh_host.py --archive "candidate/dsh-miliastra-wonderland-$env:VERSION.tgz" --dsh $dsh
+          python -B .github/dsh_acceptance.py candidate
 
   github-release:
     if: inputs.publish && inputs.npm_candidate_run == '' && needs.dsh.result == 'success'

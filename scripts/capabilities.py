@@ -76,7 +76,7 @@ SUPPORT = {
         'builtin_queries': list(BUILTIN_OPERATIONS),
         'transport': 'local_stdio',
         'workspace': 'explicit_or_session_roots_or_runtime_config',
-        'sdk': 'mcp==2.3.0',
+        'sdk': f"mcp=={REQUIREMENTS['mcp']}",
         'runtime_control': False,
         'trusted_project_sources_required': True,
     },
