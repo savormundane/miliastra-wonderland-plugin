@@ -314,6 +314,7 @@ scripts/miliastra/native/scene.py
 scripts/miliastra/native/scene_edits.py
 scripts/miliastra/native/scene_settings.py
 scripts/miliastra/native/screens.py
+scripts/miliastra/native/signal_update.py
 scripts/miliastra/native/signals.py
 scripts/miliastra/native/skills.py
 scripts/miliastra/native/sky.py

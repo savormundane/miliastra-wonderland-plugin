@@ -50,6 +50,13 @@ def merge_resources(roots, destination=None):
                 continue
             if relative.parts[0] == '节点图' and path.suffix.lower() == '.py':
                 raise ValueError('Declare all graph sources in graphs; project_resources contains supporting resources')
+            # Select only files the declaration reader actually opens. A project
+            # root also holds drafts, screenshots and other unrelated material.
+            category = relative.parts[0]
+            if (path.suffix.lower() != '.py' or '校验' in path.stem or not (
+                    category == '复合节点库' or category == '管理配置'
+                    and len(relative.parts) >= 3 and relative.parts[1] in resource_types)):
+                continue
             raw = path.read_bytes()
             digest = sha(raw)
             inputs.bind(path, digest, 'graph_resources')

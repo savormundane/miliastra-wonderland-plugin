@@ -22,7 +22,7 @@ def source_path(level, name, checked):
     raise ValueError('Unknown game input location: ' + name)
 
 
-def seal(folder, report=None, *, kind='production', parent=None, revision=None):
+def seal(folder, report=None, *, kind='production', parent=None, revision=None, signal_fields=None):
     """Bind the final level, replay, recoverable baseline and editable sources after all writes."""
     source = folder / 'source'
     level = folder / 'level'
@@ -42,6 +42,10 @@ def seal(folder, report=None, *, kind='production', parent=None, revision=None):
     if 'trials' in game:
         from game_trials import verify
         result['trials'] = verify(level, game['trials'])
+    if signal_fields:
+        from miliastra.native.signal_update import verify as verify_messages
+        result['signal_receipts'] = verify_messages((level / 'level.gil').read_bytes(), read_json(source / 'job.json'),
+                                                    signal_fields, read_json(level / 'trials.json'))
     from miliastra.client.browser import build_page
     playtest = build_page(level, result['version'])
     if not playtest and 'trials' in game:
@@ -58,7 +62,7 @@ def seal(folder, report=None, *, kind='production', parent=None, revision=None):
     for filename in ('read-report.json', 'update-report.json'):
         if (level / filename).is_file():
             write_json(level / filename, {**read_json(level / filename),
-                                          **{k: result[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials') if k in result}})
+                                          **{k: result[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials', 'signal_receipts') if k in result}})
     inputs = {relative(name): digest for name, digest in result.get('inputs', {}).items()}
     for name, digest in inventory(source).items():
         if inputs.setdefault('source/' + name, digest) != digest:

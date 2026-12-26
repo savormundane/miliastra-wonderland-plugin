@@ -201,8 +201,11 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             changes['variable_defaults'].append(var)
     for name in set(old_vars) - {v['name'] for v in new_game.get('players', {}).get('variables', [])}:
         blocked.append(f'删掉了玩家变量 {name}')
-    if old_game.get('signals') != new_game.get('signals'):
-        blocked.append('改了信号')
+    from miliastra.native.signal_update import extensions
+    try:
+        changes['signal_fields'] = extensions(old_game, new_game)
+    except UpdateRefused as exc:
+        blocked.append(str(exc))
 
     def triggers(game):
         return {(b.get('element'), b.get('object')): b.get('trigger') for b in game.get('behaviors', [])}
@@ -324,6 +327,8 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
     if changes['existing_graphs']:
         lines.append('改已有节点图 ' + '、'.join(name for name, _ in changes['existing_graphs']))
     lines += [line for line in changes['records']['lines'] if not line.endswith(SEQUENCE)]
+    for name, fields in changes.get('signal_fields', {}).items():
+        lines.append(f"为 {name} 追加消息字段 " + '、'.join(fields))
     if changes['graphs_replaced']:
         lines.append('更新逻辑 ' + '、'.join(graph(g) for g in changes['graphs_replaced']))
     if changes['graphs_added']:
@@ -512,6 +517,17 @@ def _update(description, previous, out, destination, base, review, decisions):
             raw, native_report = apply(raw, spec, source, bindings=bindings)
             bindings.merge(native_report.get('bindings', {}).get('bindings', {}))
 
+        # The parent GIL is the checked authority. Never copy or compile a directory
+        # of extra files someone may have put beside an old generated signal.
+        resources = work / 'resources'
+        if changes['signal_fields']:
+            from miliastra.native.signal_update import prepare
+            raw = prepare(raw, parent, baseline, source, changes['signal_fields'],
+                          {metadata(source / path)['graph_name'] for path in changes['graphs_replaced']},
+                          screen, resources)
+        else:
+            from game_read import signal_resources
+            signal_resources(raw, resources)
         graph_report, targets = None, []
         if changes['graphs_replaced'] or changes['graphs_added']:
             from level_inventory import inspect_file
@@ -532,7 +548,6 @@ def _update(description, previous, out, destination, base, review, decisions):
                                              for g in changes['graphs_replaced'] + changes['graphs_added']],
                     'formats': ['gia', 'gil'], 'base_gil': str(work / 'base.gil'),
                     'bindings': str(work / 'bindings.json')}
-            resources = previous / 'level' / 'protocol-graph-resources'
             if resources.is_dir():
                 spec['project_resources'] = str(resources)
             if replace:
@@ -581,7 +596,6 @@ def _update(description, previous, out, destination, base, review, decisions):
             raise UpdateRefused('检查期间成品发生变化，未保存结果')
         keep_baseline(source, level_dir)
         shutil.copytree(scene_dir, level_dir / 'scene')
-        resources = previous / 'level' / 'protocol-graph-resources'
         if resources.is_dir():
             shutil.copytree(resources, level_dir / 'protocol-graph-resources')
         write_json(level_dir / 'bindings.json', bindings_for_gil(raw, bindings))
@@ -608,10 +622,10 @@ def _update(description, previous, out, destination, base, review, decisions):
         from game_delivery import seal
         if read_snapshot(previous)[0] != snapshot[0]:
             raise UpdateRefused('制作期间上一版发生变化，请重新比对')
-        deliver = seal(out, kind=report['kind'], parent=original_sha,
+        deliver = seal(out, kind=report['kind'], parent=original_sha, signal_fields=changes['signal_fields'],
                        revision={'snapshot': snapshot, 'base': original, 'changes': summary,
                                  'preserved': merge.preserved, 'decisions': merge.applied})
-        report.update({k: deliver[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials') if k in deliver})
+        report.update({k: deliver[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials', 'signal_receipts') if k in deliver})
         return report
     finally:
         shutil.rmtree(work, ignore_errors=True)

@@ -267,12 +267,23 @@ class TimerFixture:
             root = Path(folder)
             source = root / 'timer.py'
             source.write_text(self.TIMER_GRAPH.replace('SEQUENCE', '[0.0, 0.03, 0.10]'), encoding='utf-8')
-            write_json(root / 'graphs.json', {'schema': 1, 'graphs': [{'source': source.name}], 'formats': ['gia']})
+            signals = root / 'resources/管理配置/信号'
+            signals.mkdir(parents=True)
+            (signals / 'valid.py').write_text(
+                "SIGNAL_ID='t'\nSIGNAL_PAYLOAD={'signal_name':'ready','parameters':[]}\n", encoding='utf-8')
+            (signals / 'draft.txt').write_text('private')
+            (root / 'resources/unused.py').write_text('example=42')
+            write_json(root / 'graphs.json', {'schema': 1, 'graphs': [{'source': source.name}], 'formats': ['gia'],
+                                              'project_resources': 'resources'})
             write_json(root / 'job.json', {'schema': 2, 'graphs': {'spec': 'graphs.json'}, 'portable': {}})
             out = root / 'out'
             # Fix the initial clock far from the real rebuild time without sleeping.
             with patch('portable_delivery.time', return_value=1700000000):
                 produce(root / 'job.json', out)
+            package = out / 'portable/workspace/project/resources'
+            self.assertTrue((package / '管理配置/信号/valid.py').is_file())
+            self.assertEqual([p.name for p in package.rglob('*') if p.is_file()], ['valid.py'])
+            self.assertTrue((signals / 'draft.txt').is_file())
             artifact, = (out / 'build/graphs/gia').glob('*.gia')
             # Graph packages have a canonical 0-0 prefix. The closure still binds the export
             # epoch for older producers, but the current graph ID must come from the GIA.

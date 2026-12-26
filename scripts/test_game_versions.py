@@ -163,6 +163,87 @@ class GameVersions(unittest.TestCase):
         self.assertFalse(refused.exists())
         self.assertEqual(self.live.read_bytes(), manual)
 
+    def test_add_a_personal_message_to_the_shared_bridge_without_moving_an_old_port(self):
+        from level_authoring import set_section
+        from level_inventory import fields, unique
+        from miliastra.native.core import get, model, put, replace_message
+        from miliastra.native.signal_update import extensions, prepare, verify
+
+        produce(PLUGIN / 'samples/creator-demos/ferry/together.json', self.first)
+        game = resume(self.first, include_sources=True)['current']['game']
+        raw = (self.first / 'level/level.gil').read_bytes()
+        old = model(raw)
+        scene = container(raw)[1]
+        before = old['signals'][0]
+        fields_now = game['signals'][0]['fields']
+        fields_now.append({'name': 'done', 'type': 'integer'})
+        label = game['ui']['labels'][0]
+        message = '漂亮！你到岸了，等等同伴吧'
+        # Both have won takes priority over the individual done status.
+        won = label['cases'].pop()
+        label['cases'][:0] = [won, {'field': 'done', '==': 1, 'text': message}]
+        game['intent']['request'] = '想给先上岸的人一句鼓励'
+        for name, index in [('同一时刻反向到达', 5), ('等落稳再走', 9)]:
+            game['trials'][name]['steps'][index]['expect']['text']['航标'] = message
+        write_json(self.spec, game)
+        result = update(self.spec, self.first, self.next)
+        self.assertGreater(result['signal_receipts']['crossing']['received'], 0)
+        level = self.next / 'level'
+        trials = read_json(level / 'trials.json')
+        route = next(c for c in trials['cases'] if c['name'] == '等落稳再走')['steps']
+        self.assertEqual([s['state']['text']['航标'] for s in route[9:11]], [message, '一人已上岸，等同伴过桥'])
+        after = (level / 'level.gil').read_bytes()
+        new = model(after)
+        for field in {k for k, *_ in scene} - {10, 50}:
+            self.assertEqual(vals(scene, field), vals(container(after)[1], field))
+        current = new['signals'][0]
+        self.assertEqual(vals(fields(current), 4)[:-1], vals(fields(before), 4))
+        for k in (1, 2, 7, 9):
+            self.assertEqual(get(current, k), get(before, k))
+        old_graphs = {g['id']: g['raw'] for g in old['graphs']}
+        different = {g['name'] for g in new['graphs'] if g['raw'] != old_graphs[g['id']]}
+        self.assertEqual(different, {'drawbridge运动结束规则', '关卡规则'})
+
+        # Even with the correct declaration, leaving the old senders behind
+        # would pass the generic native audit. Inspect the actual message pins.
+        source = self.next / 'source'
+        extension = {'crossing': ['done']}
+        prior = self.first / 'source'
+        screen = {'mapping': 'screen.lua'}
+        with self.assertRaisesRegex(UpdateRefused, '未覆盖'):
+            prepare(raw, raw, prior, source, extension, {'关卡规则'}, screen, self.root / 'partial')
+        stale = prepare(raw, raw, prior, source, extension, different, screen, self.root / 'all')
+        with self.assertRaisesRegex(UpdateRefused, '完整'):
+            verify(stale, read_json(source / 'job.json'), extension, trials)
+        with self.assertRaisesRegex(UpdateRefused, '收到'):
+            verify(after, read_json(source / 'job.json'), extension, {'cases': []})
+        # A foreign field in a hand-edited declaration must survive an attempted upgrade.
+        section = unique(scene, 10)
+        registry = replace_message(get(section, 5), 3, before, put(before, 99, b'keep'))
+        edited = set_section(raw, 10, put(section, 5, registry))
+        self.live.write_bytes(edited)
+        with self.assertRaisesRegex(UpdateRefused, '原信号'):
+            update(self.spec, self.first, self.root / 'conflict', base=self.live)
+        self.assertFalse((self.root / 'conflict').exists())
+        self.assertEqual(self.live.read_bytes(), edited)
+
+        # Replay a later tweak after moving the folder. An unrelated file next
+        # to a generated declaration must never be carried into the new game.
+        moved = self.next.rename(self.root / '换个位置')
+        notes = moved / 'level/protocol-graph-resources/personal.txt'
+        notes.write_text('keep private')
+        label['font_size'] = 34
+        write_json(self.spec, game)
+        again = self.root / 'smaller'
+        update(self.spec, moved, again)
+        generated = again / 'level/protocol-graph-resources'
+        self.assertEqual(len(list(generated.rglob('*.py'))), 1)
+        self.assertFalse((generated / 'personal.txt').exists())
+        self.assertEqual(notes.read_text(), 'keep private')
+        fields_now.reverse()
+        with self.assertRaisesRegex(UpdateRefused, '末尾'):
+            extensions(read_json(prior / 'game.json'), game)
+
     def test_retime_just_the_bridge_and_keep_the_hand_edited_camera(self):
         game = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')
         write_json(self.spec, game)

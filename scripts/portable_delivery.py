@@ -25,6 +25,13 @@ def copy_canvas_payload(source, destination, lock):
     verify_native_files(destination, lock)
 
 
+def directory_listing(root, graphs):
+    if not graphs:
+        return inventory(root)
+    from graph_resources import merge_resources
+    return {Path(path).relative_to(root).as_posix(): digest for path, digest in merge_resources([root]).items()}
+
+
 def collect(path,options,*,snapshot_root=None,inputs=None):
     path=Path(path).resolve();base=path.parent
     schema(options,('roots','dependencies'))
@@ -35,7 +42,7 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
         if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*',name)or name in roots:raise ValueError('Unique portable root name required')
         roots[name]=(base/value).resolve()
     files={};configs={};bindings=[];directories={}
-    def add(source,digest=None):
+    def add(source,digest=None,*,graphs=False):
         source = Path(source).absolute()
         # Check the spelling supplied by the job before resolving aliases or links.
         for part in (source, *source.parents):
@@ -51,7 +58,8 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
         if not owners:raise ValueError('Input outside declared portable roots: '+str(source))
         name,root=max(owners,key=lambda item:len(item[1].parts))
         if source.is_dir():
-            listing=inventory(source);directories[source]=(name+'/'+source.relative_to(root).as_posix(),listing)
+            listing = directory_listing(source, graphs)
+            directories[source] = (name + '/' + source.relative_to(root).as_posix(), listing, graphs)
             for relative,bound_digest in listing.items():add(source/relative,bound_digest)
         elif source.is_file():
             files[source]=name+'/'+source.relative_to(root).as_posix()
@@ -64,7 +72,7 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
         value=container[key]
         if value=='@level'or value.startswith('@asset:'):return
         raw=config.parent/value
-        target=add(raw);bindings.append((config,container,key,target))
+        target=add(raw,graphs=key=='project_resources');bindings.append((config,container,key,target))
         if kind:visit(target,kind)
     def visit(source,kind):
         source=add(source)
@@ -206,7 +214,7 @@ def produce(path,out,evidence,*,job=None,job_digest=None):
     backends=backend_inventory()
     with output_directory(out)as stage:
         bundle=stage/'portable';work=bundle/'workspace';raw=bundle/'original'
-        for relative,_ in directories.values():(work/relative).mkdir(parents=True,exist_ok=True)
+        for relative,_,_ in directories.values():(work/relative).mkdir(parents=True,exist_ok=True)
         for source,relative in files.items():
             target=work/relative;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(source,target)
             if not relative.startswith('toolchain/'):
@@ -244,7 +252,7 @@ def produce(path,out,evidence,*,job=None,job_digest=None):
                 if item.name not in ('manifest.json', 'production-report.json'):
                     shutil.move(str(item), str(stage/item.name))
         if snapshot!=inventory(bundle):raise ValueError('Portable input snapshot changed during production')
-        if any(inventory(source)!=listing for source,(_,listing)in directories.items()):raise ValueError('Portable input directory changed during production')
+        if any(directory_listing(source, graphs) != listing for source, (_, listing, graphs) in directories.items()):raise ValueError('Portable input directory changed during production')
         evidence.update(inner['evidence']);evidence['portable_inputs']={'status':'passed','report':'portable/portable.json'}
         if backend_inventory()!=backends:raise ValueError('Execution backend changed during portable production')
         from delivery_artifacts import roles
