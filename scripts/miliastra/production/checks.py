@@ -496,6 +496,9 @@ def run(ctx):
         }
     ctx.evidence['editor'] = {'status': 'not_checked'}
     ctx.evidence['host'] = {'status': 'not_checked'}
+    if ctx.storage_spec is not None:
+        from miliastra.storage_trial import finalize
+        finalize(ctx)
     ctx.evidence['real_storage_reentry'] = {'status': 'not_checked'}
     ctx.evidence['v3_pipeline'] = {'status': 'passed'}
     # Copy only stable reviewable artifacts; internal jobs contain temporary paths.

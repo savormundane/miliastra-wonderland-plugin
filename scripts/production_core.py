@@ -482,7 +482,8 @@ def produce_summary(report):
     if report.get('kind') in ('miliastra-game-update', 'miliastra-game-read'):
         return report
     files = report.get('files', report.get('files_sha256', {}))
-    selected = ['level.gil', 'bindings.json', 'scene/scene.gia', 'whitebox/whitebox.gia', 'beyond/preview.png', 'play.html', 'trials.json']
+    selected = ['level.gil', 'bindings.json', 'scene/scene.gia', 'whitebox/whitebox.gia', 'beyond/preview.png', 'play.html', 'trials.json',
+                'storage-comparison.json', 'storage-rehearsal.json']
     selected.extend(name for name in files if name.startswith('fitted-assets/')
                     and name.endswith(('/mounted.lua', '/catalog.json')))
     inputs = report.get('inputs', report.get('source_sha256', {}))
@@ -505,7 +506,7 @@ def produce_summary(report):
         'input_count': len(inputs),
         'outputs_sha256': {name: files[name] for name in selected if name in files},
         'file_count': len(files),
-        **{k: report[k] for k in ('version', 'playtest', 'trials') if k in report},
+        **{k: report[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials') if k in report},
         'checks': checks,
         'diagnostics': [],
     }

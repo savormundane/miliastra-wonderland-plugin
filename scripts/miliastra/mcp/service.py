@@ -396,11 +396,12 @@ def server(bridge):
         ctx: Context,
         sha256: OptionalInputChecksum = None,
         other_sha256: Annotated[str | None, Field(description='other 文件的 SHA-256 校验值。')] = None,
+        scope: Annotated[Literal['storage'] | None, Field(description='比对存档用 storage。优先给两版 manifest.json。单独 GIL 或存档配置只能部分核对。')] = None,
         allowed_top_level_fields: Annotated[list[StrictInt] | None, Field(description='可变化的顶层字段编号。其余字节纳入保护校验。')] = None,
     ) -> dict[str, Any]:
-        """比较两份原生文件，可检查允许范围外的字节是否原样保留。"""
+        """比较原生文件。老玩家进度用 scope=storage，输入旧版与候选制作清单。只做结构检查。"""
         return await call('native_diff',ctx,input=input,sha256=sha256,other=other,other_sha256=other_sha256,
-                          allowed_top_level_fields=allowed_top_level_fields)
+                          scope=scope, allowed_top_level_fields=allowed_top_level_fields)
     @app.tool(structured_output=True, annotations=NEW_OUTPUT)
     async def native_plan(
         input: Annotated[str, Field(description='用于生成修改计划的基底 GIL 路径。')],

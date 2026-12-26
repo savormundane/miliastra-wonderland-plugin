@@ -96,6 +96,14 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
             if 'backend'in value.get('beyond',{}):raise ValueError('Portable Beyond requires the bundled backend; omit backend')
             for key in('level','storage','graphs','simulation','experiment','platform','project','client_check','ui','resources','beyond'):
                 if key in value:reference(source,value[key],'spec',key)
+            if 'previous' in value.get('storage', {}):
+                previous = source.parent / value['storage']['previous']
+                if not previous.is_file():
+                    raise ValueError('旧存档依据需要指向原版制作清单文件')
+                reference(source, value['storage'], 'previous')
+                # Only the manifest-bound pair, never the old project folder.
+                add(previous.parent / 'level.gil')
+                add(previous.parent / 'storage/storage.json')
             if 'scene'in value:
                 scene=value['scene']
                 if 'spec'in scene:reference(source,scene,'spec','scene')

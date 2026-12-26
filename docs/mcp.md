@@ -23,6 +23,10 @@ python scripts/qianxing.py mcp schema native_plan
 
 [关卡修改](../references/gil/native-changes.md) · [素材试算与生成](../references/assets/image-to-primitives.md) · [自己编写可试玩玩法](../references/workflows/staged-production.md#从一句话到可试玩的客户端原型)
 
+### 保留旧版进度
+
+`native_diff` 默认比较原生文件。传入 `scope="storage"` 时，`input` 和 `other` 分别指向两版的制作清单 `manifest.json`，可单独检查存档布局。仅有 GIL 或单份存档配置时，能报告冲突，不能据此认定兼容。此模式不接受 `allowed_top_level_fields`。实际制作带上 `storage.previous`，生成后还会核对成品和演练结果。详见[存档制作与验证](../references/workflows/storage-authoring.md)。
+
 ## CLI 与 MCP 共同约定
 
 ```text

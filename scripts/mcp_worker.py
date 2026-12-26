@@ -367,6 +367,9 @@ def main():
                 contract=read_json(args['contract']) if 'contract' in args else None,
                 source_map=read_json(args['source_map']) if 'source_map' in args else None,
             )
+        elif op == 'native_diff' and args.get('scope') == 'storage':
+            from miliastra.storage_history import compare, read_release
+            result = compare(read_release(args['input']), read_release(args['other']))
         elif op=='native_diff':
             from miliastra.native.changes import difference
             result=difference(Path(args['input']).read_bytes(),Path(args['other']).read_bytes(),args.get('allowed_top_level_fields'))

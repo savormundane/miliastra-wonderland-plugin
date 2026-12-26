@@ -117,7 +117,8 @@ def validate(spec):
         raise ValueError('Default logical payload exceeds capacity_bytes')
     d = spec.get('dictionary', [])
     old = spec.get('previous_dictionary', [])
-    if any(not isinstance(s, str) for s in d) or len(set(d)) != len(d) or d[: len(old)] != old:
+    if (not isinstance(d, list) or not isinstance(old, list) or any(not isinstance(s, str) for s in d)
+            or len(set(d)) != len(d) or d[:len(old)] != old):
         raise ValueError('Dictionary must be append-only')
     ids = set()
     for a in spec.get('achievements', []):
@@ -211,8 +212,10 @@ def attach(data, spec):
     return data
 
 
-def generate(spec, stage, *, server_only=False):
+def generate(spec, stage, *, server_only=False, previous=None):
+    from miliastra.storage_history import Release, require_safe
     s = validate(spec)
+    comparison = require_safe(previous, Release(None, s, 'server' if server_only else 'client'))
     name = s['name']
     fs = s['fields']
     signals = []
@@ -529,6 +532,11 @@ def generate(spec, stage, *, server_only=False):
         'native_config_created': True,
         'compiled': False,
     }
+    if comparison:
+        write_json(stage / 'previous-layout.json', comparison)
+        report['previous_layout'] = {'scope': 'profile', 'status': 'not_checked',
+                                     'previous_sha256': comparison['previous_sha256'],
+                                     'reason': '尚未核对最终成品与实际平台'}
     if server_only:
         write_json(
             stage / 'server-signals.json',
@@ -602,12 +610,16 @@ end
     return report
 
 
-def build(path, out, *, server_only=False):
+def build(path, out, *, server_only=False, previous=None):
+    from miliastra.storage_history import read_release
     p = Path(path).resolve()
-    s = validate(read_json(p))
+    data = p.read_bytes()
+    s = validate(json.loads(data.decode('utf-8-sig')))
+    inputs = {str(p): sha(data)}
+    old = read_release(previous, inputs) if previous is not None else None
     with output_directory(out) as stage:
-        info = generate(s, stage, server_only=server_only)
-        return finish(stage, {str(p): sha(p.read_bytes())}, kind='storage', **info)
+        info = generate(s, stage, server_only=server_only, previous=old)
+        return finish(stage, inputs, kind='storage', **info)
 
 
 def diagnose(events):
@@ -665,8 +677,8 @@ def diagnose(events):
     return {'schema': 2, 'groups': out, 'host_verified': False}
 
 
-def inspect_storage(data):
-    native = native_inspect(data)
+def inspect_storage(data, *, layout_only=False):
+    native = {} if layout_only else native_inspect(data)
     m = model(data)
     structures = []
     templates = []
@@ -682,6 +694,7 @@ def inspect_storage(data):
                     'type_id': typ,
                     'type': types.get(typ),
                     'index': get(member, 503, 0),
+                    **({'default_sha256': sha(get(member, 3, default=b''))} if layout_only else {}),
                 }
             )
         structures.append(
@@ -708,6 +721,7 @@ def inspect_storage(data):
             {
                 'id': get(t, 1, 0),
                 'name': get(body, 501, default=b'').decode('utf-8'),
+                'enabled': get(body, 1, 0) == 1,
                 'slots': slots,
             }
         )
@@ -739,17 +753,23 @@ def main(argv=None):
     a = s.add_parser('build')
     a.add_argument('spec')
     a.add_argument('--out', required=True)
+    a.add_argument('--previous', help='上一版的制作清单 manifest.json')
+    a = s.add_parser('compare', help='只读比对旧成品与新版本')
+    a.add_argument('previous')
+    a.add_argument('candidate')
     a = s.add_parser('inspect')
     a.add_argument('input')
     a = s.add_parser('diagnose')
     a.add_argument('input')
     a = p.parse_args(argv)
-    result = (
-        build(a.spec, a.out)
-        if a.op == 'build'
-        else inspect_storage(Path(a.input).read_bytes())
-        if a.op == 'inspect'
-        else diagnose(read_json(a.input))
-    )
+    if a.op == 'compare':
+        from miliastra.storage_history import compare, read_release
+        result = compare(read_release(a.previous), read_release(a.candidate))
+    elif a.op == 'build':
+        result = build(a.spec, a.out, previous=a.previous)
+    elif a.op == 'inspect':
+        result = inspect_storage(Path(a.input).read_bytes())
+    else:
+        result = diagnose(read_json(a.input))
     print(json.dumps(result, ensure_ascii=False))
     return 2 if result.get('status') == 'failed' else 0

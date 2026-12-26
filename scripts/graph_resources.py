@@ -153,7 +153,13 @@ def prepare_check_context(job_path, workspace, inputs):
         if mode not in ('client','server'):
             raise ValueError('Storage transport must be client or server')
         (generated/'storage').mkdir(parents=True)
-        generate(spec, generated/'storage',server_only=mode=='server')
+        previous = None
+        if 'previous' in storage:
+            from miliastra.storage_history import read_release
+            checked = {}
+            previous = read_release(resolve(job_path.parent, storage['previous']), checked)
+            inputs.merge(checked, 'storage_history')
+        generate(spec, generated/'storage', server_only=mode=='server', previous=previous)
         roots.append(generated/'storage/resources')
     if job.get('protocol_native'):
         from protocol_types import validate_protocol

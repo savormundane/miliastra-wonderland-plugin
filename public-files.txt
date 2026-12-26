@@ -350,6 +350,8 @@ scripts/miliastra/production/native.py
 scripts/miliastra/production/prepare.py
 scripts/miliastra/production/scene.py
 scripts/miliastra/storage.py
+scripts/miliastra/storage_history.py
+scripts/miliastra/storage_trial.py
 scripts/miliastra/storage_v3.py
 scripts/model_looks.py
 scripts/model_preview.py
@@ -443,6 +445,7 @@ scripts/test_playtest.py
 scripts/test_public_scope.py
 scripts/test_release.py
 scripts/test_release_behaviors.py
+scripts/test_storage_history.py
 scripts/test_ui_gia.py
 scripts/test_upstream_tools.py
 scripts/validation-contract.json

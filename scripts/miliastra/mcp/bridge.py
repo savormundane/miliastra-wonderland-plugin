@@ -22,7 +22,7 @@ OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'a
 READ_FILE_OPERATIONS={
     'level_inspect':('sha256','terrain_id'),'native_audit':('sha256',),
     'project_inspect':('sha256','selector','transitive','scope','summary','query','kind','limit','near_m','radius_m'),
-    'native_diff':('sha256','other_sha256','allowed_top_level_fields'),
+    'native_diff':('sha256','other_sha256','allowed_top_level_fields','scope'),
     'client_check':('sha256','contract','contract_sha256','mapping','check_api','check_types','source_map','source_map_sha256'),
     'diagnose':('sha256',), 'logs_diagnose':('sha256',),
     'scene_catalogue':('sha256',), 'experiment_compare':('sha256','other_sha256'),
@@ -192,6 +192,9 @@ class Bridge:
                 raise ValueError('Provide patch, or provide spec with spec_sha256')
             if 'patch' in args and not isinstance(args['patch'],dict):
                 raise ValueError('patch must be a schema 2 object')
+        if operation == 'native_diff' and 'scope' in args:
+            if args['scope'] != 'storage' or 'allowed_top_level_fields' in args:
+                raise ValueError('存档比对只读两版文件，请单独检查其他原生变更')
         if operation=='project_inspect' and 'transitive' in args:
             if 'selector' not in args or type(args['transitive']) is not bool:
                 raise ValueError('transitive requires a selector and a boolean value')

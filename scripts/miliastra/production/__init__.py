@@ -304,7 +304,7 @@ def produce(
         ctx.validate = validate
 
         ctx.storage = ctx.job['storage']
-        schema(ctx.storage, ('spec', 'base', 'transport', 'host_section'), ('spec',))
+        schema(ctx.storage, ('spec', 'base', 'transport', 'host_section', 'previous'), ('spec',))
         ctx.mode = ctx.storage.get('transport', 'client')
         if ctx.mode not in ('client', 'server'):
             raise ValueError('存档传输须是 client 或 server')
@@ -319,6 +319,8 @@ def produce(
             )
         ctx.sp = ctx.track(resolve(ctx.base, ctx.storage['spec']))
         ctx.validate(read_json(ctx.sp))
+        if 'previous' in ctx.storage:
+            ctx.track(resolve(ctx.base, ctx.storage['previous']))
         if ctx.storage.get('base'):
             ctx.track(resolve(ctx.base, ctx.storage['base']))
     for ctx.item in ctx.job.get('assets', []):

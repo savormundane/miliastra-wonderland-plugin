@@ -10,6 +10,7 @@ SKILL_DESCRIPTIONS = {
 }
 # Rules a creator would otherwise learn only by losing work or trusting an unchecked claim.
 # marketplace_release.py renders them under each Skill's frontmatter.
+SAVE_RULE = '改「局内存档」先自行找到旧版制作清单，用 native_diff 的 scope=storage 比对两版，再带 storage.previous 制作副本。可能读档重置或证据不全时保留原版，只报告哪些进度有风险。离线演练不能证明真实重进。'
 SKILL_RULES = {
     'miliastra-editor': [
         '创作者只需描述玩法或反馈。由你设计、制作、找对象、检查、修复并交付新副本。只问可行性时只回答，不动作品。',
@@ -21,7 +22,7 @@ SKILL_RULES = {
         '关卡有踩区、传送、计时或多人规则时，主动写[成品路线](../../references/workflows/game.md#用成品走一遍关卡) trials，用 walk 检查实际能走的路，覆盖绕路、每名玩家的结果和实际提示。用 game trial 或 simulate 定位失误，按原要求修复再测。只跑过单图时不声称整关可玩。',
         'docs_search 只返回索引时，打开官方链接核对；打不开就说明未查到规则依据，不凭记忆补充。',
         '界面要处理传送、断线重连或多人信号时，先用 docs_search 查目标版本的「客户端控件和客户端脚本」，按容器重建和信号方向设计状态恢复。',
-        '制作或修改会写进已发布关卡的变量、结构体或存档模板时，用 docs_search 查目标版本的「局内存档」，与旧版逐项比较。改动可能让老玩家读档重置时，先向创作者说明受影响的字段，再决定是否写入。',
+        SAVE_RULE,
         '作者按效果描述旧关卡时，用 project_inspect 的 effects 范围按执行动作或事件查找，再核对位置、条件和实际目标。仍无法区分才问画面中的位置或给出两张图。不要索要编号、变量归属、挂载位置或版本代号。',
         '有可访问的 continuation.playtest.path 时先交付本地试玩页。收到网页反馈或桌面试玩记录时按[试玩复盘](../../references/workflows/playtest-recording.md)核对原版，复现后按委托补预期和回归。普通一句反馈也可直接续改。',
         '用[行为接口](../../references/workflows/gameplay-components.md#声明入口依赖与行为接口)核对必需实例、控件角色和下游关系。以脚本主动报告判断接受或拒绝，未观察的动作保留待验。预期从委托和旧约定推导，只有玩家体验存在实质歧义才追问。中断现场只作排查。',
@@ -44,11 +45,11 @@ SKILL_RULES = {
     'miliastra-graph-code': [
         '节点签名只说明编译器接受什么；涉及游戏内行为时，用 docs_search 查目标版本的官方说明。',
         '修改已有图时，先读回关卡（game read，或把 miliastra-game-read/v1 任务交给 produce），改 source/graphs 里的代码，再写回（game update 或 miliastra-game-update/v1）；没改到的节点原样保留，不要重写整张图。',
-        '节点图要读写玩家存档或改动其使用的结构体时，用 docs_search 查目标版本的「局内存档」，与已发布版本逐项比较。改动可能让老玩家读档重置时，先向创作者说明受影响的字段，再决定是否写入。',
+        SAVE_RULE,
         '交付时分别记录编译、写入后的读回、模型测试、编辑器导入和游戏内运行，只写本次实际做到的。',
     ],
     'miliastra-gil': [
-        '修改已发布关卡的玩家存档前，用 docs_search 查目标版本的「局内存档」，把旧模板和结构体与目标逐项比较。改动可能让老玩家读档重置时，先向创作者说明受影响的字段，再决定是否写入。',
+        SAVE_RULE,
         '改现有关卡时自己用 native_plan 核对原件校验值、实际影响和授权范围，再用 native_apply 另存副本。保留未知字段。超出委托的联动、覆盖、发布和存档风险须先说明影响并取得同意。',
         '接手旧关卡时，用 project_inspect 的 effects 范围查事件、执行动作、挂载来源和位置。先区分触发物与受影响物，单条静态路径无法证明实机效果。无法唯一决定时只问玩家看到的区别，禁止要求创作者查编号。',
         '交付时写明变更、保存位置、用法和实际核对结果；编辑器导入和游戏内运行按本次证据分别记录。',
@@ -236,14 +237,15 @@ TASK_ENTRYPOINTS = {
     },
     'storage': {
         'domain': 'editor',
-        'label': '检查存储配置并生成读写逻辑',
-        'steps': ['在既有关卡定位存储模板、槽位及引用', '核对字段、版本与读写双方', '需要生成时使用存储配置或制作任务'],
+        'label': '保护老玩家进度，制作并验证存档',
+        'steps': ['自行定位原版制作清单，核对实际存档布局', '在副本制作时传 storage.previous', '检查旧版进度、断线重试和异常记录。真实重进需另验'],
         'cli': [
             'storage inspect INPUT',
-            'storage build SPEC.json --out DIR',
+            'storage compare PREVIOUS CANDIDATE',
+            'storage build SPEC.json --out DIR [--previous MANIFEST]',
             'produce JOB.json --out DIR',
         ],
-        'mcp': ['project_inspect', 'produce'],
+        'mcp': ['project_inspect', 'native_diff', 'produce'],
     },
     'protocol': {
         'domain': 'graph',
