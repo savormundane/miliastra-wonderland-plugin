@@ -11,16 +11,15 @@ import unittest
 from unittest.mock import patch
 
 from authoring_io import PLUGIN, read_json, sha_file, write_json
-from beyond_backend import run
-from beyond_native import extract_native_archive, NATIVE_BINARY, read_native_lock
+from client_preview import run
 from playtest_session import _digest, read_recording
 
 
 class RecordingTests(unittest.TestCase):
-    def test_invalid_input_is_not_forwarded_to_studio(self):
+    def test_invalid_recording_is_rejected(self):
         with tempfile.TemporaryDirectory() as td:
             file = Path(td) / 'recording.json'
-            binding = {'kind': 'project', 'backend_sha256': 'b'*64, 'spec_sha256': 'a'*64,
+            binding = {'kind': 'project', 'runtime_sha256': 'b'*64, 'spec_sha256': 'a'*64,
                        'artifact_sha256': 'c'*64}
             data = {'format': 'miliastra-playtest', 'schema': 1, 'binding': binding,
                     'timeline': {'canvas': {'id': 'pc-16-9', 'width': 1600, 'height': 900},
@@ -57,20 +56,12 @@ class SoftwarePlaytestTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.project = self.root / '界面'
-        shutil.copytree(PLUGIN / 'samples/beyond-button', self.project)
+        shutil.copytree(PLUGIN / 'samples/screen-button', self.project)
         self.spec = self.project / 'preview.json'
         self.recorded = self.project / '记录'
         self.recording = self.recorded / 'recording.json'
         self.output = self.root / 'outputs'
         self.output.mkdir()
-        archive = os.environ.get('MILIASTRA_TEST_BEYOND_ARCHIVE')
-        backend = PLUGIN / 'vendor/beyond'
-        if archive:
-            native = self.root / 'native'
-            extract_native_archive(read_native_lock(backend), Path(archive), native)
-            self.enterContext(patch('os.environ', {**os.environ, 'MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT': str(native)}))
-        elif not (backend / NATIVE_BINARY).is_file():
-            self.skipTest('Provide the pinned Canvas ZIP for Studio playback tests.')
 
     def capture(self, chunks):
         def play(command, env, *, record):
@@ -82,7 +73,7 @@ class SoftwarePlaytestTests(unittest.TestCase):
             return record, False
 
         with patch('preview_player.play_window', play):
-            return run(self.spec, None, None, preview=True, interactive=True, record=self.recorded)
+            return run(self.spec, None, preview=True, interactive=True, record=self.recorded)
 
     def test_same_tick_drag_mark_and_exact_replay(self):
         comment = '位置 </script><script>throw Error()</script>'
@@ -109,21 +100,21 @@ class SoftwarePlaytestTests(unittest.TestCase):
         self.assertEqual(report['points'][2]['note'], comment)
         self.assertEqual(report['points'][3]['pointer']['x'], 900)
         target = self.output / 'again'
-        rerun = run(self.spec, None, target, preview=True, recording=self.recording)
+        rerun = run(self.spec, target, preview=True, recording=self.recording)
         self.assertEqual(rerun['difference_count'], 0)
         self.assertEqual(rerun['recording_sha256'], receipt['recording_sha256'])
         self.assertEqual(rerun['original_recording_sha256'], receipt['recording_sha256'])
         self.assertEqual((rerun['host'], rerun['editor']), ('not_checked', 'not_checked'))
         with self.assertRaises(ValueError):
-            run(self.spec, None, target, preview=True, recording=self.recording)
+            run(self.spec, target, preview=True, recording=self.recording)
 
     def test_canvas_change_is_rejected_even_for_comparison(self):
         self.capture([{'events': [], 'start': True}, {'events': [], 'save': True}])
         path = self.project / 'project.json'
-        write_json(path, {**read_json(path), 'canvasId': 'mobile-16-9'})
+        write_json(path, {**read_json(path), 'canvas': {'id': 'mobile-16-9', 'width': 1600, 'height': 900}})
         target = self.output / 'compare'
         with self.assertRaisesRegex(ValueError, '画布'):
-            run(self.spec, None, target, preview=True, recording=self.recording, compare=True)
+            run(self.spec, target, preview=True, recording=self.recording, compare=True)
         self.assertFalse(target.exists())
 
     def test_text_can_change_without_any_pixels_changing(self):
@@ -151,13 +142,13 @@ class SoftwarePlaytestTests(unittest.TestCase):
             mount = {'source': level.name, 'sha256': sha_file(level)}
             root = bindings['root_guid']
             write_json(self.spec, {'schema': 2, 'case': {},
-                                  'gil': {**mount, 'canvas': 'pc-16-9', 'root_guid': root, 'template_names': ['Caption']},
+                                  'gil': {**mount, 'canvas': 'pc-16-9', 'root_guid': root},
                                   'scripts': [{**mount, 'mapping': script.name, 'control_guid': root, 'path': 'label'}]})
 
         build('1')
         self.capture([{'start': True, 'events': []}, {'save': True, 'events': []}])
         build('3')
-        result = run(self.spec, None, self.output / 'text', preview=True, recording=self.recording, compare=True)
+        result = run(self.spec, self.output / 'text', preview=True, recording=self.recording, compare=True)
         self.assertEqual(result['first_difference']['fields'], ['control_text'])
         self.assertEqual(result['original']['image'], result['observation']['image'])
         self.assertTrue(result['observation']['changes'][0]['no_visible_lines'])
@@ -165,7 +156,7 @@ class SoftwarePlaytestTests(unittest.TestCase):
     def test_unrecorded_and_discarded_sessions_have_no_output(self):
         with patch('preview_player.play_window', return_value=None):
             for record in (None, self.recorded):
-                result = run(self.spec, None, None, preview=True, interactive=True, record=record)
+                result = run(self.spec, None, preview=True, interactive=True, record=record)
                 self.assertNotIn('recording', result)
                 self.assertFalse(self.recorded.exists())
 
@@ -175,8 +166,7 @@ class SoftwarePlaytestTests(unittest.TestCase):
                       {'events': [['down', 800, 450], ['up', 800, 450]], 'save': True}])
         path = self.project / 'project.json'
         scene = read_json(path)
-        button = scene['root']['children'][0]['children'][0]
-        button['transformByPlatform']['KEYBOARD']['offset']['x'] = 300
+        scene['root']['children'][0]['anchoredPositionX'] = 300
         write_json(path, scene)
         server = StdioServerParameters(
             command=sys.executable,

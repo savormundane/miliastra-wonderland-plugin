@@ -72,9 +72,9 @@ class {name}:
 '''
 
 SERVER = '''
-        余: "整数" = 模运算(self.game, 被模数=7, 模数=3)
+        余: "整数" = 取余运算(self.game, 被模数=7, 模数=3)
         if 余 > 0:
-            修改玩家背景音乐(self.game, 目标实体=事件源实体, 背景音乐索引=1, 开始时间=0.0, 结束时间=1.0, 音量=100, 是否循环播放=True, 循环播放间隔=1.0, 播放速度=1.0, 是否允许渐入渐出=True)
+            设置玩家背景音乐(self.game, 目标实体=事件源实体, 背景音乐索引=1, 开始时间=0.0, 结束时间=1.0, 音量=100, 是否循环播放=True, 循环播放间隔=1.0, 播放速度=1.0, 是否允许渐入渐出=True)
         凭证: "玩家凭证" = 获取目标玩家凭证(self.game, 目标玩家=事件源实体)
         凭证列表: "玩家凭证列表" = 拼装列表(self.game, 凭证)
         请求玩家昵称(self.game, 玩家凭证列表=凭证列表, 昵称请求事件名称="昵称")
@@ -144,8 +144,8 @@ class NodeTableTests(unittest.TestCase):
             kinds = [tuple(sorted(types.items())) for types in specialisations(ident).values()]
             self.assertEqual(len(kinds), len(set(kinds)), row['zh'])
 
-    def test_lookup_answers_present_and_former_names(self):
-        for query, name in (('取余运算', '取余运算'), ('模运算', '取余运算'), ('请求玩家昵称', '请求玩家昵称')):
+    def test_lookup_answers_present_names(self):
+        for query, name in (('取余运算', '取余运算'), ('请求玩家昵称', '请求玩家昵称')):
             node, = catalog(query, 'server', 1)['nodes']
             self.assertEqual(node['name'], name)
         self.assertEqual(catalog('特定位置打球形攻击盒', 'client', 1)['nodes'][0]['graphs'], ['技能节点图'])
@@ -245,7 +245,7 @@ class WritingTests(unittest.TestCase):
         self.assertNotIn(200042, found)
         self.assertEqual({core.get(core.get(raw, 2), 2, 0) for _, raw in self.nodes_of('过滤')}, {20001})
 
-    def test_server_nodes_new_in_73_and_former_names(self):
+    def test_server_nodes_new_in_73(self):
         self.assertLessEqual({208, 597}, {ident for ident, _ in self.nodes_of('服务')})
 
     def test_wrong_graph_kind_names_the_node(self):

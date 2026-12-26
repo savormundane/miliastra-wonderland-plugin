@@ -80,8 +80,8 @@ def trial(root):
         auto = made['trial']
         if auto.get('error') or auto['errors'] or read_json(level / 'trial.json')['level_sha256'] != digest:
             raise ValueError('月亮棋自动试玩失败：' + (auto.get('error') or '、'.join(auto['found'])))
-        preview = level / 'beyond'
-        report = read_json(preview / 'external-simulation.json')
+        preview = level / 'screen'
+        report = read_json(preview / 'screen.json')
         checks = report['checks']
         if (report['gil_binding']['sha256'] != digest or report['status'] != 'passed'
                 or checks['assertions']['status'] != 'passed' or not checks['assertions']['executed']

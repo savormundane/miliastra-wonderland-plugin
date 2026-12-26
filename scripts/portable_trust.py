@@ -26,7 +26,6 @@ def listed_path(root, name, checked=None):
 
 def toolchain_inventory(root):
     """Select the shipped runtime by name. Never enumerate a developer's whole checkout."""
-    from beyond_native import read_native_lock, verify_native_files
     from check_public_scope import POLICY, private_name, read_policy
     from package_release import distribution_exclusions
 
@@ -47,10 +46,6 @@ def toolchain_inventory(root):
         if not path.is_file():
             raise ValueError('Missing portable toolchain input: ' + name)
         selected[name] = sha_file(path)
-    backend = root / 'vendor/beyond'
-    lock = read_native_lock(backend)
-    if lock and verify_native_files(backend, lock):
-        selected.update({'vendor/beyond/' + key: digest for key, digest in lock['files'].items()})
     if 'scripts/qianxing.py' not in selected:
         raise ValueError('Missing portable toolchain entry')
     return selected

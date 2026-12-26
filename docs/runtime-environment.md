@@ -1,6 +1,6 @@
 # 运行环境
 
-插件的本地工具要用到三样东西：一个工程目录和一个输出目录，一个装好依赖的 Python，做界面预览时还要 Canvas 组件。插件 MCP 和命令行（CLI）用的是同一套本地工具和同一套查找规则。
+插件的本地工具要用到三样东西：一个工程目录和一个输出目录，一个装好依赖的 Python，以及运行界面脚本用的 Node。插件 MCP 和命令行（CLI）用的是同一套本地工具和同一套查找规则。
 
 [安装指南](installation.md) · [运行要求](installation.md#运行要求) · [本地 MCP 服务](mcp.md)
 
@@ -30,7 +30,7 @@ Codex 只把固定的几项系统变量传给插件，终端里设的变量到�
 }
 ```
 
-客户端不把终端里的环境变量传给插件时（例如 Codex），代理和其他插件设置写进 `environment`。启动器只补上客户端没传来的那几项，可填 `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY`、`MILIASTRA_WONDERLAND_INSTALL_ROOT`、`MILIASTRA_WONDERLAND_LUALS`、`MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT`、`MILIASTRA_WONDERLAND_MCP_TIMEOUT_SECONDS` 和 `MILIASTRA_WONDERLAND_MCP_BUILD_TIMEOUT_SECONDS`。解释器和两个目录用上面的字段。
+客户端不把终端里的环境变量传给插件时（例如 Codex），代理和其他插件设置写进 `environment`。启动器只补上客户端没传来的那几项，可填 `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY`、`MILIASTRA_WONDERLAND_INSTALL_ROOT`、`MILIASTRA_WONDERLAND_LUALS`、`MILIASTRA_WONDERLAND_MCP_TIMEOUT_SECONDS` 和 `MILIASTRA_WONDERLAND_MCP_BUILD_TIMEOUT_SECONDS`。解释器和两个目录用上面的字段。
 
 ```json
 {
@@ -84,11 +84,9 @@ $miliastraPython = Join-Path $miliastraVenv 'Scripts\python.exe'
 
 安装成功后，将 `$miliastraPython` 的实际路径填入[运行绑定](#运行绑定文件-runtimejson)的 `python`，或在客户端给 MCP 启动器设置 `MILIASTRA_WONDERLAND_PYTHON`。镜像须提供锁定的版本和对应的 Windows wheel。
 
-<a id="beyond-首次下载代理"></a>
+## 界面预览的字体
 
-## 预览组件首次下载
-
-首次运行挂载脚本的预览时，插件会查找本地 Canvas 组件，缺少时按版本下载。可在启动客户端前设置 `HTTPS_PROXY`、`HTTP_PROXY` 或 `NO_PROXY`，由客户端传给 MCP；客户端不传时写进 [`runtime.json`](#运行绑定文件-runtimejson) 的 `environment`。若已解包对应版本的 Canvas 文件，可将 `MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT` 设为其绝对路径。目录内的相对路径和 SHA-256 以[锁定清单](../vendor/beyond/native-canvas.json)为准。
+界面预览用本机字体绘制中文：Windows 用微软雅黑或黑体，macOS 用苹方，Linux 用 Noto Sans CJK、文泉驿或 Droid Sans Fallback。Linux 上没有这些字体时，先装 `fonts-noto-cjk`。
 
 ## 只用 CLI
 

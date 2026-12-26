@@ -7,8 +7,9 @@ import tempfile
 from textwrap import indent
 import unittest
 from unittest.mock import patch
+from editor_levels import editor_level
 
-from authoring_io import PLUGIN, read_json, sha, write_json
+from authoring_io import read_json, sha, write_json
 from delivery_verify import verify
 from game_read import read
 from game_update import main as game_cli, update
@@ -51,21 +52,6 @@ class CreatorJourneys(unittest.TestCase):
         self.script.write_text(f'function OnStart() print({action}) end\n', encoding='utf-8')
         produce(self.description, self.first)
 
-    def use_canvas(self):
-        from beyond_native import NATIVE_BINARY, extract_native_archive, read_native_lock
-        if os.environ.get('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'):
-            return
-        archive = os.environ.get('MILIASTRA_TEST_BEYOND_ARCHIVE')
-        backend = PLUGIN / 'vendor/beyond'
-        if archive:
-            native_root = self.root / 'canvas'
-            extract_native_archive(read_native_lock(backend), Path(archive), native_root)
-            # Restoring the whole process environment via patch.dict would lose
-            # empty Windows Git settings in unrelated tests that run afterwards.
-            self.enterContext(patch('os.environ', {**os.environ, 'MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT': str(native_root)}))
-        elif not (backend / NATIVE_BINARY).is_file():
-            self.skipTest('Provide MILIASTRA_TEST_BEYOND_ARCHIVE or the bundled Canvas payload')
-
     def test_drafts_are_inline_only_and_have_bounded_size(self):
         from game_draft import MAX_SOURCE_BYTES, validate
         game = screen_game()
@@ -84,7 +70,6 @@ class CreatorJourneys(unittest.TestCase):
         from joint_simulator import evaluate
         from test_game_build import COIN, game
 
-        self.use_canvas()
         write_json(self.root / 'models.json', COIN)
         write_json(self.description, game(rules=[
             {'when': 'join', 'do': [{'add': 'score'}, {'notify': 'score_changed'}]}]))
@@ -115,7 +100,6 @@ class CreatorJourneys(unittest.TestCase):
         from joint_simulator import evaluate
         from production_core import ProductionError
 
-        self.use_canvas()
         # Both controls are local to the real script. A call by Lua variable name won't work.
         source = """local tx, status
 function OnStart()
@@ -223,9 +207,8 @@ end
         self.assertTrue(verify(self.first, artifacts_only=True)['passed'])
 
     def test_finish_and_clock_on_the_actual_screen(self):
-        from beyond_backend import run
+        from client_preview import run
 
-        self.use_canvas()
         for policy in ('snapshot', 'ordered'):
             game = {'schema': 'miliastra-game/v1', 'name': '风标冲刺',
                     'players': {'variables': [{'name': 'flags', 'type': 'integer'}]},
@@ -261,7 +244,7 @@ end
                 check(12.5, '计时', '剩余 33 秒'), check(45.5, '计时', '剩余 0 秒')])
             case = path.with_name('trial.json')
             write_json(case, play)
-            result = run(case, None, self.root / (policy + '-play'), preview=True)
+            result = run(case, self.root / (policy + '-play'), preview=True)
             self.assertEqual(result['status'], 'passed', result['diagnostics'])
             self.assertEqual(result['checks']['assertions']['executed'], 8)
 
@@ -298,7 +281,6 @@ end
         import json
         from game_history import resume
         from miliastra.client.browser import build_page
-        self.use_canvas()
         game, source = screen_game(), ORDER_SCRIPT
         attack = '</script><script>throw "injected"</script>'
         (self.root / 'screen.lua').write_text(source + '\n-- ' + attack, encoding='utf-8')
@@ -315,7 +297,7 @@ end
         self.assertNotIn(str(self.root), html)
         packet = json.loads(html.split('id="data">')[1].split('</script>')[0])
         self.assertIn(attack, packet['game']['scripts'][0]['source'])
-        self.assertIn('studio/play/session.js', dict(packet['runtime']['modules']))
+        self.assertIn('session.mjs', dict(packet['runtime']['modules']))
         self.assertEqual(resume(self.first)['playtest']['sha256'], sha(original))
         version = report['version']
         build_page(level, version)
@@ -375,7 +357,7 @@ end
         marker = self.root / '改版.reading' / '作者手稿.txt'
         marker.parent.mkdir()
         marker.write_text('请保留', encoding='utf-8')
-        fixture = PLUGIN / 'scripts/test-levels/signals.gil'
+        fixture = editor_level('signals')
         with patch('miliastra.native.graph_file.write_all', side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 read(fixture, self.next)
@@ -388,7 +370,7 @@ end
     def test_losing_a_race_never_cleans_the_other_export(self):
         from game_build import keep_baseline
 
-        fixture = PLUGIN / 'scripts/test-levels/signals.gil'
+        fixture = editor_level('signals')
         marker = self.next / '其他会话.txt'
 
         def race(source, level):
@@ -474,7 +456,7 @@ end
         create = {'op': 'add_native_variables', 'template_id': template,
                   'variables': [{'name': name, 'type': 'integer', 'default': 50}]}
         change = {'op': 'set_custom_variable_default', 'name': name, 'section': 4, 'entity_id': template, 'value': 80}
-        raw = (PLUGIN / 'scripts/test-levels/signals.gil').read_bytes()
+        raw = (editor_level('signals')).read_bytes()
         before, _ = edit(raw, [4, 5], create, dict(change, section=5, entity_id=template + 1, value=88))
         with self.assertRaises(ValueError) as caught:
             edit(before, [4], change)

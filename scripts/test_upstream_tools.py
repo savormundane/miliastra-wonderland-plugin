@@ -6,6 +6,7 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from editor_levels import editor_level
 
 from authoring_io import PLUGIN, read_json
 from level_authoring import export_scripts, graph_layout, register_script
@@ -18,7 +19,6 @@ VENDORED = {
     'miliastra-crazyworld': 'GPL-3.0',
 }
 ENTRANCE = PLUGIN / 'samples' / 'creator-demos' / 'gil' / 'entrance.gil'
-GRAPHS = PLUGIN / 'scripts/test-levels/graphs.gil'
 
 
 class VendoredFilesTests(unittest.TestCase):
@@ -59,7 +59,7 @@ class LevelScriptTests(unittest.TestCase):
                 export_scripts(level, out)
 
     def test_graph_layout_lists_node_coordinates(self):
-        layout = graph_layout(GRAPHS)
+        layout = graph_layout(editor_level('graphs'))
         self.assertEqual(layout['schema'], 'miliastra-graph-layout/v1')
         self.assertGreater(layout['graph_count'], 0)
         node = layout['graphs'][0]['nodes'][0]

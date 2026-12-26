@@ -456,7 +456,7 @@ def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None
                 places += [f'if 序号 == {slot}:', f'    设置自定义变量(self.game, 目标实体=玩家, 变量名="{TEAM}", 变量值={number}, 是否触发事件=False)']
         for slots, position, rotation in systems.starts:
             for slot in slots:
-                places += [f'if 序号 == {slot}:', f'    传送玩家(self.game, 玩家实体=玩家, 目标位置={vector(position)}, 目标旋转={vector(rotation)})']
+                places += [f'if 序号 == {slot}:', f'    传送玩家_超限(self.game, 玩家实体=玩家, 目标位置={vector(position)}, 目标旋转={vector(rotation)})']
         book.player().on(*CREATED, MINE, None, places)
     for skill, slot in systems.slots:
         book.character().on(*CREATED, ['玩家 = 获取角色归属的玩家实体(self.game, self.owner_entity)'], None, [
@@ -596,9 +596,9 @@ def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None
     if (out / 'play-case.json').is_file():
         # The playtest case and regression cases run on the finished level, every build.
         _write(out / 'play.json', play_spec(out, '@level', '@level'))
-        job['beyond'] = {'spec': 'play.json'}
+        job['screen'] = {'spec': 'play.json'}
         if (out / 'ui' / 'component-map.json').is_file():
-            job['beyond']['component_map'] = 'ui/component-map.json'
+            job['screen']['component_map'] = 'ui/component-map.json'
     if scene.get('objects') or scene.get('builder') or scene.get('environment'):
         job['scene'] = {'spec': 'scene.json'}
     if operations:
@@ -729,8 +729,7 @@ def play_spec(source: Path, gil: str, digest: str) -> dict[str, Any]:
     case = read_json(source / 'play-case.json') if (source / 'play-case.json').is_file() else {
         'format': 'qxqy-autotest', 'version': 1, 'name': '开局', 'events': [], 'asserts': []}
     play = {'schema': 2,
-            'gil': {'source': gil, 'sha256': digest, 'root_guid': root, 'canvas': 'pc-16-9',
-                    'template_names': [t['name'] for t in spec.get('templates', [])]},
+            'gil': {'source': gil, 'sha256': digest, 'root_guid': root, 'canvas': 'pc-16-9'},
             'scripts': [{'source': gil, 'sha256': digest, 'mapping': mapping, 'control_guid': root,
                          'path': Path(mapping).stem}],
             'case': case}

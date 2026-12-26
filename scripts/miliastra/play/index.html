@@ -131,6 +131,7 @@ header{grid-template-columns:1fr 2fr 1fr}
   .paired #task2{left:auto;right:10px}
   .paired #task:before,.paired #task2:before{font-size:11px}
 }
+canvas.ui{pointer-events:none;inset:auto;cursor:default}
 </style>
 </head>
 <body>
@@ -160,7 +161,7 @@ header{grid-template-columns:1fr 2fr 1fr}
 <h2>已暂停</h2>
 <p>点地面、拖动方向盘或用方向键走动。开始移动后计时，按 R 重开。</p>
 <p id="duo" hidden>这是同一台设备上的两名玩家。按 Q 或点「换人」切换，另一人会留在原地。</p>
-<p>关卡的节点图和脚本都在电脑上运行，和自动试玩、路线用的是同一套。画面只画白盒物件，脚本写的字列在上方，按钮可以直接点。角色外观、镜头、地形和官方模型不画，真实联机和编辑器效果仍需实测。</p>
+<p>关卡的节点图和脚本都在电脑上运行，和自动试玩、路线用的是同一套。场景只画白盒物件，界面脚本画的控件叠在画面上，可以直接点。角色外观、镜头、地形和官方模型不画，真实联机和编辑器效果仍需实测。</p>
 <div class="line"><button id="mode" hidden>换人数</button><button class="primary" id="resume">继续玩</button></div>
 </dialog>
 <dialog id="notes">
@@ -184,7 +185,7 @@ header{grid-template-columns:1fr 2fr 1fr}
   try {
     const {scene,code} = JSON.parse(document.getElementById('data').textContent)
     const modules = new Map()
-    for (const key of ['geometry','render','view','controls']) {
+    for (const key of ['geometry','render','view','canvas','controls']) {
       const src = code[key].replace(/from '\.\/([a-z]+)\.mjs'/g, (_,dep) => {
         if (!modules.has(dep)) throw Error('未找到页面组件')
         return 'from ' + JSON.stringify(modules.get(dep))

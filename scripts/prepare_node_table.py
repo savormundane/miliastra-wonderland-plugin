@@ -6,6 +6,9 @@ Inputs are read as data:
   --static    genshin-ts resources/client_node_static_metadata.json (order of typed variants, literal-only pins)
   --samples   genshin-ts resources/client_node_metadata.json (what a freshly placed client node stores)
   --guide     a folder with the official node documents as Markdown (what a node does)
+  --levels    levels the editor saved, such as the asset hub's official templates (what Graph Code writes for a port it leaves out)
+
+With --code-only and --levels, only the Graph Code part of the present table is worked out again.
 """
 from collections import defaultdict
 from pathlib import Path
@@ -206,7 +209,7 @@ def build(args):
             if order:
                 row['choices'] = order
         nodes.append(row)
-    keep_code(nodes)
+    keep_code(nodes, args.levels)
     usages(nodes, documents(args.guide))
     table = {
         'schema': 1, 'game': source['sources'][0]['gameVersion'],
@@ -215,29 +218,110 @@ def build(args):
                   for e in sorted(enums) if str(e) in source['enums']},
         'nodes': nodes,
     }
+    write_table(table)
+    return {'nodes': len(nodes), 'enums': len(table['enums']), 'source_sha256': sha(raw),
+            'bytes': OUTPUT.stat().st_size, 'usage': sum('usage' in n for n in nodes)}
+
+
+# Graph Code names for ports the game leaves unnamed or names twice.
+BINARY = {'0': '左值', '1': '右值'}
+CLIENT_BINARY = {'1': '左值', '2': '右值'}
+PORT_NAMES = {
+    **dict.fromkeys((200, 202, 204, 206), BINARY), 208: {'0': '被模数', '1': '模数'},
+    **dict.fromkeys((200006, 200179), {'1': '输入1', '2': '输入2'}),
+    **dict.fromkeys((*range(200007, 200015), *range(200180, 200188)), CLIENT_BINARY),
+    **dict.fromkeys((200000, 200122), {'0': '结果'}), **dict.fromkeys((300003, 300004), {'0': '结构体'}),
+}
+# What a node does, where the official documents say nothing.
+USAGE = {2: '条件为真走「是」，为假走「否」。', 3: '按输入的值走对应的分支，都不对应时走默认分支。'}
+# Ports Graph Code may leave out. What it then writes is the value most levels the editor saved hold there (--levels).
+ATTACK = ('伤害增量 攻击盒实体类型筛选列表 触发类型 命中场景特效 攻击盒为长方体时的缩放 攻击盒为球体时的半径 攻击盒为扇形时的高度 '
+          '攻击盒为扇形时的扇角度 攻击盒为扇形时的扇半径 攻击盒为扇形时的内半径 攻击盒为扇形时的检测方向 攻击层筛选 攻击标签列表 元素类型 '
+          '元素攻击强效 打击类型 攻击类型 打断值 是否是绝对伤害 命中特效 受击击退朝向 是否屏蔽伤害跳字 命中场景特效偏移 命中场景特效旋转 '
+          '命中场景特效缩放 命中特效偏移 命中特效旋转 命中特效缩放 本次攻击的仇恨倍率 本次攻击的仇恨增量 命中水平冲量 命中垂直冲量').split()
+TACTICS = (*range(200130, 200132), *range(200133, 200142), 200246, 200303, *range(200308, 200312))
+OPTIONAL = {
+    14: ('输入2',), 200179: ('输入2',), 70: ('单位标签索引列表',), 252: ('旋转', '拥有者实体'), 256: ('拥有者实体', '追踪目标', '单位标签索引列表'),
+    297: ('施加者实体', '单位状态参数字典'), 301: ('移除者实体',), 303: ('能力单元所属实体', '发起者实体'), 617: ('铭牌配置ID列表',),
+    632: ('默认返回选择',), 697: ('发起者实体',), 698: ('治疗标签列表',), 757: ('旋转', '归属者实体', '单位标签索引列表'),
+    200039: ('字符串1', '字符串2', '字符串3'), 200052: ('追踪目标',),
+    **dict.fromkeys((200051, 200059, *range(200111, 200117)), ATTACK), **dict.fromkeys(TACTICS, ('战术上下文',)),
+}
+
+
+def write_table(table):
     head = {k: v for k, v in table.items() if k not in ('nodes', 'enums')}
     dump = lambda value: json.dumps(value, ensure_ascii=False, separators=(',', ':'))
     lines = [dump(head)[:-1] + ',"enums":{']
     lines.append(',\n'.join(f'{dump(k)}:{dump(v)}' for k, v in table['enums'].items()))
     lines.append('},"nodes":[')
-    lines.append(',\n'.join(map(dump, nodes)))
+    lines.append(',\n'.join(map(dump, table['nodes'])))
     lines.append(']}')
     OUTPUT.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
-    return {'nodes': len(nodes), 'enums': len(table['enums']), 'source_sha256': sha(raw),
-            'bytes': OUTPUT.stat().st_size, 'usage': sum('usage' in n for n in nodes)}
 
 
-def keep_code(nodes):
-    """What Graph Code adds to a node (former names, names of unnamed pins, values to fill in) is written by hand. A name the game
-    just changed joins the former ones, so existing Graph Code keeps working."""
-    before = {row['id']: row for row in json.loads(OUTPUT.read_text(encoding='utf-8'))['nodes']}
+def refresh_code(levels):
+    table = json.loads(OUTPUT.read_text(encoding='utf-8'))
+    keep_code(table['nodes'], levels)
+    write_table(table)
+    return {'nodes': len(table['nodes']), 'with_code': sum('code' in row for row in table['nodes'])}
+
+
+def keep_code(nodes, levels=None):
+    """What Graph Code adds to a node: names of unnamed ports, a description, and what to write for a port left out."""
+    before = {row['id']: row.get('code', {}).get('defaults', {}) for row in json.loads(OUTPUT.read_text(encoding='utf-8'))['nodes']}
+    held = usual_inputs(nodes, levels) if levels else None
     for row in nodes:
-        old = before.get(row['id'], {})
-        code = dict(old.get('code', {}))
-        if old and old['zh'] != row['zh']:
-            code['former'] = [*code.get('former', ()), old['zh']]
+        row.pop('code', None)
+        names = {PORT_NAMES.get(row['id'], {}).get(str(index)) or port[0] for index, port in enumerate(row.get('in', ()))
+                 if not (len(port) > 2 and port[2].get('hidden'))}
+        left_out = [name for name in OPTIONAL.get(row['id'], ()) if name in names]
+        code = {**({'names': PORT_NAMES[row['id']]} if row['id'] in PORT_NAMES else {}),
+                **({'usage': USAGE[row['id']]} if row['id'] in USAGE and not row.get('usage') else {})}
+        if left_out:
+            code['defaults'] = {name: (held(row, name) if held else before.get(row['id'], {}).get(name)) for name in left_out}
         if code:
             row['code'] = code
+
+
+def usual_inputs(nodes, levels):
+    """For a port left out, the value most saved nodes of its kind hold there: half of at least twenty, or nothing."""
+    import sys
+    from collections import Counter
+    sys.path.insert(0, str(Path(__file__).parent))
+    from graph_language import enum_values
+    from miliastra.native.graph_file import load
+    from miliastra.native.graph_ir import Link
+    from miliastra.native.graph_words import Words
+    wanted = {row['id']: row for row in nodes if row['id'] in OPTIONAL}
+    seen = defaultdict(Counter)
+    for path in levels:
+        words = Words.read(Path(path).read_bytes())
+        for record in words.contents['graphs'] + words.contents['composite_graphs']:
+            try:
+                graph, _ = load(record, words)
+            except ValueError:
+                continue
+            for node in graph.values():
+                row = wanted.get(getattr(node, 'row', {}).get('id'))
+                for index, port in enumerate(row.get('in', ()) if row else ()):
+                    name = PORT_NAMES.get(row['id'], {}).get(str(index)) or port[0]
+                    if name in OPTIONAL[row['id']] and not isinstance(node.inputs.get(index), Link):
+                        value = getattr(node.inputs.get(index), 'value', None)
+                        seen[name, port[1]][json.dumps(list(value) if isinstance(value, tuple) else value)] += 1
+
+    def held(row, name):
+        token = next(port[1] for index, port in enumerate(row['in'])
+                     if (PORT_NAMES.get(row['id'], {}).get(str(index)) or port[0]) == name)
+        counts = seen[name, token]
+        total = sum(counts.values())
+        if total < 20 or counts.most_common(1)[0][1] * 2 < total:
+            return None
+        value = json.loads(counts.most_common(1)[0][0])
+        if token.startswith('E<') and value is not None:
+            return enum_values(token).get(str(value), value)
+        return bool(value) if token == 'Bol' and value is not None else value
+    return held
 
 
 def client_order(ident, node, static, order):
@@ -263,6 +347,14 @@ def client_order(ident, node, static, order):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ('nodes', 'palette', 'static', 'samples'):
-        parser.add_argument('--' + name, required=True)
+        parser.add_argument('--' + name)
     parser.add_argument('--guide')
-    print(json.dumps(build(parser.parse_args()), ensure_ascii=False, indent=2))
+    parser.add_argument('--levels', nargs='+')
+    parser.add_argument('--code-only', action='store_true')
+    options = parser.parse_args()
+    if options.code_only:
+        print(json.dumps(refresh_code(options.levels), ensure_ascii=False, indent=2))
+    else:
+        if not all((options.nodes, options.palette, options.static, options.samples)):
+            parser.error('--nodes、--palette、--static 和 --samples 都要给')
+        print(json.dumps(build(options), ensure_ascii=False, indent=2))

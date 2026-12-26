@@ -832,7 +832,7 @@ tut('lua-errors.html', '千星奇域 Lua 报错怎么修', '用千星奇域开�
 end</code></pre>
 <h2>例 2：没有报错，但参数填错了</h2>
 <p>有些错误不会马上报出来。比如脚本里写了 <code>script:EnableUpdate("false")</code>：这里要的是 <code>false</code>（是/否），却填成了带引号的文字 <code>"false"</code>。让 AI 检查这一行，它会对照插件里的 Lua 功能说明找出问题，改成 <code>script:EnableUpdate(false)</code> 后再检查，两项都通过。</p>
-<p>想确认按钮点了以后有没有反应，可以接着看<a href="{BLOB}samples/beyond-button/README.md">按钮点击预览</a>，不用开编辑器就能看到界面和日志。</p>
+<p>想确认按钮点了以后有没有反应，可以接着看<a href="{BLOB}samples/screen-button/README.md">按钮点击预览</a>，不用开编辑器就能看到界面和日志。</p>
 ''', 'samples/creator-demos/lua/README.md')
 
 tut('gil-review.html', '安全地修改千星奇域关卡', '用千星奇域开发插件修改关卡 GIL：AI 先只读查看，给出修改计划，你同意后另存新文件，并自动核对原文件没被改动。', f'''
@@ -1203,7 +1203,7 @@ tut('lua-errors.html', 'Fix Lua errors', 'Use the Miliastra Wonderland plugin to
 end</code></pre>
 <h2>Example 2: no error, but a wrong argument</h2>
 <p>Some mistakes don't show up right away. Say the script has <code>script:EnableUpdate("false")</code>: this needs <code>false</code> (a yes/no value), but it was given the quoted text <code>"false"</code>. Ask the AI to check this line; it finds the problem against the plugin's Lua API reference, changes it to <code>script:EnableUpdate(false)</code> and checks again, and both checks pass.</p>
-<p>To check that the button responds when clicked, continue with the <a href="{BLOB}samples/beyond-button/README.md">button click preview</a> (in Chinese) to see the UI and logs without opening the editor.</p>
+<p>To check that the button responds when clicked, continue with the <a href="{BLOB}samples/screen-button/README.md">button click preview</a> (in Chinese) to see the UI and logs without opening the editor.</p>
 ''', 'samples/creator-demos/lua/README.md')
 
 tut('gil-review.html', 'Edit a level safely', 'Use the Miliastra Wonderland plugin to edit a GIL level: the AI reads it first, gives an edit plan, saves a new file after you agree, and checks automatically that the original was not changed.', f'''

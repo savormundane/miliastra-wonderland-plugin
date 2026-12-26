@@ -1,4 +1,5 @@
 import {View} from './view.mjs'
+import {drawPaint} from './canvas.mjs'
 
 const $ = id => document.getElementById(id)
 const keys = new Set()
@@ -72,6 +73,7 @@ export function start(scene,worker,fail) {
     $('nub').style.transform = ''
   }
   function fresh(players = count, record = false) {
+    screens.length = 0
     unpress()
     if (players!==2 && paired) setPair(false)
     count = players
@@ -94,9 +96,60 @@ export function start(scene,worker,fail) {
     update()
     hint('现在控制 ' + (seat+1) + ' 号玩家',1.4)
   }
+  // What the screen scripts draw, over the scene of the seat it belongs to: 1600 × 900, fitted and centred.
+  const screens = [], overlays = new Map()
+  function overlay(area) {
+    let o = overlays.get(area)
+    if (!o) {
+      const el = document.createElement('canvas')
+      el.className = 'ui'
+      el.setAttribute('aria-hidden','true')
+      area.canvas.after(el)
+      o = {el, ctx: el.getContext('2d'), shown: null}
+      overlays.set(area, o)
+    }
+    return o
+  }
+  function place(o, area) {
+    const s = o.shown
+    if (!s || !s.paint.length) { o.el.style.display = 'none'; return }
+    const b = area.canvas.getBoundingClientRect(), k = Math.min(b.width/s.width, b.height/s.height)
+    Object.assign(o.el.style, {display:'block', left:b.left+(b.width-s.width*k)/2+'px', top:b.top+(b.height-s.height*k)/2+'px',
+      width:s.width*k+'px', height:s.height*k+'px'})
+  }
+  function showScreen(area, s) {
+    const o = overlay(area)
+    if (o.shown !== s) {
+      o.shown = s
+      if (s) {
+        if (o.el.width !== s.width) o.el.width = s.width
+        if (o.el.height !== s.height) o.el.height = s.height
+        drawPaint(o.ctx, s.paint, s.width, s.height)
+      }
+    }
+    place(o, area)
+  }
+  function showScreens() {
+    showScreen(view, screens[paired ? 0 : seat] || null)
+    if (peer) showScreen(peer, paired ? screens[1] || null : null)
+  }
+  window.addEventListener('resize', () => overlays.forEach((o, area) => place(o, area)))
+  // A click on a control the script listens to goes to the screen, not to the ground. Y counts up, as in the game.
+  function screenTap(area, i, e) {
+    const o = overlays.get(area), s = o?.shown
+    if (!s || o.el.style.display === 'none') return false
+    const b = o.el.getBoundingClientRect()
+    const x = (e.clientX-b.left)/b.width*s.width, y = s.height-(e.clientY-b.top)/b.height*s.height
+    if (!s.hot.some(r => Math.abs(x-r.x) <= r.w/2 && Math.abs(y-r.y) <= r.h/2)) return false
+    worker.postMessage({type:'tap', seat:i, x, y})
+    return true
+  }
+
   function update() {
     const player = frame.seats[seat]
     if (!player) return
+    frame.seats.forEach((p,i) => { if (p.screen) screens[i] = p.screen })
+    showScreens()
     const labels = frame.seats.map(p=>Object.values(p.text).filter(Boolean))
     const hud = JSON.stringify([seat,paired,labels])
     if (hud !== previousHUD) {
@@ -264,6 +317,7 @@ export function start(scene,worker,fail) {
     el.addEventListener('pointerdown',e => {
       if (!ready || paused() || frame.done || e.button!==0) return
       const i = player()
+      if (screenTap(area, i, e)) { e.preventDefault(); return }
       if (!paired) {
         unpress()
         tap(i,e.clientX,e.clientY)

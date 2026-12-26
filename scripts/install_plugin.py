@@ -108,7 +108,7 @@ def extract(archive, expected, destination, version):
     skills = {path.parent.name for path in (bundle / 'skills').glob('*/SKILL.md')}
     if skills != required_skills:
         raise ValueError('ZIP 中的 Skill 不符合完整安装包清单。')
-    for p in ('LICENSE', 'scripts/runtime-requirements.lock', 'scripts/mcp_launcher.cjs', 'vendor/beyond/bundle.json'):
+    for p in ('LICENSE', 'scripts/runtime-requirements.lock', 'scripts/mcp_launcher.cjs', 'scripts/miliastra/client/runtime/lua/lua.wasm'):
         if not (bundle / p).is_file():
             raise ValueError('安装包缺少文件 ' + p)
     return bundle

@@ -278,6 +278,15 @@ class PlayTests(unittest.TestCase):
         with played(level, None, 3) as result:
             self.assertEqual({}, result()['goals'])
 
+    def test_text_that_does_not_fit_its_box_is_reported(self):
+        value = timed(2)
+        value['ui']['labels'].append({'name': '窄牌', 'text': '这一行提示写得太长，框又太窄，放不下', 'size': [80, 14], 'anchor': 'bottom'})
+        made(self.tmp, value)
+        trial = read_json(self.tmp / 'out' / 'level' / 'trial.json')
+        found = [row['text'] for row in trial['problems'] if row['kind'] == 'text_overflow']
+        self.assertTrue(found and '窄牌' in found[0], trial['problems'])
+        self.assertNotIn('进度', found[0])
+
     def test_a_made_game_is_played_to_both_ends(self):
         report = made(self.tmp, timed(2))
         self.assertEqual(report['trial']['errors'], 0, report['trial'])

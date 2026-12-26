@@ -1,5 +1,4 @@
-"""Show a local Lua/Canvas session and relay desktop pointer events to it."""
-import base64
+"""Show a local screen session and relay desktop pointer events to it."""
 import io
 import json
 import queue
@@ -173,7 +172,9 @@ def play_window(command, env, *, record=None):
                         return
                     if frame:
                         size = (frame['width'], frame['height'])
-                        with Image.open(io.BytesIO(base64.b64decode(frame['png']))) as raster:
+                        from miliastra.client.draw import render
+                        png, _ = render(frame['paint'], *size, background=(24, 26, 31, 255))
+                        with Image.open(io.BytesIO(png)) as raster:
                             raster.thumbnail(limit, Image.Resampling.LANCZOS)
                             image = ImageTk.PhotoImage(raster, master=window)
                         canvas.configure(width=image.width(), height=image.height())

@@ -157,12 +157,11 @@ jobs:
         run: |
           $env:MILIASTRA_WONDERLAND_PYTHON = (Get-Command python).Source
           node scripts/mcp_launcher.cjs --check
-      - &canvas
-        name: Fetch the locked Windows Canvas
+      - name: Fetch the editor-saved levels used by tests
         shell: pwsh
         run: |
-          "MILIASTRA_TEST_BEYOND_ARCHIVE=$env:RUNNER_TEMP/canvas.zip" >> $env:GITHUB_ENV
-          python -B -c "import os,sys; from pathlib import Path; sys.path.insert(0,'scripts'); from beyond_native import download_native_archive,read_native_lock; download_native_archive(read_native_lock(Path('vendor/beyond')), Path(os.environ['RUNNER_TEMP']) / 'canvas.zip')"
+          git clone --depth 1 --quiet https://github.com/savormundane/miliastra-wonderland-hub "$env:RUNNER_TEMP/hub"
+          "MILIASTRA_HUB=$env:RUNNER_TEMP/hub" >> $env:GITHUB_ENV
       - name: Run selected Python regressions
         env:
           TESTS: ${{ needs.repository.outputs.tests }}
@@ -202,12 +201,11 @@ jobs:
       - *python
       - *node
       - *dependencies
-      - *canvas
       - name: Build ZIP and npm packages from the same commit
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          $releaseArgs = @('--output', "$env:RUNNER_TEMP/release", '--with-npm', '--beyond-native-archive', $env:MILIASTRA_TEST_BEYOND_ARCHIVE)
+          $releaseArgs = @('--output', "$env:RUNNER_TEMP/release", '--with-npm')
           python -B scripts/prepare_release.py @releaseArgs
       - name: Exercise the Agent Plugins, Codex and Claude MCP declarations from the ZIP
         shell: pwsh

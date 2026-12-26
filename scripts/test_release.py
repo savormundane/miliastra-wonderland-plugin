@@ -77,7 +77,7 @@ class ReleaseTests(unittest.TestCase):
         self.write(
             "skills/fixture/SKILL.md", "---\nname: fixture\ndescription: Neutral fixture\n---\n"
         )
-        self.write("vendor/beyond/node_modules/fixture/index.js", "export const value = 1;\n")
+        self.write("vendor/tool/node_modules/fixture/index.js", "export const value = 1;\n")
         self.write("runtime/fixture.bin", "neutral binary input\n")
         self.write("references/中文 文件.txt", "Unicode fixture\n")
         self.write(".gitignore", ".venv/\n")
@@ -148,7 +148,7 @@ class ReleaseTests(unittest.TestCase):
                         "mcp.json",
                         "skills/fixture/SKILL.md",
                         "runtime/fixture.bin",
-                        "vendor/beyond/node_modules/fixture/index.js",
+                        "vendor/tool/node_modules/fixture/index.js",
                         "references/中文 文件.txt",
                     }
                     self.assertTrue(expected.issubset(names))
@@ -401,7 +401,6 @@ class ReleaseTests(unittest.TestCase):
         self.write("scripts/scene.py", "# An approved runtime source\n")
         self.write("public-files.txt", "README.md\npackage.json\npublic-files.txt\nscripts/scene.py\n")
         self.write("distribution.json", '{"schema": 1, "exclude_prefixes": [], "exclude_files": []}')
-        self.write("vendor/beyond/native-canvas.json", '{"files": {}}')
         with tarfile.open(self.base / "dsh-miliastra-wonderland-1.2.3.tgz", "w:gz") as archive:
             for path in ("README.md", "package.json"):
                 archive.add(self.root / path, arcname=f"package/{path}")

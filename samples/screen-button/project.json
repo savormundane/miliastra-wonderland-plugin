@@ -1,0 +1,18 @@
+{
+  "canvas": {"id": "pc-16-9", "width": 1600, "height": 900},
+  "root": {
+    "name": "Root",
+    "kind": "container",
+    "showCursor": true,
+    "anchorMinX": 0, "anchorMinY": 0, "anchorMaxX": 1, "anchorMaxY": 1,
+    "sizeDeltaX": 0, "sizeDeltaY": 0,
+    "children": [
+      {"name": "Action", "kind": "button", "sizeDeltaX": 150, "sizeDeltaY": 50, "children": [
+        {"name": "Face", "kind": "image", "imageId": 100001, "imageColor": 4282090688,
+         "anchorMinX": 0, "anchorMinY": 0, "anchorMaxX": 1, "anchorMaxY": 1, "sizeDeltaX": 0, "sizeDeltaY": 0},
+        {"name": "Label", "kind": "textbox", "text": "Start", "fontSize": 24, "horizontalAlignment": "Middle", "verticalAlignment": "Middle",
+         "anchorMinX": 0, "anchorMinY": 0, "anchorMaxX": 1, "anchorMaxY": 1, "sizeDeltaX": 0, "sizeDeltaY": 0}
+      ]}
+    ]
+  }
+}

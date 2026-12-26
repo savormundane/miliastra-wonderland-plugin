@@ -482,7 +482,7 @@ def produce_summary(report):
     if report.get('kind') in ('miliastra-game-update', 'miliastra-game-read'):
         return report
     files = report.get('files', report.get('files_sha256', {}))
-    selected = ['level.gil', 'bindings.json', 'scene/scene.gia', 'whitebox/whitebox.gia', 'beyond/preview.png', 'play.html', 'trial.json',
+    selected = ['level.gil', 'bindings.json', 'scene/scene.gia', 'whitebox/whitebox.gia', 'screen/preview.png', 'play.html', 'trial.json',
                 'storage-comparison.json', 'storage-rehearsal.json', 'replay.html']
     selected.extend(name for name in files if name.startswith('fitted-assets/')
                     and name.endswith(('/mounted.lua', '/catalog.json')))

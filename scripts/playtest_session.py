@@ -127,8 +127,8 @@ def read_recording(path, binding, compare):
             validate_observations(record['binding'], record['timeline']['points'])
         if not all(_valid_sha(record['binding'][key]) for key in ('spec_sha256', 'artifact_sha256')):
             raise ValueError('缺少原版配置或产物摘要。')
-        if record['binding']['backend_sha256'] != binding['backend_sha256']:
-            raise ValueError('回放后端版本不同，请先使用原版本复盘。')
+        if record['binding'].get('runtime_sha256') != binding['runtime_sha256']:
+            raise ValueError('回放的运行时版本不同，请先用录制时的插件版本复盘。')
         if record['binding'] != binding and not compare:
             raise ValueError('配置、挂载或产物已变化。请选原版回放，或明确使用 --compare 对照新版本。')
         if record['binding']['kind'] != binding['kind']:
@@ -159,13 +159,34 @@ def _differences(before, after):
     return fields
 
 
+def _draw_frames(scratch, points):
+    """The paint lists the worker kept, as pictures named by the SHA-256 of their PNG."""
+    from miliastra.client.draw import render
+    drawn = {}
+    for point in points:
+        key = point.get('image')
+        if not key:
+            continue
+        if key not in drawn:
+            source = scratch / (key + '.paint.json')
+            if not source.is_file():
+                drawn[key] = key if (scratch / (key + '.png')).is_file() else None
+                continue
+            frame = read_json(source)
+            png, _ = render(frame['paint'], frame['width'], frame['height'])
+            drawn[key] = sha(png)
+            (scratch / (drawn[key] + '.png')).write_bytes(png)
+        point['image'] = drawn[key]
+
+
 def _review_checks(command, env):
     # Run only after the desktop or replay worker has closed. A check timeout must not lose a take.
     report = Path(command[-1]).with_name('regressions.json')
     try:
         subprocess.run([*command[:-1], str(report), '--regressions'], env=env, capture_output=True,
                        timeout=45, check=True)
-        return read_json(report)
+        from client_preview import finish_regressions
+        return finish_regressions(read_json(report))
     except (OSError, ValueError, subprocess.SubprocessError):
         return {'status': 'not_checked', 'cases': [], 'message': '独立回归执行中断，请用本版试玩配置重新检查。'}
 
@@ -204,7 +225,7 @@ def _save(directory, scratch, inputs, binding, timeline, baseline, recording, co
     if scope:
         summary['component_scope'] = scope
     if regressions:
-        summary['regressions'] = {**regressions, 'layer': 'external_lua_model',
+        summary['regressions'] = {**regressions, 'layer': 'client_runtime',
                                   'artifact_sha256': binding['artifact_sha256']}
     if baseline:
         first_target = next((d for d in differences if 'pressed_control' in d['fields']), None)
@@ -267,12 +288,13 @@ def _save_incident(out, journal, binding, error):
     data = {'schema': 1, 'format': 'miliastra-playtest-incident', 'status': 'interrupted',
             'editor': 'not_checked', 'host': 'not_checked', 'gameplay': 'not_checked',
             'layer': 'interactive_software_preview', 'artifact_sha256': binding['artifact_sha256'],
-            'spec_sha256': binding['spec_sha256'], 'backend_sha256': binding['backend_sha256'],
+            'spec_sha256': binding['spec_sha256'],
             'error': message[-3000:], 'last_valid': last, 'pending_input': attempted,
             'inputs': events, 'marks': notes}
     with output_directory(out) as stage:
         frame = '<p>没有可用的前一帧。</p>'
         if last and _valid_sha(last['image']):
+            _draw_frames(journal.parent, [last])
             image = journal.parent / (last['image'] + '.png')
             if image.is_file() and not linked(image) and sha_file(image) == last['image']:
                 shutil.copyfile(image, stage/'last.png')
@@ -337,6 +359,7 @@ def run_session(command, env, job, inputs, binding, out, *, record=None, recordi
             raise ValueError('软件复盘失败。' + proc.stderr[-2000:])
     try:
         timeline = read_json(result_path)
+        _draw_frames(result_path.parent, timeline['points'])
         _validate_timeline(timeline)
         collect_actions(binding, timeline['points'])
         validate_actions(binding, timeline['points'])

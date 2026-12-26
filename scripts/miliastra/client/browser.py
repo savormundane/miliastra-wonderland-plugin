@@ -1,4 +1,4 @@
-"""An offline local UI playtest, using the same pinned Studio, Lua VM and project as the final GIL check."""
+"""An offline local UI playtest page: the plugin's own client runtime and the checked case of a build, in one file."""
 from base64 import b64encode
 import html
 import json
@@ -6,17 +6,13 @@ from pathlib import Path
 import posixpath
 import re
 
-from authoring_io import read_json, sha, sha_file
-from beyond_backend import BUNDLED, read_bundle_revision
-from joint_simulator import script_from_gil
+from authoring_io import PLUGIN, read_json, sha, sha_file
 from miliastra.client.regressions import pointer_events
 
 
 TEMPLATES = Path(__file__).parent
-SESSION = 'studio/play/session.js'
-RUNNER = 'studio/autotest/runner.js'
-RENDERER = 'studio/host-png.js'
-WASM = 'client/lua-runtime/wasm/'
+RUNTIME = TEMPLATES / 'runtime'
+ENTRIES = ('session.mjs', 'layout.mjs', 'canvas.mjs')
 IMPORT = re.compile(r"""(\bfrom\s+|\bimport\s*)['"]([^'"\n]+)['"](?: with \{ type: 'json' \})?""")
 
 
@@ -33,99 +29,69 @@ def offline_worker(code):
     return (TEMPLATES / 'offline_loader.mjs').read_text(encoding='utf-8') + '\n' + code
 
 
-def _runtime(pin, manifest, *, entries=(SESSION, RUNNER, RENDERER)):
-    """Assemble a closed module graph. Adapters are applied in memory, never patched into the vendor tree."""
-    def load(name):
-        if name not in manifest['files']:
-            raise ValueError('浏览器预览依赖未登记 ' + name)
-        raw = (BUNDLED / name).read_bytes()
-        if sha(raw) != manifest['files'][name]:
-            raise ValueError('浏览器预览依赖与锁定版本不一致 ' + name)
-        return raw
-
-    host = {
-        'node:fs': 'export const readFileSync = () => self.luaBinary;',
-        'node:crypto': 'export const randomUUID = () => crypto.randomUUID();',
-        'node:module': 'export const createRequire = () => () => self.canvasAdapter;',
-        '@napi-rs/canvas': 'export const createCanvas = self.canvasAdapter.createCanvas;',
-        'studio/host/local-font.js': 'export const localFontStack = () => \'"Microsoft YaHei", "PingFang SC", sans-serif\';',
-    }
+def _runtime():
+    """The runtime's modules as one closed graph, with the Lua build and the licences that come with it."""
+    from client_preview import runtime_digest
     modules, active = {}, set()
 
     def visit(name):
         if name in active:
-            raise ValueError('Unexpected browser preview module cycle')
+            raise ValueError('界面运行时的模块循环引用')
         if name in modules:
             return
         active.add(name)
-        if name in host:
-            code = host[name]
-        elif name.endswith('.json'):
-            code = 'export default ' + _json(json.loads(load(name))) + ';'
-        else:
-            code = load(name).decode('utf-8')
-            if name == WASM + 'index.js':
-                code = _adapt(code, "readFileSync(new URL('./lua53.wasm', import.meta.url))", 'readFileSync()')
-            elif name == RENDERER:
-                code = _adapt(code, 'data: toPng(canvas),', 'data: canvas.transferToImageBitmap(),', first=True)
+        raw = (RUNTIME / name).read_text(encoding='utf-8')
+        code = 'export default ' + _json(json.loads(raw)) + ';' if name.endswith('.json') else raw
 
         def link(match):
             prefix, spec = match.groups()
-            dep = posixpath.normpath(posixpath.join(posixpath.dirname(name), spec)) if spec.startswith('.') else spec
+            if not spec.startswith('.'):
+                raise ValueError('试玩页只能带上运行时自己的模块：' + spec)
+            dep = posixpath.normpath(posixpath.join(posixpath.dirname(name), spec))
             visit(dep)
             return prefix + "'mw-preview:" + dep + "'"
 
         modules[name] = IMPORT.sub(link, code)
         active.remove(name)
 
-    for entry in entries:
+    for entry in ENTRIES:
         visit(entry)
-    notices = [load('LICENSE').decode(), load(WASM + 'NOTICE.txt').decode()]
-    # Keep corresponding simulator and VM build information accessible offline, including the adapter source.
-    sources = {WASM + name: load(WASM + name).decode('utf-8')
-               for name in ('BUILD.md', 'adapter.c', 'os.c', 'setjmp.h', 'build.py')}
-    return {'modules': list(modules.items()), 'wasm': _base64(load(WASM + 'lua53.wasm')),
-            'license': '\n\n'.join(notices), 'sources': sources, 'commit': pin['upstream_commit']}
+    notices = [(PLUGIN / 'LICENSE').read_text(encoding='utf-8'), (RUNTIME / 'lua/LICENSE').read_text(encoding='utf-8')]
+    sources = {'lua/host.c': (RUNTIME / 'lua/host.c').read_text(encoding='utf-8'),
+               'lua/build.py': (RUNTIME / 'lua/build.py').read_text(encoding='utf-8')}
+    return {'modules': list(modules.items()), 'wasm': _base64((RUNTIME / 'lua/lua.wasm').read_bytes()),
+            'license': '\n\n'.join(notices), 'sources': sources, 'commit': runtime_digest()[:12]}
 
 
 def _adapt(source, old, new, *, first=False):
     if old not in source or not first and source.count(old) != 1:
-        raise ValueError('浏览器适配器与随包模拟器不匹配')
+        raise ValueError('试玩页模板与插件版本不符')
     return source.replace(old, new, 1)
 
 
 def _game(level, play, digest, project):
-    assets = project['assets'] if 'assets' in project else {'server': project}
-    ids = {}
-    todo = [assets['server']['root']]
-    while todo:
-        node = todo.pop()
-        if node.get('guid'):
-            if node['guid'] in ids:
-                raise ValueError('界面控件重复')
-            ids[node['guid']] = node['id']
-        todo.extend(node.get('children', ()))
     raw = (level / 'level.gil').read_bytes()
     if sha(raw) != digest:
         raise ValueError('制作试玩页期间成品已变化')
+    from miliastra.client.ui_tree import project as screen
+    shown, mounts, _ = screen(raw, play['gil']['root_guid'], play['gil']['canvas'])
+    if json.loads(json.dumps(shown)) != project:
+        raise ValueError('试玩页的界面与本次检查的界面不同')
     scripts = []
     for row in play['scripts']:
-        if row['sha256'] != digest or row['source'] != 'level.gil' or row['control_guid'] not in ids:
+        if row['sha256'] != digest or row['source'] != 'level.gil':
             raise ValueError('挂载脚本与试玩关卡不符')
-        source, binding = script_from_gil(raw, row['mapping'])
-        targets = [s['id'] for s in binding['scripts'] if s['name'] == row['mapping']]
-        if len(targets) != 1 or not any(x['control_guid'] == row['control_guid'] and x['script_guid'] == targets[0]
-                                        for x in binding['script_bindings']):
+        match = [m for m in mounts if m['mapping'] == row['mapping'] and m['control'] == row['control_guid']]
+        if len(match) != 1:
             raise ValueError('无法从本次成品确认界面挂载')
-        scripts.append({'path': row['path'], 'controlId': ids[row['control_guid']], 'source': source})
-    return {'server': assets['server'], 'client': assets.get('client'), 'scripts': scripts,
-            'case': pointer_events(play['case'])}
+        scripts.append({'path': row['path'], 'control': row['control_guid'], 'source': match[0]['source']})
+    return {'project': shown, 'scripts': scripts, 'case': pointer_events(play['case'])}
 
 
 def build_page(level, version):
     """Only a single-player screen with a checked local interaction can be a browser game."""
     level = Path(level)
-    play_path, results = level / 'play.json', level / 'beyond'
+    play_path, results = level / 'play.json', level / 'screen'
     if not play_path.is_file() or not (results / 'manifest.json').is_file():
         return None
     from game_systems import SECTIONS
@@ -142,19 +108,19 @@ def build_page(level, version):
     manifest = read_json(results / 'manifest.json')
     if manifest.get('status') != 'passed':
         return None
-    for name in ('external-simulation.json', 'converted-project.json'):
+    for name in ('screen.json', 'project.json'):
         if manifest.get('files', {}).get(name) != sha_file(results / name):
             raise ValueError('试玩证据与成品不符 ' + name)
-    report = read_json(results / 'external-simulation.json')
+    report = read_json(results / 'screen.json')
     digest = version['level_sha256']
-    pin, vendor = read_bundle_revision(BUNDLED)
-    if report.get('backend_bundle_sha256') != pin['bundle_sha256']:
+    from client_preview import runtime_digest
+    if report.get('runtime_sha256') != runtime_digest():
         return None
     if (report.get('status') != 'passed' or report.get('gil_binding', {}).get('sha256') != digest
             or report['checks']['assertions']['status'] != 'passed' or play['gil']['sha256'] != digest):
         raise ValueError('缺少本次成品的交互证据')
-    bundle = _game(level, play, digest, read_json(results / 'converted-project.json'))
-    assets = _runtime(pin, vendor)
+    bundle = _game(level, play, digest, read_json(results / 'project.json'))
+    assets = _runtime()
     preview = results / 'preview.png'
     if preview.exists() and manifest['files'].get(preview.name) == sha_file(preview):
         bundle['fallback'] = _base64(preview.read_bytes())
@@ -172,4 +138,4 @@ def build_page(level, version):
     page = page.replace('@@TITLE@@', title, 1)
     (level / 'play.html').write_text(page, encoding='utf-8', newline='\n')
     return {'file': 'play.html', 'scope': 'local_ui', 'level_sha256': digest,
-            'runtime': 'beyond_wasm', 'requires_browser_self_test': True, 'feedback_default': 'off'}
+            'runtime': 'client_runtime', 'requires_browser_self_test': True, 'feedback_default': 'off'}

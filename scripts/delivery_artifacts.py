@@ -5,7 +5,7 @@ def roles(files):
     result={}
     evidence={'manifest.json','production-report.json','build-report.json',
               'report.json','native-report.json','native-audit.json',
-              'dependency-graph.json','environment.json','simulation.json','experiment.json','external-simulation.json','trial.json',
+              'dependency-graph.json','environment.json','simulation.json','experiment.json','screen.json','trial.json',
               'source-map.json','client-bindings.json','client-check.json','client-replies.json','storage-mount.json',
               'protocol-client-targets.json','platform-report.json','resource-report.json','client-resource-report.json','project-report.json','native-diff.json','native-plan.json'}
     intermediate={'base.gil','legacy-job.json','graph-job.json','graph-bindings.json','resource-job.json'}

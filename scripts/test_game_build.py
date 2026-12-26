@@ -111,7 +111,7 @@ class RuleTests(unittest.TestCase):
         self.assertIn('if 值4 > 9:', code)  # >= 10 on integers
         self.assertIn('native_id("entity:gate")', code)
         self.assertIn('结算状态="胜利"', code)
-        self.assertIn('传送玩家(self.game, 玩家实体=玩家, 目标位置=(0.0, 2.0, 0.0)', code)
+        self.assertIn('传送玩家_超限(self.game, 玩家实体=玩家, 目标位置=(0.0, 2.0, 0.0)', code)
 
     def test_comparisons_reduce_to_equal_and_greater(self):
         for op, bound, expected in (('<', 3, '3 > 值1'), ('<=', 3, '4 > 值1'), ('==', 3, '值1 == 3'), ('>', 3, '值1 > 3')):

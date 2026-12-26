@@ -128,7 +128,7 @@ def library():
         entry = {
             'id': ident, 'scope': row['side'], 'call': identifier(row['zh']), 'name': row['zh'],
             'category': CATEGORIES[row['class']], 'description': row.get('usage') or code.get('usage', ''),
-            'former_names': [*code.get('former', ()), *([row['zh']] if row['zh'] != identifier(row['zh']) else ())],
+            'other_names': [row['zh']] if row['zh'] != identifier(row['zh']) else [],
         }
         for side, key in (('in', 'input'), ('out', 'output')):
             entry[key + 's'], enums, types = ports(row, side)
@@ -150,18 +150,3 @@ def _table_lines():
 def table_line(ident):
     return _table_lines()[ident]
 
-
-@lru_cache(maxsize=None)
-def spellings(side):
-    """Every former name of a node -> its row."""
-    result = {}
-    for row in nodes().values():
-        if row['side'] == side and row['graphs']:
-            for name in row.get('code', {}).get('former', ()):
-                result.setdefault(identifier(name), row)
-    present = {identifier(row['zh']) for row in nodes().values() if row['side'] == side and row['graphs']}
-    return {name: row for name, row in result.items() if name not in present}
-
-
-def former_ports(row):
-    return {port_identifier(old): name for old, name in row.get('code', {}).get('former_ports', {}).items()}

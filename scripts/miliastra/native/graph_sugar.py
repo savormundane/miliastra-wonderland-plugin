@@ -11,7 +11,7 @@ CASTS = {'int': '整数', 'float': '浮点数', 'str': '字符串', 'bool': '布
 MATHS = {'sqrt': '算术平方根运算', 'sin': '正弦函数', 'cos': '余弦函数', 'tan': '正切函数', 'asin': '反正弦函数', 'acos': '反余弦函数',
          'atan': '反正切函数', 'degrees': '弧度转角度', 'radians': '角度转弧度', 'log': '对数运算', 'pow': '幂运算', 'fabs': '绝对值运算'}
 RANDOMS = {'randint': ('获取随机整数', '获取随机数'), 'uniform': ('获取随机浮点数', '获取随机数')}
-OPERATORS = {ast.Mod: '模运算', ast.Pow: '幂运算', ast.BitAnd: '按位与', ast.BitOr: '按位或', ast.BitXor: '按位异或',
+OPERATORS = {ast.Mod: '取余运算', ast.Pow: '幂运算', ast.BitAnd: '按位与', ast.BitOr: '按位或', ast.BitXor: '按位异或',
              ast.LShift: '左移运算', ast.RShift: '右移运算'}
 LOOKUPS = {'取值', '改值', '删值', '包含', '清空'}
 

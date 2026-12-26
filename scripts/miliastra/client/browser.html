@@ -73,8 +73,8 @@ section .note{display:none}nav{width:auto}#status{font-size:13px}footer{margin-t
       <p>默认不记录操作。选择记录后会从头开始，只在内存保留本局画面内的按压、移动和松开，最多 2 分钟或 600 次。超限或重开会清空。点「这里不对」可选择保存反馈，文件需要你自己交给 AI。</p>
       <button disabled id="record">从头记录这一局</button>
     </details>
-    <details><summary>模拟器及许可</summary>
-      <p id="credit"></p><button id="source">保存模拟器源码与许可</button>
+    <details><summary>运行时及许可</summary>
+      <p id="credit"></p><button id="source">保存运行时源码与许可</button>
       <pre id="license"></pre>
     </details>
   </footer>
@@ -98,8 +98,8 @@ const feedback = $('feedback')
 let worker, state = 'waiting', mode = 'play', activePointer, lastBeat, pulse, trace, labels = []
 $('title').textContent = game.title
 $('license').textContent = runtime.license
-$('credit').textContent = 'Beyond · ' + runtime.commit + ' · 已适配浏览器离线运行。'
-$('source').onclick = () => save('studio-source.json', {...runtime, wasm: undefined})
+$('credit').textContent = '千星奇域插件的界面运行时 · ' + runtime.commit + ' · 离线运行。'
+$('source').onclick = () => save('runtime-source.json', {...runtime, wasm: undefined})
 function save(name, value) {
   const a = document.createElement('a')
   a.download = name

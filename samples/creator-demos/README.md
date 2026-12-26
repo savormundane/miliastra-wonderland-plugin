@@ -19,5 +19,5 @@
 
 | 样例 | 用途 |
 | --- | --- |
-| [按钮点击预览](../beyond-button/README.md) | 不开编辑器，离线模拟点击一个按钮，查看预览画面和 Lua 日志。 |
+| [按钮点击预览](../screen-button/README.md) | 不开编辑器，离线模拟点击一个按钮，查看预览画面和 Lua 日志。 |
 | [信号协议输入](../../references/workflows/protocol-v2.md) | 把[有序命令](../protocol/ordered.json)或[状态快照](../protocol/snapshot.json)当作制作配置的输入。 |

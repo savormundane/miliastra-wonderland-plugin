@@ -5,9 +5,9 @@ import asyncio
 import json
 import os
 import subprocess
+import sys
 import tempfile
 from mcp import Client, StdioServerParameters
-from beyond_native import NATIVE_BINARY, native_canvas_environment, read_native_lock, verify_native_files
 from miliastra.mcp.bridge import OPERATIONS
 
 
@@ -50,23 +50,24 @@ async def check(config, node, adapter=None, *, require_render=False):
             result = await client.call_tool('api_lookup', {'symbol': symbol})
             if result.is_error or result.structured_content['status'] != 'passed':
                 raise ValueError('MCP 查询未成功。查询项 ' + symbol)
-    backend = bundle / 'vendor/beyond'
-    native_lock = read_native_lock(backend)
-    software_png = 'not_checked'
-    if native_lock is None or verify_native_files(backend, native_lock):
-        binding = backend / NATIVE_BINARY if native_lock else None
-        with tempfile.TemporaryDirectory(prefix='ugc-smoke-') as td:
-            probe = Path(td) / 'render.mjs'
-            probe.write_text('import {createStudio} from ' + json.dumps((backend / 'studio/index.js').as_uri()) + ';\n'
-                             'import {createDefaultProject} from ' + json.dumps((backend / 'studio/ui/authoring.js').as_uri()) + ';\n'
-                             'import {renderPaintPng} from ' + json.dumps((backend / 'studio/host-png.js').as_uri()) + ';\n'
-                             'let s=createStudio(createDefaultProject());s.playStart();s.playStep(.1);'
-                             'let p=s.playGet({paint:true});let r=renderPaintPng(p.paint,p.canvasWidth,p.canvasHeight);'
-                             's.playStop();if(r.data.length<100)throw Error("软件预览返回了空 PNG");console.log(r.data.length);', encoding='utf-8')
-            subprocess.run([node, str(probe)], check=True, env=native_canvas_environment(binding))
-        software_png = 'passed'
+    # One screen through the plugin's own runtime and drawing: a label shown and drawn into a PNG.
+    sys_path = str(bundle / 'scripts')
+    with tempfile.TemporaryDirectory(prefix='ugc-smoke-') as td:
+        spec = Path(td) / 'screen.json'
+        (Path(td) / 'project.json').write_text(json.dumps({'root': {'name': 'Root', 'kind': 'container', 'children': [
+            {'name': 'Label', 'kind': 'textbox', 'text': '你好', 'sizeDeltaX': 200, 'sizeDeltaY': 60}]}}), encoding='utf-8')
+        (Path(td) / 'main.lua').write_text('print("ready")', encoding='utf-8')
+        import hashlib
+        digest = hashlib.sha256((Path(td) / 'main.lua').read_bytes()).hexdigest()
+        spec.write_text(json.dumps({'schema': 2, 'project': 'project.json', 'scripts': [{'source': 'main.lua', 'sha256': digest, 'path': 'main'}],
+                                    'case': {'format': 'qxqy-autotest', 'version': 1, 'asserts': [{'kind': 'log', 'contains': 'ready'}]}}), encoding='utf-8')
+        code = ('import sys,json;sys.path.insert(0,' + json.dumps(sys_path) + ');from client_preview import run;'
+                'r=run(' + json.dumps(str(spec)) + ',' + json.dumps(str(Path(td) / 'out')) + ',preview=True);'
+                'assert r["status"]=="passed" and r["preview_generated"],r')
+        subprocess.run([sys.executable, '-c', code], check=True)
+        software_png = 'passed' if (Path(td) / 'out/preview.png').stat().st_size > 100 else 'failed'
     if require_render and software_png != 'passed':
-        raise ValueError('随包 Windows Canvas 未生成软件预览。')
+        raise ValueError('界面预览没有生成 PNG。')
     print(json.dumps({'stdio': 'passed', 'tools': len(tools), 'software_png': software_png,
                       'agent_host': 'not_checked', 'editor': 'not_checked', 'game_host': 'not_checked'}))
 

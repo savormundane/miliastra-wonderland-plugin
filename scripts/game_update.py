@@ -646,10 +646,10 @@ def _update(description, previous, out, destination, base, review, decisions):
         cases = 'not_applicable'
         if (source / 'play.json').is_file():
             # Same playtest case and regression cases as a fresh build, on the updated level.
-            from beyond_backend import run as run_beyond
+            from client_preview import run as run_screen
 
             mapping = source / 'ui' / 'component-map.json'
-            run_beyond(source / 'play.json', None, level_dir / 'beyond', final_gil=probe,
+            run_screen(source / 'play.json', level_dir / 'screen', final_gil=probe,
                        component_map=read_json(mapping) if mapping.is_file() else None)
             cases = 'passed'
         _mark_graphs(source, raw)

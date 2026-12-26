@@ -64,7 +64,7 @@ def distribution_exclusions(source, *, required=False):
     return prefixes, files
 
 
-def build_release(source, output, layout='auto', archive_root=None, *, beyond_native_archive=None):
+def build_release(source, output, layout='auto', archive_root=None):
     source, output = Path(source).resolve(), Path(output).absolute()
     if os.path.lexists(output):
         raise FileExistsError(f'Output already exists: {output}')
@@ -169,35 +169,9 @@ def build_release(source, output, layout='auto', archive_root=None, *, beyond_na
                 or config['$schema'] != portable_schema + 'mcp.schema.json'
                 or not isinstance(config['mcpServers'], dict) or not config['mcpServers']):
             raise ValueError('Invalid Agent Plugins MCP configuration')
-    beyond = Path('vendor/beyond')
-    native_lock = beyond / 'native-canvas.json'
-    locked_members = {}
-    if beyond_native_archive is not None and not (source / native_lock).is_file():
-        raise ValueError('A Beyond native archive requires vendor/beyond/native-canvas.json')
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.ugc-package-', dir=output.parent) as staging:
         staging = Path(staging)
-        if (source / native_lock).is_file():
-            from beyond_native import (download_native_archive, extract_native_archive,
-                                       read_native_lock, verify_native_files)
-            if native_lock not in members or beyond / 'bundle.json' not in members:
-                raise ValueError('The full Windows ZIP must include the Beyond lock and manifest')
-            lock = read_native_lock(source / beyond)
-            native_files = {beyond / relative: relative for relative in lock['files']}
-            if any(path.as_posix() in excluded_files or path.as_posix().startswith(tuple(excluded))
-                   for path in native_files):
-                raise ValueError('The full Windows ZIP must include the locked Beyond native files')
-            locked_members = {prefix + path.as_posix(): lock['files'][relative]
-                              for path, relative in native_files.items()}
-            native_source = source / beyond
-            bundled = verify_native_files(native_source, lock)
-            if beyond_native_archive is not None or not bundled:
-                archive = Path(beyond_native_archive) if beyond_native_archive is not None else staging / 'native-canvas.zip'
-                if beyond_native_archive is None:
-                    download_native_archive(lock, archive)
-                native_source = staging / 'native-canvas'
-                extract_native_archive(lock, archive, native_source)
-            members.update({path: native_source / relative for path, relative in native_files.items()})
         members = {prefix + path.as_posix(): members[path] for path in sorted(members)}
         validate_windows_names(members)
         staged = staging / 'package.zip'
@@ -207,10 +181,7 @@ def build_release(source, output, layout='auto', archive_root=None, *, beyond_na
                 info.compress_type = zipfile.ZIP_DEFLATED
                 info.create_system = 3
                 info.external_attr = 0o100644 << 16
-                contents = f.read_bytes()
-                if member in locked_members and hashlib.sha256(contents).hexdigest() != locked_members[member]:
-                    raise ValueError(f'ZIP native Canvas member SHA-256 mismatch: {member}')
-                archive.writestr(info, contents)
+                archive.writestr(info, f.read_bytes())
         with tempfile.TemporaryDirectory(prefix='ugc-zip-check-') as temporary, zipfile.ZipFile(staged) as archive:
             if archive.testzip() is not None:
                 raise ValueError('ZIP CRC failed')
@@ -251,8 +222,5 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--layout', choices=['auto', 'skill', 'plugin', 'agent-plugins'], default='auto')
     parser.add_argument('--archive-root')
-    parser.add_argument('--beyond-native-archive', type=Path,
-                        help='Use a local Beyond Windows x64 release asset verified against the source lock')
     args = parser.parse_args()
-    print(json.dumps(build_release(args.source, args.out, args.layout, args.archive_root,
-                                   beyond_native_archive=args.beyond_native_archive)))
+    print(json.dumps(build_release(args.source, args.out, args.layout, args.archive_root)))

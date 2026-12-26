@@ -1,0 +1,2610 @@
+{
+ "classes": {
+  "ClientUIAnimationControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "animationId": {
+     "tween": false,
+     "type": "integer",
+     "write": true
+    },
+    "layer": {
+     "tween": false,
+     "type": "EnumItem.UIAnimationLayer",
+     "write": true
+    },
+    "playSoundEffect": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    }
+   },
+   "methods": {
+    "PlayAnimation": {
+     "params": [],
+     "returns": []
+    },
+    "StopAnimation": {
+     "params": [],
+     "returns": []
+    }
+   }
+  },
+  "ClientUIBaseControl": {
+   "base": null,
+   "fields": {
+    "active": {
+     "tween": false,
+     "type": "boolean",
+     "write": false
+    },
+    "activeInHierarchy": {
+     "tween": false,
+     "type": "boolean",
+     "write": false
+    },
+    "alive": {
+     "tween": false,
+     "type": "boolean",
+     "write": false
+    },
+    "anchorMaxX": {
+     "tween": true,
+     "type": "NormalizedPercentage",
+     "write": true
+    },
+    "anchorMaxY": {
+     "tween": true,
+     "type": "NormalizedPercentage",
+     "write": true
+    },
+    "anchorMinX": {
+     "tween": true,
+     "type": "NormalizedPercentage",
+     "write": true
+    },
+    "anchorMinY": {
+     "tween": true,
+     "type": "NormalizedPercentage",
+     "write": true
+    },
+    "anchoredPositionX": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "anchoredPositionY": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "canControllerFocus": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "id": {
+     "tween": false,
+     "type": "number",
+     "write": false
+    },
+    "localRotationX": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "localRotationY": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "localRotationZ": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "localScaleX": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "localScaleY": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "localScaleZ": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "name": {
+     "tween": false,
+     "type": "string",
+     "write": true
+    },
+    "parent": {
+     "tween": false,
+     "type": "ClientControlType",
+     "write": true
+    },
+    "pivotX": {
+     "tween": true,
+     "type": "DecimalPercentage",
+     "write": true
+    },
+    "pivotY": {
+     "tween": true,
+     "type": "DecimalPercentage",
+     "write": true
+    },
+    "prefabIndex": {
+     "tween": false,
+     "type": "integer",
+     "write": false
+    },
+    "sizeDeltaX": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "sizeDeltaY": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "visible": {
+     "tween": false,
+     "type": "boolean",
+     "write": false
+    }
+   },
+   "methods": {
+    "AddKeyEventListener": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.KeyEventType"
+      },
+      {
+       "name": "callback",
+       "type": "fun(): boolean"
+      }
+     ],
+     "returns": []
+    },
+    "AddNavigationEventListener": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.ControllerNavigationEventType"
+      },
+      {
+       "name": "callback",
+       "type": "fun()"
+      }
+     ],
+     "returns": []
+    },
+    "FindChild": {
+     "params": [
+      {
+       "name": "path",
+       "type": "string"
+      }
+     ],
+     "returns": [
+      "ClientControlType?"
+     ]
+    },
+    "GetAnchorMax": {
+     "params": [],
+     "returns": [
+      "NormalizedPercentage",
+      "NormalizedPercentage"
+     ]
+    },
+    "GetAnchorMin": {
+     "params": [],
+     "returns": [
+      "NormalizedPercentage",
+      "NormalizedPercentage"
+     ]
+    },
+    "GetAnchoredPosition": {
+     "params": [],
+     "returns": [
+      "number",
+      "number"
+     ]
+    },
+    "GetChild": {
+     "params": [
+      {
+       "name": "name",
+       "type": "string|ClientControlName"
+      }
+     ],
+     "returns": [
+      "ClientControlType?"
+     ]
+    },
+    "GetChildren": {
+     "params": [],
+     "returns": [
+      "ClientControlType[]"
+     ]
+    },
+    "GetControllerNavigation": {
+     "params": [
+      {
+       "name": "navigationDir",
+       "type": "EnumItem.ControllerNavigationDir"
+      }
+     ],
+     "returns": [
+      "EnumItem.ControllerNavigationMode",
+      "ClientControlType?"
+     ]
+    },
+    "GetLocalRotation": {
+     "params": [],
+     "returns": [
+      "number",
+      "number",
+      "number"
+     ]
+    },
+    "GetLocalScale": {
+     "params": [],
+     "returns": [
+      "number",
+      "number",
+      "number"
+     ]
+    },
+    "GetPivot": {
+     "params": [],
+     "returns": [
+      "DecimalPercentage",
+      "DecimalPercentage"
+     ]
+    },
+    "GetScript": {
+     "params": [
+      {
+       "name": "scriptPrefabIndex",
+       "type": "number|ScriptMappingId"
+      }
+     ],
+     "returns": [
+      "Script?"
+     ]
+    },
+    "GetScriptByPath": {
+     "params": [
+      {
+       "name": "path",
+       "type": "string|ScriptReferencePath"
+      }
+     ],
+     "returns": [
+      "Script?"
+     ]
+    },
+    "GetScripts": {
+     "params": [],
+     "returns": [
+      "Script[]"
+     ]
+    },
+    "GetSiblingIndex": {
+     "params": [],
+     "returns": [
+      "number"
+     ]
+    },
+    "GetSizeDelta": {
+     "params": [],
+     "returns": [
+      "number",
+      "number"
+     ]
+    },
+    "RemoveAllKeyEventListeners": {
+     "params": [],
+     "returns": []
+    },
+    "RemoveAllNavigationEventListeners": {
+     "params": [],
+     "returns": []
+    },
+    "RemoveKeyEventListener": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.KeyEventType"
+      },
+      {
+       "name": "callback",
+       "type": "fun(): boolean"
+      }
+     ],
+     "returns": []
+    },
+    "RemoveKeyEventListeners": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.KeyEventType"
+      }
+     ],
+     "returns": []
+    },
+    "RemoveNavigationEventListener": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.ControllerNavigationEventType"
+      },
+      {
+       "name": "callback",
+       "type": "fun()"
+      }
+     ],
+     "returns": []
+    },
+    "RemoveNavigationEventListeners": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.ControllerNavigationEventType"
+      }
+     ],
+     "returns": []
+    },
+    "SetActive": {
+     "params": [
+      {
+       "name": "active",
+       "type": "boolean"
+      }
+     ],
+     "returns": []
+    },
+    "SetAnchorMax": {
+     "params": [
+      {
+       "name": "x",
+       "type": "NormalizedPercentage"
+      },
+      {
+       "name": "y",
+       "type": "NormalizedPercentage"
+      }
+     ],
+     "returns": []
+    },
+    "SetAnchorMin": {
+     "params": [
+      {
+       "name": "x",
+       "type": "NormalizedPercentage"
+      },
+      {
+       "name": "y",
+       "type": "NormalizedPercentage"
+      }
+     ],
+     "returns": []
+    },
+    "SetAnchoredPosition": {
+     "params": [
+      {
+       "name": "x",
+       "type": "number"
+      },
+      {
+       "name": "y",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    },
+    "SetAsFirstSibling": {
+     "params": [],
+     "returns": [
+      "boolean"
+     ]
+    },
+    "SetAsLastSibling": {
+     "params": [],
+     "returns": [
+      "boolean"
+     ]
+    },
+    "SetControllerNavigation": {
+     "params": [
+      {
+       "name": "navigationDir",
+       "type": "EnumItem.ControllerNavigationDir"
+      },
+      {
+       "name": "navigationMode",
+       "type": "EnumItem.ControllerNavigationMode"
+      },
+      {
+       "name": "navigationTarget",
+       "optional": true,
+       "type": "ClientControlType"
+      }
+     ],
+     "returns": []
+    },
+    "SetLocalRotation": {
+     "params": [
+      {
+       "name": "x",
+       "type": "number"
+      },
+      {
+       "name": "y",
+       "type": "number"
+      },
+      {
+       "name": "z",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    },
+    "SetLocalScale": {
+     "params": [
+      {
+       "name": "x",
+       "type": "number"
+      },
+      {
+       "name": "y",
+       "type": "number"
+      },
+      {
+       "name": "z",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    },
+    "SetPivot": {
+     "params": [
+      {
+       "name": "x",
+       "type": "DecimalPercentage"
+      },
+      {
+       "name": "y",
+       "type": "DecimalPercentage"
+      }
+     ],
+     "returns": []
+    },
+    "SetSiblingIndex": {
+     "params": [
+      {
+       "name": "index",
+       "type": "integer"
+      }
+     ],
+     "returns": [
+      "boolean"
+     ]
+    },
+    "SetSizeDelta": {
+     "params": [
+      {
+       "name": "deltaX",
+       "type": "number"
+      },
+      {
+       "name": "deltaY",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    },
+    "SetVisible": {
+     "params": [
+      {
+       "name": "visible",
+       "type": "boolean"
+      }
+     ],
+     "returns": []
+    }
+   }
+  },
+  "ClientUIContainerControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "disableCursorEventPassthrough": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "disableKeyEventPassthrough": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "isolateNavigation": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "showCursor": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    }
+   },
+   "methods": {}
+  },
+  "ClientUICursorEventAreaControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "raycastTarget": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    }
+   },
+   "methods": {
+    "AddCursorEventListener": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.CursorEventType"
+      },
+      {
+       "name": "callback",
+       "type": "fun(eventData: CursorEventData)"
+      }
+     ],
+     "returns": []
+    },
+    "RemoveAllCursorEventListeners": {
+     "params": [],
+     "returns": []
+    },
+    "RemoveCursorEventListener": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.CursorEventType"
+      },
+      {
+       "name": "callback",
+       "type": "fun(eventData: CursorEventData)"
+      }
+     ],
+     "returns": []
+    },
+    "RemoveCursorEventListeners": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.CursorEventType"
+      }
+     ],
+     "returns": []
+    },
+    "SimulateCursorClick": {
+     "params": [],
+     "returns": []
+    }
+   }
+  },
+  "ClientUIFullscreenAnimationControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "animationId": {
+     "tween": false,
+     "type": "integer",
+     "write": true
+    },
+    "playSoundEffect": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    }
+   },
+   "methods": {}
+  },
+  "ClientUIGridScrollerControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "interactable": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "itemCount": {
+     "tween": false,
+     "type": "integer",
+     "write": false
+    },
+    "itemPrefabIndex": {
+     "tween": false,
+     "type": "integer|ClientControlTemplateIndex",
+     "write": true
+    },
+    "layoutConstraint": {
+     "tween": false,
+     "type": "EnumItem.ScrollLayoutConstraint",
+     "write": false
+    },
+    "layoutConstraintFixedCount": {
+     "tween": false,
+     "type": "number",
+     "write": false
+    },
+    "raycastTarget": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "scrollDirection": {
+     "tween": false,
+     "type": "EnumItem.ScrollDirection",
+     "write": false
+    },
+    "scrollProgress": {
+     "tween": true,
+     "type": "NormalizedPercentage",
+     "write": true
+    },
+    "showScrollBar": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    }
+   },
+   "methods": {
+    "GetContentLength": {
+     "params": [],
+     "returns": [
+      "number"
+     ]
+    },
+    "GetItemIndex": {
+     "params": [
+      {
+       "name": "control",
+       "type": "ClientControlType"
+      }
+     ],
+     "returns": [
+      "integer"
+     ]
+    },
+    "GetItemSize": {
+     "params": [],
+     "returns": [
+      "number",
+      "number"
+     ]
+    },
+    "GetItemSpacing": {
+     "params": [],
+     "returns": [
+      "number",
+      "number"
+     ]
+    },
+    "GetPadding": {
+     "params": [],
+     "returns": [
+      "number",
+      "number",
+      "number",
+      "number"
+     ]
+    },
+    "RefreshItems": {
+     "params": [
+      {
+       "name": "itemCount",
+       "type": "integer"
+      },
+      {
+       "name": "callback",
+       "type": "fun(control: ClientControlType, index: integer)"
+      }
+     ],
+     "returns": []
+    },
+    "ScrollToItemAt": {
+     "params": [
+      {
+       "name": "index",
+       "type": "integer"
+      },
+      {
+       "name": "scrollAlignType",
+       "type": "EnumItem.ScrollAlignType"
+      }
+     ],
+     "returns": []
+    }
+   }
+  },
+  "ClientUIImageControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "enableMask": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "enableSoftEdge": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "fillAmount": {
+     "tween": true,
+     "type": "NormalizedPercentage",
+     "write": true
+    },
+    "fillHorizontalType": {
+     "tween": false,
+     "type": "EnumItem.ImageFillHorizontalType",
+     "write": true
+    },
+    "fillRadial90Type": {
+     "tween": false,
+     "type": "EnumItem.ImageFillRadial90Type",
+     "write": true
+    },
+    "fillRadialType": {
+     "tween": false,
+     "type": "EnumItem.ImageFillRadialType",
+     "write": true
+    },
+    "fillType": {
+     "tween": false,
+     "type": "EnumItem.ImageFillType",
+     "write": true
+    },
+    "fillVerticalType": {
+     "tween": false,
+     "type": "EnumItem.ImageFillVerticalType",
+     "write": true
+    },
+    "hideImageWhenMasked": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "horizontalSoftRange": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "imageColor": {
+     "tween": true,
+     "type": "ColorValue",
+     "write": true
+    },
+    "imageId": {
+     "tween": false,
+     "type": "integer",
+     "write": false
+    },
+    "imageSource": {
+     "tween": false,
+     "type": "EnumItem.ImageSource",
+     "write": false
+    },
+    "imageType": {
+     "tween": false,
+     "type": "EnumItem.ImageType",
+     "write": true
+    },
+    "reverseMaskArea": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "softEdgeMode": {
+     "tween": false,
+     "type": "EnumItem.ImageMaskSoftEdgeMode",
+     "write": true
+    },
+    "softEdgeWidthX": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "softEdgeWidthY": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    },
+    "verticalSoftRange": {
+     "tween": true,
+     "type": "number",
+     "write": true
+    }
+   },
+   "methods": {
+    "SetFillHorizontal": {
+     "params": [
+      {
+       "name": "fillHorizontalType",
+       "type": "EnumItem.ImageFillHorizontalType"
+      },
+      {
+       "name": "fillAmount",
+       "type": "NormalizedPercentage"
+      }
+     ],
+     "returns": []
+    },
+    "SetFillRadial180": {
+     "params": [
+      {
+       "name": "fillRadialType",
+       "type": "EnumItem.ImageFillRadialType"
+      },
+      {
+       "name": "fillAmount",
+       "type": "NormalizedPercentage"
+      }
+     ],
+     "returns": []
+    },
+    "SetFillRadial360": {
+     "params": [
+      {
+       "name": "fillRadialType",
+       "type": "EnumItem.ImageFillRadialType"
+      },
+      {
+       "name": "fillAmount",
+       "type": "NormalizedPercentage"
+      }
+     ],
+     "returns": []
+    },
+    "SetFillRadial90": {
+     "params": [
+      {
+       "name": "fillRadial90Type",
+       "type": "EnumItem.ImageFillRadial90Type"
+      },
+      {
+       "name": "fillAmount",
+       "type": "NormalizedPercentage"
+      }
+     ],
+     "returns": []
+    },
+    "SetFillUnused": {
+     "params": [],
+     "returns": []
+    },
+    "SetFillVertical": {
+     "params": [
+      {
+       "name": "fillVerticalType",
+       "type": "EnumItem.ImageFillVerticalType"
+      },
+      {
+       "name": "fillAmount",
+       "type": "NormalizedPercentage"
+      }
+     ],
+     "returns": []
+    },
+    "SetImage": {
+     "params": [
+      {
+       "name": "imageSource",
+       "type": "EnumItem.ImageSource"
+      },
+      {
+       "name": "imageId",
+       "type": "integer"
+      }
+     ],
+     "returns": []
+    },
+    "SetSoftEdgeWidth": {
+     "params": [
+      {
+       "name": "widthX",
+       "type": "number"
+      },
+      {
+       "name": "widthY",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    }
+   }
+  },
+  "ClientUIKeyHintControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "controllerKeyCode": {
+     "tween": false,
+     "type": "EnumItem.ControllerKeyCode",
+     "write": true
+    },
+    "keyboardKeyCode": {
+     "tween": false,
+     "type": "EnumItem.KeyboardKeyCode",
+     "write": true
+    }
+   },
+   "methods": {}
+  },
+  "ClientUIPresetButtonControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "clickAudioId": {
+     "tween": false,
+     "type": "integer",
+     "write": true
+    },
+    "interactable": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "raycastTarget": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    }
+   },
+   "methods": {
+    "AddCursorEventListener": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.CursorEventType"
+      },
+      {
+       "name": "callback",
+       "type": "fun(eventData: CursorEventData)"
+      }
+     ],
+     "returns": []
+    },
+    "RemoveAllCursorEventListeners": {
+     "params": [],
+     "returns": []
+    },
+    "RemoveCursorEventListener": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.CursorEventType"
+      },
+      {
+       "name": "callback",
+       "type": "fun(eventData: CursorEventData)"
+      }
+     ],
+     "returns": []
+    },
+    "RemoveCursorEventListeners": {
+     "params": [
+      {
+       "name": "eventType",
+       "type": "EnumItem.CursorEventType"
+      }
+     ],
+     "returns": []
+    },
+    "SimulateCursorClick": {
+     "params": [],
+     "returns": []
+    }
+   }
+  },
+  "ClientUIReferenceControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "referencedPrefabIndex": {
+     "tween": false,
+     "type": "integer",
+     "write": false
+    }
+   },
+   "methods": {}
+  },
+  "ClientUITextBoxControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "adaptiveFontSize": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "bgColor": {
+     "tween": true,
+     "type": "ColorValue",
+     "write": true
+    },
+    "enableOutline": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "fontColor": {
+     "tween": true,
+     "type": "ColorValue",
+     "write": true
+    },
+    "fontSize": {
+     "tween": true,
+     "type": "integer",
+     "write": true
+    },
+    "horizontalAlignment": {
+     "tween": false,
+     "type": "EnumItem.TextHorizontalAlignment",
+     "write": true
+    },
+    "minimumFontSize": {
+     "tween": true,
+     "type": "integer",
+     "write": true
+    },
+    "outlineColor": {
+     "tween": true,
+     "type": "ColorValue",
+     "write": true
+    },
+    "text": {
+     "tween": false,
+     "type": "string",
+     "write": true
+    },
+    "verticalAlignment": {
+     "tween": false,
+     "type": "EnumItem.TextVerticalAlignment",
+     "write": true
+    }
+   },
+   "methods": {}
+  },
+  "ClientUITextWindowControl": {
+   "base": "ClientUIBaseControl",
+   "fields": {
+    "adaptiveFontSize": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "bgColor": {
+     "tween": true,
+     "type": "ColorValue",
+     "write": true
+    },
+    "enableOutline": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "fontColor": {
+     "tween": true,
+     "type": "ColorValue",
+     "write": true
+    },
+    "fontSize": {
+     "tween": true,
+     "type": "integer",
+     "write": true
+    },
+    "horizontalAlignment": {
+     "tween": false,
+     "type": "EnumItem.TextHorizontalAlignment",
+     "write": true
+    },
+    "interactable": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "minimumFontSize": {
+     "tween": true,
+     "type": "integer",
+     "write": true
+    },
+    "outlineColor": {
+     "tween": true,
+     "type": "ColorValue",
+     "write": true
+    },
+    "showScrollBar": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "text": {
+     "tween": false,
+     "type": "string",
+     "write": true
+    },
+    "verticalAlignment": {
+     "tween": false,
+     "type": "EnumItem.TextVerticalAlignment",
+     "write": true
+    }
+   },
+   "methods": {}
+  },
+  "Color": {
+   "base": null,
+   "fields": {},
+   "methods": {}
+  },
+  "ColorValue": {
+   "base": null,
+   "fields": {},
+   "methods": {}
+  },
+  "CursorEventData": {
+   "base": null,
+   "fields": {
+    "dragging": {
+     "tween": false,
+     "type": "boolean",
+     "write": false
+    },
+    "touchId": {
+     "tween": false,
+     "type": "number",
+     "write": false
+    }
+   },
+   "methods": {
+    "GetPressUIPos": {
+     "params": [],
+     "returns": [
+      "number",
+      "number"
+     ]
+    },
+    "GetUIPos": {
+     "params": [],
+     "returns": [
+      "number",
+      "number"
+     ]
+    },
+    "GetUIPosDelta": {
+     "params": [],
+     "returns": [
+      "number",
+      "number"
+     ]
+    }
+   }
+  },
+  "PlayerCredential": {
+   "base": null,
+   "fields": {},
+   "methods": {}
+  },
+  "Script": {
+   "base": null,
+   "fields": {
+    "alive": {
+     "tween": false,
+     "type": "boolean",
+     "write": false
+    },
+    "enabled": {
+     "tween": false,
+     "type": "boolean",
+     "write": true
+    },
+    "id": {
+     "tween": false,
+     "type": "number",
+     "write": false
+    },
+    "object": {
+     "tween": false,
+     "type": "ClientControlType",
+     "write": false
+    },
+    "path": {
+     "tween": false,
+     "type": "string",
+     "write": false
+    },
+    "prefabIndex": {
+     "tween": false,
+     "type": "number",
+     "write": false
+    }
+   },
+   "methods": {
+    "EnableUpdate": {
+     "params": [
+      {
+       "name": "enabled",
+       "type": "boolean"
+      }
+     ],
+     "returns": []
+    },
+    "GetParam": {
+     "params": [
+      {
+       "name": "varName",
+       "type": "string|ScriptVariableName"
+      }
+     ],
+     "returns": [
+      "any"
+     ]
+    },
+    "Invoke": {
+     "params": [
+      {
+       "name": "funcName",
+       "type": "string"
+      },
+      {
+       "name": "...",
+       "type": "any"
+      }
+     ],
+     "returns": [
+      "any"
+     ]
+    },
+    "RegisterCustomVariableChangedHandler": {
+     "params": [
+      {
+       "name": "entity",
+       "type": "EnumItem.CustomVariableEntityType"
+      },
+      {
+       "name": "varName",
+       "type": "string|CustomVariableName"
+      },
+      {
+       "name": "callback",
+       "type": "fun(entity: EnumItem.CustomVariableEntityType, varName: string)"
+      }
+     ],
+     "returns": []
+    },
+    "RegisterServerSignalHandler": {
+     "params": [
+      {
+       "name": "signalName",
+       "type": "`T`|SignalName"
+      },
+      {
+       "name": "callback",
+       "type": "fun(signalName: string, signalParams: T|table)"
+      }
+     ],
+     "returns": []
+    },
+    "UnregisterCustomVariableChangedHandler": {
+     "params": [
+      {
+       "name": "entity",
+       "type": "EnumItem.CustomVariableEntityType"
+      },
+      {
+       "name": "varName",
+       "type": "string|CustomVariableName"
+      }
+     ],
+     "returns": []
+    },
+    "UnregisterServerSignalHandler": {
+     "params": [
+      {
+       "name": "signalName",
+       "type": "string|SignalName"
+      }
+     ],
+     "returns": []
+    }
+   }
+  },
+  "ServerSignal": {
+   "base": null,
+   "fields": {},
+   "methods": {
+    "AddBool": {
+     "params": [
+      {
+       "name": "value",
+       "type": "boolean"
+      }
+     ],
+     "returns": []
+    },
+    "AddBoolList": {
+     "params": [
+      {
+       "name": "values",
+       "type": "boolean[]"
+      }
+     ],
+     "returns": []
+    },
+    "AddConfigId": {
+     "params": [
+      {
+       "name": "value",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    },
+    "AddConfigIdList": {
+     "params": [
+      {
+       "name": "values",
+       "type": "number[]"
+      }
+     ],
+     "returns": []
+    },
+    "AddEntity": {
+     "params": [
+      {
+       "name": "value",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    },
+    "AddEntityList": {
+     "params": [
+      {
+       "name": "values",
+       "type": "number[]"
+      }
+     ],
+     "returns": []
+    },
+    "AddFloat": {
+     "params": [
+      {
+       "name": "value",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    },
+    "AddFloatList": {
+     "params": [
+      {
+       "name": "values",
+       "type": "number[]"
+      }
+     ],
+     "returns": []
+    },
+    "AddGuid": {
+     "params": [
+      {
+       "name": "value",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    },
+    "AddGuidList": {
+     "params": [
+      {
+       "name": "values",
+       "type": "number[]"
+      }
+     ],
+     "returns": []
+    },
+    "AddInt": {
+     "params": [
+      {
+       "name": "value",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    },
+    "AddIntList": {
+     "params": [
+      {
+       "name": "values",
+       "type": "number[]"
+      }
+     ],
+     "returns": []
+    },
+    "AddParam": {
+     "params": [
+      {
+       "name": "type",
+       "type": "EnumItem.ParamType"
+      },
+      {
+       "name": "value",
+       "type": "ServerDataType"
+      }
+     ],
+     "returns": []
+    },
+    "AddPrefabId": {
+     "params": [
+      {
+       "name": "value",
+       "type": "number"
+      }
+     ],
+     "returns": []
+    },
+    "AddPrefabIdList": {
+     "params": [
+      {
+       "name": "values",
+       "type": "number[]"
+      }
+     ],
+     "returns": []
+    },
+    "AddString": {
+     "params": [
+      {
+       "name": "value",
+       "type": "string"
+      }
+     ],
+     "returns": []
+    },
+    "AddStringList": {
+     "params": [
+      {
+       "name": "values",
+       "type": "string[]"
+      }
+     ],
+     "returns": []
+    },
+    "AddVector3": {
+     "params": [
+      {
+       "name": "value",
+       "type": "Vector3"
+      }
+     ],
+     "returns": []
+    },
+    "AddVector3List": {
+     "params": [
+      {
+       "name": "values",
+       "type": "Vector3[]"
+      }
+     ],
+     "returns": []
+    },
+    "SendSignal": {
+     "params": [],
+     "returns": []
+    }
+   }
+  },
+  "Tween": {
+   "base": null,
+   "fields": {},
+   "methods": {
+    "Complete": {
+     "params": [],
+     "returns": []
+    },
+    "Kill": {
+     "params": [
+      {
+       "name": "complete",
+       "type": "boolean"
+      }
+     ],
+     "returns": []
+    },
+    "Pause": {
+     "params": [],
+     "returns": []
+    },
+    "Play": {
+     "params": [],
+     "returns": [
+      "Tween"
+     ]
+    },
+    "Restart": {
+     "params": [],
+     "returns": []
+    },
+    "Resume": {
+     "params": [],
+     "returns": []
+    },
+    "SetEase": {
+     "params": [
+      {
+       "name": "easeType",
+       "type": "EnumItem.EaseType"
+      }
+     ],
+     "returns": [
+      "Tween"
+     ]
+    },
+    "SetLoops": {
+     "params": [
+      {
+       "name": "loops",
+       "type": "number"
+      }
+     ],
+     "returns": [
+      "Tween"
+     ]
+    },
+    "SetOnComplete": {
+     "params": [
+      {
+       "name": "callback",
+       "type": "fun()"
+      }
+     ],
+     "returns": [
+      "Tween"
+     ]
+    },
+    "SetOnStepComplete": {
+     "params": [
+      {
+       "name": "callback",
+       "type": "fun()"
+      }
+     ],
+     "returns": [
+      "Tween"
+     ]
+    },
+    "SetRelative": {
+     "params": [
+      {
+       "name": "relative",
+       "type": "boolean"
+      }
+     ],
+     "returns": [
+      "Tween"
+     ]
+    }
+   }
+  },
+  "TweenSequence": {
+   "base": null,
+   "fields": {},
+   "methods": {
+    "Append": {
+     "params": [
+      {
+       "name": "tween",
+       "type": "Tween"
+      }
+     ],
+     "returns": [
+      "TweenSequence"
+     ]
+    },
+    "AppendCallback": {
+     "params": [
+      {
+       "name": "callback",
+       "type": "fun()"
+      }
+     ],
+     "returns": [
+      "TweenSequence"
+     ]
+    },
+    "AppendInterval": {
+     "params": [
+      {
+       "name": "duration",
+       "type": "number"
+      }
+     ],
+     "returns": [
+      "TweenSequence"
+     ]
+    },
+    "Complete": {
+     "params": [],
+     "returns": []
+    },
+    "Insert": {
+     "params": [
+      {
+       "name": "time",
+       "type": "number"
+      },
+      {
+       "name": "tween",
+       "type": "Tween"
+      }
+     ],
+     "returns": [
+      "TweenSequence"
+     ]
+    },
+    "InsertCallback": {
+     "params": [
+      {
+       "name": "time",
+       "type": "number"
+      },
+      {
+       "name": "callback",
+       "type": "fun()"
+      }
+     ],
+     "returns": [
+      "TweenSequence"
+     ]
+    },
+    "Join": {
+     "params": [
+      {
+       "name": "tween",
+       "type": "Tween"
+      }
+     ],
+     "returns": [
+      "TweenSequence"
+     ]
+    },
+    "Kill": {
+     "params": [
+      {
+       "name": "complete",
+       "type": "boolean"
+      }
+     ],
+     "returns": []
+    },
+    "Pause": {
+     "params": [],
+     "returns": []
+    },
+    "Play": {
+     "params": [],
+     "returns": [
+      "TweenSequence"
+     ]
+    },
+    "Restart": {
+     "params": [],
+     "returns": []
+    },
+    "Resume": {
+     "params": [],
+     "returns": []
+    },
+    "SetLoops": {
+     "params": [
+      {
+       "name": "loops",
+       "type": "number"
+      }
+     ],
+     "returns": [
+      "TweenSequence"
+     ]
+    },
+    "SetOnComplete": {
+     "params": [
+      {
+       "name": "onComplete",
+       "type": "fun()"
+      }
+     ],
+     "returns": [
+      "TweenSequence"
+     ]
+    },
+    "SetOnStepComplete": {
+     "params": [
+      {
+       "name": "onStepComplete",
+       "type": "fun()"
+      }
+     ],
+     "returns": [
+      "TweenSequence"
+     ]
+    }
+   }
+  },
+  "Vector3": {
+   "base": null,
+   "fields": {
+    "x": {
+     "tween": false,
+     "type": "number",
+     "write": false
+    },
+    "y": {
+     "tween": false,
+     "type": "number",
+     "write": false
+    },
+    "z": {
+     "tween": false,
+     "type": "number",
+     "write": false
+    }
+   },
+   "methods": {}
+  }
+ },
+ "enums": {
+  "ControllerKeyCode": [
+   "CraftspersonKey1",
+   "CraftspersonKey2",
+   "CraftspersonKey3",
+   "CraftspersonKey4",
+   "CraftspersonKey5",
+   "CraftspersonKey6",
+   "CraftspersonKey7",
+   "CraftspersonKey8",
+   "CraftspersonKey9",
+   "CraftspersonKey10",
+   "CraftspersonKey11",
+   "CraftspersonKey12",
+   "CraftspersonKey13",
+   "CraftspersonKey14",
+   "SprintKey",
+   "JumpKey",
+   "InteractKey",
+   "NormalAttackKey",
+   "CharacterSkill1Key",
+   "CharacterSkill2Key",
+   "CharacterSkill3Key",
+   "CharacterSkill4Key",
+   "MenuConfirmKey",
+   "MenuBackKey",
+   "None"
+  ],
+  "ControllerNavigationDir": [
+   "Up",
+   "Down",
+   "Left",
+   "Right"
+  ],
+  "ControllerNavigationEventType": [
+   "Confirm",
+   "Cancel",
+   "Focus",
+   "LostFocus",
+   "RightStickUp",
+   "RightStickDown",
+   "RightStickLeft",
+   "RightStickRight",
+   "LeftStickUp",
+   "LeftStickDown",
+   "LeftStickLeft",
+   "LeftStickRight"
+  ],
+  "ControllerNavigationMode": [
+   "None",
+   "NearestControl",
+   "Specified"
+  ],
+  "CursorEventType": [
+   "CursorClick",
+   "CursorUp",
+   "CursorDown",
+   "CursorBeginDrag",
+   "CursorDrag",
+   "CursorEndDrag",
+   "CursorEnter",
+   "CursorExit"
+  ],
+  "CustomVariableEntityType": [
+   "Level",
+   "PlayerSelf",
+   "AvatarSelf"
+  ],
+  "Device": [
+   "KeyboardAndMouse",
+   "Controller",
+   "Mobile",
+   "MobileController"
+  ],
+  "EaseType": [
+   "Linear",
+   "InBack",
+   "InBounce",
+   "InCirc",
+   "InCubic",
+   "InElastic",
+   "InExpo",
+   "InQuad",
+   "InQuart",
+   "InQuint",
+   "InSine",
+   "OutBack",
+   "OutBounce",
+   "OutCirc",
+   "OutCubic",
+   "OutElastic",
+   "OutExpo",
+   "OutQuad",
+   "OutQuart",
+   "OutQuint",
+   "OutSine",
+   "InOutBack",
+   "InOutBounce",
+   "InOutCirc",
+   "InOutCubic",
+   "InOutElastic",
+   "InOutExpo",
+   "InOutQuad",
+   "InOutQuart",
+   "InOutQuint",
+   "InOutSine"
+  ],
+  "ImageFillHorizontalType": [
+   "Left",
+   "Right"
+  ],
+  "ImageFillRadial90Type": [
+   "BottomLeft",
+   "TopLeft",
+   "TopRight",
+   "BottomRight"
+  ],
+  "ImageFillRadialType": [
+   "Bottom",
+   "Top",
+   "Left",
+   "Right"
+  ],
+  "ImageFillType": [
+   "Unused",
+   "Horizontal",
+   "Vertical",
+   "Radial90",
+   "Radial180",
+   "Radial360"
+  ],
+  "ImageFillVerticalType": [
+   "Bottom",
+   "Top"
+  ],
+  "ImageMaskSoftEdgeMode": [
+   "Pixel",
+   "Percentage"
+  ],
+  "ImageSource": [
+   "StaticReference",
+   "Currency",
+   "Equipment",
+   "Faction",
+   "Item",
+   "Prefab",
+   "Skill",
+   "UnitStatus"
+  ],
+  "ImageType": [
+   "Basic",
+   "Stretch"
+  ],
+  "KeyEventType": [
+   "KeyboardCraftspersonKey1Down",
+   "KeyboardCraftspersonKey2Down",
+   "KeyboardCraftspersonKey3Down",
+   "KeyboardCraftspersonKey4Down",
+   "KeyboardCraftspersonKey5Down",
+   "KeyboardCraftspersonKey6Down",
+   "KeyboardCraftspersonKey7Down",
+   "KeyboardCraftspersonKey8Down",
+   "KeyboardCraftspersonKey9Down",
+   "KeyboardCraftspersonKey10Down",
+   "KeyboardCraftspersonKey11Down",
+   "KeyboardCraftspersonKey12Down",
+   "KeyboardCraftspersonKey13Down",
+   "KeyboardCraftspersonKey14Down",
+   "KeyboardCraftspersonKey15Down",
+   "KeyboardCraftspersonKey16Down",
+   "KeyboardCraftspersonKey17Down",
+   "KeyboardCraftspersonKey18Down",
+   "KeyboardCraftspersonKey19Down",
+   "KeyboardCraftspersonKey20Down",
+   "KeyboardCraftspersonKey21Down",
+   "KeyboardCraftspersonKey22Down",
+   "KeyboardCraftspersonKey23Down",
+   "KeyboardCraftspersonKey24Down",
+   "KeyboardCraftspersonKey25Down",
+   "KeyboardCraftspersonKey26Down",
+   "KeyboardCraftspersonKey27Down",
+   "KeyboardCraftspersonKey28Down",
+   "KeyboardCraftspersonKey29Down",
+   "KeyboardCraftspersonKey30Down",
+   "KeyboardCraftspersonKey31Down",
+   "KeyboardCraftspersonKey32Down",
+   "KeyboardCraftspersonKey33Down",
+   "KeyboardCraftspersonKey34Down",
+   "KeyboardCraftspersonKey35Down",
+   "KeyboardCraftspersonKey36Down",
+   "KeyboardCraftspersonKey37Down",
+   "KeyboardCraftspersonKey38Down",
+   "KeyboardCraftspersonKey39Down",
+   "KeyboardCraftspersonKey40Down",
+   "KeyboardCraftspersonKey41Down",
+   "KeyboardCraftspersonKey42Down",
+   "KeyboardCraftspersonKey43Down",
+   "KeyboardMoveForwardKeyDown",
+   "KeyboardMoveLeftKeyDown",
+   "KeyboardMoveBackwardKeyDown",
+   "KeyboardMoveRightKeyDown",
+   "KeyboardSwitchToWalkOrRunKeyDown",
+   "KeyboardSprintKeyDown",
+   "KeyboardJumpKeyDown",
+   "KeyboardDropKeyDown",
+   "KeyboardOpenShortcutWheelKeyDown",
+   "KeyboardInteractKeyDown",
+   "KeyboardNormalAttackKeyDown",
+   "KeyboardCharacterSkill1KeyDown",
+   "KeyboardCharacterSkill2KeyDown",
+   "KeyboardCharacterSkill3KeyDown",
+   "KeyboardCharacterSkill4KeyDown",
+   "KeyboardInventoryKeyDown",
+   "KeyboardEquipmentKeyDown",
+   "KeyboardMapKeyDown",
+   "KeyboardCraftspersonKey1Up",
+   "KeyboardCraftspersonKey2Up",
+   "KeyboardCraftspersonKey3Up",
+   "KeyboardCraftspersonKey4Up",
+   "KeyboardCraftspersonKey5Up",
+   "KeyboardCraftspersonKey6Up",
+   "KeyboardCraftspersonKey7Up",
+   "KeyboardCraftspersonKey8Up",
+   "KeyboardCraftspersonKey9Up",
+   "KeyboardCraftspersonKey10Up",
+   "KeyboardCraftspersonKey11Up",
+   "KeyboardCraftspersonKey12Up",
+   "KeyboardCraftspersonKey13Up",
+   "KeyboardCraftspersonKey14Up",
+   "KeyboardCraftspersonKey15Up",
+   "KeyboardCraftspersonKey16Up",
+   "KeyboardCraftspersonKey17Up",
+   "KeyboardCraftspersonKey18Up",
+   "KeyboardCraftspersonKey19Up",
+   "KeyboardCraftspersonKey20Up",
+   "KeyboardCraftspersonKey21Up",
+   "KeyboardCraftspersonKey22Up",
+   "KeyboardCraftspersonKey23Up",
+   "KeyboardCraftspersonKey24Up",
+   "KeyboardCraftspersonKey25Up",
+   "KeyboardCraftspersonKey26Up",
+   "KeyboardCraftspersonKey27Up",
+   "KeyboardCraftspersonKey28Up",
+   "KeyboardCraftspersonKey29Up",
+   "KeyboardCraftspersonKey30Up",
+   "KeyboardCraftspersonKey31Up",
+   "KeyboardCraftspersonKey32Up",
+   "KeyboardCraftspersonKey33Up",
+   "KeyboardCraftspersonKey34Up",
+   "KeyboardCraftspersonKey35Up",
+   "KeyboardCraftspersonKey36Up",
+   "KeyboardCraftspersonKey37Up",
+   "KeyboardCraftspersonKey38Up",
+   "KeyboardCraftspersonKey39Up",
+   "KeyboardCraftspersonKey40Up",
+   "KeyboardCraftspersonKey41Up",
+   "KeyboardCraftspersonKey42Up",
+   "KeyboardCraftspersonKey43Up",
+   "KeyboardMoveForwardKeyUp",
+   "KeyboardMoveLeftKeyUp",
+   "KeyboardMoveBackwardKeyUp",
+   "KeyboardMoveRightKeyUp",
+   "KeyboardSwitchToWalkOrRunKeyUp",
+   "KeyboardSprintKeyUp",
+   "KeyboardJumpKeyUp",
+   "KeyboardDropKeyUp",
+   "KeyboardOpenShortcutWheelKeyUp",
+   "KeyboardInteractKeyUp",
+   "KeyboardNormalAttackKeyUp",
+   "KeyboardCharacterSkill1KeyUp",
+   "KeyboardCharacterSkill2KeyUp",
+   "KeyboardCharacterSkill3KeyUp",
+   "KeyboardCharacterSkill4KeyUp",
+   "KeyboardInventoryKeyUp",
+   "KeyboardEquipmentKeyUp",
+   "KeyboardMapKeyUp",
+   "ControllerCraftspersonKey1Down",
+   "ControllerCraftspersonKey2Down",
+   "ControllerCraftspersonKey3Down",
+   "ControllerCraftspersonKey4Down",
+   "ControllerCraftspersonKey5Down",
+   "ControllerCraftspersonKey6Down",
+   "ControllerCraftspersonKey7Down",
+   "ControllerCraftspersonKey8Down",
+   "ControllerCraftspersonKey9Down",
+   "ControllerCraftspersonKey10Down",
+   "ControllerCraftspersonKey11Down",
+   "ControllerCraftspersonKey12Down",
+   "ControllerCraftspersonKey13Down",
+   "ControllerCraftspersonKey14Down",
+   "ControllerSprintKeyDown",
+   "ControllerJumpKeyDown",
+   "ControllerInteractKeyDown",
+   "ControllerNormalAttackKeyDown",
+   "ControllerCharacterSkill1KeyDown",
+   "ControllerCharacterSkill2KeyDown",
+   "ControllerCharacterSkill3KeyDown",
+   "ControllerCharacterSkill4KeyDown",
+   "ControllerMenuConfirmKeyDown",
+   "ControllerMenuBackKeyDown",
+   "ControllerCraftspersonKey1Up",
+   "ControllerCraftspersonKey2Up",
+   "ControllerCraftspersonKey3Up",
+   "ControllerCraftspersonKey4Up",
+   "ControllerCraftspersonKey5Up",
+   "ControllerCraftspersonKey6Up",
+   "ControllerCraftspersonKey7Up",
+   "ControllerCraftspersonKey8Up",
+   "ControllerCraftspersonKey9Up",
+   "ControllerCraftspersonKey10Up",
+   "ControllerCraftspersonKey11Up",
+   "ControllerCraftspersonKey12Up",
+   "ControllerCraftspersonKey13Up",
+   "ControllerCraftspersonKey14Up",
+   "ControllerSprintKeyUp",
+   "ControllerJumpKeyUp",
+   "ControllerInteractKeyUp",
+   "ControllerNormalAttackKeyUp",
+   "ControllerCharacterSkill1KeyUp",
+   "ControllerCharacterSkill2KeyUp",
+   "ControllerCharacterSkill3KeyUp",
+   "ControllerCharacterSkill4KeyUp",
+   "ControllerMenuConfirmKeyUp",
+   "ControllerMenuBackKeyUp"
+  ],
+  "KeyboardKeyCode": [
+   "CraftspersonKey1",
+   "CraftspersonKey2",
+   "CraftspersonKey3",
+   "CraftspersonKey4",
+   "CraftspersonKey5",
+   "CraftspersonKey6",
+   "CraftspersonKey7",
+   "CraftspersonKey8",
+   "CraftspersonKey9",
+   "CraftspersonKey10",
+   "CraftspersonKey11",
+   "CraftspersonKey12",
+   "CraftspersonKey13",
+   "CraftspersonKey14",
+   "CraftspersonKey15",
+   "CraftspersonKey16",
+   "CraftspersonKey17",
+   "CraftspersonKey18",
+   "CraftspersonKey19",
+   "CraftspersonKey20",
+   "CraftspersonKey21",
+   "CraftspersonKey22",
+   "CraftspersonKey23",
+   "CraftspersonKey24",
+   "CraftspersonKey25",
+   "CraftspersonKey26",
+   "CraftspersonKey27",
+   "CraftspersonKey28",
+   "CraftspersonKey29",
+   "CraftspersonKey30",
+   "CraftspersonKey31",
+   "CraftspersonKey32",
+   "CraftspersonKey33",
+   "CraftspersonKey34",
+   "CraftspersonKey35",
+   "CraftspersonKey36",
+   "CraftspersonKey37",
+   "CraftspersonKey38",
+   "CraftspersonKey39",
+   "CraftspersonKey40",
+   "CraftspersonKey41",
+   "CraftspersonKey42",
+   "CraftspersonKey43",
+   "MoveForwardKey",
+   "MoveLeftKey",
+   "MoveBackwardKey",
+   "MoveRightKey",
+   "SwitchToWalkOrRunKey",
+   "SprintKey",
+   "JumpKey",
+   "DropKey",
+   "OpenShortcutWheelKey",
+   "InteractKey",
+   "NormalAttackKey",
+   "CharacterSkill1Key",
+   "CharacterSkill2Key",
+   "CharacterSkill3Key",
+   "CharacterSkill4Key",
+   "InventoryKey",
+   "EquipmentKey",
+   "MapKey",
+   "None"
+  ],
+  "LanguageType": [
+   "LanguageChs",
+   "LanguageCht",
+   "LanguageDeu",
+   "LanguageEng",
+   "LanguageFra",
+   "LanguageInd",
+   "LanguageIta",
+   "LanguageJpn",
+   "LanguageKor",
+   "LanguageNone",
+   "LanguagePor",
+   "LanguageRus",
+   "LanguageSpa",
+   "LanguageTha",
+   "LanguageTur",
+   "LanguageVie"
+  ],
+  "ParamType": [
+   "Bool",
+   "BoolList",
+   "ConfigId",
+   "ConfigIdList",
+   "Entity",
+   "EntityList",
+   "Float",
+   "FloatList",
+   "Guid",
+   "GuidList",
+   "Int",
+   "IntList",
+   "PrefabId",
+   "PrefabIdList",
+   "String",
+   "StringList",
+   "Vector3",
+   "Vector3List",
+   "PlayerCredential",
+   "PlayerCredentialList"
+  ],
+  "ScrollAlignType": [
+   "Top",
+   "Center",
+   "Bottom"
+  ],
+  "ScrollDirection": [
+   "Horizontal",
+   "Vertical"
+  ],
+  "ScrollLayoutConstraint": [
+   "AutoWrap",
+   "Fixed"
+  ],
+  "StageMode": [
+   "Beyond",
+   "Classic"
+  ],
+  "TextHorizontalAlignment": [
+   "Left",
+   "Middle",
+   "Right"
+  ],
+  "TextVerticalAlignment": [
+   "Top",
+   "Middle",
+   "Bottom"
+  ],
+  "UIAnimationLayer": [
+   "AboveAllControls",
+   "BelowAllControls"
+  ]
+ },
+ "functions": {
+  "Color": {
+   "FromRGB": {
+    "params": [
+     {
+      "name": "r",
+      "type": "number"
+     },
+     {
+      "name": "g",
+      "type": "number"
+     },
+     {
+      "name": "b",
+      "type": "number"
+     }
+    ],
+    "returns": [
+     "ColorValue"
+    ]
+   },
+   "FromRGBA": {
+    "params": [
+     {
+      "name": "r",
+      "type": "number"
+     },
+     {
+      "name": "g",
+      "type": "number"
+     },
+     {
+      "name": "b",
+      "type": "number"
+     },
+     {
+      "name": "a",
+      "optional": true,
+      "type": "number"
+     }
+    ],
+    "returns": [
+     "ColorValue"
+    ]
+   },
+   "ToRGBA": {
+    "params": [
+     {
+      "name": "color",
+      "type": "ColorValue"
+     }
+    ],
+    "returns": [
+     "number",
+     "number",
+     "number",
+     "number"
+    ]
+   }
+  },
+  "_G": {
+   "Color": {
+    "params": [
+     {
+      "name": "r",
+      "type": "number"
+     },
+     {
+      "name": "g",
+      "type": "number"
+     },
+     {
+      "name": "b",
+      "type": "number"
+     },
+     {
+      "name": "a",
+      "optional": true,
+      "type": "number"
+     }
+    ],
+    "returns": [
+     "ColorValue"
+    ]
+   },
+   "OnDestroy": {
+    "params": [],
+    "returns": []
+   },
+   "OnDisable": {
+    "params": [],
+    "returns": []
+   },
+   "OnEnable": {
+    "params": [],
+    "returns": []
+   },
+   "OnInit": {
+    "params": [],
+    "returns": []
+   },
+   "OnLevelUpdate": {
+    "params": [
+     {
+      "name": "levelDeltaTime",
+      "type": "number"
+     }
+    ],
+    "returns": []
+   },
+   "OnStart": {
+    "params": [],
+    "returns": []
+   },
+   "OnUpdate": {
+    "params": [
+     {
+      "name": "deltaTime",
+      "type": "number"
+     }
+    ],
+    "returns": []
+   },
+   "print": {
+    "params": [],
+    "returns": []
+   },
+   "printerr": {
+    "params": [],
+    "returns": []
+   },
+   "typeof": {
+    "params": [
+     {
+      "name": "value",
+      "type": "any"
+     }
+    ],
+    "returns": [
+     "ApiType"
+    ]
+   }
+  },
+  "game": {
+   "DestroyClientUIControl": {
+    "params": [
+     {
+      "name": "control",
+      "type": "ClientControlType"
+     }
+    ],
+    "returns": []
+   },
+   "FindClientUIRoot": {
+    "params": [
+     {
+      "name": "name",
+      "type": "string|ClientControlName"
+     }
+    ],
+    "returns": [
+     "ClientUIContainerControl?"
+    ]
+   },
+   "GetClientUIControl": {
+    "params": [
+     {
+      "name": "id",
+      "type": "number"
+     }
+    ],
+    "returns": [
+     "ClientControlType?"
+    ]
+   },
+   "GetClientUIRoots": {
+    "params": [],
+    "returns": [
+     "ClientUIContainerControl[]"
+    ]
+   },
+   "GetControllerFocus": {
+    "params": [],
+    "returns": [
+     "ClientControlType?"
+    ]
+   },
+   "GetControllerLeftStickAxis": {
+    "params": [],
+    "returns": [
+     "number",
+     "number"
+    ]
+   },
+   "GetControllerRightStickAxis": {
+    "params": [],
+    "returns": [
+     "number",
+     "number"
+    ]
+   },
+   "GetCursorUIPos": {
+    "params": [],
+    "returns": [
+     "number",
+     "number"
+    ]
+   },
+   "GetDevice": {
+    "params": [],
+    "returns": [
+     "EnumItem.Device"
+    ]
+   },
+   "GetGlobalCustomVariableValue": {
+    "params": [
+     {
+      "name": "entity",
+      "type": "EnumItem.CustomVariableEntityType"
+     },
+     {
+      "name": "varName",
+      "type": "string|CustomVariableName"
+     }
+    ],
+    "returns": [
+     "any"
+    ]
+   },
+   "GetLanguageType": {
+    "params": [],
+    "returns": [
+     "EnumItem.LanguageType"
+    ]
+   },
+   "GetStageMode": {
+    "params": [],
+    "returns": [
+     "EnumItem.StageMode"
+    ]
+   },
+   "GetText": {
+    "params": [
+     {
+      "name": "textMappingId",
+      "type": "string|ScriptTextVariable"
+     }
+    ],
+    "returns": [
+     "string"
+    ]
+   },
+   "GetUICanvasSize": {
+    "params": [],
+    "returns": [
+     "number",
+     "number"
+    ]
+   },
+   "InstantiateClientUIControl": {
+    "params": [
+     {
+      "name": "templateIndex",
+      "type": "number|ClientControlTemplateIndex"
+     },
+     {
+      "name": "parent",
+      "type": "ClientControlType"
+     }
+    ],
+    "returns": [
+     "ClientControlType"
+    ]
+   },
+   "IsAudioAlive": {
+    "params": [
+     {
+      "name": "audioInstanceId",
+      "type": "number"
+     }
+    ],
+    "returns": [
+     "boolean"
+    ]
+   },
+   "IsLevelTimePaused": {
+    "params": [],
+    "returns": [
+     "boolean"
+    ]
+   },
+   "IsTestPlay": {
+    "params": [],
+    "returns": [
+     "boolean"
+    ]
+   },
+   "PauseLevelTime": {
+    "params": [
+     {
+      "name": "pause",
+      "type": "boolean"
+     }
+    ],
+    "returns": []
+   },
+   "PlayAudio2D": {
+    "params": [
+     {
+      "name": "id",
+      "type": "number"
+     }
+    ],
+    "returns": [
+     "number"
+    ]
+   },
+   "PrintClientUITree": {
+    "params": [],
+    "returns": []
+   },
+   "ServerSignal": {
+    "params": [
+     {
+      "name": "signalName",
+      "type": "string|SignalName"
+     }
+    ],
+    "returns": [
+     "ServerSignal"
+    ]
+   },
+   "SetControllerFocus": {
+    "params": [
+     {
+      "name": "control",
+      "type": "ClientControlType"
+     }
+    ],
+    "returns": []
+   },
+   "StopAudio": {
+    "params": [
+     {
+      "name": "audioInstanceId",
+      "type": "number"
+     }
+    ],
+    "returns": []
+   },
+   "Tween": {
+    "params": [
+     {
+      "name": "control",
+      "type": "ClientControlType"
+     },
+     {
+      "name": "targetValues",
+      "type": "TweenTarget"
+     },
+     {
+      "name": "duration",
+      "type": "number"
+     }
+    ],
+    "returns": [
+     "Tween"
+    ]
+   },
+   "TweenSequence": {
+    "params": [],
+    "returns": [
+     "TweenSequence"
+    ]
+   }
+  }
+ }
+}

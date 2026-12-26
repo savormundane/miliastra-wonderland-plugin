@@ -306,7 +306,7 @@ def creation_route(runtime, context, *, file_tools=None, interactive=None):
         raise ValueError('file_tools and interactive must be booleans when known')
     bound = context.get('status') == 'ready' and bool(context.get('project_root'))
     output = bound and bool(context.get('output_root'))
-    studio = runtime.get('beyond', {}).get('studio') is True
+    studio = runtime.get('lua_runtime') is True
     if runtime.get('status') != 'passed' or not runtime.get('lua_runtime'):
         route, action = 'runtime_required', '当前依赖检查未通过，先解决运行环境问题。'
     elif not bound:

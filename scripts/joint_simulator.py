@@ -334,12 +334,12 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
         canvas = item.get('canvas', (1600, 900))
         pointer = None
         if use_pointer:
-            from beyond_gil import interactive_subtree
+            from miliastra.client.ui_tree import interactive_screen
             if not bindings:
                 raise ValueError('坐标点击要从关卡读取界面尺寸和挂载脚本')
             if play and sha(raw) != server_level:
                 raise ValueError('坐标联测的界面、玩家和挂载图必须来自同一关卡')
-            pointer = interactive_subtree(raw, bindings, mapping, canvas)
+            pointer = interactive_screen(raw, bindings, mapping, canvas)
             client_sources[-1].update(root_guid=pointer['root_guid'], canvas=pointer['canvas'],
                                       pointer_scope='default_layout_subtree')
         launches[item['id']] = source, bindings, mapping, canvas, item.get('params'), pointer

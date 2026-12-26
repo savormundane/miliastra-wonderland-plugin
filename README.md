@@ -86,9 +86,8 @@ AI 会检查本次能用的工程和工具。可以亲手操作时，先给你�
 
 **节点图与模拟**
 
-- 感谢 Ayaya_Miliastra_Editor 为节点图工具链提供了基础。[Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
-- 感谢 miliastra-beyond-simulator 提供离线模拟和界面预览。[miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
 - 感谢 miliastra-search 整理节点的编号、端口和枚举资料。[miliastra-search](https://github.com/klee-windtrace/miliastra-search)
+- 感谢 miliastra-lua-api 整理客户端 Lua 的 API 类型注解，界面运行时的接口表由它生成。[miliastra-lua-api](https://github.com/haminpants/miliastra-lua-api)
 
 **平台资料与素材**
 
@@ -103,6 +102,11 @@ AI 会检查本次能用的工程和工具。可以亲手操作时，先给你�
 
 <details>
 <summary>历史参考&灵感来源</summary>
+
+**节点图与模拟**
+
+- 感谢 Ayaya_Miliastra_Editor 为节点图工具链打下基础，Graph Code 的写法参考了它。[Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
+- 感谢 miliastra-beyond-simulator 曾为插件提供离线模拟和界面预览，现在的界面运行时参考了它的做法和真机观察记录。[miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
 
 **平台资料与素材**
 

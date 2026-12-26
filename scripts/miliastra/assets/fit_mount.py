@@ -6,7 +6,6 @@ from miliastra.assets.core import PLAYER_SCREEN_CONTROLS
 from miliastra.assets.pipeline import lua
 
 RENDERER = PLUGIN / 'scripts/runtime_rectangle_mount.lua'
-PLATFORMS = ('KEYBOARD', 'TOUCHSCREEN', 'CONTROLLER_CONSOLE', 'CONTROLLER_MOBILE')
 
 
 def bind_gil(mount, base, inputs, container_index=None):
@@ -52,7 +51,7 @@ def render_mounted_asset(stage, mount):
     import tempfile
     from pathlib import Path
     from PIL import Image
-    from beyond_backend import run
+    from client_preview import run
 
     # A dot is not allowed in layer names, so this directory cannot replace a fitted layer.
     dest = stage / 'asset.preview'
@@ -63,7 +62,7 @@ def render_mounted_asset(stage, mount):
                'diagnostics': []}
     with tempfile.TemporaryDirectory(prefix='miliastra-preview-') as work:
         try:
-            result = run(stage / mount['preview_spec'], None, Path(work) / 'frame', preview=True)
+            result = run(stage / mount['preview_spec'], Path(work) / 'frame', preview=True)
         except (ValueError, OSError, subprocess.SubprocessError) as exc:
             receipt['renderer_started'] = None
             receipt['diagnostics'] = [{'code': 'asset.preview_failed',
@@ -72,7 +71,7 @@ def render_mounted_asset(stage, mount):
         else:
             rendered = Path(result['output'] or result['diagnostics_output'])
             receipt.update(status=result['status'], diagnostics=result['diagnostics'], renderer_started=True)
-            shutil.copyfile(rendered / 'external-simulation.json', dest / 'report.json')
+            shutil.copyfile(rendered / 'screen.json', dest / 'report.json')
             if (rendered / 'render.json').is_file():
                 shutil.copyfile(rendered / 'render.json', dest / 'render.json')
             if result['preview_generated']:
@@ -174,7 +173,7 @@ def deliver(stage, layers, mount, inputs, *, control_budget, gil_binding=None):
     if text_layers:
         report.update(textbox_controls=labels, text_utf8_bytes=sum(row['text_utf8_bytes'] for row in text_layers),
                       lua_utf8_bytes=source.stat().st_size, template_kind='layered',
-                      font_calibration='beyond-windows-32')
+                      font_calibration='system-font')
     if gil_binding:
         report['gil_binding'] = gil_binding
     duration = None
@@ -184,51 +183,30 @@ def deliver(stage, layers, mount, inputs, *, control_budget, gil_binding=None):
     ready = (f'已创建 {labels} 个图元文本框、{images} 个图片控件。' if text_layers
              else f'已创建 {images} 个图片控件。')
     write_mount_preview(stage, mount, report['sha256'], 'image', ready, duration)
-    return {**report, 'preview_spec': 'beyond.json', 'preview_binding': 'explicit_software_template'}
+    return {**report, 'preview_spec': 'preview.json', 'preview_binding': 'explicit_software_template'}
 
 
 def write_mount_preview(stage, mount, script_sha256, template_kind, ready_message, duration=None):
     """Give the exported mounted.lua a local template and a matching startup check."""
-    canvas = 'pc-16-9'
-    box = {'scale': {'x': 1, 'y': 1, 'z': 1}, 'rotation': {'x': 0, 'y': 0, 'z': 0},
-           'anchorMin': {'x': 0.5, 'y': 0.5}, 'anchorMax': {'x': 0.5, 'y': 0.5},
-           'offset': {'x': 0, 'y': 0}, 'pivot': {'x': 0.5, 'y': 0.5},
-           'size': {'x': mount['width'], 'y': mount['height']}}
-    fullscreen = {**box, 'anchorMin': {'x': 0, 'y': 0}, 'anchorMax': {'x': 1, 'y': 1},
-                  'size': {'x': 0, 'y': 0}}
-    root = {'id': 'canvas', 'kind': 'server-container', 'name': 'Canvas',
-            'transformByPlatform': dict.fromkeys(PLATFORMS, fullscreen)}
-    container = {'id': 'fit-root', 'kind': 'container', 'name': 'Fitted image',
-                 'transformByPlatform': dict.fromkeys(PLATFORMS, box), 'children': []}
-    tile = {'id': 'fit-tile', 'kind': template_kind, 'name': 'Fitted ' + template_kind,
-            'guid': mount['template_index'],
-            'transformByPlatform': dict.fromkeys(PLATFORMS, box), 'children': []}
+    box = {'sizeDeltaX': mount['width'], 'sizeDeltaY': mount['height']}
+    container = {'name': 'Fitted image', 'kind': 'container', **box}
+    tile = {'name': 'Fitted ' + template_kind, 'kind': template_kind, **box}
     if template_kind == 'image':
         tile.update(name='Fitted rectangle', imageSource='StaticReference', imageId=100001, imageType='Stretch')
-    templates = [tile]
+    templates = {mount['template_index']: tile}
     if 'textbox_template_index' in mount:
-        templates.append({'id': 'fit-label', 'kind': 'textbox', 'name': 'Pixel row',
-                          'guid': mount['textbox_template_index'],
-                          'transformByPlatform': dict.fromkeys(PLATFORMS, box), 'children': []})
-    group_index = mount.get('motion', {}).get('container_template_index')
-    if group_index:
-        templates.append({**container, 'id': 'fit-motion-group', 'name': 'Motion layer', 'guid': group_index})
-    server = 'server-control-template'
-    client = 'client-control-template'
-    write_json(stage / 'beyond-project.json', {
-        'format': 'qxqy-simulator-save', 'version': 4,
-        'activeAssetType': server,
-        'assets': {
-            'server': {'layoutSchemaVersion': 2, 'canvasId': canvas, 'meta': {'assetType': server},
-                       'root': {**root, 'children': [container]}, 'selectedId': container['id']},
-            'client': {'layoutSchemaVersion': 2, 'canvasId': canvas, 'meta': {'assetType': client},
-                       'root': {**root, 'children': templates}, 'selectedId': tile['id']},
-        },
+        templates[mount['textbox_template_index']] = {'name': 'Pixel row', 'kind': 'textbox', **box}
+    if group_index := mount.get('motion', {}).get('container_template_index'):
+        templates[group_index] = {**container, 'name': 'Motion layer'}
+    write_json(stage / 'preview-project.json', {
+        'canvas': {'id': 'pc-16-9', 'width': 1600, 'height': 900},
+        'root': {'name': 'Canvas', 'kind': 'container', 'anchorMinX': 0, 'anchorMinY': 0, 'anchorMaxX': 1, 'anchorMaxY': 1,
+                 'sizeDeltaX': 0, 'sizeDeltaY': 0, 'children': [container]},
+        'templates': templates,
     })
-    write_json(stage / 'beyond.json', {
-        'schema': 2, 'project': 'beyond-project.json',
-        'scripts': [{'source': 'mounted.lua', 'sha256': script_sha256,
-                     'controlId': container['id'], 'controlAsset': server, 'path': 'mounted'}],
+    write_json(stage / 'preview.json', {
+        'schema': 2, 'project': 'preview-project.json',
+        'scripts': [{'source': 'mounted.lua', 'sha256': script_sha256, 'control': 'Fitted image', 'path': 'mounted'}],
         'case': {'format': 'qxqy-autotest', 'version': 1, 'name': 'Mounted asset',
                  **({'duration': duration} if duration is not None else {}),
                  'events': [], 'asserts': [{'kind': 'log', 'contains': ready_message}]},

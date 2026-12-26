@@ -81,6 +81,6 @@ def deliver_rows(stage, mount, asset, budget):
     count = asset['controls']
     write_mount_preview(stage, mount, digest, 'textbox', f'已创建 {count} 个图元文本框。')
     return {'script': script.name, 'sha256': digest, **mount, 'controls': count,
-            'control_budget': budget, 'template_kind': 'textbox', 'preview_spec': 'beyond.json',
+            'control_budget': budget, 'template_kind': 'textbox', 'preview_spec': 'preview.json',
             'lua_utf8_bytes': script.stat().st_size, 'preview_binding': 'explicit_software_template',
             'font_calibration': 'beyond-windows-32'}

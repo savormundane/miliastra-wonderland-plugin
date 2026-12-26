@@ -156,7 +156,7 @@ class InterfaceTests(unittest.TestCase):
             self.expand(game(components=components(), wiring={'trace': True}, regressions=regressions), name='no-case')
         job = self.expand(game(components=components(), wiring={'trace': True}, case=case, regressions=regressions))
         # The case and the regressions run on the finished level; their roles resolve against this map.
-        self.assertEqual(job['beyond'], {'spec': 'play.json', 'component_map': 'ui/component-map.json'})
+        self.assertEqual(job['screen'], {'spec': 'play.json', 'component_map': 'ui/component-map.json'})
         play = read_json(self.root / 'source' / 'play.json')
         self.assertEqual((play['gil']['source'], play['scripts'][0]['sha256']), ('@level', '@level'))
         self.assertEqual(play['regressions'], regressions)

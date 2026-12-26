@@ -181,21 +181,11 @@ class NativeWorkflowTests(unittest.TestCase):
         return env
 
     def configure_canvas(self):
-        archive = os.environ.get('MILIASTRA_TEST_BEYOND_ARCHIVE')
-        if not archive and not os.environ.get('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'):
-            return False
         self.server.env = self.workspace_environment()
-        if archive:
-            from beyond_native import extract_native_archive, read_native_lock
-
-            lock = read_native_lock(PLUGIN / 'vendor/beyond')
-            cache = Path(self.server.env['MILIASTRA_WONDERLAND_PLUGIN_DATA']) / 'beyond-native'
-            cache.mkdir(parents=True)
-            extract_native_archive(lock, Path(archive), cache / lock['sha256'])
         return True
 
     def test_moon_chess_live_pointer_uses_the_delivered_lua_and_keeps_idle_frame(self):
-        from beyond_backend import run
+        from client_preview import run
         from level_authoring import compile_spec
 
         if not self.configure_canvas():
@@ -223,15 +213,17 @@ class NativeWorkflowTests(unittest.TestCase):
             self.assertEqual(idle, {})
             self.assertEqual((start['width'], start['height']), (1600, 900))
             frames = [start, move] + ([again] if again else [])
+            from miliastra.client.draw import render
             crops = []
             for frame in frames:
-                with Image.open(BytesIO(b64decode(frame['png']))) as image:
+                png, _ = render(frame['paint'], frame['width'], frame['height'])
+                with Image.open(BytesIO(png)) as image:
                     crops.append(image.crop((350, 240, 450, 340)).tobytes())
             # The moon appears in the upper-left cell and stays there after the ignored click.
             self.assertTrue(all(crop != crops[0] for crop in crops[1:]))
 
         with patch('os.environ', {**os.environ, **self.server.env}), patch('preview_player.play_window', side_effect=drive):
-            result = run(level.parent / 'play.json', None, None, preview=True, interactive=True)
+            result = run(level.parent / 'play.json', None, preview=True, interactive=True)
         self.assertEqual(result['status'], 'closed')
         self.assertEqual(Path(result['gil_binding']['source']).name, 'level.gil')
 
@@ -404,7 +396,7 @@ class NativeWorkflowTests(unittest.TestCase):
         if canvas:
             write_json(preview, scene)
         job = self.project / 'game.json'
-        write_json(job, {'schema': 2, 'level': {'spec': layout.name}, **({'beyond': {'spec': preview.name}} if canvas else {})})
+        write_json(job, {'schema': 2, 'level': {'spec': layout.name}, **({'screen': {'spec': preview.name}} if canvas else {})})
 
         async def run():
             async with Client(self.server) as client:
@@ -438,7 +430,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertNotEqual(produced[0][1], produced[1][1])
                 self.assertTrue(all(sha_file(gil) == digest for gil, digest in produced))
                 if canvas:
-                    button = PLUGIN / 'samples/beyond-button'
+                    button = PLUGIN / 'samples/screen-button'
                     for path in ('project.json', 'button.lua'):
                         shutil.copyfile(button / path, self.project / path)
                     write_json(preview, {**read_json(button / 'preview.json'), 'render': True})
@@ -645,7 +637,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertEqual(mount['controls'] + 1, 122)  # The existing mount root also occupies the screen.
                 self.assertEqual(mount['text_utf8_bytes'], 96576)
                 self.assertEqual(sha_file(output / 'mounted.lua'), sha_file(sample / config.parent / 'mounted.lua'))
-                self.assertEqual(read_json(output / 'beyond.json')['scripts'][0]['sha256'], mount['sha256'])
+                self.assertEqual(read_json(output / 'preview.json')['scripts'][0]['sha256'], mount['sha256'])
                 self.assertEqual(read_json(output / 'catalog.json')['total_controls'], mount['controls'])
                 self.assertEqual([row['target'] for row in result['layers']], ['text', 'shapes'])
 
@@ -657,7 +649,7 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
-    def test_fit_mount_uses_the_same_lua_for_beyond(self):
+    def test_fit_mount_previews_the_same_lua(self):
         from miliastra.assets.pipeline import wrong
 
         sample = PLUGIN / 'samples/creator-demos/png'
@@ -682,10 +674,10 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertEqual(response['inputs_sha256']['input'], source_digest)
                 mounted = output / 'mounted.lua'
                 mounted_sha256 = sha_file(mounted)
-                preview_spec = output / 'beyond.json'
+                preview_spec = output / 'preview.json'
                 self.assertEqual(read_json(preview_spec)['scripts'][0]['sha256'], mounted_sha256)
                 self.assertEqual(response['outputs_sha256']['mounted.lua'], mounted_sha256)
-                self.assertEqual(response['outputs_sha256']['beyond.json'], sha_file(preview_spec))
+                self.assertEqual(response['outputs_sha256']['preview.json'], sha_file(preview_spec))
                 code = mounted.read_text(encoding='utf-8')
                 self.assertIn('function OnStart()', code)
                 self.assertIn((output / 'image/data.lua').read_text(encoding='utf-8').strip(), code)
@@ -882,7 +874,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertEqual(mounted_response["outputs_sha256"]["mounted.lua"], mount["sha256"])
                 mounted_dir = Path(mounted_response["output"])
                 self.assertEqual(sha_file(mounted_dir / "data.lua"), sha_file(output / "data.lua"))
-                self.assertEqual(read_json(mounted_dir / "beyond.json")["scripts"][0]["sha256"], mount["sha256"])
+                self.assertEqual(read_json(mounted_dir / "preview.json")["scripts"][0]["sha256"], mount["sha256"])
                 image, = [item for item in mounted.content if item.type == "image"]
                 with Image.open(BytesIO(b64decode(image.data))) as thumbnail:
                     self.assertEqual(thumbnail.size, (144, 96))
@@ -1042,7 +1034,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 expected = read_json(out / "asset.json")["data"]["tiles"]
                 self.assertEqual([tiles[i].text for i in range(1, len(tiles) + 1)], [t["text"] for t in expected])
                 self.assertIn("<color=#00000000>", tiles[1].text)
-                self.assertEqual(read_json(out / "beyond.json")["scripts"][0]["sha256"], sha_file(out / "mounted.lua"))
+                self.assertEqual(read_json(out / "preview.json")["scripts"][0]["sha256"], sha_file(out / "mounted.lua"))
 
         asyncio.run(run())
 

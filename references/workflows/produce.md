@@ -24,7 +24,7 @@ MCP 的 `produce` 接收同一配置的路径、SHA-256 校验值和新输出目
 | 图、协议与存档 | `graphs.spec` [编译或替换节点图](../graph-code/node-graph-workflow.md)；`graphs.include_sources:true` 交付可编辑图源码。`protocol` 声明[信号合同](protocol-v2.md)，用 `protocol_native:true` 生成原生声明。`storage.spec` [生成存档](storage-authoring.md)，可选客户端或服务端传输。 |
 | 场景与素材 | `scene.spec` 创建[静态场景 GIA](../editor/native-scene.md)，`scene.whitebox` 导出白盒。`assets` 可生成[单件或批量图元](../assets/image-to-primitives.md)、[分层图片](../assets/asset-fit.md)或导入 [GIA 素材](../assets/native-assets.md)。`animation` 负责[帧数据](../assets/animation.md)。 |
 | Lua 写回与界面 | `gil.mapping` 选择最终脚本的唯一映射名。Lua 写回以最近产出的 GIL 为基底；图阶段只输出 GIA 时沿用它的输入 GIL。`ui.spec` 声明[原生界面检查或调整](../editor/native-ui-layout.md)。 |
-| 检查与观察 | `platform.spec`、`project.spec` 和 `resources.spec` 分别执行[平台规则](../platform/platform-profiles.md)、[工程对象和引用](../editor/project-index.md)及[资源](../platform/resource-catalogue.md)检查。`simulation.spec`、`beyond.spec`、`experiment.spec` 分别接入[联合场景](joint-simulation.md)、[Beyond](beyond-backend.md)和[观察实验](algorithms-experiments.md)。 |
+| 检查与观察 | `platform.spec`、`project.spec` 和 `resources.spec` 分别执行[平台规则](../platform/platform-profiles.md)、[工程对象和引用](../editor/project-index.md)及[资源](../platform/resource-catalogue.md)检查。`simulation.spec`、`screen.spec`、`experiment.spec` 分别接入[联合场景](joint-simulation.md)、[界面预览](screen-preview.md)和[观察实验](algorithms-experiments.md)。 |
 
 ```json
 {
@@ -55,6 +55,6 @@ MCP 的 `produce` 接收同一配置的路径、SHA-256 校验值和新输出目
 
 生成最终 GIL 后，工程检查读取本轮 `level.gil` 的已校准引用。若声明了 `project.spec`，配置中应有且仅有一个 `@level` 输入。最终 Lua 语法检查覆盖 GIL 的全部映射和交付目录中的 Lua，结果写入 `client-check.json`；GIL 里的每个脚本再按模拟的启动流程运行 `OnInit` 和 `OnStart`，结果写入 `client-startup.json`，启动出错不交付。语法错误、非法正文编码或缺少必需的 Lua 5.3 编译器会阻止提交。额外 API 和引用检查由 `client_check` 声明。平台配置检查的 `artifact_verified=false` 表示只核对了声明，GIL 配置另做回读。
 
-`simulation` 与 `beyond` 可用 `@level` 指向最终 GIL，相关报告写明匹配的文件摘要和脚本映射。仅当所需参与者均与最终 GIL 同源时，场景的 `artifact_scope` 才为 `final_gil`。外部或混合输入的模型结果仍可查，相应最终产物状态保留为 `not_checked`。联合场景的 `simulation.json` 将本轮 `level.gil` 记录为相对交付目录的路径，外部输入仍记录实际绝对路径。
+`simulation` 与 `screen` 可用 `@level` 指向最终 GIL，相关报告写明匹配的文件摘要和脚本映射。仅当所需参与者均与最终 GIL 同源时，场景的 `artifact_scope` 才为 `final_gil`。外部或混合输入的模型结果仍可查，相应最终产物状态保留为 `not_checked`。联合场景的 `simulation.json` 将本轮 `level.gil` 记录为相对交付目录的路径，外部输入仍记录实际绝对路径。
 
 `environment.json` 记录依赖与能力组指纹。`dependency-graph.json` 的 `external_and_tool_inputs` 登记输入和工具摘要，各阶段记录新增输入、依赖和产物变化。交付文件和其角色以 `manifest.json` 为准。用 [verify](portable-delivery.md#验证与边界) 核对清单，再按[交付反馈](validation.md#交付反馈)报告实际检查范围。

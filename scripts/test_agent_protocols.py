@@ -785,7 +785,7 @@ child.spawnSync = (file, args, options) => {
         archive = root / 'bundle.zip'
         requirements = ['plugin.json', '.claude-plugin/plugin.json',
                         'mcp.json', '.mcp.json', 'LICENSE', 'scripts/runtime-requirements.lock',
-                        'scripts/mcp_launcher.cjs', 'vendor/beyond/bundle.json', *extras]
+                        'scripts/mcp_launcher.cjs', 'scripts/miliastra/client/runtime/lua/lua.wasm', *extras]
         with zipfile.ZipFile(archive, 'w') as output:
             for relative in requirements:
                 output.write(ROOT / relative, 'miliastra-wonderland/' + relative)

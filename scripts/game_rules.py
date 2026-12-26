@@ -498,7 +498,7 @@ class Writer:
 
     def do_teleport(self, value, action, depth, label):
         rotation = _vec(action.get('rotation_deg', [0, 0, 0]), label + '.rotation_deg')
-        self.emit(depth, f'传送玩家(self.game, 玩家实体={self.someone(label)}, 目标位置={_vec(value, label)}, 目标旋转={rotation})')
+        self.emit(depth, f'传送玩家_超限(self.game, 玩家实体={self.someone(label)}, 目标位置={_vec(value, label)}, 目标旋转={rotation})')
 
     def do_spawn(self, value, action, depth, label):
         ident = self.world.known('template', value, label, '元件或造物')
@@ -552,8 +552,8 @@ class Writer:
         kind = 'currency' if value in money else 'item'
         ident = self.world.known(kind, value, label, '货币或道具')
         holder, number = self.hero(depth, label), self.value(amount, depth, label + '.amount')
-        node, port = ('修改背包货币数量', '货币配置ID') if kind == 'currency' else ('修改背包道具数量', '道具配置ID')
-        self.emit(depth, f"{node}(self.game, 背包持有者实体={holder}, {port}={ident}, 变更值={number if sign > 0 else f'-{number}' if number.isdigit() else f'0 - {number}'})")
+        node, port = ('增加背包货币数量', '货币配置ID') if kind == 'currency' else ('增加背包道具数量', '道具配置ID')
+        self.emit(depth, f"{node}(self.game, 背包持有者实体={holder}, {port}={ident}, 增加值={number if sign > 0 else f'-{number}' if number.isdigit() else f'0 - {number}'})")
 
     def do_give(self, value, action, depth, label):
         self.move(value, action.get('amount', 1), 1, depth, label)
@@ -574,7 +574,7 @@ class Writer:
     # ---- what players see and hear ----
 
     def ui(self, value, state, depth, label):
-        self.emit(depth, f'修改界面布局内界面控件状态(self.game, 目标玩家={self.someone(label)}, 界面控件索引={self.world.known("control", value, label, "界面控件")}, 显示状态="{state}")')
+        self.emit(depth, f'设置界面控件_组_状态(self.game, 目标玩家={self.someone(label)}, 界面控件_组_索引={self.world.known("control", value, label, "界面控件")}, 显示状态="{state}")')
 
     def do_show_ui(self, value, action, depth, label):
         self.ui(value, '界面控件组状态_开启', depth, label)
@@ -587,7 +587,7 @@ class Writer:
 
     def do_music(self, value, action, depth, label):
         ident = self.world.look_up('music', value, label)
-        self.emit(depth, f'修改玩家背景音乐(self.game, 目标实体={self.someone(label)}, 背景音乐索引={ident}, 开始时间=0.0, 结束时间={self.world.music_seconds(ident)!r}, 音量=100, 是否循环播放=True, 循环播放间隔=0.0, 播放速度=1.0, 是否允许渐入渐出=True)')
+        self.emit(depth, f'设置玩家背景音乐(self.game, 目标实体={self.someone(label)}, 背景音乐索引={ident}, 开始时间=0.0, 结束时间={self.world.music_seconds(ident)!r}, 音量=100, 是否循环播放=True, 循环播放间隔=0.0, 播放速度=1.0, 是否允许渐入渐出=True)')
 
     def do_effect(self, value, action, depth, label):
         ident, unit = self.world.look_up('effect', value, label), self.unit(action, depth, label)
@@ -616,7 +616,7 @@ class Writer:
 
     def do_sky(self, value, action, depth, label):
         ident = self.world.known('environment', value, label, '天空')
-        self.emit(depth, f'修改环境配置(self.game, 环境配置索引={ident}, 目标玩家列表=获取在场玩家实体列表(self.game), 是否启用天气配置=False, 天气配置序号=1)')
+        self.emit(depth, f'设置环境配置(self.game, 环境配置索引={ident}, 目标玩家列表=获取在场玩家实体列表(self.game), 是否启用天气配置=False, 天气配置序号=1)')
 
     def do_clock(self, value, action, depth, label):
         self.emit(depth, f'设置当前环境时间(self.game, 环境时间={_float(value, label, 0, 24)})')
