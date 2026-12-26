@@ -29,6 +29,10 @@ def _json(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False).replace('<', '\\u003c')
 
 
+def offline_worker(code):
+    return (TEMPLATES / 'offline_loader.mjs').read_text(encoding='utf-8') + '\n' + code
+
+
 def _runtime(pin, manifest, *, entries=(SESSION, RUNNER, RENDERER)):
     """Assemble a closed module graph. Adapters are applied in memory, never patched into the vendor tree."""
     def load(name):
@@ -156,7 +160,7 @@ def build_page(level, version):
         bundle['fallback'] = _base64(preview.read_bytes())
     bundle['id'] = {k: version[k] for k in ('work_id', 'revision', 'level_sha256')}
     bundle['title'] = game['name']
-    assets['worker'] = (TEMPLATES / 'browser_worker.mjs').read_text(encoding='utf-8')
+    assets['worker'] = offline_worker((TEMPLATES / 'browser_worker.mjs').read_text(encoding='utf-8'))
     template = (TEMPLATES / 'browser.html').read_text(encoding='utf-8')
     title = html.escape(game['name'], quote=True)
     encoded = _json({'runtime': assets, 'game': bundle})

@@ -5,26 +5,7 @@ import {steer} from './steer.mjs'
 // Only the locked Lua runtime modules bundled by the producer may be imported.
 async function loadLua(assets) {
   if (!assets) return null
-  self.luaBinary = Uint8Array.from(atob(assets.wasm), c => c.charCodeAt(0))
-  self.process = {hrtime:{bigint:() => BigInt(Math.floor(performance.now()*1e6))}}
-  self.Buffer = class extends Uint8Array {
-    static from(v) { return new this(typeof v === 'string' ? new TextEncoder().encode(v) : v) }
-    toString(_, from=0, to=this.length) { return new TextDecoder().decode(this.subarray(from,to)) }
-    readUInt32LE(i) { return new DataView(this.buffer,this.byteOffset,this.byteLength).getUint32(i,true) }
-  }
-  const urls = new Map()
-  try {
-    for (const [name, code] of assets.modules) {
-      const source = code.replace(/'mw-preview:([^']+)'/g, (_, dep) => {
-        if (!urls.has(dep)) throw Error('模拟器依赖不完整')
-        return JSON.stringify(urls.get(dep))
-      })
-      urls.set(name,URL.createObjectURL(new Blob([source],{type:'text/javascript'})))
-    }
-    return await import(urls.get('client/lua-runtime/src/index.js'))
-  } finally {
-    for (const url of urls.values()) URL.revokeObjectURL(url)
-  }
+  return loadPinned(assets, urls => import(urls.get('client/lua-runtime/src/index.js')))
 }
 
 let data, lua, game, trace, tick, running, observed

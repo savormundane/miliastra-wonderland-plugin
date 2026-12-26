@@ -432,12 +432,12 @@ def server(bridge):
         ctx: Context,
         preview: Annotated[bool, Field(description='在插件中运行挂载的客户端 Lua，生成界面预览并返回图片。')] = False,
         mapping: Annotated[str | None, Field(description='直接检查 GIL 启动时选定的脚本映射名称。')] = None,
-        recording: Annotated[str | None, Field(description='用 preview=true 重放。网页反馈用原版 level/manifest.json 作 spec，桌面 recording.json 用本轮预览配置。')] = None,
+        recording: Annotated[str | None, Field(description='用 preview=true 重放。网页反馈用原版 manifest.json 作 spec，同屏试玩在交付目录，游戏试玩在 level 目录，桌面 recording.json 用本轮预览配置。')] = None,
         recording_sha256: Annotated[str | None, Field(description='recording 文件的 SHA-256，提供记录时必填。')] = None,
         compare: Annotated[bool, Field(description='允许在相同画布上对照新版产物。默认严格匹配原版。')] = False,
         trials: Annotated[dict[str, Any] | None, Field(description='对成品 GIL 直接试走关卡。按名称给出 players 和 steps，步骤用 walk、to、wait、reconnect 及 expect，自动读回挂载、玩家和界面。')] = None,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
-        """直接运行 Lua 或 GIL 脚本的离线启动检查，或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面。联合模拟可用 tap 点画面，expect 检查玩家实际看到的文字，restart_client 重开客户端。绘制或坐标点击可能下载渲染依赖。
+        """直接运行 Lua 或 GIL 脚本的离线启动检查，或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面。联合模拟可用 screen 取画面，tap 点画面，expect 核对已绘制的文字，restart_client 重开客户端。截图本身不算通过。绘制或坐标点击可能下载渲染依赖。
 
         先展示附带的图，再说明检查结果或失败原因和下一步。失败时也可能附图，是否通过看 status。
         """
@@ -451,7 +451,7 @@ def server(bridge):
         elif recording and response.get('result', {}).get('kind') == 'game-feedback':
             summary = {
                 'not_recorded': '已核对反馈版本。只有留言，没有操作记录。',
-                'matched_text': '已复现本局操作，反馈时刻的可见文字相同。画面与实际玩法仍需核对。',
+                'matched_text': '已复现本局操作，反馈时刻记录的文字相同。画面与实际玩法仍需核对。',
                 'different_text': '重放时的文字与反馈不一致，尚未复现原结果。',
                 'matched_walk': '已按原版关卡重走，终点位置、文字和结算一致。仅核对本地简化模型。',
                 'different_walk': '原版关卡重走结果与反馈不同。先核对 differences 和穿过的区域，勿声称复现。',

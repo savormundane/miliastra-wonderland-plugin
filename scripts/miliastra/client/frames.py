@@ -12,7 +12,10 @@ MAX_BYTES = 12 * 1024 * 1024
 class Screens:
     def __init__(self, clients, capture):
         self.seats = {player: n for n, player in enumerate(clients, 1)}
-        self.capture = capture
+        self.capture = capture is True
+        self.observe = capture == 'screens'
+        self.samples = []
+        self.observed = {}
         self.images = {}
         self.frames = []
         self.actions = {}
@@ -57,10 +60,28 @@ class Screens:
                 frame['point'] = [actions[-1]['x'] / info['width'], 1 - actions[-1]['y'] / info['height']]
         self.frames.append(frame)
 
+    def sample(self, host, client, index, time):
+        """Take an observation, never count a paint list as a visibility assertion."""
+        if len(self.samples) >= 12:
+            raise ValueError('一次最多取十二张观察画面')
+        view = host.request('screen', capture=self.observe)
+        item = {'player': self.seats[client], 'step': index, 'time': round(time, 4), 'text': view['text']}
+        if self.observe:
+            self.length += len(view['image'])
+            if self.length > MAX_BYTES:
+                raise ValueError('观察画面过大，请减少取样次数')
+            digest = sha(base64.b64decode(view['image'], validate=True))
+            item['image'] = digest
+            self.observed[digest] = view['image']
+        self.samples.append(item)
+
     def report(self):
+        report = {'screens': self.samples} if self.samples else {}
+        if self.observed:
+            report['_observed_images'] = self.observed
         if not self.checked:
-            return {}
-        return {'rendered_text_checks': self.checked, **({'keyframes': self.frames, 'omitted_frames': self.omitted,
+            return report
+        return {**report, 'rendered_text_checks': self.checked, **({'keyframes': self.frames, 'omitted_frames': self.omitted,
                                                          '_screen_images': self.images} if self.capture else {})}
 
 

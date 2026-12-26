@@ -7,7 +7,7 @@ import subprocess
 from authoring_io import read_json, sha
 from beyond_backend import BUNDLED, read_bundle_revision
 from lua_host import node_command
-from miliastra.client.browser import _adapt, _base64, _json, _runtime
+from miliastra.client.browser import _adapt, _base64, _json, _runtime, offline_worker
 from miliastra.native.mounted import CoverageGap
 from miliastra.play.scene import package
 
@@ -41,6 +41,7 @@ def document(scene):
     runtime = _runtime(pin, vendor, entries=(LUA,)) if scene['client'] else None
     code = {key: (HERE / (key + '.mjs')).read_text(encoding='utf-8')
             for key in ('native', 'geometry', 'journey', 'steer', 'engine', 'view', 'render', 'controls')}
+    code['engine'] = offline_worker(code['engine'])
     body = _json({'scene': scene, 'code': code, 'runtime': runtime})
     template = (HERE / 'index.html').read_text(encoding='utf-8')
     bootstrap = template.split('<script>', 1)[1].split('</script>', 1)[0]

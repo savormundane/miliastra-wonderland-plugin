@@ -264,6 +264,7 @@ scripts/miliastra/client/frames.py
 scripts/miliastra/client/interfaces.py
 scripts/miliastra/client/luals.py
 scripts/miliastra/client/observations.py
+scripts/miliastra/client/offline_loader.mjs
 scripts/miliastra/client/references.py
 scripts/miliastra/client/regressions.py
 scripts/miliastra/client/replay.html
@@ -340,6 +341,7 @@ scripts/miliastra/native/variables.py
 scripts/miliastra/native/world.py
 scripts/miliastra/play/__init__.py
 scripts/miliastra/play/check.mjs
+scripts/miliastra/play/check_panel.mjs
 scripts/miliastra/play/controls.mjs
 scripts/miliastra/play/engine.mjs
 scripts/miliastra/play/feedback.py
@@ -347,6 +349,11 @@ scripts/miliastra/play/geometry.mjs
 scripts/miliastra/play/index.html
 scripts/miliastra/play/journey.mjs
 scripts/miliastra/play/native.mjs
+scripts/miliastra/play/panel.html
+scripts/miliastra/play/panel.mjs
+scripts/miliastra/play/panel.py
+scripts/miliastra/play/panel_feedback.py
+scripts/miliastra/play/panel_worker.mjs
 scripts/miliastra/play/render.mjs
 scripts/miliastra/play/scene.py
 scripts/miliastra/play/steer.mjs

@@ -153,7 +153,7 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
     if not all(isinstance(client, dict) for client in spec['clients']):
         raise ValueError('每个客户端需要单独声明')
     native_only = not spec['clients']
-    use_pointer = any(step.get('op') == 'tap' for step in spec['steps'])
+    use_pointer = any(step.get('op') in ('tap', 'screen') for step in spec['steps'])
     if use_pointer and native_only:
         raise ValueError('点击测试需要实际的客户端界面')
     layer = 'native_graph_model' if native_only else 'lua_model'
@@ -342,6 +342,10 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
                 collect();drain()
                 due=server.timers.deadline()if server else None
                 if clock>=end and (due is None or due>clock):break
+        elif op == 'screen':
+            schema(step, ('op', 'client'), ('op', 'client'))
+            ident = step['client']
+            screens.sample(clients[ident].host, ident, step_index, clock)
         elif op == 'tap':
             schema(step, ('op', 'client', 'x', 'y', 'hit'), ('op', 'client', 'x', 'y'))
             ident = step['client']

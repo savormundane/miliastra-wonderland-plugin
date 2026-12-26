@@ -12,7 +12,7 @@ export const unique = (rows, name) => {
   return rows[0]
 }
 
-class Screen {
+export class Screen {
   constructor(lua, client) {
     if (!client) return
     const rt = this.rt = lua.createRuntime({canvasWidth:1600, canvasHeight:900})
@@ -104,7 +104,7 @@ export class Native {
     const pending = [], outgoing = []
     const enqueue = (entity, code, values, type) => {
       for (const [id, target] of this.mounts) {
-        if (target !== entity) continue
+        if (entity !== null && target !== entity) continue
         const graph = this.data.programs[id]
         for (const [index, node] of Object.entries(graph)) {
           if (node.op === code && (type === undefined || type === node.type))
@@ -113,12 +113,25 @@ export class Native {
       }
     }
     enqueue(owner, event, args)
+    if (owner === null) {
+      requireValue(pending.length && pending.every(r => r.graph[r.first].size === args.length - 1),
+                   '本次请求没有对应的监听或参数数量不一致')
+    }
     this.work = 0
     // The level model drains native variable events before the transport
     // publishes messages. Capture payloads immediately and publish as one batch.
     for (const current of pending) this.execute(current, enqueue, outgoing)
     for (const packet of outgoing) this.emit(...packet)
-    this.receive()
+    this.afterDispatch()
+  }
+
+  afterDispatch() { this.receive() }
+
+  write(target, name, value) {
+    const previous = this.variable(target, name)
+    requireValue(typeof previous === typeof value, '变量类型不一致')
+    this.db[target][name] = value
+    return previous
   }
 
   variable(id, name) {
@@ -154,16 +167,33 @@ export class Native {
           if (!port) return id
           if (!locals.has(id)) locals.set(id, a(0))
           return locals.get(id)
-        case 50: return this.variable(a(0), a(1))
+        case 50: return this.variable(a(0), a(1), n.default)
         case 73: return owner
         case 75: return a(0)
+        case 128: {
+          const list = a(0), i = a(1)
+          requireValue(Array.isArray(list) && Number.isInteger(i) && i >= 0 && i < list.length, '列表越界')
+          return list[i]
+        }
+        case 142: return a(0).length
+        case 'pack': return Object.fromEntries(Object.entries(n.ports).map(([k,v]) => [v, a(+k)]))
+        case 'unpack': {
+          const name = n.ports[port], record = a(0)
+          requireValue(name && Object.hasOwn(record, name), '记录缺少所需字段')
+          return record[name]
+        }
         case 169: {
           const length = a(0)
           requireValue(Number.isInteger(length) && length >= 0 && length <= 100, '列表项过多')
           return Array.from({length}, (_,i) => a(i+1))
         }
         case 200: return a(0) + a(1)
+        case 226: return a(0) && a(1)
+        case 229: return !a(0)
+        case 230: return a(0) < a(1)
+        case 231: return a(0) <= a(1)
         case 232: return a(0) > a(1)
+        case 233: return a(0) >= a(1)
         case 248: return this.players
         case 259: {
           const p = this.players[-a(0) - 1]
@@ -187,10 +217,8 @@ export class Native {
         case 19: locals.set(a(0), a(1)); break
         case 22: {
           const target = a(0), name = a(1), value = a(2)
-          const previous = this.variable(target, name)
-          requireValue(typeof previous === typeof value, '变量类型不一致')
+          const previous = this.write(target, name, value)
           this.evidence?.push(['write',this.time,target,name,previous,value])
-          this.db[target][name] = value
           if (!(4 in n.pins || 4 in n.links) || a(4))
             enqueue(target, 36, [name, previous, value], n.type)
           break

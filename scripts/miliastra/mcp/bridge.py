@@ -322,7 +322,7 @@ class Bridge:
                     if isinstance(replay, dict) and replay.get('kind') == 'joint-simulation-replay':
                         scenario = replay.get('scenario')
                 if isinstance(scenario, dict) and isinstance(scenario.get('steps'), list):
-                    canvas = any(isinstance(step, dict) and step.get('op') == 'tap' for step in scenario['steps'])
+                    canvas = any(isinstance(step, dict) and step.get('op') in ('tap', 'screen') for step in scenario['steps'])
             write_json(request,{'operation':operation,'arguments':args,'inputs':bound,'canvas':canvas,
                                'luals':luals,
                                'project':str(project) if project else None,
@@ -422,7 +422,7 @@ class Bridge:
                     output_hashes = {report_name: sha_file(delivery / report_name)}
                     if (delivery / level / 'manifest.json').is_file():
                         output_hashes[level + 'manifest.json'] = sha_file(delivery / level / 'manifest.json')
-                    for playable in ('play.json', 'play.html', 'trials.json'):
+                    for playable in ('play.json', 'play.html', 'replay.html', 'trials.json'):
                         if (delivery / level / playable).is_file():
                             output_hashes[level + playable] = sha_file(delivery / level / playable)
                 elif operation == 'asset_preview':

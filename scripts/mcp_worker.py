@@ -9,6 +9,18 @@ def _inline_png(data, caption):
     return {'caption': caption, 'data': b64encode(data).decode('ascii')}
 
 
+def _write_observations(stage, result, pictures):
+    from base64 import b64decode
+    for row in result.get('screens', ()):
+        row['file'] = 'step-{}-player-{}.png'.format(row['step'], row['player'])
+        (stage / row['file']).write_bytes(b64decode(pictures[row['image']], validate=True))
+
+
+def _observations(result, pictures):
+    return [{'caption': '第 {} 步，玩家 {} 的本地画面'.format(r['step'], r['player']),
+             'data': pictures[r['image']]} for r in result.get('screens', ())[-2:]]
+
+
 def _comparison_font_path():
     if os.name == 'nt':
         fonts = Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'Fonts'
@@ -231,6 +243,12 @@ def production_continuation(report, request):
         continuation['note'] = '需要续改时先复制便携工作区的工程输入，在副本制作。原包保持可验证。'
     if 'level.gil' in files:
         continuation['level'] = {'path': str(output / 'level.gil'), 'sha256': files['level.gil']}
+    if 'play.html' in files and 'playtest' in report['evidence']:
+        entry = report['evidence']['playtest']
+        if (entry.get('level_sha256') != files.get('level.gil') or entry.get('status') != 'passed'
+                or not entry.get('interactive') or entry.get('path') != 'play.html'):
+            raise ValueError('试玩页与本次交付的关卡不一致')
+        continuation['playtest'] = {**entry, 'path': str(output / 'play.html'), 'sha256': files['play.html']}
     if 'replay.html' in files:
         replay = report['evidence']['replay']
         if replay['level_sha256'] != files.get('level.gil'):
@@ -512,9 +530,15 @@ def main():
         elif op == 'simulate' and 'recording' in args and Path(args['spec']).name == 'manifest.json':
             from miliastra.client.feedback import review
             manifest = Path(args['spec'])
-            if manifest.parent.name != 'level' or args.get('compare'):
-                raise ValueError('网页反馈只在对应原版的 level/manifest.json 上复现')
-            result = review(manifest.parent.parent, args['recording'], args['output'])
+            panel = read_json(manifest).get('evidence', {}).get('playtest', {}).get('scope') == 'local_mounted_ui'
+            if (not panel and manifest.parent.name != 'level') or args.get('compare'):
+                raise ValueError('网页反馈只能在对应原版的 manifest.json 上复现')
+            result = review(manifest.parent if panel else manifest.parent.parent, args['recording'],
+                            args['output'], expected_manifest=manifest)
+            if result.get('screens'):
+                result['_inline_previews'] = [_inline_png(
+                    (Path(args['output']) / s['file']).read_bytes(), '反馈时刻，玩家 {} 的本地重放'.format(s['player'])
+                ) for s in result['screens']]
             if result.get('preview'):
                 png = Path(args['output']) / 'preview.png'
                 result['_inline_previews'] = [_inline_png(png.read_bytes(), '反馈时刻的本地重放')]
@@ -544,11 +568,15 @@ def main():
             from joint_simulator import evaluate,load_scenario
             from authoring_io import output_directory,finish
             spec,base,inputs=load_scenario(args['spec'])
-            result=evaluate(spec,base,expected_inputs=inputs)
+            result=evaluate(spec,base,expected_inputs=inputs,capture='screens')
+            pictures = result.pop('_observed_images', {})
             if result['status']=='passed':
                 with output_directory(args['output'])as stage:
+                    _write_observations(stage, result, pictures)
                     write_json(stage/'simulation.json',result)
                     finish(stage,{**request['inputs'],**result['inputs']},kind='simulation')
+            if pictures:
+                result['_inline_previews'] = _observations(result, pictures)
         elif op=='experiment_run':
             from experiments import build
             result=build(args['spec'],args['output'])

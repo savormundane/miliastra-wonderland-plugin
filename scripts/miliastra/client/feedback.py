@@ -69,14 +69,21 @@ def _replay(raw, spec, trace, stage):
             'preview': 'preview.png', 'backend_bundle_sha256': result['backend_bundle_sha256']}
 
 
-def review(folder, feedback, out):
+def review(folder, feedback, out, *, expected_manifest=None):
     folder, feedback = Path(folder).resolve(), Path(feedback).resolve()
     level = folder / 'level'
-    manifest = listed_path(level, 'manifest.json')
     if feedback.stat().st_size > 256 * 1024:
         raise ValueError('反馈文件超出限制')
     data = feedback.read_bytes()
     value = json.loads(data)
+    panel = isinstance(value, dict) and value.get('schema') == 'miliastra-panel-feedback/v1'
+    actual_manifest = (folder if panel else level) / 'manifest.json'
+    if expected_manifest is not None and actual_manifest != Path(expected_manifest).resolve():
+        raise ValueError('反馈类型与指定的试玩目录不一致')
+    if panel:
+        from miliastra.play.panel_feedback import review_panel
+        return review_panel(folder, feedback, data, value, out)
+    manifest = listed_path(level, 'manifest.json')
     if (not isinstance(value, dict) or value.get('schema') != 'miliastra-feedback/v1'
             or set(value) - {'schema', 'work_id', 'revision', 'level_sha256', 'note', 'trace'}
             or not isinstance(value.get('note'), str) or len(value['note']) > 1200):

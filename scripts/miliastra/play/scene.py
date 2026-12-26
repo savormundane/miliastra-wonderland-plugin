@@ -10,7 +10,7 @@ from level_inventory import container, fields, vals
 from miliastra.native.actions import Actions
 from miliastra.native.core import definition_id, get, port_type, slot
 from miliastra.native.footing import check_world, HEIGHT, RADIUS, SOLE, STEP, SPEED, STRIDE
-from miliastra.native.model import constant
+from miliastra.native.model import constant, default_value
 from miliastra.native.model_gia import apply_host_scale
 from miliastra.native.mounted import CoverageGap, MountedLevel, only
 from miliastra.native.ports import server_builtin
@@ -23,7 +23,25 @@ BUILTINS = {2, 14, 18, 19, 22, 36, 50, 71, 73, 75, 77, 79, 83, 89, 91, 92, 169,
             200, 232, 240, 248, 259, 267, 288, 308, 311, 315, 509, 652}
 
 
-def graph_program(server, graph):
+# Clickable UIs have no 3-D world. They accept request listeners and value records.
+PANEL_OPS = {2, 14, 18, 19, 22, 36, 50, 71, 73, 79, 83, 128, 142, 169,
+             200, 226, 229, 230, 231, 232, 233, 248, 509}
+
+
+def record_ports(node, direction):
+    fields_by_pin = {}
+    for field in vals(fields(node), direction):
+        index = get(get(field, 3, default=b''), 2, 0, 0)
+        name = get(field, 1, default=b'').decode('utf8')
+        if not name or name in fields_by_pin.values() or index in fields_by_pin:
+            raise CoverageGap('无法唯一对应结构体字段')
+        fields_by_pin[index] = name
+    if not fields_by_pin:
+        raise CoverageGap('找不到结构体字段')
+    return fields_by_pin
+
+
+def graph_program(server, graph, *, panel=False):
     """Take flow edges, data providers and literal pins from the checked graph."""
     definitions = server.model['definitions']
     inputs = server.data_edges[graph['id']]
@@ -33,11 +51,23 @@ def graph_program(server, graph):
         row = {'op': code, 'next': {}, 'pins': {}, 'links': {}}
         if code in server.roles:
             name, role, params = server.roles[code]
-            if role != 3:
-                raise CoverageGap('浏览器仅支持单向发往玩家界面的消息')
-            row.update(op='send', signal=name, size=len(params))
-        elif code not in BUILTINS or code in definitions or not server_builtin(raw, code):
+            if role == 3:
+                row.update(op='send', signal=name, size=len(params))
+            elif panel and role == 1:
+                row.update(op='request:' + name, signal=name, size=len(params))
+            else:
+                raise CoverageGap('浏览器未覆盖该方向的消息')
+        elif panel and code in definitions and server.title(raw) in ('拼装结构体', 'Assembly_Structure'):
+            row.update(op='pack', ports=record_ports(definitions[code], 102))
+        elif panel and code in definitions and server.title(raw) in ('拆分结构体', 'Split_Structure'):
+            row.update(op='unpack', ports=record_ports(definitions[code], 103))
+        elif code not in (PANEL_OPS if panel else BUILTINS) or code in definitions or not server_builtin(raw, code):
             raise CoverageGap(f'浏览器暂不执行节点 {code}')
+        if panel and code == 50:
+            try:
+                row['default'] = default_value(port_type(raw, 4, 0, definitions))
+            except ValueError as exc:
+                raise CoverageGap('无法确认该变量的默认值') from exc
         if code in (22, 36):
             row['type'] = port_type(raw, 3, 2, definitions) if code == 22 else port_type(raw, 4, 3, definitions)
         for pin in vals(fields(raw), 4):
@@ -49,6 +79,10 @@ def graph_program(server, graph):
                 row['pins'][index] = bool(value) if get(pin, 4, 0) == 4 else value
         result[ident] = row
     for (ident, index), edge in inputs.items():
+        if panel and edge[1] == 1:
+            op = result[edge[0]]['op']
+            if op in (36, 71, 83) or str(op).startswith('request:'):
+                raise CoverageGap('事件依赖未校准的实例 GUID')
         result[ident]['links'][index] = list(edge)
     return result
 

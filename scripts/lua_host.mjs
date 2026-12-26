@@ -140,6 +140,13 @@ const commands = {
     if (script.invoke('__miliastra_value', [name]) === null) throw new Error('脚本方法不存在：' + name);
     return { value: plain(script.invoke(name, args || [])) };
   },
+  screen({ capture }) {
+    if (!pointerSession) throw new Error('坐标界面尚未启动');
+    const rows = paint(pointerSession);
+    const fields = rows.filter(p => p.text).slice(0, 24).map(p => Array.from(String(p.text)).slice(0, 128).join(''));
+    const image = capture && render(rows, rt.canvasWidth, rt.canvasHeight, { background: 'transparent' });
+    return { text: fields, image: image ? image.data.toString('base64') : null };
+  },
   inspectText({ name, expected, capture }) {
     if (!pointerSession) throw new Error('坐标界面尚未启动');
     const snap = { paint: paint(pointerSession), canvasWidth: rt.canvasWidth, canvasHeight: rt.canvasHeight };

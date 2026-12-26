@@ -81,10 +81,55 @@ class CreatorJourneys(unittest.TestCase):
         self.assertEqual([row['status'] for row in report['faults']], ['passed'] * 3)
         self.assertEqual(len(report['keyframes']), 14)
         self.assertEqual(report['server_variables']['1094713345']['胜场'], 2)
+        from miliastra.client.feedback import review
+        from miliastra.native.mounted import CoverageGap
+        from miliastra.play.panel import check, package
+        from miliastra.play.panel_feedback import scenario as feedback_scenario
+
+        manifest = read_json(self.first / 'manifest.json')
+        interactive = manifest['evidence']['playtest']
+        self.assertTrue(interactive['interactive'])
+        self.assertEqual(interactive['session_sha256'], manifest['files']['panel-session.json'])
+        self.assertEqual(interactive['players'], 2)
+        page = (self.first / 'play.html').read_text(encoding='utf8')
+        self.assertIn(interactive['level_sha256'], page)
+        self.assertNotIn(str(self.root), page)
+        self.assertNotIn('@@DATA@@', page)
+        session = read_json(self.first / 'panel-session.json')
+        # Real two-seat browser capture; inputs are queued at fixed 50 ms ticks.
+        trace = {'ticks': 81, 'actions': [[1, 'tap', 1, 800, 497], [30, 'tap', 1, 800, 495],
+                 [30, 'tap', 2, 800, 495], [81, 'tap', 2, 800, 497], [81, 'tap', 1, 800, 497]],
+                 'observed': [['第 2 轮', '我抢到了 1 次', '差一点，等下一束光'],
+                              ['第 2 轮', '我抢到了 1 次', '这束光是你的！']]}
+        for action in ([82, 'tap', 1, 800, 450], [1, 'return', 1], [1, 'invoke', 1], [1, 'tap', 0, 1, 1],
+                       [1, 'tap', 2, 1600, 0], [1, 'tap', 2, True, 900]):
+            with self.assertRaises(ValueError):
+                feedback_scenario(dict(trace, actions=[action]), session)
+        feedback = self.root / '留言.json'
+        note = {'schema': 'miliastra-panel-feedback/v1', 'level_sha256': manifest['files']['level.gil'],
+                'session_sha256': interactive['session_sha256'], 'note': '慢一点也给点鼓励'}
+        write_json(feedback, note)
+        self.assertEqual(review(self.first, feedback, self.root / '只有留言')['replay'], 'not_recorded')
+        write_json(feedback, dict(note, trace=trace))
+        replay = review(self.first, feedback, self.root / '当时')
+        self.assertEqual(replay['replay'], 'matched_text')
+        self.assertEqual(replay['matched'], [True, True])
+        for s in replay['screens']:
+            image = self.root / '当时' / s['file']
+            self.assertEqual(s['image'], sha(image.read_bytes()))
+        write_json(feedback, dict(note, trace=trace, session_sha256='0'*64))
+        with self.assertRaisesRegex(ValueError, '版本不符'):
+            review(self.first, feedback, self.root / '另一版')
         scenario = read_json(folder / 'check.json')
         clients = [c['id'] for c in scenario['clients']]
         raw = (self.first / 'level.gil').read_bytes()
         self.assertTrue(verify(self.first)['passed'])
+        with self.assertRaisesRegex(CoverageGap, '连接'):
+            package(raw, dict(scenario, server=dict(scenario['server'], instances=[])), report, sha(raw))
+        data = package(raw, scenario, report, sha(raw))
+        data['test']['journal'] = []
+        with self.assertRaisesRegex(CoverageGap, '对照'):
+            check(data)
         native = NativeModel(raw, graph_ids=scenario['server']['graph_ids'], mounted_only=True)
         for bad in ([], [clients[0]] * 2, ['1'], [1094713345], [1], [False]):
             with self.assertRaises(ValueError):
@@ -164,6 +209,8 @@ end
         write_json(self.root / 'route.json', route)
         built = produce(self.description, self.first)
         self.assertEqual(built['evidence']['storage_client']['scope'], 'bound_script')
+        self.assertTrue(built['evidence']['playtest']['interactive'], built['evidence']['playtest'])
+        self.assertEqual(read_json(self.first / 'panel-session.json')['rejoin'], [1])
         model = read_json(self.first / 'simulation.json')
         self.assertEqual(model['checks']['assertions']['executed'], 7)
         self.assertEqual(model['rendered_text_checks'], 6)
