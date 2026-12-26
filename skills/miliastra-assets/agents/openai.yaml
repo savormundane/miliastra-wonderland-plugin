@@ -1,4 +1,4 @@
 interface:
   display_name: "Miliastra Assets"
-  short_description: "在同屏预算内把图片做成界面图标和分层动画，预览效果并生成挂载脚本"
-  default_prompt: "用 $miliastra-assets 把这张 PNG 做成界面图标。按实际尺寸比较画面和控件数，选好方案后给我看成品，并附上挂载脚本。"
+  short_description: "把图片做成清晰可辨的界面图标或分层动画"
+  default_prompt: "用 $miliastra-assets 把这张图做成游戏里的恢复按钮，让小屏幕上也看得清。"

@@ -744,6 +744,7 @@ def capability_snapshot(legacy_files, compare):
 
 
 def doctor(compare=None):
+    from miliastra.mcp.workspace import creation_route
     node = shutil.which('node')
     node_version = None
     if node:
@@ -857,7 +858,7 @@ def doctor(compare=None):
         'scripts/miliastra/production/deliver.py',
         'vendor/beyond/bundle.json',
     )
-    return {
+    report = {
         'schema': 2,
         'status': status,
         'project_context': project_context(
@@ -889,6 +890,8 @@ def doctor(compare=None):
         'mcp_host_loading': 'not_checked',
         'global_configuration_changed': False,
     }
+    report['creation'] = creation_route(report, report['project_context'])
+    return report
 
 
 def capabilities_summary():
@@ -903,6 +906,8 @@ def capabilities_summary():
         'version': read_json(PLUGIN / 'plugin.json')['version'],
         'platform_versions': list(read_json(CATALOGUE)['profiles']),
         'component_library': library_summary(),
+        'start': 'doctor',
+        'scope': '插件提供的操作目录。实际可用范围取决于本次工程授权和自测。',
         'tasks': tasks,
         'task_labels': {name: task['label'] for name, task in TASK_ENTRYPOINTS.items()},
         'other_tools': [tool for tool in OPERATIONS if tool not in routed],

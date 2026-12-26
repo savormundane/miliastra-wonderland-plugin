@@ -33,6 +33,7 @@ READ_FILE_OPERATIONS={
     'asset_fit':('sha256','spec_sha256','resume','resume_sha256','initial','initial_sha256','steps','preview'),
 }
 OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,
+                 'doctor':('file_tools','interactive'),
                  'api_lookup':('version',),'native_plan':('patch','spec','spec_sha256','summary'),'produce':('summary',),
                  'simulate':('preview','mapping','recording','recording_sha256','compare'), 'asset_generate':('template_index','preview'),
                  'nodes_lookup':('query','scope','limit'),'verify':('rebuild','portable','trusted_inputs_sha256','artifacts_only')}
@@ -166,7 +167,7 @@ class Bridge:
         args=dict(arguments);bound={};input_hashes={}
         automatic=operation in READ_FILE_OPERATIONS
         builtin = operation in BUILTIN_OPERATIONS and 'catalogue' not in args
-        context = project_context(self.project, self.output_root, roots, args) if not builtin or operation == 'doctor' else {}
+        context = project_context(self.project, self.output_root, roots, {} if operation == 'doctor' else args) if not builtin or operation == 'doctor' else {}
         project = Path(context['project_root']) if not builtin and context['project_root'] else None
         output_root = Path(context['output_root']) if not builtin and context['output_root'] else None
         project_required = not builtin and project is None
@@ -319,7 +320,9 @@ class Bridge:
                 return {'schema':2,'operation':operation,'status':'failed','error':detail,'output':None}
             result=read_json(result_path)
             if operation == 'doctor':
+                from miliastra.mcp.workspace import creation_route
                 result['project_context'] = context
+                result['creation'] = creation_route(result, context, **args)
             if operation == 'client_check' and len(result.get('scripts', [])) == 1:
                 script = result['scripts'][0]
                 if script['status'] in ('passed', 'not_checked'):

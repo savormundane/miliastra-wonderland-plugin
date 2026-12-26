@@ -515,7 +515,7 @@ DL = GH + '/raw/main/'
 hero = f'''<div class="hero"><div class="w"><div>
 <span class="eyebrow">Miliastra Wonderland · 开源 · 免费</span>
 <h1>用 AI 制作和开发<span class="nw">原神「千星奇域」关卡</span></h1>
-<p>用中文告诉 AI 你想做什么，它帮你查资料、写节点图和脚本、检查和修改关卡文件。做好的文件导入千星奇域编辑器，就能进游戏试玩。不会写代码也能用。</p>
+<p>告诉 AI 你想让玩家做什么。它搭场景、写规则、自己检查，留好原版。拿到第一版，再说哪里想改。</p>
 <ul class="chips"><li class="lbl">可在这些客户端里用</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness（DSH）')]) + f'''<li class="more-c"><a href="install.html#更多">更多 →</a></li></ul>
 <div class="btns"><a class="btn" href="#安装">安装插件</a><a class="btn ghost" href="tutorials/">看教程</a><a class="btn ghost sub" href="{HUB}share.html"><span>分享 GIL、GIA</span><small>帮插件改进，也帮其他创作者</small></a></div>
 </div><figure class="shot"><img src="img/moon-chess.png" width="1600" height="900" alt="用插件做出的月亮棋：铺满全屏的夜空棋盘，中间那轮金月调暗，写着「将落」。"><figcaption>一句话做出的月亮棋，来自插件的软件回放截图。</figcaption></figure>
@@ -523,13 +523,13 @@ hero = f'''<div class="hero"><div class="w"><div>
 def band(sid, title, intro, inner, cls=''):
     head = f'<div class="head"><h2 id="{sid}">{title}</h2>' + (f'<p>{intro}</p>' if intro else '') + '</div>'
     return f'<section class="band{cls}"><div class="w">{head}{inner}</div></section>'
-body = band('能做什么', '能做什么', '遇到不认识的词，比如 GIL、节点图、Lua，可以查<a href="glossary.html">名词解释</a>。', '''<div class="grid">
-<a class="card" href="tutorials/moon-chess.html"><b>从一句话做出小游戏</b><span>说清怎么玩、怎么操作、什么时候算赢，AI 做出能试玩的第一版，之后接着改。</span></a>
-<a class="card" href="tutorials/node-graph.html"><b>写节点图</b><span>说出想要的效果，比如「踩到机关 3 秒后开门」。AI 查好要用的节点，连好图，转成能导入编辑器的文件。</span></a>
-<a class="card" href="tutorials/lua-errors.html"><b>修好脚本报错</b><span>脚本报错时，AI 告诉你是第几行、为什么错，改好后再检查一遍。</span></a>
-<a class="card" href="tutorials/gil-review.html"><b>改已有的关卡</b><span>AI 先读你的关卡，说清打算改哪里。你同意后，它把改好的版本存成新文件，原文件不动。</span></a>
+body = band('能做什么', '从一个想法到下一版', '说出想要的效果，AI 自己选择工具。', '''<div class="grid">
+<a class="card" href="tutorials/moon-chess.html"><b>先做出一局</b><span>描述玩法，AI 先做一版，检查能不能开始、获胜和再来一局。</span></a>
+<a class="card" href="tutorials/node-graph.html"><b>让机关动起来</b><span>比如踩下机关三秒后开门。AI 负责找到触发者，编写并检查规则。</span></a>
+<a class="card" href="tutorials/lua-errors.html"><b>修好点不动的按钮</b><span>说你点了哪里、发生了什么，让 AI 重现问题、修好再试。</span></a>
+<a class="card" href="tutorials/gil-review.html"><b>改已有的关卡</b><span>说清想改的地方，AI 在副本里修改，核对其他地方有没有跟着变。</span></a>
 <a class="card" href="tutorials/png-assets.html"><b>把图片做成界面素材</b><span>把一张图片做成游戏界面里的图标或小动画，先看预览，满意了再用。</span></a>
-<a class="card" href="faq.html#知识库"><b>随时提问</b><span>节点怎么用、Lua 怎么写、平台有什么限制，直接问就行，不用先建工程。</span></a>
+<a class="card" href="faq.html#知识库"><b>从上次继续</b><span>保留作品文件夹，下次可以直接说「桥落得太快了，再慢两秒」。</span></a>
 </div>''')
 body += band('效果', '做出来的样子', '下面都是插件实际做出来的结果。点卡片可以看是怎么做的。', f'''<div class="grid two">
 <a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="img/kingfisher-comparison.png" width="668" height="309" alt="同为 96 × 96 的翠鸟三种做法：3350 个矩形逐像素重绘、240 个矩形拟合、115 个文本框挂载 Lua 实绘；下排放大同一处鸟翼。" loading="lazy"></div>
@@ -548,9 +548,9 @@ script:EnableUpdate(<del>"false"</del><ins>false</ins>)</code></pre></div>
 <div class="body"><b>修好脚本报错</b><span>少写了 end、参数类型填错，AI 都能找出来，并直接给出改好的代码。</span></div></a>
 </div>''', ' alt')
 body += band('准备', '开始前你需要', '三样东西，缺一样都用不起来。', '''<div class="grid">
-<div class="card"><b>1. 一台 Windows 电脑</b><span>64 位的 Windows，再装上 Node.js 和 uv 两个免费小工具。Mac 和 Linux 上 AI 只能查资料，不能帮你生成或修改文件。 <a href="install.html#准备">怎么装</a></span></div>
-<div class="card"><b>2. 一个 AI 客户端</b><span>ChatGPT/Codex、Claude 或 DeepSeek Harness（DSH）选一个。Claude 要用 Claude Code 或 Cowork，网页聊天只能查资料。其他支持插件的客户端也能用，见<a href="install.html#更多">更多客户端</a>。</span></div>
-<div class="card"><b>3. 千星奇域编辑器</b><span>AI 做好的文件要导入编辑器，再进游戏试玩。最后好不好玩，还是要你自己玩过才知道。</span></div>
+<div class="card"><b>1. 一台 Windows 电脑</b><span>完整本地制作与画面回放需要 64 位 Windows、Node.js 和 uv。 <a href="install.html#准备">怎么装</a></span></div>
+<div class="card"><b>2. 能使用本机工具的 AI</b><span>选择支持插件的客户端，允许当前会话访问作品文件夹。<a href="install.html#更多">可用客户端</a></span></div>
+<div class="card"><b>3. 要进游戏时再用编辑器</b><span>本地可以先检查玩法和界面。编辑器导入、联机和真机表现各自需要实测。</span></div>
 </div>''')
 TABS = [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DSH')]
 tabs = ''.join(f'<button type="button" role="tab" id="t-{i}" aria-controls="p-{i}" aria-selected="false">{n}</button>' for i, n in TABS) + '<button type="button" role="tab" id="t-more" aria-controls="p-more" aria-selected="false">更多</button>'
@@ -559,15 +559,15 @@ panels += f'''<div class="tp" role="tabpanel" id="p-more" aria-labelledby="t-mor
 <p class="plain">客户端只能导入文件的话，<a href="{ZIP}">下载 ZIP</a>，直接导入，或者解压后选有 <code>plugin.json</code> 的文件夹。</p></div>'''
 body += band('安装', '安装', f'选你用的 AI 客户端。装好后开一个新对话就能用。装之前先确认电脑上有 <a href="install.html#准备">Node.js 和 uv</a>，装不上看<a href="install.html#装不上">这里</a>。',
     f'<div class="itabs"><div class="tl" role="tablist" aria-label="选择 AI 客户端">{tabs}</div>{panels}</div>', ' alt')
-body += band('怎么开始', '三种开始方式', '装好之后，按你现在想做的事选一种。可以直接复制下面的话发给 AI，再改成你自己的情况。', f'''<div class="grid">
-<div class="card"><b>先问怎么做</b><span>还没建工程也能问：该用哪些节点、Lua 怎么写、有什么限制。</span>{q('我想让玩家踩到机关后过 3 秒再开门，节点图该怎么连？有哪些容易踩的坑？')}</div>
-<div class="card"><b>从零做一个小游戏</b><span>新建一个空文件夹，在 AI 客户端里打开它，再说清玩法和操作。</span>{q('做一个月亮棋。我和电脑对手「少女」轮流在 3×3 的夜空里放月亮，自己的三轮先连成一线获胜；每方最多三轮，放第四轮时自己最早的那轮落下。界面铺满全屏，有比分，结束后能再来一局。给我试玩，并保留可编辑的工程。')}</div>
-<div class="card"><b>改自己的关卡</b><span>打开关卡所在的文件夹，说想改哪里。AI 先给你看修改计划，你确认后它另存一份，原文件不动。</span>{q('我这关玩家走到终点有时候不算通关，帮我找找是哪里出了问题，改好后另存一份给我。')}</div>
+body += band('怎么开始', '把你的想法告诉 AI', '授权空文件夹或已有作品后，直接说需求。下面是同一段对话里可以接着说的话。', f'''<div class="grid">
+<div class="card"><b>先试一局</b><span>从你最想玩的部分开始。</span>{q('做个小朋友也能玩的花园邮局。看图案投信，送错不扣分。')}</div>
+<div class="card"><b>换一条规则</b><span>把不想变的感觉也告诉 AI。</span>{q('改成每局五封。送错时只摇一下，别扣分。')}</div>
+<div class="card"><b>说哪里不对</b><span>让 AI 按你遇到的情况重试。</span>{q('我连点两下好像多送了一封。帮我修好，其他规则都留着。')}</div>
 </div>''')
 body += band('常见问题', '还有疑问？', '会不会改坏关卡、支不支持 Mac、要不要联网、是不是官方插件……都在常见问题里。', '<div class="btns"><a class="btn" href="faq.html">看常见问题</a><a class="btn ghost" href="glossary.html">名词解释</a></div>', ' alt cta')
 ld_app = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "千星奇域开发插件",
           "alternateName": ["千星奇域插件", "Miliastra Wonderland", "dsh-miliastra-wonderland"],
-          "description": "面向原神「千星奇域」创作者的开源 AI 开发插件，可在 " + CLIENT_LIST + "中使用：查节点和 Lua API、写节点图、排查 Lua 报错、审阅关卡 GIL、制作界面素材。",
+          "description": "告诉 AI 你的千星奇域玩法，让它制作、检查、修复和续改。可在 " + CLIENT_LIST + " 等兼容客户端使用。",
           "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows x64",
           "license": "https://www.gnu.org/licenses/gpl-3.0.html", "isAccessibleForFree": True,
           "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CNY"},
@@ -589,7 +589,7 @@ body = f'''<p class="lead">三步：准备好电脑，在你的 AI 客户端里�
 <h2 id="客户端">支持的客户端</h2>
 <p>主要支持下面三家，每次发新版都会实际装一遍、调用一遍工具。其他支持插件的客户端见「更多」。</p>
 {cl}
-<p class="note">要让 AI 生成和修改文件，客户端得能运行电脑上的工具（本地 MCP）。只能网页聊天的，比如 Claude 网页版、DeepSeek 网页版，只能用插件里的资料回答问题。</p>
+<p class="note">能否制作取决于这次对话能否调用本机工具、访问作品和保存副本。只连接聊天时，AI 可以讨论设计，无法写出本机作品。</p>
 <h2 id="准备">先准备电脑</h2>
 <p>插件的工具在你自己的电脑上运行，需要一台 64 位 Windows 电脑，再装两个免费的小工具。都装过的话可以跳过。</p>
 <ol class="steps">
@@ -607,8 +607,8 @@ body = f'''<p class="lead">三步：准备好电脑，在你的 AI 客户端里�
 <p>想用 PowerShell 一键安装并登记到 Codex 或 Claude Code，见<a href="{BLOB}docs/installation.md#用-powershell-安装本地-zip">安装指南</a>。</p>
 <h2 id="确认">装好后确认一下</h2>
 <p>开一个新对话，直接问：</p>
-{q('检查一下千星奇域插件能不能用：工具连上了没有，Python 和工程文件夹都准备好了吗？')}
-<p>AI 会运行插件的自检，告诉你哪些正常、哪些还缺。用 DSH 的话，也可以在对话框里输入 <code>/miliastra-check</code>，不用等 AI 回复就能看到结果。</p>
+{q('帮我做一个点一下会亮灯的小院。做好后试一下，再让我看实际结果。')}
+<p>AI 会先核对本次会话的授权和可用工具。DSH 的 <code>/miliastra-check</code> 可以检查启动环境。能否制作和试玩以真实操作为准。</p>
 <h2 id="更新">更新和卸载</h2>
 <ul><li><b>从市场或 GitHub 装的</b>：在客户端的插件页更新或卸载。更新后开一个新对话。</li>
 <li><b>DSH</b>：打开插件详情，检查并安装新版本。</li>
@@ -663,15 +663,15 @@ faqs = [
  ('工具', '千星奇域插件是什么样的工具？', '它是一个装进 AI 客户端的千星奇域开发工具。装好后，AI 在同一个对话里就能查千星奇域的节点和 Lua 资料、写节点图并转成 GIA、排查 Lua 报错、审阅并另存关卡 GIL、制作界面素材。你用中文说想做什么就行。', [('install.html', '安装插件')]),
  ('ai', '不会写代码，能用 AI 做千星奇域关卡吗？', '能。你用中文说清想做什么、想改哪里，代码由 AI 来写和检查。你要做的是：说清楚想要什么，看一眼 AI 的修改计划，把做好的文件导入编辑器，进游戏试玩。', [('tutorials/', '看看完整流程')]),
  ('名词', 'GIL、GIA、节点图、Lua 这些词是什么意思？', 'GIL 是整个关卡的文件，GIA 是单独的一份资源（比如一张节点图），节点图是用连线写游戏逻辑的方式，Lua 是写界面脚本的编程语言。', [('glossary.html', '名词解释')]),
- ('客户端', '支持哪些 AI 客户端？', '主要支持 ChatGPT/Codex、Claude/Claude Code 和 DeepSeek Harness（DSH），每次发版都会实测。VS Code（GitHub Copilot）、Cursor、Kiro、Google Antigravity、智谱 ZCode 等支持 Agent Plugins 插件标准的客户端也能安装。网页聊天（比如 Claude 网页版）只能查资料，不能处理文件。', [('install.html#更多', '更多客户端的安装步骤')]),
+ ('客户端', '支持哪些 AI 客户端？', '支持 ChatGPT/Codex、Claude、DeepSeek Harness（DSH）和其他兼容客户端。能否制作取决于当前会话的本地工具和文件授权。', [('install.html#更多', '更多客户端')]),
  ('准备', '安装前电脑要准备什么？', '一台 64 位 Windows 电脑，装好 Node.js（22 或更新，DSH 要 24.9 或更新）和 uv。uv 会自动准备 Python，你不用自己装 Python。', [('install.html#准备', '一步步准备')]),
  ('装好了吗', '怎么知道插件装好了？', '开一个新对话，问 AI「检查一下千星奇域插件能不能用」。它会运行插件的自检，告诉你哪些正常、哪些还缺。DSH 里也可以直接输入 /miliastra-check。', [('install.html#确认', '装好后确认')]),
  ('dsh', 'DSH 怎么安装千星奇域插件？', '在 DeepSeek Harness 里打开「插件 → 添加插件」，输入 dsh-miliastra-wonderland，装好后点「立即启用」。DSH 0.3 需要插件 1.4.5 或更新的版本。', [('dsh.html', 'DSH 安装与使用')]),
  ('节点图', '能用 AI 写千星奇域节点图吗？', '能。说出想要的效果，AI 会查好要用的节点，连好图，检查接线，再转成能导入编辑器的 GIA 文件。要放进已有关卡时，会先给你看修改计划。', [('tutorials/node-graph.html', '用 AI 写节点图')]),
  ('lua', 'Lua 脚本报错怎么办？', '把脚本交给 AI。它会告诉你是第几行、为什么错，给出改好的代码，再检查一遍确认没问题。', [('tutorials/lua-errors.html', '修好 Lua 报错')]),
- ('安全', '会不会改坏我的关卡？', '不会直接改你的原文件。AI 先给出修改计划，你同意后，它把改好的版本存成一个新文件，并自动核对：原文件没被动过，新文件只改了计划里的地方。导入编辑器前，还是建议你自己再看一眼。', [('tutorials/gil-review.html', '安全地改关卡')]),
- ('mac', '支持 Mac 吗？需要联网吗？', '完整功能只支持 64 位 Windows。在 Mac 或 Linux 上，AI 只能查插件里的资料，不能生成或修改文件。第一次启动时 uv 要下载组件，需要联网，之后查资料可以不联网。AI 客户端本身是否要联网，看各家的规定。', [(BLOB + 'docs/installation.md#运行要求', '详细运行要求')]),
- ('知识库', '不建工程，能直接问节点和 Lua 吗？', '能。节点有哪些输入输出、Lua 功能怎么调用、平台有什么限制，都可以直接问。有少数平台资料插件里只存了官方链接，AI 会把链接给你，细节要点开原文看。', []),
+ ('安全', '会不会改坏我的关卡？', 'AI 在副本里改动并核对实际差异。会扩大改动范围或影响老玩家资料时，先告诉你影响。导入编辑器时也请保留原件。', []),
+ ('mac', '支持 Mac 吗？需要联网吗？', '完整本地制作与画面回放需要 64 位 Windows。首次准备依赖可能需要联网，AI 客户端另有自己的联网要求。', [(BLOB + 'docs/installation.md#运行要求', '详细运行要求')]),
+ ('知识库', '继续改作品时要提供什么？', '打开上次的作品文件夹，直接说哪里想改。在编辑器里又改过时，提供最新导出的副本。AI 会自己找对象和核对规则。需要了解技术细节时可随时追问。', []),
  ('mcp', '我用的客户端不在列表里，能用吗？', '支持 Agent Plugins 插件标准的，按安装页「更多客户端」的方法装：填 GitHub 地址，或导入 ZIP。只支持本地 MCP、不支持插件的客户端，也可以手动接入插件自带的 MCP 服务，这一步需要一些技术基础。', [(BLOB + 'docs/mcp.md', '手动接入说明')]),
  ('隐私', '我的关卡文件会被上传吗？', '插件的工具在你自己的电脑上运行，只读写你允许的文件夹，不会把文件传给插件作者。不过 AI 在对话里读到的内容（比如它查看的文件片段）会发给你所用 AI 客户端的服务商，按那家的隐私规则处理。', []),
  ('预览', '软件预览和游戏里看到的不一样怎么办？', '软件预览是插件在电脑上模拟出来的，用来先看个大概。字体、帧率和真实贴图以游戏里为准。把游戏里看到的情况描述给 AI，或附上截图，让它按实际效果再调。', [('glossary.html#软件预览', '什么是软件预览')]),
@@ -699,8 +699,8 @@ body = f'''<p class="lead">如果你用的是 DeepSeek Harness（DSH），按包
 <ul><li>64 位 Windows 电脑。</li><li>装好 Node.js 24.9 或更新的版本（DSH 自己也需要它）。没有的话，到 Node.js 官网下载安装即可。</li><li>装好 uv。插件用它自动准备 Python，你不用自己装 Python。第一次准备时要联网。 <a href="install.html#准备">Node.js 和 uv 怎么装</a></li></ul>
 <p><a href="{BLOB}docs/installation.md#运行要求">完整运行要求</a></p>
 <h2>开始用</h2>
-<p>只是提问（节点怎么用、Lua 怎么写）的话，直接问就行。要让 AI 生成或修改文件，先在对话里选择你的工程文件夹，并允许它访问。</p>
-<ul><li><b>改关卡</b>：告诉 AI 关卡文件和要改的地方。它先给你看修改计划，同意后另存一份，原文件不动。 <a href="tutorials/gil-review.html">教程</a></li>
+<p>选择并授权一个空文件夹或已有作品，描述你的玩法。AI 会检查本次能否制作和试玩。</p>
+<ul><li><b>改关卡</b> 说出想改的效果，AI 会先读作品，再修改副本。 <a href="tutorials/gil-review.html">教程</a></li>
 <li><b>做节点图</b>：说出想要的效果，AI 连好图，检查后转成能导入的 GIA 文件。 <a href="tutorials/node-graph.html">教程</a></li>
 <li><b>修脚本、做界面</b>：把报错的 Lua 脚本交给 AI 修；或者把图片做成界面图标和小动画。 <a href="tutorials/lua-errors.html">Lua 教程</a> · <a href="tutorials/png-assets.html">素材教程</a></li></ul>
 <h2>装好了却用不了</h2>
@@ -710,7 +710,7 @@ dsh_faqs = [
  ('dsh-版本', '千星奇域插件支持哪些 DSH 版本？', '插件可安装在 DSH 0.2.2-rc.5 到 0.3.x 上。使用 DSH 0.3 时，插件需为 1.4.5 或更高版本。每次正式发布前，我们只在 npm 标记为 latest 的 DSH 版本上安装并测试插件。旧版 DSH 运行正常时可以继续用，但我们不再逐个验收。遇到兼容问题时，请先升级 DSH。'),
  ('dsh-包名', 'DSH 千星奇域插件的包名是什么？', 'dsh-miliastra-wonderland。在 DeepSeek Harness 里按这个名字安装就行，不用填 GitHub 地址。'),
  ('dsh-更新', '在 DSH 里怎么更新千星奇域插件？', '打开插件详情，检查并安装新版本。以前用 GitHub 地址装的，先卸载旧的，再按包名重新安装并启用。'),
- ('dsh-区别', '在 DSH 里用和在 ChatGPT/Codex、Claude 里用有什么不同？', '能做的事完全一样。区别只在安装方式：DSH 按包名安装，其他客户端从插件市场安装。另外 DSH 可以输入 /miliastra-check 直接看自检结果。'),
+ ('dsh-区别', '不同客户端可以做的事一样吗？', '看本次会话能否访问文件、调用本机工具和打开交互窗口。DSH 中可以用 /miliastra-check 检查启动环境。'),
 ]
 body += '<h2 id="dsh-常见问题">DSH 常见问题</h2><dl class="faq">' + ''.join(
     f'<dt id="{i}">{qq}</dt><dd>{html.escape(a)}</dd>' for i, qq, a in dsh_faqs) + '</dl>'
@@ -728,7 +728,7 @@ TUT = [
  ('png-assets.html', '把图片做成千星奇域界面素材', '把图片做成界面图标或小动画，先看预览再决定。', ['一张 PNG 图片', '界面还能放多少个控件']),
  ('whitebox-model.html', '用白盒拼千星奇域 3D 模型', '说出想要的造型，AI 用编辑器自带的白盒拼成模型，手机上就能转着看。', ['想要的造型、姿势和配色']),
 ]
-body = '''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek Harness（DSH）里的 AI 就能用你电脑上的工具：查千星奇域的资料，写节点图和脚本，检查和修改关卡文件。你用中文说想做什么，它来动手。下面每篇教程都告诉你两件事：发什么话给 AI，以及你应该看到什么。</p>
+body = '''<p class="lead">直接告诉 AI 想做什么，或者试过以后哪里不对。AI 负责选择工具、制作副本、排错和检查。下面的例子会展示该说什么，以及可以观察到的结果。</p>
 <h2 id="教程">跟着做</h2>
 <div class="rows">''' + ''.join(
     f'<a class="row" href="{f}"><b>{t}</b><span>{d}</span><span class="prep">' + ''.join(f'<i>{x}</i>' for x in prep) + '</span></a>' for f, t, d, prep in TUT) + f'''</div>
@@ -738,20 +738,20 @@ body = '''<p class="lead">装上插件后，ChatGPT/Codex、Claude 或 DeepSeek 
 <ol class="steps">
 <li><b>安装插件</b>准备一台 64 位 Windows 电脑，装好 Node.js 和 uv，再在你的 AI 客户端里装上插件。ChatGPT/Codex、Claude 从插件市场装，DSH 按包名装，其他客户端填 GitHub 地址或导入 ZIP。 <a href="../install.html">安装步骤</a></li>
 <li><b>打开一个文件夹</b>从零开始做，就新建一个空文件夹；改已有的关卡，就打开放着关卡文件（GIL）的文件夹。AI 客户端会问你是否允许访问，选允许。</li>
-<li><b>用一句话说清玩法</b>写明谁来玩、怎么操作、什么时候算赢、结束后怎么办。说得越具体，第一版越接近你想要的。
-{q('帮我做一个月亮棋。3×3 的夜空棋盘，我和电脑对手「少女」轮流放月亮，自己的三轮月亮先连成一线获胜。每方最多三轮月亮，放第四轮时自己最早的那轮先落下。30 手没人连线算平局。界面铺满全屏，要有比分和再来一局，我也要能接着改规则。')}</li>
-<li><b>等 AI 做好并检查</b>节点图会先检查接线再转换，脚本会先查语法再核对用法。要改已有关卡时，它会先给你看修改计划，你同意后才另存新文件，原文件不动。</li>
-<li><b>导入编辑器试玩</b>把做好的 GIL 或 GIA 文件导入千星奇域编辑器，进游戏玩一遍。游戏里的显示效果和流畅度，要你自己看过才算数。</li>
+<li><b>告诉 AI 你想做什么</b>可以从一句话开始。特别在意的规则可以直接说。
+{q('做个能和电脑下的月亮棋，先连成一线就赢。')}</li>
+<li><b>等 AI 做好并检查</b>让它实际试一局，检查错误操作和重开。已有作品保留原件，改动另存。</li>
+<li><b>看效果，接着改</b>能亲手试玩时直接操作，只有回放或离线检查时看本次验证了哪一段。进入游戏还要单独核对导入和运行。</li>
 </ol>
 <figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="用插件做出的月亮棋：铺满全屏的夜空棋盘，中间那轮金月调暗，写着「将落」。" loading="lazy"><figcaption>上面那句话做出的月亮棋，来自插件的软件回放截图。 <a href="moon-chess.html">完整教程</a></figcaption></figure>
 <h2 id="分工">AI 做什么，你做什么</h2>
 <div class="grid">
-<div class="card"><b>AI 负责</b><span>查节点和 Lua 的真实用法，写节点图和脚本，按报错修好；改关卡前先列出修改计划，你同意后另存新文件并自动核对；把图片做成界面素材；不开编辑器先给你看预览。</span></div>
-<div class="card"><b>你负责</b><span>说清想做什么、想改哪里；看一眼修改计划，同意了再让它动手；把做好的文件导入编辑器，进游戏试玩，决定留什么、改什么。</span></div>
+<div class="card"><b>AI 负责</b><span>设计、实现、查找对象、试错、修复并复测，交付新副本。</span></div>
+<div class="card"><b>你来决定</b><span>说出想要的感觉和必须保留的规则。试过之后，告诉 AI 哪里还得改。</span></div>
 </div>
 <h2 id="限制">开始前要知道的</h2>
 <ul>
-<li>完整功能只支持 64 位 Windows。在 Mac 或 Linux 上，AI 只能查资料，不能生成或修改文件。</li>
+<li>完整本地制作和画面回放需要 64 位 Windows。</li>
 <li>这是社区做的开源插件，不是官方的，插件本身免费；AI 客户端按它自己的方式收费。</li>
 <li>插件不会直接改你的原关卡文件，但导入编辑器前，还是建议你自己再看一眼。</li>
 </ul>
@@ -926,18 +926,18 @@ MORE_NAMES_EN = ', '.join(n for i, n, _, _ in MORE_EN if i != 'other')
 hero = f'''<div class="hero"><div class="w"><div>
 <span class="eyebrow">Miliastra Wonderland · Open source · Free</span>
 <h1>Build Genshin Impact <span class="nw">Miliastra Wonderland</span> levels with AI</h1>
-<p>Tell the AI what you want to make. It looks things up, writes node graphs and scripts, and checks and edits your level files. Import the results into the Miliastra Wonderland editor and play them in the game. No coding required.</p>
+<p>Describe what you want players to do. AI builds the scene, writes the rules and checks a copy. Try it and say what you want to change.</p>
 <ul class="chips"><li class="lbl">Works in</li>''' + ''.join(f'<li><a href="install.html#{i}">{n}</a></li>' for i, n in [('chatgpt', 'ChatGPT/Codex'), ('claude', 'Claude'), ('dsh', 'DeepSeek Harness (DSH)')]) + f'''<li class="more-c"><a href="install.html#more">More →</a></li></ul>
 <div class="btns"><a class="btn" href="#install">Install the plugin</a><a class="btn ghost" href="tutorials/">Tutorials</a><a class="btn ghost sub" href="{HUB}en/share.html"><span>Share GIL / GIA</span><small>Help improve the plugin and other creators</small></a></div>
 </div><figure class="shot"><img src="../img/moon-chess.png" width="1600" height="900" alt="Moon Chess made with the plugin: a full-screen night-sky board where the dimmed gold moon in the centre is marked as about to set."><figcaption>Moon Chess made from one sentence, captured from the plugin's software replay.</figcaption></figure>
 </div></div>'''
-body = band('what', 'What it can do', 'Not sure what GIL, node graph or Lua mean? See the <a href="glossary.html">glossary</a>.', '''<div class="grid">
+body = band('what', 'From a first idea to a better second version', 'Describe the effect. AI chooses the tools.', '''<div class="grid">
 <a class="card" href="tutorials/moon-chess.html"><b>Make a mini-game from one sentence</b><span>Describe how to play, the controls and when someone wins. The AI makes a playable first version, and you keep refining it.</span></a>
-<a class="card" href="tutorials/node-graph.html"><b>Write node graphs</b><span>Describe the effect, like "open the door 3 seconds after stepping on a trap". The AI looks up the nodes, wires the graph and turns it into a file the editor can import.</span></a>
-<a class="card" href="tutorials/lua-errors.html"><b>Fix script errors</b><span>When a script fails, the AI tells you which line and why, fixes it and checks it again.</span></a>
-<a class="card" href="tutorials/gil-review.html"><b>Edit an existing level</b><span>The AI reads your level first and says what it plans to change. Once you agree, it saves the edited version as a new file and leaves the original alone.</span></a>
+<a class="card" href="tutorials/node-graph.html"><b>Make a mechanism work</b><span>Open a door three seconds after stepping on a pad. Let AI handle the trigger and timing.</span></a>
+<a class="card" href="tutorials/lua-errors.html"><b>Fix a button</b><span>Say where you clicked and what happened. AI can reproduce the problem and check the fix.</span></a>
+<a class="card" href="tutorials/gil-review.html"><b>Edit your existing level</b><span>AI works on a copy and compares changes with the original.</span></a>
 <a class="card" href="tutorials/png-assets.html"><b>Turn images into UI assets</b><span>Turn an image into an icon or small animation for the game UI. Preview it first and use it once you're happy.</span></a>
-<a class="card" href="faq.html#reference"><b>Ask anytime</b><span>How a node works, how to write some Lua, what the platform limits are: just ask, no project needed.</span></a>
+<a class="card" href="faq.html#reference"><b>Pick up where you left off</b><span>Keep your project folder. Next time, say “Give the bridge two more seconds to come down.”</span></a>
 </div>''')
 body += band('results', 'What it makes', 'Everything below was actually made by the plugin. Click a card to see how.', '''<div class="grid two">
 <a class="card demo" href="tutorials/png-assets.html"><div class="media"><img src="../img/kingfisher-comparison.png" width="668" height="309" alt="The same 96 × 96 kingfisher made three ways: 3350 rectangles redrawn pixel by pixel, 240 fitted rectangles, and 115 text boxes drawn by mounted Lua; the bottom row enlarges the same part of the wing." loading="lazy"></div>
@@ -956,9 +956,9 @@ script:EnableUpdate(<del>"false"</del><ins>false</ins>)</code></pre></div>
 <div class="body"><b>Fix script errors</b><span>A missing end or a wrong argument type: the AI finds it and gives you the fixed code.</span></div></a>
 </div>''', ' alt')
 body += band('prepare', 'What you need', 'Three things. Without any one of them it won\'t work.', '''<div class="grid">
-<div class="card"><b>1. A Windows computer</b><span>64-bit Windows, plus two free tools: Node.js and uv. On Mac and Linux the AI can only look things up; it can't create or edit files for you. <a href="install.html#prepare">How to install them</a></span></div>
-<div class="card"><b>2. An AI client</b><span>Pick one of ChatGPT/Codex, Claude or DeepSeek Harness (DSH). For Claude, use Claude Code or Cowork; web chat can only look things up. Other clients that support plugins work too; see <a href="install.html#more">more clients</a>.</span></div>
-<div class="card"><b>3. The Miliastra Wonderland editor</b><span>Files the AI makes are imported into the editor, then played in the game. Whether it's fun is something only you can tell by playing it.</span></div>
+<div class="card"><b>1. A Windows computer</b><span>For full local previews use 64-bit Windows, Node.js and uv. <a href="install.html#prepare">Installation</a></span></div>
+<div class="card"><b>2. AI with local tools</b><span>Choose a compatible client and authorize the project folder. <a href="install.html#more">More clients</a></span></div>
+<div class="card"><b>3. The editor for in-game tests</b><span>Try a local preview first. Import, multiplayer and device behavior need separate verification.</span></div>
 </div>''')
 tabs = ''.join(f'<button type="button" role="tab" id="t-{i}" aria-controls="p-{i}" aria-selected="false">{n}</button>' for i, n in TABS) + '<button type="button" role="tab" id="t-more" aria-controls="p-more" aria-selected="false">More</button>'
 panels = ''.join(f'<div class="tp" role="tabpanel" id="p-{i}" aria-labelledby="t-{i}"><h3>{n}</h3>{steps}</div>' for i, n, _, steps, _ in MAIN_EN)
@@ -966,14 +966,14 @@ panels += f'''<div class="tp" role="tabpanel" id="p-more" aria-labelledby="t-mor
 <p class="plain">If your client can only import files, <a href="{ZIP}">download the ZIP</a> and import it, or extract it and choose the folder that contains <code>plugin.json</code>.</p></div>'''
 body += band('install', 'Install', 'Choose your AI client. Once installed, start a new conversation and it\'s ready. Before installing, make sure <a href="install.html#prepare">Node.js and uv</a> are on your computer. If it won\'t install, look <a href="install.html#troubleshoot">here</a>.',
     f'<div class="itabs"><div class="tl" role="tablist" aria-label="Choose an AI client">{tabs}</div>{panels}</div>', ' alt')
-body += band('start', 'Three ways to start', 'Once installed, pick the one that matches what you want to do. Copy a request below, send it to the AI, then adapt it to your own case.', f'''<div class="grid">
-<div class="card"><b>Ask how to do it</b><span>No project needed: which nodes to use, how to write the Lua, what the limits are.</span>{q('I want a door to open 3 seconds after the player steps on a trap. How should I wire the node graph, and what are the common pitfalls?')}</div>
-<div class="card"><b>Make a mini-game from scratch</b><span>Create an empty folder, open it in your AI client, then describe the gameplay and controls.</span>{q("Make Moon Chess. The computer opponent, the Damselette, and I take turns placing moons on a 3×3 night sky, and the first to line up three of their own moons wins. Each side keeps at most three moons; placing a fourth makes that side's oldest moon set. Fill the whole screen, keep score, and start a new round afterwards. Let me play it, and keep an editable project.")}</div>
-<div class="card"><b>Edit your own level</b><span>Open the folder with your level and say what to change. The AI shows you an edit plan first; after you confirm, it saves a copy and leaves the original alone.</span>{q("On my level, reaching the finish sometimes doesn't count as clearing it. Find out what's wrong, fix it and save a separate copy for me.")}</div>
+body += band('start', 'Tell the AI what you want to play', 'Open an empty folder or your project. Follow up in the same conversation.', f'''<div class="grid">
+<div class="card"><b>Start small</b><span>Describe what matters to you.</span>{q("Make a garden post office. Match pictures on the letters and boxes. A mistake costs nothing.")}</div>
+<div class="card"><b>Revise a rule</b><span>Keep the good parts.</span>{q("Give me five letters per round. Shake the box on a mistake, with no penalty.")}</div>
+<div class="card"><b>Describe a problem</b><span>Ask AI to reproduce what you saw.</span>{q("I think a double tap delivers two letters. Fix that and keep the other rules.")}</div>
 </div>''')
 body += band('questions', 'Still have questions?', 'Will it break my level, does it support Mac, does it need the internet, is it official… it\'s all in the FAQ.', '<div class="btns"><a class="btn" href="faq.html">Read the FAQ</a><a class="btn ghost" href="glossary.html">Glossary</a></div>', ' alt cta')
 ld_app_en = dict(ld_app, name="Miliastra Wonderland Plugin", alternateName=["千星奇域开发插件", "千星奇域插件", "dsh-miliastra-wonderland"],
-                 description="Open-source AI development plugin for creators of Genshin Impact's Miliastra Wonderland. Works in ChatGPT/Codex, Claude, DeepSeek Harness (DSH) and other Agent Plugins clients: look up nodes and Lua APIs, write node graphs, fix Lua errors, review GIL levels and make UI assets.",
+                 description="Describe a game for Miliastra Wonderland and have AI build, test and revise a copy in an authorized workspace.",
                  url=BASE + 'en/', inLanguage="en")
 ld_site_en = dict(ld_site, name="Miliastra Wonderland Plugin", alternateName=["千星奇域插件", "千星奇域开发插件"], url=BASE + 'en/', inLanguage="en")
 urls.append(page('index.html', 'Miliastra Wonderland Plugin: build Genshin Impact Miliastra Wonderland levels with AI',
@@ -990,7 +990,7 @@ body = f'''<p class="lead">Three steps: prepare your computer, install the plugi
 <h2 id="clients">Supported clients</h2>
 <p>These three are the main ones. Every release is actually installed in each of them and its tools are called. For other clients that support plugins, see "More".</p>
 {cl}
-<p class="note">For the AI to create and edit files, the client must be able to run tools on your computer (local MCP). Web-only chats, such as Claude on the web or DeepSeek on the web, can only answer questions from the plugin's reference material.</p>
+<p class="note">Creation requires access to local tools and the project folder. A chat without these permissions can help plan the game.</p>
 <h2 id="prepare">Prepare your computer</h2>
 <p>The plugin's tools run on your own computer. You need a 64-bit Windows computer and two free tools. Skip this if you already have them.</p>
 <ol class="steps">
@@ -1008,8 +1008,8 @@ body = f'''<p class="lead">Three steps: prepare your computer, install the plugi
 <p>To install with PowerShell and register it with Codex or Claude Code in one go, see the <a href="{BLOB}docs/installation.md#用-powershell-安装本地-zip">installation guide</a> (in Chinese).</p>
 <h2 id="check">Check it works</h2>
 <p>Start a new conversation and ask:</p>
-{q('Check whether the Miliastra Wonderland plugin works: are the tools connected, and are Python and the project folder ready?')}
-<p>The AI runs the plugin's self-check and tells you what is working and what is missing. In DSH you can also type <code>/miliastra-check</code> in the input box to see the result without waiting for the AI.</p>
+{q('Build a small lantern I can tap to light up. Test it and show me the result.')}
+<p>AI checks the tools and permissions in this session. In DSH, <code>/miliastra-check</code> checks the launcher. Verify creation and interaction separately.</p>
 <h2 id="update">Update and uninstall</h2>
 <ul><li><b>Installed from a marketplace or GitHub</b>: update or uninstall on the client's Plugins page, then start a new conversation.</li>
 <li><b>DSH</b>: open the plugin details and check for a new version.</li>
@@ -1063,15 +1063,15 @@ urls.append(page('glossary.html', 'Glossary: what GIL, GIA, node graph and Lua m
 faqs_en = [
  ('ai', "I can't code. Can I make Miliastra Wonderland levels with AI?", "Yes. You describe what you want to make or change, and the AI writes and checks the code. Your part: say clearly what you want, look over the AI's edit plan, import the files into the editor and play them in the game.", [('tutorials/', 'See the whole workflow')]),
  ('terms', 'What do GIL, GIA, node graph and Lua mean?', 'A GIL is the file for a whole level, a GIA is a single resource (such as one node graph), a node graph is game logic written by connecting nodes, and Lua is the programming language for UI scripts.', [('glossary.html', 'Glossary')]),
- ('clients', 'Which AI clients are supported?', 'Mainly ChatGPT/Codex, Claude/Claude Code and DeepSeek Harness (DSH), each tested with every release. VS Code (GitHub Copilot), Cursor, Kiro, Google Antigravity, Zhipu ZCode and other clients that support the Agent Plugins standard can install it too. Web chats (such as Claude on the web) can only look things up and cannot work with files.', [('install.html#more', 'Install steps for more clients')]),
+ ('clients', 'Which AI clients are supported?', 'ChatGPT/Codex, Claude, DeepSeek Harness (DSH) and other compatible clients can use this plugin. Check the tools and permissions in the current session.', [('install.html#more', 'More clients')]),
  ('prepare', 'What does my computer need before installing?', "A 64-bit Windows computer with Node.js (22 or later; 24.9 or later for DSH) and uv. uv prepares Python automatically, so you don't need to install Python yourself.", [('install.html#prepare', 'Step-by-step preparation')]),
  ('installed', 'How do I know the plugin is installed?', 'Start a new conversation and ask the AI to "check whether the Miliastra Wonderland plugin works". It runs the plugin\'s self-check and tells you what works and what is missing. In DSH you can also type /miliastra-check.', [('install.html#check', 'Check it works')]),
  ('dsh', 'How do I install the plugin in DSH?', 'In DeepSeek Harness, open "Plugins → Add plugin", enter dsh-miliastra-wonderland, and click "Enable now" when it is installed. DSH 0.3 needs plugin version 1.4.5 or later.', [('dsh.html', 'DSH install and use')]),
  ('node-graphs', 'Can AI write Miliastra Wonderland node graphs?', 'Yes. Describe the effect you want; the AI looks up the nodes, wires the graph, checks the connections and turns it into a GIA file the editor can import. When it goes into an existing level, it shows you an edit plan first.', [('tutorials/node-graph.html', 'Write node graphs with AI')]),
  ('lua', 'What do I do when a Lua script fails?', 'Give the script to the AI. It tells you which line and why, gives you the fixed code and checks it again.', [('tutorials/lua-errors.html', 'Fix Lua errors')]),
  ('safety', 'Will it break my level?', "It never edits your original file directly. The AI gives you an edit plan first; after you agree, it saves the edited version as a new file and checks automatically that the original wasn't touched and that the new file only changed what the plan said. Before importing it into the editor, it's still worth taking a look yourself.", [('tutorials/gil-review.html', 'Edit levels safely')]),
- ('mac', 'Does it support Mac? Does it need the internet?', "Full features need 64-bit Windows. On Mac or Linux the AI can only look up the plugin's material; it can't create or edit files. On first start uv downloads components, which needs the internet; after that, looking things up works offline. Whether your AI client needs the internet depends on that client.", [(BLOB + 'docs/installation.md#运行要求', 'Detailed requirements (in Chinese)')]),
- ('reference', 'Can I ask about nodes and Lua without a project?', "Yes. Node inputs and outputs, how to call Lua functions, platform limits: just ask. For a small part of the platform material the plugin only stores official links; the AI will give you the link, and the details are in the original.", []),
+ ('mac', 'Does it support Mac? Does it need the internet?', "Full previews require 64-bit Windows. First-time dependency setup may need internet access. Your AI client has its own requirements.", [(BLOB + 'docs/installation.md#运行要求', 'Requirements')]),
+ ('reference', 'What should I bring to keep working?', "Open the last project folder and describe the change. If you edited the level in the editor, bring a new export. AI finds the objects and checks the rules. Ask for technical details whenever you want them.", []),
  ('mcp', "My client isn't listed. Can I use it?", 'If it supports the Agent Plugins standard, install it as described under "More clients" on the install page: enter the GitHub address or import the ZIP. Clients that only support local MCP, not plugins, can connect to the plugin\'s MCP server by hand, which needs some technical background.', [(BLOB + 'docs/mcp.md', 'Manual connection guide (in Chinese)')]),
  ('privacy', 'Are my level files uploaded?', "The plugin's tools run on your own computer, only read and write folders you allow, and never send files to the plugin's authors. However, what the AI reads in the conversation (such as parts of files it looks at) is sent to your AI client's provider and handled under that provider's privacy rules.", []),
  ('preview', 'What if the software preview looks different from the game?', 'The software preview is simulated by the plugin on your computer to give you a rough idea. Fonts, frame rate and real textures follow the game. Describe what you see in the game to the AI, or attach a screenshot, and let it adjust to the real result.', [('glossary.html#software-preview', 'What is the software preview')]),
@@ -1095,8 +1095,8 @@ body = f'''<p class="lead">If you use DeepSeek Harness (DSH), you can install th
 <ul><li>A 64-bit Windows computer.</li><li>Node.js 24.9 or later (DSH needs it too). If you don't have it, download it from the Node.js website.</li><li>uv. The plugin uses it to prepare Python automatically, so you don't need to install Python yourself. The first setup needs the internet. <a href="install.html#prepare">How to install Node.js and uv</a></li></ul>
 <p><a href="{BLOB}docs/installation.md#运行要求">Full requirements</a> (in Chinese)</p>
 <h2 id="use">Start using it</h2>
-<p>For questions (how a node works, how to write Lua), just ask. To have the AI create or edit files, first choose your project folder in the conversation and allow access.</p>
-<ul><li><b>Edit a level</b>: tell the AI the level file and what to change. It shows you an edit plan first; after you agree, it saves a copy and leaves the original alone. <a href="tutorials/gil-review.html">Tutorial</a></li>
+<p>Authorize the folder with your project, or an empty one. Describe the game and AI will check what this session can do.</p>
+<ul><li><b>Edit a level</b> Describe the effect. AI reads your level, saves a copy and checks the changes. <a href="tutorials/gil-review.html">Tutorial</a></li>
 <li><b>Make a node graph</b>: describe the effect; the AI wires the graph, checks it and turns it into a GIA file you can import. <a href="tutorials/node-graph.html">Tutorial</a></li>
 <li><b>Fix scripts, make UI</b>: give the AI a failing Lua script to fix, or turn an image into UI icons and small animations. <a href="tutorials/lua-errors.html">Lua tutorial</a> · <a href="tutorials/png-assets.html">Asset tutorial</a></li></ul>
 <h2 id="not-working">Installed but not working</h2>
@@ -1106,7 +1106,7 @@ dsh_faqs_en = [
  ('dsh-versions', 'Which DSH versions does the plugin support?', 'You can install the plugin on DSH 0.2.2-rc.5 through 0.3.x. DSH 0.3 requires plugin version 1.4.5 or later. Before each release, we install and test the plugin only on the DSH version tagged latest on npm. Older DSH versions may still work, but we no longer test them individually. If you run into compatibility issues, update DSH first.'),
  ('dsh-package', "What is the plugin's DSH package name?", "dsh-miliastra-wonderland. Install it by this name in DeepSeek Harness; there's no need to enter the GitHub URL."),
  ('dsh-update', 'How do I update the plugin in DSH?', 'Open the plugin details and check for and install the new version. If you installed from the GitHub URL before, uninstall the old one first, then reinstall by package name and enable it.'),
- ('dsh-difference', 'Is using it in DSH different from ChatGPT/Codex or Claude?', 'It can do exactly the same things. Only installation differs: DSH installs by package name, the others from a plugin marketplace. DSH also lets you type /miliastra-check to see the self-check directly.'),
+ ('dsh-difference', 'Do all clients offer the same experience?', 'File access, local tools and the ability to launch a playable window can vary by session. In DSH, /miliastra-check tests the launcher.'),
 ]
 body += '<h2 id="dsh-faq">DSH FAQ</h2><dl class="faq">' + ''.join(
     f'<dt id="{i}">{html.escape(qq)}</dt><dd>{html.escape(a)}</dd>' for i, qq, a in dsh_faqs_en) + '</dl>'
@@ -1124,7 +1124,7 @@ TUT_EN = [
  ('png-assets.html', 'Turn images into UI assets', 'Turn an image into a UI icon or small animation, and preview it before deciding.', ['A PNG image', 'How many more controls the UI can hold']),
  ('whitebox-model.html', 'Build 3D models from whitebox shapes', "Describe the shape you want; the AI builds it from the editor's own whitebox shapes, and you can turn it around on your phone.", ['The shape, pose and colors you want']),
 ]
-body = '''<p class="lead">With the plugin installed, the AI in ChatGPT/Codex, Claude or DeepSeek Harness (DSH) can use tools on your computer: look up Miliastra Wonderland material, write node graphs and scripts, and check and edit level files. You say what you want and it does the work. Each tutorial below tells you two things: what to send to the AI, and what you should see.</p>
+body = '''<p class="lead">Describe a game or what went wrong while playing. AI picks the tools, builds a copy and checks the results. These examples show what to say and what to look for.</p>
 <h2 id="tutorials">Follow along</h2>
 <div class="rows">''' + ''.join(
     f'<a class="row" href="{f}"><b>{t}</b><span>{d}</span><span class="prep">' + ''.join(f'<i>{x}</i>' for x in prep) + '</span></a>' for f, t, d, prep in TUT_EN) + f'''</div>
@@ -1134,20 +1134,20 @@ body = '''<p class="lead">With the plugin installed, the AI in ChatGPT/Codex, Cl
 <ol class="steps">
 <li><b>Install the plugin</b>Prepare a 64-bit Windows computer with Node.js and uv, then install the plugin in your AI client. ChatGPT/Codex and Claude install from the plugin marketplace, DSH by package name, and other clients by GitHub address or ZIP. <a href="../install.html">Installation steps</a></li>
 <li><b>Open a folder</b>To start from scratch, create an empty folder; to edit an existing level, open the folder that holds the level file (GIL). When your AI client asks whether to allow access, allow it.</li>
-<li><b>Describe the gameplay in one sentence</b>Say who plays, how they control it, when someone wins and what happens at the end. The more specific you are, the closer the first version gets.
-{q("Make me Moon Chess. A 3×3 night-sky board where the computer opponent, the Damselette, and I take turns placing moons, and the first to line up three of their own moons wins. Each side keeps at most three moons; placing a fourth makes that side's oldest moon set first. No line within 30 moves is a draw. Fill the whole screen, and give me a score and a play-again button; I want to keep changing the rules.")}</li>
-<li><b>Let the AI build and check it</b>Node graphs are checked for wiring before conversion, and scripts are checked for syntax and then for API usage. When editing an existing level, it shows you an edit plan first and only saves a new file after you agree; the original is never touched.</li>
-<li><b>Import into the editor and play</b>Import the GIL or GIA file into the Miliastra Wonderland editor and play it through in the game. How it looks and how smoothly it runs only counts once you've seen it yourself.</li>
+<li><b>Describe the idea</b>Start small and mention any rules that matter to you.
+{q("Make a game of Moon Chess against the computer. Three moons in a row win.")}</li>
+<li><b>Let AI build and check it</b>Ask it to test a round, mistakes and restarting. Keep the original when changing a level.</li>
+<li><b>Try it and revise</b>Use the playable entry when available, or review the replay or offline results. Import and in-game behavior require separate checks.</li>
 </ol>
 <figure class="shot"><img src="../../img/moon-chess.png" width="1600" height="900" alt="Moon Chess made with the plugin: a full-screen night-sky board where the dimmed gold moon in the centre is marked as about to set." loading="lazy"><figcaption>Moon Chess made from the sentence above, captured from the plugin's software replay. <a href="moon-chess.html">Full tutorial</a></figcaption></figure>
 <h2 id="roles">What the AI does, what you do</h2>
 <div class="grid">
-<div class="card"><b>The AI</b><span>Looks up how nodes and Lua actually work, writes node graphs and scripts, and fixes them from errors; lists an edit plan before changing a level, then saves a new file after you agree and checks it automatically; turns images into UI assets; shows you a preview without opening the editor.</span></div>
-<div class="card"><b>You</b><span>Say what you want to make or change; look over the edit plan and only then let it go ahead; import the files into the editor, play them in the game, and decide what to keep and what to change.</span></div>
+<div class="card"><b>The AI</b><span>Designs and builds the game, finds the right objects, fixes errors and tests the copy.</span></div>
+<div class="card"><b>You</b><span>Describe what matters most. After trying it, tell AI what feels off.</span></div>
 </div>
 <h2 id="limits">Before you start</h2>
 <ul>
-<li>Full features need 64-bit Windows. On Mac or Linux the AI can only look things up; it can't create or edit files.</li>
+<li>Full local previews need 64-bit Windows.</li>
 <li>This is a community open-source plugin, not an official one, and the plugin itself is free; your AI client charges in its own way.</li>
 <li>The plugin never edits your original level file directly, but it's still worth taking a look yourself before importing into the editor.</li>
 </ul>

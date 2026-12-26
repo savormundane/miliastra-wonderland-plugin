@@ -1,12 +1,10 @@
-Build Genshin Impact Miliastra Wonderland levels in DeepSeek Harness: look up node ports, diagnose Lua errors, compile graphs, review level edits, and create UI assets within a control budget.
+Describe a Miliastra Wonderland game in DeepSeek Harness. Let AI build and test a copy, then revise it based on what you see.
 
-## Three ways to start
+## Start with your idea
 
-- **Ask as a reference.** Ask about nodes, Lua APIs or platform rules. No project files are needed.
-- **Prototype from one sentence.** Open an empty folder as the project, describe the gameplay and controls, and get a playable first version you can keep changing.
-- **Inspect and edit an existing level.** Open the folder that holds your level file and say what you want to understand or change. The AI shows an edit plan first; after you approve it, a separate copy is saved and the original stays untouched.
+Authorize an empty folder or an existing project. Try “Make a garden post office. Match the symbols and allow retries.” Then say “Let me play again after the third letter.”
 
-Graphs, Lua fixes and UI assets work the same way: describe the effect or paste the error, and the AI checks its work before handing you files to import into the editor. Select and authorize the project directory when a task needs to read or write files.
+The AI checks the tools available in this session. Opening a playable window, testing in the editor and checking in-game behavior each require their own verification.
 
 ## If it does not work
 

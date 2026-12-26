@@ -3,8 +3,8 @@ DOMAINS={
     'editor':'miliastra-editor','graph':'miliastra-graph-code','client':'miliastra-editor',
     'gil':'miliastra-gil','assets':'miliastra-assets'}
 SKILL_DESCRIPTIONS = {
-    'miliastra-editor': '查询原神千星奇域（UGC）平台资料和客户端 API，定位工程对象，制作或试玩原型，编写及检查界面 Lua。',
-    'miliastra-graph-code': '查询原神千星奇域（UGC）节点签名、端口与事件，检查或编译服务端和客户端 Graph Code、复合节点与 GIA。',
+    'miliastra-editor': '用自然语言委托 AI 开发原神千星奇域（UGC）玩法。从空白制作、接手续改，复现并修复试玩问题。',
+    'miliastra-graph-code': '为原神千星奇域（UGC）实现和修复关卡规则，编写、编译与核对服务端和客户端节点图。',
     'miliastra-gil': '查看原神千星奇域（UGC）关卡 GIL 或资源 GIA 的对象、变量及引用，比较、审阅、另存或接入脚本、界面和节点图。',
     'miliastra-assets': '为原神千星奇域（UGC）将 PNG 或 GEIMG 转成界面图元及拟 L2D 动画，比较画质和控件数，生成挂载 Lua。',
 }
@@ -12,23 +12,27 @@ SKILL_DESCRIPTIONS = {
 # marketplace_release.py renders them under each Skill's frontmatter.
 SKILL_RULES = {
     'miliastra-editor': [
+        '创作者只需描述玩法或反馈。由你设计、制作、找对象、检查、修复并交付新副本。只问可行性时只回答，不动作品。',
+        '先看本次工程授权和可用工具。通过 MCP 时用 doctor，按实际工具填写 file_tools 和 interactive。只知道插件已安装时不要承诺能制作或开窗。不要让创作者代写工程、运行命令或挑技术路线。',
+        '先做一局能判断方向的小作品。自行决定可撤销的细节，只有会改变核心玩法、扩大授权或影响已有投入的歧义才问。用玩家能看到的区别说清影响。',
+        '用最终成品试正常操作、误操作和重开，核对可见反馈。失败先自行定位、修改并重放。先给一个能用的入口、已试过的结果和未验证的部分。区分亲手试玩、操作回放、静态图、离线检查和官方环境。',
         'docs_search 只返回索引时，打开官方链接核对；打不开就说明未查到规则依据，不凭记忆补充。',
         '界面要处理传送、断线重连或多人信号时，先用 docs_search 查目标版本的「客户端控件和客户端脚本」，按容器重建和信号方向设计状态恢复。',
         '制作或修改会写进已发布关卡的变量、结构体或存档模板时，用 docs_search 查目标版本的「局内存档」，与旧版逐项比较。改动可能让老玩家读档重置时，先向创作者说明受影响的字段，再决定是否写入。',
-        '对象不唯一或缺少目标版本依据时，请创作者补选，不替他们猜。',
+        '对象同名时先按位置、行为、关联和实际版本查明。仍无法区分才问画面中的位置或给出两张图。不要索要编号、变量归属、挂载位置或版本代号。',
         '收到桌面试玩记录时，按[试玩复盘](../../references/workflows/playtest-recording.md)核对版本，先看标记和首次差异。用确认过的规则判断预期，分别说明软件观察、千星导入和设备实测。',
         '用[行为接口](../../references/workflows/gameplay-components.md#声明入口依赖与行为接口)核对必需实例、控件角色和下游关系。以脚本主动报告判断接受或拒绝，未观察的动作保留待验。从问题标记新增回归时由创作者确认预期。中断现场只作排查。',
-        '复用客户端行为时在游戏描述的 ui.components 里写[玩法组件](../../references/workflows/gameplay-components.md)。多种行为可按版本组合，实例分别绑定控件。调参或恢复默认值后，重放同一局，核对目标成员、同组其他成员和其他实例。复盘页导出的参数修改和新用例用 game update --review 写回描述和关卡。',
+        '复用客户端行为时在游戏描述的 ui.components 里写[玩法组件](../../references/workflows/gameplay-components.md)。多种行为可按版本组合，实例分别绑定控件。调参或恢复默认值后，重放同一局，核对目标成员、同组其他成员和其他实例。用 game update --review 把复盘页导出的修改合并到新副本。',
         '创作者要的是一个能直接打开的关卡时，用 produce 把 level 和 scene（含白盒元件 models）做成同一个 GIL；只在他们要单独素材时才单独导出 GIA。',
         '创作者要一个能玩的完整游戏时，写一份[游戏描述](../../references/workflows/game.md)交给 produce：场景、物件的触发区和规则、玩家变量、信号和界面写在一起，按名字互相引用，一次出一个 GIL。敌人、技能、状态、商店、按钮、选择、队伍、天空也写在里面，[写法](../../references/workflows/game-systems.md)。常见规则用动作写，规则写不出的逻辑再手写 Graph Code 挂上。',
-        '游戏生成后要改，先改上次交付里的 source/game.json：关卡还没在编辑器里动过就重新 produce；已经导入并改过，就用 miliastra-game-update/v1 任务把改动写进创作者导出的关卡，不要推倒重来覆盖他们在编辑器里的修改。',
+        '先定位创作者正用的版本。把上次交付的 source 复制到隔离目录再改，用 game update 或 miliastra-game-update/v1 合并到最新关卡副本。复测旧约定和本次反馈，保留原版。',
         '要改进创作者已有的关卡（编辑器做的、别人做的都算）时，先用 miliastra-game-read/v1 任务把关卡读回成游戏描述，改其中的 existing 物件和新增内容，再用 miliastra-game-update/v1 写回；已有节点图、信号和界面保持原样。',
         '用白盒零件建模或摆布景时，交付前先看 preview.png 四视图核对比例和穿插；物件目录里的模型尺寸来自第三方记录，导入后以编辑器为准。',
         '建模或布景的结果要给创作者看时，把 preview.html 交给他们：浏览器里能转动缩放，手机也能打开，不用先导入编辑器。',
-        '风车、门、转台这类要动的部件，单独做成元件并把转轴放在原点，在布局里给它的摆放加 motion（spin、swing、move 或 path），用 produce 写进关卡；交付前在 preview.html 里看动作。',
+        '活动部件的支点放在元件原点。需要触发才动时，在摆放上设置 motion.active=false，用 start_motion 指定物件、on_motion_stop 等待完成。预览初态不能证明能走通。',
         '要高地、水塘、道路这类地形时，在布局里写 environment.terrain，让 produce 一起写进关卡；摆在抬高地面上的物件按 top_m 调高，交付前在 preview.html 里核对物件有没有悬空或埋进地里。',
         '创作者想改自己在编辑器里拼好的元件时，先用 scene unpack 从关卡 GIL 或元件 GIA 读回 model.json，在上面改零件，再交给 scene model；不要从头重拼。',
-        '做界面、场景或模型前，创作者没说风格时不要套用默认风格：先问游戏的风格（色调、题材、参考作品），或先出两三套差别明显的预览让创作者挑，确认后再生成整套。',
+        '优先延续作品原有风格。新作未指定时按题材先做一版可改的预览，用实际效果征求反馈。',
         '创作者说导入后画面闪烁时，先查同一平面上重叠的面和与高度 0 地面齐平的地板；scene model 和 scene build 已自动错开白盒面，官方模型叠放需要手动错开几毫米。',
         '搭整片场景或庭院时，用布局的 builder 引用建模脚本：内容和风格按创作者的要求定，构图方法可参考随包疯狂世界技能的 scenic-composition；用到的官方模型配 fit() 按实测包围盒落地，再从入口视角检查草图。',
         '做机甲、载具、雕塑等复杂模型时，写建模脚本交给 scene model：造型按创作者的要求定，拼法可参考随包疯狂世界技能的 hero-props 和 shape-language，对称的部分拼一侧再镜像，每轮看 hero.png 和四视图改到成品程度再交付；不要依赖 Blender，它只是可选加强。',
@@ -42,8 +46,8 @@ SKILL_RULES = {
     ],
     'miliastra-gil': [
         '修改已发布关卡的玩家存档前，用 docs_search 查目标版本的「局内存档」，把旧模板和结构体与目标逐项比较。改动可能让老玩家读档重置时，先向创作者说明受影响的字段，再决定是否写入。',
-        '写入现有关卡先用 native_plan 给出计划，创作者确认后再用 native_apply 另存到新位置，不覆盖原文件；沿用原文件校验值，保留未知字段和保护范围。',
-        '样本或目标不明确时，请创作者指定文件或对象。',
+        '改现有关卡时自己用 native_plan 核对原件校验值、实际影响和授权范围，再用 native_apply 另存副本。保留未知字段。超出委托的联动、覆盖、发布和存档风险须先说明影响并取得同意。',
+        '先用工程和行为证据找到对象。无法唯一决定时只问玩家看到的区别，禁止要求创作者查编号。',
         '交付时写明变更、保存位置、用法和实际核对结果；编辑器导入和游戏内运行按本次证据分别记录。',
     ],
     'miliastra-assets': [
@@ -62,12 +66,12 @@ CLIENT_ASSEMBLY_CLI = (
 TASK_ENTRYPOINTS = {
     'game': {
         'domain': 'editor',
-        'label': '组合制作玩法原型',
+        'label': '制作一局、测试、续改或修复玩法',
         'steps': [
             '要整关可玩的游戏时，写一份游戏描述（场景、物件行为与规则、敌人、技能、商店、队伍、信号、界面）交给 produce，一次出 GIL',
             '只做屏幕上的玩法时游戏描述只写 ui；规则动作写不出的逻辑再手写节点和协议，挂进游戏描述',
             '用 produce 装配关卡，运行交付关卡中的脚本并试玩',
-            '改上次交付里的 source/game.json，用 game update 写进关卡；接入已有 GIL 时先生成并审阅修改计划',
+            '在隔离副本中修改 source/game.json，用 game update 写进关卡；接入已有 GIL 时先生成并审阅修改计划',
             '改进已有关卡时，先把它读回成游戏描述，改完再写回',
         ],
         'cli': ['produce GAME_DESCRIPTION.json --out NEW_DIR', 'game read LEVEL.gil --out NEW_DIR',
@@ -77,8 +81,8 @@ TASK_ENTRYPOINTS = {
     },
     'editor': {
         'domain': 'editor',
-        'label': '查平台资料、找工程对象',
-        'steps': ['查随包规则或工程对象', '给出来源、适用版本或对象引用，按提问范围结束'],
+        'label': '定位作品里的目标和限制',
+        'steps': ['核对本次作品和版本', '按行为、位置与引用确认目标。需要时再查平台约束'],
         'cli': [
             'project search INPUT QUERY',
             'docs search --version VERSION QUERY',
@@ -88,7 +92,7 @@ TASK_ENTRYPOINTS = {
     },
     'nodes': {
         'domain': 'graph',
-        'label': '查节点端口、检查或编译图',
+        'label': '制作、检查与接入关卡规则',
         'steps': [
             '查询时返回作用域、签名与端口依据',
             '需制作图时检查源码并编译 GIA',
@@ -104,7 +108,7 @@ TASK_ENTRYPOINTS = {
     },
     'lua': {
         'domain': 'client',
-        'label': '查 Lua API、定位并复检脚本报错',
+        'label': '定位并复检界面脚本故障',
         'steps': [
             '查询正式 API 或检查选定的脚本',
             '根据源码行和诊断修改后复检',

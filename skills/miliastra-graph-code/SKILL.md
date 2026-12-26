@@ -1,6 +1,6 @@
 ---
 name: miliastra-graph-code
-description: "查询原神千星奇域（UGC）节点签名、端口与事件，检查或编译服务端和客户端 Graph Code、复合节点与 GIA。"
+description: "为原神千星奇域（UGC）实现和修复关卡规则，编写、编译与核对服务端和客户端节点图。"
 ---
 
 - 节点签名只说明编译器接受什么；涉及游戏内行为时，用 docs_search 查目标版本的官方说明。

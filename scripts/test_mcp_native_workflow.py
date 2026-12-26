@@ -1694,6 +1694,38 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_creation_follows_session_permissions_not_client_brand(self):
+        roots = []
+
+        async def list_roots(_):
+            return types.ListRootsResult(roots=[types.Root(uri=directory.as_uri()) for directory in roots])
+
+        async def run():
+            params = StdioServerParameters(command=sys.executable, args=self.server.args[:-4],
+                                           env=self.workspace_environment())
+            async with Client(params, list_roots_callback=list_roots, mode="legacy") as client:
+                async def route(expected, **host):
+                    result = (await self.call(client, "doctor", host))["result"]["creation"]
+                    self.assertEqual(result["route"], expected)
+                    self.assertEqual(set(result["verified"].values()), {"not_checked"})
+                    return result
+
+                first = await route("workspace_required", file_tools=True, interactive=True)
+                self.assertFalse(first["workspace_bound"])
+                self.assertIsNone(first["candidate_delivery"])
+                roots.append(self.project)
+                await route("check_host")
+                await route("existing_inputs", file_tools=False)
+                preview = await route("workspace_copy", file_tools=True, interactive=False)
+                self.assertIn(preview["candidate_delivery"], ("replay", "files"))
+                play = await route("workspace_copy", file_tools=True, interactive=True)
+                self.assertIn(play["candidate_delivery"], ("local_window", "files"))
+                roots.clear()
+                await route("workspace_required", file_tools=True)
+                self.assertFalse((self.root / "plugin-data").exists())
+
+        asyncio.run(run())
+
     def test_session_roots_switch_and_scope_default_output(self):
         another = self.root / "另一关卡"
         another.mkdir()

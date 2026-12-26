@@ -8,7 +8,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 from authoring_io import DiagnosticError, PLUGIN, read_json
 from miliastra.mcp.bridge import BUILTIN_OPERATIONS
 from runtime_policy import REQUIREMENTS
@@ -112,9 +112,13 @@ def server(bridge):
         """检查工程文件，或直接用平台配置检查目标版本和模式的官方规则。"""
         return await call('diagnose',ctx,spec=spec,sha256=sha256)
     @app.tool(structured_output=True, annotations=READ_ONLY)
-    async def doctor(ctx: Context) -> dict[str, Any]:
-        """检查插件依赖、加载版本和已绑定的工程目录。"""
-        return await call('doctor',ctx)
+    async def doctor(
+        ctx: Context,
+        file_tools: Annotated[StrictBool | None, Field(description='AI 当前能否直接创建和编辑工程文件。未知可省略。')] = None,
+        interactive: Annotated[StrictBool | None, Field(description='AI 当前能否在创作者桌面打开窗口。未知可省略。')] = None,
+    ) -> dict[str, Any]:
+        """制作起点。按本次授权、运行环境和 AI 自报的宿主工具分流。不会证明已经写出或试玩。"""
+        return await call('doctor',ctx,file_tools=file_tools,interactive=interactive)
     @app.tool(structured_output=True, annotations=READ_ONLY)
     async def capabilities(ctx: Context) -> dict[str, Any]:
         """查看插件版本、任务分组和可用工具。详细验证报告见返回的 CLI 命令。"""

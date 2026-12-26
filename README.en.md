@@ -12,7 +12,7 @@ Language: **English** | [简体中文](README.md)
 
 </div>
 
-Miliastra Wonderland is an unofficial, open-source and free AI development plugin for creators of Genshin Impact's Miliastra Wonderland. It works in ChatGPT/Codex, Claude, DeepSeek Harness (DSH) and other clients that support Agent Plugins. Talk to the AI to look up nodes and Lua APIs, write node graphs, fix Lua errors, review GIL level files and make UI assets, then import the results into the Miliastra Wonderland editor.
+Miliastra Wonderland is an unofficial, open-source and free AI development plugin for creators of Genshin Impact's Miliastra Wonderland. It works in ChatGPT/Codex, Claude, DeepSeek Harness (DSH) and other clients that support Agent Plugins. Describe what your players should experience. AI builds and checks a copy in the authorized project and revises it from your feedback.
 
 > [!TIP]
 > **New here?** The [getting-started site](https://savormundane.github.io/miliastra-wonderland-plugin/en/) has step-by-step installation, follow-along tutorials, a [glossary](https://savormundane.github.io/miliastra-wonderland-plugin/en/glossary.html) and a [FAQ](https://savormundane.github.io/miliastra-wonderland-plugin/en/faq.html). No programming background needed.
@@ -23,12 +23,11 @@ Miliastra Wonderland is an unofficial, open-source and free AI development plugi
 
 ## What it can do
 
-| Skill | Tasks |
+| Tell the AI | What it takes care of |
 | --- | --- |
-| [Miliastra Editor](skills/miliastra-editor/SKILL.md) | Look up platform rules, the client Lua API, and model, template, sound and effect resources; locate objects in a project; turn one sentence into a playable prototype; write and check UI Lua and try it in the software preview; build static scenery. |
-| [Miliastra Graph Code](skills/miliastra-graph-code/SKILL.md) | Look up node signatures, ports and events; write and check server and client node graphs and composite nodes, and compile them to GIA; mount them into an existing level when needed. |
-| [Miliastra GIL](skills/miliastra-gil/SKILL.md) | Inspect objects, variables and references in GIL levels and GIA resources; audit types, references and editor limits; compare two versions; wire node graphs, scripts and UI into an existing level, then review the edit plan, save a separate copy and verify it. |
-| [Miliastra Assets](skills/miliastra-assets/SKILL.md) | Turn PNG or GEIMG layers into UI icons and layered pseudo-L2D animations; compare quality and control count within a control budget; preview the result and generate mountable Lua. |
+| Make a garden post office. Give children another try for a wrong delivery. | Build the interface and check wrong deliveries, double taps and restarts. |
+| Light a lantern to lower the bridge. Win by crossing the river. | Build a ferry landing with its scenery and rules in one level. [Example](samples/creator-demos/ferry/game.json) |
+| Paint just the pad by the start gold. | Locate the pad by its position and effects, compare versions and keep the original. |
 
 | 2D: an image becomes a UI icon | 3D: whitebox shapes become a mech |
 | --- | --- |
@@ -56,28 +55,15 @@ Requires Windows x64. [Requirements](docs/installation.md#运行要求) · [Inst
 
 ## Quick start
 
-Once the plugin is enabled, start a session that can call local tools and pick one of these three ways in.
+Open an empty folder or a folder containing your level. Grant the current session access and describe the result you want.
 
-### Use it as a reference
+> Build a ferry landing at dusk. Light the lamp to lower a bridge. Win by crossing the river.
 
-Ask about nodes, the Lua API or platform rules directly. No project files are needed.
-Node ports, the Lua API and the bundled rule notes can be looked up offline. Some platform material is only indexed with links to the official pages, so details there require opening the original.
+After a first look, say “Let the bridge take two more seconds to come down.” For an existing level, try “My friend gets points even if they stand still. Fix that and keep the course.”
 
-> I want a door to open 3 seconds after the player steps on a trap. How should I wire the node graph, and what are the common pitfalls?
+The AI checks the tools and permissions in this session. It offers a playable entry when available or a copy with the results of offline checks. Editor import, multiplayer and device behavior need separate tests.
 
-### Build a prototype from scratch
-
-Open an empty folder as the project and describe the gameplay and controls in one sentence to get a first version.
-
-> Make Moon Chess. The computer opponent, the Damselette, and I take turns placing moons on a 3×3 night sky, and the first to line up three of their own moons wins. Each side keeps at most three moons; placing a fourth makes that side's oldest moon set. Fill the whole screen, keep score, and start a new round afterwards. Let me play it, and keep an editable project.
-
-[Start with your own gameplay](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [Play Moon Chess, change a rule, add it to a lobby](samples/creator-demos/moon/README.md)
-
-### Audit, understand and edit an existing project
-
-Open an existing project, point to the level file or source code, and say what you want to understand or change.
-
-> On my level, reaching the finish sometimes doesn't count as clearing it. Find out what's wrong, fix it and save a separate copy for me.
+[Start with your own gameplay](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [Play Moon Chess and revise a rule](samples/creator-demos/moon/README.md)
 
 ## Contributing
 

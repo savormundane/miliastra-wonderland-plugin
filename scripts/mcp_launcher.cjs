@@ -271,7 +271,7 @@ function start() {
     } else {
       console.log(`Python 环境通过版本、依赖和导入检查（${command}）。`);
     }
-    console.log('下一步 重新打开客户端，在新对话中用插件查询服务端「创建实体」节点，确认工具已连通。');
+    console.log('启动环境检查结束。打开并授权作品文件夹，在新对话里说「帮我做个点一下会亮灯的小院」。AI 会检查本次会话能否制作并自测。');
     return;
   }
   if (settingUp && !useUv) {

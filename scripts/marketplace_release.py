@@ -39,7 +39,7 @@ def marketplace_files(root):
     if 'displayName' in claude:
         raise ValueError('Claude Code 2.1.62 does not accept displayName in its plugin manifest')
     description = claude['description']
-    english_description = "Look up node ports, diagnose Lua errors, compile graphs, review level edits, and create UI assets within a control budget for Genshin Impact's Miliastra Wonderland."
+    english_description = "Describe a game for Genshin Impact’s Miliastra Wonderland. Have AI build and test a prototype, then revise it while keeping your original."
     excluded_prefixes, excluded_files = distribution_exclusions(root, required=True)
     for path in excluded_prefixes + excluded_files:
         if path.startswith(('!', '#')) or any(char in path for char in '*?[]{}()'):
