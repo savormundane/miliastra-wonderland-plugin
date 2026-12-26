@@ -301,16 +301,16 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     old_ui, new_ui = (g.get('ui', {}) for g in (old_game, new_game))
     if old_ui.get('case') and not new_ui.get('case'):
         blocked.append('去掉了原来的试玩检查')
-    changes['trials'] = old_game.get('trials') != new_game.get('trials')
-    lost = set(old_game.get('trials', {})) - set(new_game.get('trials', {}))
+    changes['routes'] = old_game.get('routes') != new_game.get('routes')
+    lost = set(old_game.get('routes', {})) - set(new_game.get('routes', {}))
     if lost:
-        blocked.append('缺少原来的关卡试玩路线 ' + '、'.join(sorted(lost)))
+        blocked.append('缺少原来的路线 ' + '、'.join(sorted(lost)))
     retired = set(old_ui.get('regressions', {})) - set(new_ui.get('regressions', {}))
     if retired:
         blocked.append('缺少原来的回归用例 ' + '、'.join(sorted(retired)))
     if old_ui.get('render_checks') and not new_ui.get('render_checks'):
         blocked.append('去掉了原来的画面检查')
-    if not blocked and (changes['trials'] or changes['play']):
+    if not blocked and (changes['routes'] or changes['play']):
         from game_history import missing_evidence
         blocked.extend(missing_evidence(old_game, new_game)[:8])
     changes['goals'] = old_game.get('goals') != new_game.get('goals')
@@ -367,8 +367,8 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
         lines.append('更新界面脚本 ' + changes['screen']['mapping'])
     if changes.get('play'):
         lines.append('更新试玩用例')
-    if changes.get('trials'):
-        lines.append('更新关卡试玩路线')
+    if changes.get('routes'):
+        lines.append('更新路线')
     if changes.get('goals'):
         lines.append('更新试玩胜负条件')
     return lines
@@ -670,7 +670,8 @@ def _update(description, previous, out, destination, base, review, decisions):
         from game_play import trial
 
         write_play(out / 'source', level_dir)
-        tried = trial(level_dir / 'level.gil', read_json(out / 'source' / 'game.json').get('goals'), base=base_path)
+        game = read_json(out / 'source' / 'game.json')
+        tried = trial(level_dir / 'level.gil', game.get('goals'), game.get('routes'), base=base_path)
         report = {'schema': 1, 'kind': 'miliastra-game-update', 'status': 'passed',
                   'base': str(base_path), 'base_sha256': original_sha, 'level_sha256': sha(raw),
                   'changes': summary, 'keys_missing_in_base': gone,
@@ -692,7 +693,7 @@ def _update(description, previous, out, destination, base, review, decisions):
         deliver = seal(out, kind=report['kind'], parent=original_sha, signal_fields=changes['signal_fields'],
                        revision={'snapshot': snapshot, 'base': original, 'changes': summary,
                                  'preserved': merge.preserved, 'decisions': merge.applied})
-        report.update({k: deliver[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials', 'signal_receipts') if k in deliver})
+        report.update({k: deliver[k] for k in ('version', 'playtest', 'playtest_unavailable', 'signal_receipts') if k in deliver})
         return report
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -913,26 +914,27 @@ def main(argv=None):
     feedback.add_argument('recording')
     feedback.add_argument('--compare', action='store_true', help='用新版目录对照紧邻上一版的操作，先复现原结果')
     feedback.add_argument('--out', required=True)
-    trial = sub.add_parser('trial', help='用实际挂载和本地脚本在已有成品上检查指定路线')
-    trial.add_argument('level', help='关卡 GIL 或完整作品目录')
-    trial.add_argument('cases', help='按名称登记的路线和预期 JSON')
-    trial.add_argument('--out', required=True)
-    trying = sub.add_parser('play', help='自动试玩：把关卡从头玩到尾，报告走不到的结局、出错的节点和没有运行的图')
+    trying = sub.add_parser('play', help='试玩：把关卡从头玩到尾，再按写好的路线走，报告走不到的结局、出错的节点、没有运行的图和没走通的路线')
     trying.add_argument('level', help='关卡 GIL，或者 build、update 的输出目录')
     trying.add_argument('--goals', help='怎样算赢和输的 JSON，默认用游戏描述里的 goals')
+    trying.add_argument('--routes', help='要走的路线 JSON，默认用游戏描述里的 routes')
     trying.add_argument('--players', type=int, help='几个人玩，默认按关卡要求的最少人数')
     trying.add_argument('--seconds', type=float, default=900, help='每一遍最多玩多久（关卡里的秒数）')
     trying.add_argument('--budget', type=float, default=45, help='一共最多花多久（秒）')
     trying.add_argument('--out', help='完整报告写到这个 JSON')
+    trying.add_argument('--open', action='store_true', help='在本机浏览器里亲手玩：关卡在电脑上运行，页面画白盒、脚本文字和按钮')
+    trying.add_argument('--port', type=int, default=0, help='--open 用的本机端口，默认自动挑选')
+    trying.add_argument('--no-browser', action='store_true', help='--open 时只打印地址，不自动打开浏览器')
     args = parser.parse_args(argv)
+    if args.operation == 'play' and args.open:
+        from game_play import open_page
+
+        return open_page(args.level, port=args.port, browser=not args.no_browser)
     if args.operation == 'play':
         from game_play import play
 
-        report = play(args.level, args.out, goals=args.goals, seconds=args.seconds, budget=args.budget, players=args.players)
+        report = play(args.level, args.out, goals=args.goals, routes=args.routes, seconds=args.seconds, budget=args.budget, players=args.players)
         return {key: report[key] for key in ('status', 'error', 'level', 'found', 'plays', 'nodes', 'left_out') if key in report}
-    if args.operation == 'trial':
-        from game_trials import inspect_level
-        return inspect_level(args.level, args.cases, args.out)
     if args.operation == 'feedback':
         from miliastra.client.feedback import review
         return review(args.folder, args.recording, args.out, compare=args.compare)

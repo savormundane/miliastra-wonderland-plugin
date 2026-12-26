@@ -4,7 +4,7 @@
 
 ## 从空白开始或接手续改
 
-先用 `doctor` 核对当前授权与工具。提供文件编辑和交互能力的实际情况，不按客户端名称假定。首次制作可用 `test_creation` 在隔离目录试点一盏灯。桌面会话正常编辑副本再用 `produce`。只有插件工具时，`create_game` 可以直接接收自包含描述与可选的 `screen_lua`，不用创作者准备配置文件。
+先用 `doctor` 核对当前授权与工具。提供文件编辑和交互能力的实际情况，不按客户端名称假定。首次制作可用 `test_creation` 在隔离目录试做一局月亮棋。桌面会话正常编辑副本再用 `produce`。只有插件工具时，`create_game` 可以直接接收自包含描述与可选的 `screen_lua`，不用创作者准备配置文件。
 
 对已有作品，用 `project_inspect` 的 `scope=version` 找回约定、已有改动和上版证据，`query=sources` 可读取可续改的内容。先确认 `continuation.playtest.path` 在当前会话可用。网页反馈可用 `simulate` 和 `preview=true` 对应原版重放。改版时的 `compare=true` 仅用于有直接上版证据的步行或单人界面作品。见[试玩与反馈](../references/workflows/playtest-recording.md)。
 

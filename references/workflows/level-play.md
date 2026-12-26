@@ -50,6 +50,53 @@ python scripts/qianxing.py game play BUILD_DIR
 
 `game update` 把改动前后的关卡各玩一遍再比。改之前就有的问题标 `before: true`，`found` 里只报个数，`errors` 和 `warnings` 也只数这次多出来的。接着改时，改动前的结果直接用上一次的 `trial.json`。
 
+## 路线
+
+自动试玩用来找关卡里的问题。要确认某种玩法一定成立，比如「桥没放平之前走不过去」「后到的人也算赢」，在游戏描述里写 `routes`。每条路线从成品重新开一局，按步骤操作，每一步之后核对看到的结果：
+
+```json
+{"routes": {
+  "等落稳再走": {"steps": [
+    {"walk": "踏灯", "expect": {"text": {"航标": "桥正在落下，请稍等"}}},
+    {"walk": "归岸印", "expect": {"movement": {"reached": false, "reason": "obstacle"}}},
+    {"wait": 5, "expect": {"objects": {"落桥": {"moving": false, "rotation_deg": [90, 0, 0]}}}},
+    {"walk": "归岸印", "expect": {"result": "win"}}
+  ]}
+}}
+```
+
+- 一条路线 1 或 2 人（`players`，默认 1）。每一步用 `player` 指定谁来做，默认 1 号，最多做一件事：
+  - `walk`：按每秒 4 米走过去，看脚下有没有支撑、台阶迈不迈得上、有没有东西挡着。目标写唯一的触发区或物件名称、`@spawn` 或水平坐标 `[x,z]`。
+  - `to`：直接放到那里，也可以写三维坐标 `[x,y,z]`。途中经过的触发区照常进出，不花时间，不看路。
+  - `wait`：等几秒。
+  - `press`：按画面上的按钮，按按钮上的字或控件名找，脚本画的控件也算。
+  - `reconnect: true`：重开这名玩家的界面。
+- `expect` 核对玩家变量 `variables`、关卡变量 `level`、界面文字 `text`、所在区域 `inside`、位置 `position_m`、结局 `result`（`playing`、`win`、`lose`），按名称核对物件 `objects` 的 `visible`、`collision`、`moving`、`position_m`、`rotation_deg`，以及 `walk` 的 `movement`。只写 `expect` 不做动作也行。
+- `walk` 没走到又没有预期走不到时，这条路线失败。`movement` 写明原因 `reason`（`obstacle` 挡路、`gap` 脚下没有支撑、`step` 台阶太高、`settled` 途中已结算），以及停在哪儿 `blocked_at_m`、被哪个物件的哪个零件挡住 `blocked_by`。
+- `faults` 让关卡发给界面的消息出故障，例如 `{"signal": "crossing", "occurrence": 1, "action": "delay", "seconds": 1.2, "player": 1}`。`action` 是 `drop`、`duplicate` 或 `delay`。安排的故障没有发生也算失败。
+
+路线随自动试玩一起跑，结果在 `trial.json` 的 `routes` 里，每一步记下当时的状态。走不通的路线是 `error`，`found` 末尾一行写明哪些走通了。续改时原有路线不能悄悄去掉，也不能少核对原来核对过的项。已有关卡单独跑：
+
+```text
+python scripts/qianxing.py game play LEVEL.gil --routes ROUTES.json
+```
+
+MCP 的 `simulate` 用 `routes` 参数传同样的内容。
+
+走路的检查是近似的：脚下取几个点看支撑，静止的平板能站，其他实心物件按外框避让，正在动的东西不能站，不算跳跃、斜坡滑动和玩家相撞。关卡里有非白盒的模型，或者地形有坡度、水面时，不检查脚下和挡路，报告会写明。
+
+## 亲手玩
+
+```text
+python scripts/qianxing.py game play BUILD_DIR --open
+```
+
+在本机浏览器里打开一页，关卡在这台电脑上用同一套模拟运行，页面画出白盒、界面文字和按钮。方向键或 WASD 走动，点地面会绕开挡路的东西走过去，两人局可以在同一台电脑上分屏玩。`--no-browser` 只打印地址，`--port` 指定端口。半小时没有打开页面时自动结束。
+
+只在屏幕上玩、写了界面用例的游戏，打开的是制作时生成的 `level/play.html`，直接运行关卡里的界面脚本。
+
+页面可以录下一局的操作，连同留言存成反馈文件，放在作品目录的 `feedback/`。`game feedback 作品目录 反馈.json` 在原版上按同样的按键重放，核对位置、文字和结局，并列出每次被什么挡住，见[试玩复盘](playtest-recording.md)。
+
 ## 怎样算赢和输
 
 用规则动作 `finish` 或结算节点的关卡不用写。输赢只在脚本里判断的游戏，在游戏描述里写 `goals`：
@@ -67,7 +114,7 @@ python scripts/qianxing.py game play BUILD_DIR
 下面这些不模拟，需要进游戏确认：
 
 - 画面、手感、音效和特效。
-- 地形、碰撞和寻路。角色和造物走直线，会穿过墙；没有地面，掉下去的东西会被移走。
+- 地形、碰撞和寻路。自动试玩里角色和造物走直线，会穿过墙；没有地面，掉下去的东西会被移走。要确认走不走得到，用路线的 `walk`。
 - 官方造物每一招的动作和范围。
 - 元素反应。
 - 联机延迟和掉线，用[联合场景](joint-simulation.md)的 `faults` 单独检查。

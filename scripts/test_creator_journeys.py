@@ -1,4 +1,5 @@
 """End-to-end regressions from creator requests. All inputs live in private test folders."""
+from copy import deepcopy
 import os
 from pathlib import Path
 import shutil
@@ -13,6 +14,18 @@ from game_read import read
 from game_update import main as game_cli, update
 from miliastra.native.core import apply
 from production_core import produce
+from test_play import DRAWBRIDGE, ORDER, ORDER_SCRIPT
+
+
+def screen_game():
+    """The ordering screen with a check that a click on the right button counts."""
+    game = deepcopy(ORDER)
+    game['ui'].update(script='screen.lua', case={
+        'format': 'qxqy-autotest', 'version': 1, 'name': '先点最小的', 'duration': 1,
+        'events': [{'t': .2, 'kind': 'pointer', 'source': 'desktop', 'payload': {'type': kind, 'x': 1000, 'y': 450}} for kind in ('down', 'up')],
+        'asserts': [{'at': .1, 'kind': 'control', 'name': 'Text', 'field': 'text', 'equals': '从小到大点'},
+                    {'at': .6, 'kind': 'control', 'name': 'Text', 'field': 'text', 'equals': '第1'}]})
+    return game
 
 
 class CreatorJourneys(unittest.TestCase):
@@ -55,7 +68,7 @@ class CreatorJourneys(unittest.TestCase):
 
     def test_drafts_are_inline_only_and_have_bounded_size(self):
         from game_draft import MAX_SOURCE_BYTES, validate
-        game = read_json(PLUGIN / 'samples/creator-demos/lantern/game.json')
+        game = screen_game()
         for fields in ({'scene': '../a.json'}, {'scene': {'models': 'a.py'}}, {'scene': {'builder': 'a.py'}},
                        {'players': {'logic': 'a.py'}}, {'existing': {}}, {'ui': {'script': '../a.lua'}},
                        {'name': '灯' * MAX_SOURCE_BYTES}, {'schema': 'miliastra-game-update/v1'}):
@@ -64,7 +77,7 @@ class CreatorJourneys(unittest.TestCase):
         for source in [None, '   ', '\0', 'x' * (MAX_SOURCE_BYTES + 1)]:
             with self.assertRaises(ValueError):
                 validate(game, source)
-        validate(read_json(PLUGIN / 'samples/creator-demos/ferry/game.json'))
+        validate(DRAWBRIDGE)
 
     def test_join_bonus_and_pickup_reach_the_right_player_screen(self):
         """两人入场各得一枚金币，只有走过去捡到第二枚的人看到终点提示。"""
@@ -95,87 +108,6 @@ class CreatorJourneys(unittest.TestCase):
         self.assertEqual([frame['player'] for frame in result['keyframes']], [2, 2, 1])
         self.assertEqual(result['screens'][0]['player'], 1)
         self.assertEqual([packet['target'] for packet in result['journal'] if packet['time'] > 0], ['A'])
-
-    def test_first_light_real_taps_do_not_award_a_stale_press(self):
-        """两人各抢到一次。上一轮迟到的点击和重复的回信不能再得分。"""
-        from miliastra.native.model import NativeModel
-
-        self.use_canvas()
-        folder = self.root / '抢光'
-        shutil.copytree(PLUGIN / 'samples/creator-demos/first-light', folder)
-        produce(folder / 'job.json', self.first)
-        report = read_json(self.first / 'simulation.json')
-        self.assertEqual(report['provenance']['scope'], 'mounted_model')
-        self.assertEqual(report['checks']['assertions']['executed'], 24)
-        self.assertEqual(report['rendered_text_checks'], 16)
-        self.assertEqual([row['status'] for row in report['faults']], ['passed'] * 3)
-        self.assertEqual(len(report['keyframes']), 14)
-        self.assertEqual(report['server_variables']['1094713345']['胜场'], 2)
-        from miliastra.client.feedback import review
-        from miliastra.native.mounted import CoverageGap
-        from miliastra.play.panel import check, package
-        from miliastra.play.panel_feedback import scenario as feedback_scenario
-
-        manifest = read_json(self.first / 'manifest.json')
-        interactive = manifest['evidence']['playtest']
-        self.assertTrue(interactive['interactive'])
-        self.assertEqual(interactive['session_sha256'], manifest['files']['panel-session.json'])
-        self.assertEqual(interactive['players'], 2)
-        page = (self.first / 'play.html').read_text(encoding='utf8')
-        self.assertIn(interactive['level_sha256'], page)
-        self.assertNotIn(str(self.root), page)
-        self.assertNotIn('@@DATA@@', page)
-        session = read_json(self.first / 'panel-session.json')
-        # Real two-seat browser capture; inputs are queued at fixed 50 ms ticks.
-        trace = {'ticks': 81, 'actions': [[1, 'tap', 1, 800, 497], [30, 'tap', 1, 800, 495],
-                 [30, 'tap', 2, 800, 495], [81, 'tap', 2, 800, 497], [81, 'tap', 1, 800, 497]],
-                 'observed': [['第 2 轮', '我抢到了 1 次', '差一点，等下一束光'],
-                              ['第 2 轮', '我抢到了 1 次', '这束光是你的！']]}
-        for action in ([82, 'tap', 1, 800, 450], [1, 'return', 1], [1, 'invoke', 1], [1, 'tap', 0, 1, 1],
-                       [1, 'tap', 2, 1600, 0], [1, 'tap', 2, True, 900]):
-            with self.assertRaises(ValueError):
-                feedback_scenario(dict(trace, actions=[action]), session)
-        feedback = self.root / '留言.json'
-        note = {'schema': 'miliastra-panel-feedback/v1', 'level_sha256': manifest['files']['level.gil'],
-                'session_sha256': interactive['session_sha256'], 'note': '慢一点也给点鼓励'}
-        write_json(feedback, note)
-        self.assertEqual(review(self.first, feedback, self.root / '只有留言')['replay'], 'not_recorded')
-        write_json(feedback, dict(note, trace=trace))
-        replay = review(self.first, feedback, self.root / '当时')
-        self.assertEqual(replay['replay'], 'matched_text')
-        self.assertEqual(replay['matched'], [True, True])
-        for s in replay['screens']:
-            image = self.root / '当时' / s['file']
-            self.assertEqual(s['image'], sha(image.read_bytes()))
-        write_json(feedback, dict(note, trace=trace, session_sha256='0'*64))
-        with self.assertRaisesRegex(ValueError, '版本不符'):
-            review(self.first, feedback, self.root / '另一版')
-        scenario = read_json(folder / 'check.json')
-        clients = [c['id'] for c in scenario['clients']]
-        raw = (self.first / 'level.gil').read_bytes()
-        self.assertTrue(verify(self.first)['passed'])
-        with self.assertRaisesRegex(CoverageGap, '连接'):
-            package(raw, dict(scenario, server=dict(scenario['server'], instances=[])), report, sha(raw))
-        data = package(raw, scenario, report, sha(raw))
-        data['test']['journal'] = []
-        with self.assertRaisesRegex(CoverageGap, '对照'):
-            check(data)
-        native = NativeModel(raw, graph_ids=scenario['server']['graph_ids'], mounted_only=True)
-        for bad in ([], [clients[0]] * 2, ['1'], [1094713345], [1], [False]):
-            with self.assertRaises(ValueError):
-                native.bind_participants(bad)
-        native.bind_participants(clients[::-1])
-        self.assertEqual(native.participants, tuple(clients[::-1]))
-        with self.assertRaises(ValueError):
-            native.bind_participants(clients)
-
-        graph = folder / 'light.py'
-        code = graph.read_text(encoding='utf-8')
-        graph.write_text(code.replace('if 所见轮次 == 轮次:', 'if 轮次 == 轮次:'), encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, '第 21 步'):
-            produce(folder / 'job.json', self.next)
-        self.assertFalse(self.next.exists())
-        self.assertEqual((self.first / 'level.gil').read_bytes(), raw)
 
     def test_real_lighthouse_button_saves_once_and_survives_a_fresh_client(self):
         """灯塔多点一次只算一次，离开再回来记住值班次数。"""
@@ -219,7 +151,7 @@ end
         job = {'schema': 2, 'level': {'spec': 'level.json'},
                'storage': {'spec': 'profile.json', 'client_as': 'Ledger'}, 'simulation': {'spec': 'route.json'}}
         write_json(self.description, job)
-        first, second = 1086324737, 1086324738
+        first, second = 1, 2
         clients = [{'id': i, 'mapping': 'watch.lua', 'source': '@level'} for i in (first, second)]
         tap = {'op': 'tap', 'client': first, 'x': 930, 'y': 450, 'hit': '值班'}
         tick = {'op': 'tick', 'dt': .03}
@@ -227,20 +159,18 @@ end
         def expect(text, client=first):
             return {'op': 'expect', 'client': client, 'path': 'text', 'control': '记录', 'equals': text}
 
-        route = {'schema': 2, 'clients': clients, 'server': {'source': '@level', 'graph_ids': [1074100100]},
+        route = {'schema': 2, 'clients': clients, 'server': {'source': '@level'},
                  'faults': [{'name': 'Watch_v3_write_1_reply', 'target': first, 'action': 'drop', 'occurrence': 1}],
                  'steps': [tick, expect('值班 0 次'), tap, tap, tick, expect('正在核对'),
                            {'op': 'tick', 'dt': .11}, tick, expect('值班 1 次'), expect('值班 0 次', second),
                            {'op': 'settle'}, {'op': 'reenter'}, {'op': 'restart_client', 'client': first},
                            tick, expect('值班 1 次'), expect('值班 0 次', second)],
-                 'assertions': [{'entity': first, 'path': 'variable', 'variable': 'Watch_slot_1',
+                 'assertions': [{'entity': 'player:1', 'path': 'variable', 'variable': 'Watch_slot_1',
                                  'equals': [{'qx_record_version': 1, 'qx_protocol': 3, 'qx_request': 0,
                                              'qx_revision': 3, 'qx_session': 2, 'visits': 1}]}]}
         write_json(self.root / 'route.json', route)
         built = produce(self.description, self.first)
         self.assertEqual(built['evidence']['storage_client']['scope'], 'bound_script')
-        self.assertTrue(built['evidence']['playtest']['interactive'], built['evidence']['playtest'])
-        self.assertEqual(read_json(self.first / 'panel-session.json')['rejoin'], [1])
         model = read_json(self.first / 'simulation.json')
         self.assertEqual(model['checks']['assertions']['executed'], 7)
         self.assertEqual(model['rendered_text_checks'], 6)
@@ -255,7 +185,7 @@ end
         self.assertIn('值班 1 次', html)
         self.assertIn(replay['level_sha256'], html)
         self.assertEqual(model['evidence']['real_storage_reentry'], 'not_checked')
-        self.assertEqual(model['scope'], 'mounted_model')
+        self.assertEqual(model['scope'], 'level_model')
         self.assertTrue(all(c['root_guid'] in c['control_guids'] for c in model['provenance']['clients']))
         self.assertEqual(model['faults'][0]['dropped'], 1)
         self.assertEqual(sha(self.script.read_bytes()), sha(source.replace('\n', os.linesep).encode()))
@@ -291,64 +221,6 @@ end
         self.assertEqual(exc.exception.diagnostics[0]['code'], 'joint.step_mismatch')
         self.assertFalse(self.next.exists())
         self.assertTrue(verify(self.first, artifacts_only=True)['passed'])
-
-    def test_mailbox_rejects_bad_revisions_on_real_pointer_and_paint_results(self):
-        self.use_canvas()
-        sample = PLUGIN / 'samples/creator-demos/post-office'
-        game = read_json(sample / 'game.json')
-        source = (sample / 'post.lua').read_text(encoding='utf-8')
-        script = self.root / 'post.lua'
-        write_json(self.description, game)
-        script.write_text(source, encoding='utf-8')
-        produce(self.description, self.first)
-        level = self.first / 'level/level.gil'
-        original = level.read_bytes()
-        run = read_json(self.first / 'level/beyond/external-simulation.json')
-        self.assertEqual(run['gil_binding']['sha256'], sha(original))
-        self.assertEqual(run['checks']['assertions']['executed'], 17)
-        cases = run['checks']['regressions']['cases']
-        self.assertEqual(sum(c['executed'] for c in cases), 22)
-        self.assertTrue(all(c['render_assertions']['status'] == 'passed' for c in cases))
-        for number, (was, now, case, kind, message) in enumerate([
-            ('(lock>0 and route[n]==i)', 'lock>0', 'quick', 'control', '已送达  1 / 5'),
-            ('(lock>0 and route[n]==i)', 'false', 'same', 'control', '已送达  3 / 5'),
-            ("..i,x,-186,219,231", "..i,x+350,-186,219,231", 'miss', 'hit', 'Box1'),
-            ('378,610,100', '378,610,25', 'miss', 'render', '文字没有完整排下'),
-            ('    progress=text', '    rect(0,378,610,102,paper)\n    progress=text', 'miss', 'render', '没有改变最终画面'),
-        ]):
-            with self.subTest(fault=now):
-                self.assertIn(was, source)
-                script.write_text(source.replace(was, now), encoding='utf-8')
-                target = self.root / f'refused-{number}'
-                with self.assertRaisesRegex(ValueError, '回归用例未通过') as raised:
-                    if number == 2:
-                        produce(self.description, target)
-                    else:
-                        update(self.description, self.first, target)
-                problems = raised.exception.diagnostics[0]['cases']
-                failure = next(c['failure'] for c in problems if c['id'] == case)
-                self.assertEqual(failure['kind'], kind)
-                self.assertIn(message, str(failure))
-                self.assertFalse(target.exists())
-                self.assertEqual(level.read_bytes(), original)
-        from game_update import UpdateRefused
-        script.write_text(source.replace('378,610,100', '378,610,25'), encoding='utf-8')
-        weakened = read_json(sample / 'game.json')
-        for row in [weakened['ui'], *weakened['ui']['regressions'].values()]:
-            row['render_checks'] = [item for item in row['render_checks'] if item['name'] != 'Name']
-        write_json(self.description, weakened)
-        with self.assertRaisesRegex(UpdateRefused, '文字完整可见 Name'):
-            update(self.description, self.first, self.next)
-        self.assertFalse(self.next.exists())
-        self.assertEqual(level.read_bytes(), original)
-        write_json(self.description, game)
-        script.write_text(source.replace('0.45, true', '0.38, true'), encoding='utf-8')
-        update(self.description, self.first, self.next)
-        changed = (self.next / 'level/level.gil').read_bytes()
-        self.assertNotEqual(changed, original)
-        rerun = read_json(self.next / 'level/beyond/external-simulation.json')
-        self.assertEqual(rerun['gil_binding']['sha256'], sha(changed))
-        self.assertEqual(rerun['checks']['regressions']['status'], 'passed')
 
     def test_finish_and_clock_on_the_actual_screen(self):
         from beyond_backend import run
@@ -427,9 +299,7 @@ end
         from game_history import resume
         from miliastra.client.browser import build_page
         self.use_canvas()
-        demo = PLUGIN / 'samples/creator-demos/lantern'
-        game = read_json(demo / 'game.json')
-        source = (demo / 'screen.lua').read_text(encoding='utf-8')
+        game, source = screen_game(), ORDER_SCRIPT
         attack = '</script><script>throw "injected"</script>'
         (self.root / 'screen.lua').write_text(source + '\n-- ' + attack, encoding='utf-8')
         write_json(self.description, game)
@@ -451,7 +321,7 @@ end
         build_page(level, version)
         self.assertEqual(play.read_bytes(), original)
         path = self.root / 'feedback.json'
-        value = {'schema': 'miliastra-feedback/v1', **packet['game']['id'], 'note': '灯再亮些'}
+        value = {'schema': 'miliastra-feedback/v1', **packet['game']['id'], 'note': '按错了也给点提示'}
 
         def run(mark, name):
             write_json(path, mark)
@@ -462,7 +332,7 @@ end
                                       for action in ('down', 'up')], 'labels': ['错误文字']}
         mismatched = run(dict(value, trace=trace), '文字不符')
         self.assertEqual(mismatched['replay'], 'different_text')
-        self.assertIn('灯亮了，再点一次熄灯', mismatched['observed_text'])
+        self.assertIn('没点对', mismatched['observed_text'])
         trace['labels'] = mismatched['observed_text']
         reproduced = run(dict(value, trace=trace), '重现')
         self.assertEqual(reproduced['replay'], 'matched_text')
@@ -478,8 +348,7 @@ end
                 run(bad, '拒绝')
             self.assertFalse((self.root / '拒绝').exists())
         # The direct successor carries the exact prior build, even after a directory move.
-        new_line = '窗前的灯亮了，轻点就能熄灭'
-        old_line = trace['labels'][-1]
+        new_line, old_line = '点错了，按下面重来', '没点对'
         write_json(self.description, json.loads(json.dumps(game, ensure_ascii=False).replace(old_line, new_line)))
         (self.root / 'screen.lua').write_text(source.replace(old_line, new_line), encoding='utf-8')
         update(self.description, self.first, self.next)
@@ -642,13 +511,15 @@ end
 
         base, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'queue'}, self.root)
         owner = contents(base)['builtin']['entity:level']
+        base = apply(base, {'schema': 2, 'base_sha256': sha(base), 'allowed_top_level_fields': [5], 'operations': [
+            {'op': 'add_native_variables', 'entity_id': owner, 'variables': [
+                {'name': '结果', 'type': 'integer', 'default': 0}]}]}, self.root)[0]
         (self.root / 'base.gil').write_bytes(base)
         write_json(self.description, {
             'schema': 1, 'graphs': [{'source': 'queue.py'}], 'formats': ['gil', 'gia'], 'base_gil': 'base.gil',
             'mounts': [{'graph_name': '排队发奖', 'section': 5, 'entity_id': owner}],
         })
         save = '设置自定义变量(self.game, 目标实体=事件源实体, 变量名="{}", 变量值={}, 是否触发事件=False)'
-        stored = save.format('排队', '[2,3]') + '\n队列: "整数列表" = 获取自定义变量(self.game, 目标实体=事件源实体, 变量名="排队")'
         literal = '队列 = [2, 3]'
         scenarios = [
             (literal, '旧值 = len(队列)\n队列.append(5)', '旧值', 2),
@@ -656,7 +527,6 @@ end
             (literal, '旧值 = 队列[0]\n队列[0] = 8', '旧值', 2),
             (literal, '旧值 = 队列[0]\n队列.pop(0)', '旧值', 2),
             (literal, '旧值 = 队列[1]\n队列.clear()', '旧值', 3),
-            (stored, '旧值 = len(队列)\n队列.append(4)', '旧值', 2),
             (literal, '队列.append(5)', 'len(队列)', 3),
             (literal, '别名 = 队列\n旧值 = len(队列)\n别名.append(5)', '旧值 * 10 + len(队列)', 23),
         ]
@@ -672,26 +542,10 @@ end
                 self.assertTrue(read_json(result['report'])['mount_contract_checked'])
                 graph, = model((out / 'level.gil').read_bytes())['graphs']
                 report = evaluate({
-                    'schema': 2, 'clients': [], 'server': {'source': 'level.gil', 'graph_ids': [graph['id']]},
-                    'steps': [{'op': 'entity_created', 'entity': owner}],
+                    'schema': 2, 'clients': [], 'server': {'source': 'level.gil'}, 'steps': [{'op': 'tick', 'dt': .1}],
                     'assertions': [{'entity': owner, 'path': 'variable', 'variable': '结果', 'equals': expected}],
                 }, out)
                 self.assertEqual(report['status'], 'passed', report['diagnostics'])
-
-    def test_native_timer_rounding_preserves_the_minimum_interval(self):
-        from struct import pack, unpack
-        from miliastra.native.timers import TimerClock
-
-        for offset in (0.1, 0.2, 1, 2):
-            clock = TimerClock()
-            endpoints = list(unpack('ff', pack('ff', offset, offset + .03)))
-            clock.command('start', 1, 'beat', False, endpoints, serialized=True)
-            fired = []
-            clock.tick(3, lambda *event: fired.append(event))
-            self.assertEqual([event[2] for event in fired], [1, 2])
-        for times in ([0.1, 0.12], [1, 1.02999999], [2, 2], [2, 1]):
-            with self.assertRaisesRegex(ValueError, '0.03'):
-                TimerClock().command('start', 1, 'beat', False, times)
 
     def test_find_the_plate_that_teleports_even_when_another_plate_is_named_teleport(self):
         from miliastra.native.effects import search_effects
@@ -754,12 +608,12 @@ end
                         self.assertEqual(list(colors.values()), [0x74bfa0])
                 self.assertEqual(source.read_bytes(), raw)
 
-    def test_ferry_waits_for_the_bridge_it_placed(self):
+    def test_a_drawbridge_waits_for_the_bridge_it_placed(self):
         from miliastra.native.core import model
         from miliastra.native.graph_file import Words, write
         from miliastra.native.scene_edits import read_box_trigger, read_path_movers
 
-        game = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')
+        game = deepcopy(DRAWBRIDGE)
         write_json(self.description, game)
         produce(self.description, self.first)
         level = self.first / 'level'

@@ -50,7 +50,7 @@ def _evidence(game):
         for row in (ui if key is None else case).get('render_checks', []):
             if 'visible_text' in row:
                 proof[name, '文字完整可见 ' + str(row.get('name'))] += 1
-    for key, case in game.get('trials', {}).items():
+    for key, case in game.get('routes', {}).items():
         name = f'路线「{key}」'
         for step in case['steps']:
             actor = str(step.get('player', 1)) + ' 号'
@@ -207,11 +207,9 @@ def playtest_entry(folder, level_sha256):
     path = listed_path(level, 'play.html')
     digest = report.get('files', {}).get('play.html')
     if path.is_file() and sha_file(path) == digest and sha_file(listed_path(level, 'level.gil')) == level_sha256:
-        scope = meta.get('scope', 'local_ui')
-        if scope not in ('local_ui', 'local_walk'):
+        if meta.get('scope', 'local_ui') != 'local_ui':
             return None
-        return {'path': 'level/play.html', 'sha256': digest, 'scope': scope,
-                **({'players': meta.get('players', [])} if scope == 'local_walk' else {}),
+        return {'path': 'level/play.html', 'sha256': digest, 'scope': 'local_ui',
                 'level_sha256': level_sha256, 'requires_browser_self_test': True}
 
 
@@ -232,7 +230,7 @@ def resume(folder, *, include_sources=False):
               'source_changes': _source_diff(old, files) if old else [],
               'editable': 'source/game.json', 'level': 'level/level.gil',
               'cases': list(game.get('ui', {}).get('regressions', {})),
-              'trial_names': list(game.get('trials', {}))}
+              'routes': list(game.get('routes', {}))}
     if entry := playtest_entry(folder, result['level_sha256']):
         result['playtest'] = entry
     if include_sources:

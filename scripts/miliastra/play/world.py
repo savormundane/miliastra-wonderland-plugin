@@ -77,7 +77,7 @@ class Tick:
 
 
 class World:
-    def __init__(self, raw, players=None, seed=1, strict=False, scripts=True, ran=None):
+    def __init__(self, raw, players=None, seed=1, strict=False, scripts=True, ran=None, saved=None):
         from miliastra.play.combat import Combat
         from miliastra.play.minds import Minds
         from miliastra.play.bags import Bags
@@ -100,6 +100,7 @@ class World:
         self.daytime, self.day_speed = float(self.settings.get('start_hour', 12)), self.settings.get('minutes_per_second', 0) / 60
         self.machine = Machine(book, self, ran)
         self.combat, self.space, self.bags, self.skills, self.minds = Combat(self), Space(self), Bags(self), Skills(self), Minds(self)
+        self.kept = saved
         self._place(players)
         self.screens = {player: Screen(self, player, scripts) for player in self.players}
         self._first()
@@ -137,6 +138,9 @@ class World:
         player = self._unit(1000 + number, 'player', own, self.parts_of(own), *spot, name=f'玩家{number}', guid=1000 + number, section=4)
         character = self._unit(1100 + number, 'character', hero, self.parts_of(hero), *spot, name=f'玩家{number}的角色', guid=1100 + number, section=4)
         self.book.saved(player)
+        if self.kept and number in self.kept:          # what a player had when the last session ended
+            from copy import deepcopy
+            player.vars.update(deepcopy(self.kept[number]))
         player.character, character.player, character.owner, player.number, character.number = character, player, player, number, number
         side = next((row['id'] for row in self.settings.get('factions', ()) if number in row.get('players', ())), self.usual_faction('player'))
         player.faction = character.faction = side

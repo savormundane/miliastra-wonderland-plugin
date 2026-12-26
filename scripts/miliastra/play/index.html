@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@' blob: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@' blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>@@TITLE@@ · 本机试玩</title>
 <style>
 :root{font:15px/1.45 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:#fcf9ed;--glass:#102834df;--white:#fff8e8;--amber:#ffd384;--green:#7ae6cd}
@@ -29,6 +29,7 @@ header button{pointer-events:auto}
 #hud{justify-self:center;display:flex;align-items:center;flex-direction:column;text-align:center;max-width:100%;gap:6px}
 #task{background:var(--glass);padding:12px 24px;border-radius:16px;box-shadow:inset 0 0 0 1px #ffffff27,0 4px 14px #44273520;font-weight:700;font-size:clamp(17px,1.6vw,23px);letter-spacing:.02em;white-space:pre-line;overflow-wrap:anywhere}
 #task > div+div{font-weight:500;font-size:.8em;opacity:.86;margin-top:3px}
+#choices{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:auto}
 #time,#recording{font-variant-numeric:tabular-nums;font-weight:600;background:#133445da;padding:6px 14px;border-radius:18px;font-size:14px;letter-spacing:.04em}
 #recording{color:#ffd198}
 #toolbar{display:flex;gap:8px;justify-self:end;align-items:center}
@@ -138,8 +139,8 @@ header{grid-template-columns:1fr 2fr 1fr}
 <div id="vignette"></div>
 <div class="pin" id="p1" hidden>1</div><div class="pin" id="p2" hidden>2</div>
 <header>
-<div id="about"><div id="title"></div><small>本机试玩 · 简化物理</small></div>
-<div id="hud" aria-live="polite"><div id="task" hidden></div><div id="task2" hidden></div><div id="time" hidden></div><div id="recording" hidden>正在记录本局</div></div>
+<div id="about"><div id="title"></div><small>本机试玩 · 关卡在电脑上运行</small></div>
+<div id="hud" aria-live="polite"><div id="task" hidden></div><div id="task2" hidden></div><div id="choices" hidden></div><div id="time" hidden></div><div id="recording" hidden>正在记录本局</div></div>
 <div id="toolbar">
 <button id="pause" title="暂停与玩法" aria-label="暂停与玩法"><svg viewBox="0 0 24 24"><path d="M8 5v14 M16 5v14" stroke-width="4"/></svg></button>
 <button id="reset" aria-label="重开" title="重开"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2.2 7M4 4v6h6"/></svg></button>
@@ -159,7 +160,7 @@ header{grid-template-columns:1fr 2fr 1fr}
 <h2>已暂停</h2>
 <p>点地面、拖动方向盘或用方向键走动。开始移动后计时，按 R 重开。</p>
 <p id="duo" hidden>这是同一台设备上的两名玩家。按 Q 或点「换人」切换，另一人会留在原地。</p>
-<p>这里只模拟平地步行、触发区、脚本提示和已支持的机关。角色外观、镜头和碰撞是本地近似，真实联机与编辑器效果仍需实测。</p>
+<p>关卡的节点图和脚本都在电脑上运行，和自动试玩、路线用的是同一套。画面只画白盒物件，脚本写的字列在上方，按钮可以直接点。角色外观、镜头、地形和官方模型不画，真实联机和编辑器效果仍需实测。</p>
 <div class="line"><button id="mode" hidden>换人数</button><button class="primary" id="resume">继续玩</button></div>
 </dialog>
 <dialog id="notes">
@@ -170,7 +171,7 @@ header{grid-template-columns:1fr 2fr 1fr}
 <small>开启后会记录本局所有玩家的移动与最后状态，最多两分钟。双人同玩时先征得同伴同意。把保存的文件交给 AI 后可以复现这一局。</small>
 <div class="line"><button id="cancel">返回</button><button id="save" class="primary">保存反馈</button></div>
 </dialog>
-<div id="screen"><h2>正在核对这一版</h2><span>用成品里的规则走一遍路线…</span></div>
+<div id="screen"><h2>正在打开关卡</h2><span>关卡在这台电脑上运行…</span></div>
 <script type="application/json" id="data">@@DATA@@</script>
 <script>
 (async () => {
@@ -181,24 +182,25 @@ header{grid-template-columns:1fr 2fr 1fr}
     screen.querySelector('span').textContent = String(message).slice(0,240)
   }
   try {
-    const {scene,code,runtime} = JSON.parse(document.getElementById('data').textContent)
-    // An offline file and its worker can have different opaque origins. Make
-    // one self-contained worker from the fixed modules, without cross-origin imports.
-    const bundle = ['native','geometry','journey','steer','engine'].map(key => code[key]
-      .replace(/^import .+ from '\.\/[a-z]+\.mjs'$/gm,'')
-      .replace(/^export \{[^}]+\}$/gm,'')
-      .replace(/^export /gm,'')).join('\n')
-    const engine = URL.createObjectURL(new Blob([bundle],{type:'text/javascript'}))
+    const {scene,code} = JSON.parse(document.getElementById('data').textContent)
     const modules = new Map()
     for (const key of ['geometry','render','view','controls']) {
       const src = code[key].replace(/from '\.\/([a-z]+)\.mjs'/g, (_,dep) => {
-        if (!modules.has(dep)) throw Error('未找到随包离线组件')
+        if (!modules.has(dep)) throw Error('未找到页面组件')
         return 'from ' + JSON.stringify(modules.get(dep))
       })
       modules.set(key,URL.createObjectURL(new Blob([src],{type:'text/javascript'})))
     }
+    // Messages go to the level, which runs on this computer, one after another.
+    const worker = {onmessage:null, onerror:null, queue:Promise.resolve(),
+      postMessage(message) {
+        this.queue = this.queue.then(() => fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(message)}))
+          .then(r => { if (!r.ok) throw Error('本机试玩没有回应'); return r.json() })
+          .then(list => list.forEach(data => this.onmessage?.({data})))
+          .catch(e => this.onerror?.(e))
+      }, terminate() {}}
     const {start} = await import(modules.get('controls'))
-    start(scene,runtime,engine,fail)
+    start(scene,worker,fail)
   } catch (e) { fail(e.message) }
 })()
 </script>

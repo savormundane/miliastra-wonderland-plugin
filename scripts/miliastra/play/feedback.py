@@ -1,26 +1,27 @@
-"""Re-drive bounded movements on the archived GIL. Never apply a recorded outcome."""
+"""Play a walk recorded on the browser page again on the same level. A recorded outcome is compared, never applied."""
 from authoring_io import write_json
-from game_trials import same
-from miliastra.native.footing import SPEED
-from miliastra.native.route import Trial
-
-DT = .05
+from miliastra.play.book import Book
+from miliastra.play.live import LONGEST, Session
+from miliastra.play.routes import same
 
 
 def _validate(trace, seats):
     if (not isinstance(trace, dict) or set(trace) != {'mode', 'players', 'ticks', 'actions', 'observed'}
             or trace['mode'] != 'walk'):
-        raise ValueError('需要本版的步行反馈')
+        raise ValueError('需要本版试玩页保存的操作记录')
     n, ticks, actions = trace['players'], trace['ticks'], trace['actions']
-    if (type(n) is not int or n not in (1, 2) or n not in seats
-            or type(ticks) is not int or not 0 <= ticks <= 2400
-            or not isinstance(actions, list) or len(actions) > ticks):
+    if (type(n) is not int or n not in seats or type(ticks) is not int or not 0 <= ticks <= LONGEST
+            or not isinstance(actions, list) or len(actions) > 2 * LONGEST):
         raise ValueError('反馈人数或记录时长与关卡不符')
     elapsed = 0
     for row in actions:
-        if (not isinstance(row, list) or len(row) != 1 + 2*n or any(type(v) is not int for v in row)
+        if isinstance(row, list) and len(row) == 3 and row[0] == 'press':
+            if type(row[1]) is not int or not 1 <= row[1] <= n or not isinstance(row[2], str) or not 0 < len(row[2]) <= 80:
+                raise ValueError('无效的按键记录')
+            continue
+        if (not isinstance(row, list) or len(row) != 1 + 2 * n or any(type(v) is not int for v in row)
                 or not 1 <= row[0] <= ticks or any(abs(v) > 1000 for v in row[1:])
-                or any(x*x + z*z > 1001415 for x, z in zip(row[1::2], row[2::2]))):
+                or any(x * x + z * z > 1001415 for x, z in zip(row[1::2], row[2::2]))):
             raise ValueError('无效的步行方向或持续时间')
         elapsed += row[0]
     if elapsed != ticks:
@@ -38,64 +39,54 @@ def _validate(trace, seats):
             raise ValueError('无效的记录终点')
 
 
-def interruptions(events, players):
-    """One signal per continuous obstruction, even while both players hold their keys."""
-    active, runs = {}, []
-    for e in events:
-        if e['kind'] != 'walk':
-            continue
-        who = e['player']
-        if 'blocked_at_m' not in e:
-            active.pop(who, None)
-            continue
-        last = active.get(who)
-        if (last and e['at'] - last['until'] <= DT + 1e-6 and last['reason'] == e['reason']
-                and last['blocked_by'] == e['blocked_by']):
-            last.update(until=e['at'], attempts=last['attempts'] + 1)
-            continue
-        row = {k: e[k] for k in ('at', 'reason', 'blocked_at_m', 'blocked_by')}
-        row.update(player=players.index(who) + 1, until=e['at'], attempts=1)
-        active[who] = row
-        runs.append(row)
-    return runs
-
-
-def replay(raw, trace, seats, stage):
-    _validate(trace, seats)
-    step = DT * SPEED / 1000
-    with Trial(raw, trace['players']) as game:
-        game.start()
-        ticks = 0
-        played = []
-        for count, *directions in trace['actions']:
-            if game.actions.finished:
+def replay(raw, trace, stage):
+    """Press the same keys on the same level tick by tick, and say where it came out the same."""
+    session = Session(Book(raw), '', {})
+    _validate(trace, session.scene['seats'])
+    session.fresh(trace['players'], False)
+    game = session.game
+    stops, last, played = [], {}, []
+    try:
+        for row in trace['actions']:
+            if game.world.ended is not None:
                 break
-            start = ticks
+            if row[0] == 'press':
+                session.press(game.world.players[row[1] - 1], row[2])
+                played.append(row)
+                continue
+            count, *directions = row
+            done = 0
             for _ in range(count):
-                if game.actions.finished:
+                if game.world.ended is not None:
                     break
-                ticks += 1
-                game.wait(DT)
-                for player, dx, dz in zip(game.level.players, directions[::2], directions[1::2]):
-                    if not game.actions.finished and (dx or dz):
-                        x, _, z = game.positions[player]
-                        game.walk(player, [x + step*dx, z + step*dz], advance=False)
-            played.append([ticks - start, *directions])
-        game.screens.verify()
-        actual = [{key: s[key] for key in ('text', 'position_m', 'result')}
-                  for s in (game.state(p) for p in game.level.players)]
-        events = game.actions.events
-        route = [{'player': game.level.players.index(e['player']) + 1,
-                  **{k: e[k] for k in ('kind', 'at', 'box')}} for e in events if e['kind'] in ('enter', 'exit')]
-        stops = interruptions(events, game.level.players)
+                ways = [directions[i:i + 2] for i in range(0, len(directions), 2)]
+                for number, reason in enumerate(session.advance(ways), 1):
+                    if reason not in ('obstacle', 'gap', 'step'):      # only what stood in the way
+                        last.pop(number, None)
+                        continue
+                    where = session.stops[number - 1]
+                    stop, by = last.get(number), where.get('blocked_by')
+                    if stop and (stop['reason'], stop['blocked_by'], stop['until']) == (reason, by, session.tick - 1):
+                        stop.update(until=session.tick, attempts=stop['attempts'] + 1)
+                        continue
+                    last[number] = {'player': number, 'tick': session.tick, 'until': session.tick, 'attempts': 1,
+                                    'reason': reason, 'blocked_at_m': where.get('blocked_at_m'), 'blocked_by': by}
+                    stops.append(last[number])
+                done += 1
+            played.append([done, *directions])
+        actual = session.observed()
         differences = [{'player': i, 'field': key} for i, (a, b) in enumerate(zip(actual, trace['observed']), 1)
                        for key in a if not same(a[key], b[key])]
-        if ticks != trace['ticks']:
+        if session.tick != trace['ticks']:
             differences.append({'field': 'ticks'})
-        write_json(stage / 'walk.json', {'players': trace['players'], 'ticks': ticks, 'events': events, 'interruptions': stops,
-                                          'actions': played, 'observed': actual})
-        return {'replay': 'different_walk' if differences else 'matched_walk',
-                'at': game.actions.time, 'ticks': ticks, 'players': len(actual),
-                'reported': trace['observed'], 'observed': actual, 'differences': differences,
-                'interruptions': stops[-12:], 'interruption_count': len(stops),
-                'route': route[-24:], 'crossings': len(route), 'replay_file': 'walk.json'}
+        crossings = [e for e in game.events if e['kind'] in ('enter', 'exit')]
+        write_json(stage / 'walk.json', {'players': trace['players'], 'ticks': session.tick, 'actions': played,
+                                          'events': game.events, 'interruptions': stops, 'observed': actual})
+        at = round(game.world.now, 3)
+    finally:
+        game.close()
+    return {'replay': 'different_walk' if differences else 'matched_walk',
+            'at': at, 'ticks': session.tick, 'players': len(actual),
+            'reported': trace['observed'], 'observed': actual, 'differences': differences,
+            'interruptions': stops[-12:], 'interruption_count': len(stops),
+            'route': crossings[-24:], 'crossings': len(crossings), 'replay_file': 'walk.json'}

@@ -86,14 +86,15 @@ def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None
     game = read_json(path) if candidate is None else candidate
     original = json.loads(json.dumps(game))
     from game_play import checked_goals
+    from miliastra.play.routes import checked
     from game_systems import BEHAVIOUR_PARTS, SECTIONS, Systems, look_up, music_seconds
 
     validate_intent(game.get('intent', {}))
-    if 'trials' in game and (not isinstance(game['trials'], dict) or not game['trials']):
-        raise ValueError('trials 需要具名的关卡试玩用例')
-    schema(game, ('schema', 'name', 'intent', 'trials', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', 'goals', *SECTIONS), ('schema', 'name'))
+    schema(game, ('schema', 'name', 'intent', 'routes', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', 'goals', *SECTIONS), ('schema', 'name'))
     if 'goals' in game:
         checked_goals(game['goals'])
+    if 'routes' in game:
+        checked(game['routes'])
     if not isinstance(game['name'], str) or not game['name'].strip():
         raise ValueError('游戏描述需要 name')
     out = Path(source_dir)
@@ -669,7 +670,8 @@ def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None 
                           'level': 'level/level.gil', 'preview': 'level/scene/preview.html'}
         if write_play(source, stage / 'level'):
             report['game']['play'] = 'level/play.json'
-        report['trial'] = trial(stage / 'level' / 'level.gil', read_json(source / 'game.json').get('goals'))
+        game = read_json(source / 'game.json')
+        report['trial'] = trial(stage / 'level' / 'level.gil', game.get('goals'), game.get('routes'))
         return seal(stage, report)
 
 

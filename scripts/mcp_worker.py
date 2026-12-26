@@ -501,18 +501,6 @@ def main():
                 write_json(stage/'plan.json',result)
                 finish(stage,inputs,kind='native-plan')
             if args.get('summary'):result=plan_summary(result)
-        elif op == 'simulate' and 'trials' in args:
-            from authoring_io import finish, output_directory
-            from game_trials import run, summary
-            report = run(Path(args['spec']).read_bytes(), args['trials'])
-            result = summary(report)
-            if report['status'] == 'passed':
-                with output_directory(args['output']) as stage:
-                    write_json(stage / 'trials.json', report)
-                    finish(stage, request['inputs'], kind='mounted-playtest', status='passed')
-            else:
-                result['diagnostics'] = [{'code': 'game.trial_' + c['status'], **c}
-                                         for c in result['cases'] if c['status'] != 'passed']
         elif op == 'simulate' and Path(args['spec']).suffix.lower() in ('.lua', '.gil'):
             from authoring_io import finish, output_directory
             from client_simulator import check_startup
@@ -522,7 +510,7 @@ def main():
             if Path(args['spec']).suffix.lower() == '.gil' and not args.get('mapping'):
                 from game_play import play
 
-                result = play(args['spec'])
+                result = play(args['spec'], routes=args.get('routes'))
             else:
                 result = check_startup(args['spec'], args.get('mapping'))
             if result['status'] == 'passed' or result.get('kind') == 'game_play':
@@ -534,10 +522,9 @@ def main():
         elif op == 'simulate' and 'recording' in args and Path(args['spec']).name == 'manifest.json':
             from miliastra.client.feedback import review
             manifest = Path(args['spec'])
-            panel = read_json(manifest).get('evidence', {}).get('playtest', {}).get('scope') == 'local_mounted_ui'
-            if not panel and manifest.parent.name != 'level':
+            if manifest.parent.name != 'level':
                 raise ValueError('网页反馈需要对应作品 level 目录内的 manifest.json')
-            result = review(manifest.parent if panel else manifest.parent.parent, args['recording'],
+            result = review(manifest.parent.parent, args['recording'],
                             args['output'], expected_manifest=manifest, compare=args.get('compare', False))
             if result.get('screens'):
                 result['_inline_previews'] = [_inline_png(

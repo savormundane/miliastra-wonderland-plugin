@@ -37,7 +37,7 @@ OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,
                  'doctor':('file_tools','interactive'),
                  'create_game':('screen_lua','input','sha256'),
                  'api_lookup':('version',),'native_plan':('patch','spec','spec_sha256','summary'),'produce':('summary',),
-                 'simulate':('preview','mapping','recording','recording_sha256','compare','trials'), 'asset_generate':('template_index','preview'),
+                 'simulate':('preview','mapping','recording','recording_sha256','compare','routes'), 'asset_generate':('template_index','preview'),
                  'nodes_lookup':('query','scope','limit'),'verify':('rebuild','portable','trusted_inputs_sha256','artifacts_only')}
 BUILTIN_OPERATIONS = ('doctor', 'capabilities', 'docs_search', 'api_lookup', 'nodes_lookup', 'resources_lookup')
 TIMEOUT_SETTINGS = {
@@ -224,11 +224,11 @@ class Bridge:
         if 'before_sha256' in args and 'before' not in args:raise ValueError('Before path required')
         if 'preview' in args and type(args['preview']) is not bool:raise ValueError('preview must be a boolean')
         if operation == 'simulate':
-            if 'trials' in args:
+            if 'routes' in args:
                 if (Path(args['spec']).suffix.lower() != '.gil' or args.get('preview')
                         or 'mapping' in args or 'recording' in args or args.get('compare')):
-                    raise ValueError('关卡路线只接收成品 GIL 和具名试玩用例，由工具从成品确认挂载')
-                if len(json.dumps(args['trials'], ensure_ascii=False, allow_nan=False).encode()) > 256 * 1024:
+                    raise ValueError('路线只用在成品 GIL 上，和自动试玩一起跑')
+                if len(json.dumps(args['routes'], ensure_ascii=False, allow_nan=False).encode()) > 256 * 1024:
                     raise ValueError('试玩路线总量超过 256 KiB，请分批核对')
             if type(args.get('compare', False)) is not bool:
                 raise ValueError('compare 必须是布尔值。')
@@ -423,7 +423,7 @@ class Bridge:
                     output_hashes = {report_name: sha_file(delivery / report_name)}
                     if (delivery / level / 'manifest.json').is_file():
                         output_hashes[level + 'manifest.json'] = sha_file(delivery / level / 'manifest.json')
-                    for playable in ('play.json', 'play.html', 'replay.html', 'trials.json'):
+                    for playable in ('play.json', 'play.html', 'replay.html'):
                         if (delivery / level / playable).is_file():
                             output_hashes[level + playable] = sha_file(delivery / level / playable)
                 elif operation == 'asset_preview':

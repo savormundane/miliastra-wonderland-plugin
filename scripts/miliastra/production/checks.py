@@ -345,11 +345,6 @@ def run(ctx):
         if ctx.result.get('keyframes'):
             from miliastra.client.frames import export
             ctx.evidence['replay'] = export(ctx.stage, ctx.result, ctx.final_gil_sha256)
-            if 'level' in ctx.job and ctx.evidence['replay']:
-                from miliastra.play import panel
-                ctx.evidence['playtest'] = panel.export(
-                    ctx.stage, ctx.scene, ctx.result, ctx.final_gil_sha256
-                )
         write_json(ctx.stage / 'simulation.json', {**ctx.result, 'inputs': ctx.report_inputs})
         ctx.state('simulation')
         ctx.evidence['simulation']['layer'] = (

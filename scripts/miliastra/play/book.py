@@ -152,7 +152,9 @@ class Book:
         for page in vals(self.records.root, 31):
             for template in vals(fields(page), 1)[:1]:
                 for row in vals(fields(get(template, 2, default=b'')), 2):
-                    ident, name = get(get(get(row, 2, default=b''), 2, default=b''), 2, 0), get(row, 4, default=b'').decode('utf-8')
+                    kind = get(row, 2, default=b'')
+                    ident = get(kind, 2, 0) or get(get(kind, 2, default=b''), 2, 0)      # the plugin writes the number, the editor a message
+                    name = get(row, 4, default=b'').decode('utf-8')
                     unit.tokens[name], unit.vars[name] = 'L<Struct>', [self.usual_struct(ident) for _ in range(get(row, 3, 0) or 1)]
 
     def usual_struct(self, ident):

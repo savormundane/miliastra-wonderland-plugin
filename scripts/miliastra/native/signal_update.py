@@ -29,8 +29,8 @@ def extensions(before, after):
                 or any(f['type'] != 'integer' for f in signal['fields'][size:])):
             raise UpdateRefused('不能改动已有信号的参数或接收者。只能在末尾追加整数 ' + name)
         changed[name] = [field['name'] for field in signal['fields'][size:]]
-    if changed and not (before.get('ui', {}).get('labels') and after.get('ui', {}).get('labels') and after.get('trials')):
-        raise UpdateRefused('改了信号 ' + '、'.join(changed) + '。扩展信号需要原有的自动生成文字和能核对新提示的关卡试玩路线')
+    if changed and not (before.get('ui', {}).get('labels') and after.get('ui', {}).get('labels') and after.get('routes')):
+        raise UpdateRefused('改了信号 ' + '、'.join(changed) + '。扩展信号需要原有的自动生成文字和能核对新提示的路线')
     return changed
 
 
@@ -115,12 +115,12 @@ def prepare(raw, parent, baseline, source, changed, replaced, screen, resources)
     return result
 
 
-def verify(raw, job, changed, trials):
+def verify(raw, job, changed, trial):
     from miliastra.client.references import check_protocol
     if check_protocol(raw, [], job['protocol'])['native_layout'] != 'passed':
         raise UpdateRefused('写入后信号声明与本版不符')
     contents = model(raw)
-    events = [e for c in trials['cases'] for e in c['events'] if e['kind'] == 'receive']
+    events = [e for row in trial.get('routes', ()) for e in row.get('events', ()) if e['kind'] == 'receive']
     proof = {}
     for name, added in changed.items():
         record, definitions = _declaration(contents, name)
@@ -134,6 +134,6 @@ def verify(raw, job, changed, trials):
             nodes += 1
         received = [e for e in events if e['name'] == name]
         if not nodes or not received or any(len(e['params']) + 1 != len(types) for e in received):
-            raise UpdateRefused('需要实际收到完整信号的试玩路线 ' + name)
+            raise UpdateRefused('需要一条实际收到完整信号的路线 ' + name)
         proof[name] = {'fields_added': added, 'writers': nodes, 'received': len(received)}
     return proof

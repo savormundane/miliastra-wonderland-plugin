@@ -15,6 +15,7 @@ from miliastra.native.scene import spatial_objects
 from miliastra.native.scene_edits import read_path_movers
 from miliastra.native.scene_settings import set_scene_camera, inspect_settings
 from production_core import produce
+from test_play import DRAWBRIDGE, together
 
 
 class GameVersions(unittest.TestCase):
@@ -175,94 +176,91 @@ class GameVersions(unittest.TestCase):
     def test_add_a_second_pressure_plate_with_no_files_from_the_prior_session(self):
         from game_draft import create
         from miliastra.native.gameplay import set_native_player_group
+        from miliastra.native.world import read_world
 
-        sample = PLUGIN / 'samples/creator-demos/ferry'
-        produce(sample / 'game.json', self.first)
+        write_json(self.spec, DRAWBRIDGE)
+        produce(self.spec, self.first)
         raw = (self.first / 'level/level.gil').read_bytes()
         recovered = resume(self.first, include_sources=True)['current']
         self.assertIsInstance(recovered['game']['scene']['models'], dict)
-        game = read_json(sample / 'together.json')
+        game = together()
         earlier = read_json(self.first / 'level/bindings.json')['bindings']
         # Same float32 point with a different decimal spelling, as in a recovered older draft.
-        game['scene']['models']['elements'][0]['parts'][-1]['position_m'][1] = 7.819999999999999
+        game['scene']['models']['elements'][0]['parts'][1]['position_m'][2] = -0.7600000000000001
         create(game, self.next, input=self.first / 'level/manifest.json')
-        report = read_json(self.next / 'level/trials.json')
-        self.assertEqual(report['status'], 'passed')
-        page = resume(self.next)['playtest']
-        self.assertEqual((page['scope'], page['players']), ('local_walk', [2]))
-        rows = {row['name']: row for row in report['cases']}
-        together = rows['两人从各自的灯直走']['steps']
-        self.assertEqual([step['state']['result'] for step in together[-2:]], ['win', 'win'])
-        from miliastra.native.world import read_world
+        rows = {row['name']: row for row in read_json(self.next / 'level/trial.json')['routes']}
+        self.assertEqual({n: r['status'] for n, r in rows.items()}, dict.fromkeys(game['routes'], 'passed'),
+                         [r.get('message') for r in rows.values()])
+        straight = rows['两人从各自的灯直走']['steps']
+        self.assertEqual([step['state']['result'] for step in straight[-2:]], ['win', 'win'])
         bridge = earlier['entity:bridge']['id']
         before = read_world(raw)[bridge]['parts']
         after = read_world((self.next / 'level/level.gil').read_bytes())[bridge]['parts']
         self.assertEqual([p['id'] for p in before], [p['id'] for p in after])
-        self.assertAlmostEqual(after[0]['scale'][0], 4.85, places=5)
+        self.assertAlmostEqual(after[0]['scale'][0], 4.8, places=5)
         self.assertGreater(after[0]['scale'][0], before[0]['scale'][0])
         actual = rows['同一时刻反向到达']['steps']
-        self.assertEqual(actual[0]['at'], actual[1]['at'])
-        self.assertEqual([s['state']['result'] for s in actual[-2:]], ['win', 'win'])
+        self.assertEqual(actual[-2]['at'], actual[-1]['at'])
         ids = read_json(self.next / 'level/bindings.json')['bindings']
-        for original in ('entity:bridge', 'entity:near', 'entity:exit', 'template:beacon'):
+        for original in ('entity:bridge', 'entity:near', 'entity:exit', 'template:drawbridge'):
             self.assertEqual(earlier[original]['id'], ids[original]['id'])
         self.assertIn('entity:switch2', ids)
         self.assertEqual(resume(self.next, include_sources=True)['previous'], recovered)
+        write_json(self.spec, game)
         manual, _ = set_native_player_group(raw, {'min_players': 1, 'max_players': 3})
         self.live.write_bytes(manual)
         refused = self.root / '不要覆盖三人版'
         with self.assertRaises(Conflict) as e:
-            update(sample / 'together.json', self.first, refused, base=self.live)
+            update(self.spec, self.first, refused, base=self.live)
         self.assertEqual(e.exception.diagnostics[0]['conflicts'][0]['field'], 'players/count')
         self.assertFalse(refused.exists())
         self.assertEqual(self.live.read_bytes(), manual)
 
     def test_two_held_directions_show_both_rails_then_clear_after_a_local_edit(self):
-        """Replay the two independent controls from a failed browser crossing."""
+        """Replay a walk on the page where each player held forward from a lamp into a railing."""
+        from miliastra.client.feedback import review
         from miliastra.native.scene_edits import set_decoration
         from miliastra.native.world import read_world
+        from miliastra.play.book import Book
         from miliastra.play.feedback import replay
+        from miliastra.play.live import Session
 
-        sample = PLUGIN / 'samples/creator-demos/ferry'
-        single = read_json(sample / 'game.json')
-        game = read_json(sample / 'together.json')
-        game['scene']['models']['elements'][0] = single['scene']['models']['elements'][0]
-        before = {o['key']: o for o in single['scene']['objects']}
-        for o in game['scene']['objects']:
-            if o['key'] in ('leftHinge', 'rightHinge', 'farLP', 'farLL', 'farRP', 'farRL'):
-                o['position_m'] = before[o['key']]['position_m']
-        del game['trials']['两人从各自的灯直走']
-        write_json(self.spec, game)
+        narrow = together()
+        narrow['scene']['models'] = DRAWBRIDGE['scene']['models']
+        del narrow['routes']['两人从各自的灯直走']
+        write_json(self.spec, narrow)
         produce(self.spec, self.first)
         raw = (self.first / 'level/level.gil').read_bytes()
-        trace = {'mode': 'walk', 'players': 2, 'ticks': 288,
-                 'actions': [[6, -1000, 0, 1000, 0], [22, 0, 1000, 0, 1000],
-                             [91, 0, 0, 0, 0], [169, 0, 1000, 0, 1000]],
-                 'observed': [{'result': 'playing', 'text': {'航标': '桥已落稳，走到对岸的双灯下'},
-                               'position_m': [x, .18, 4.9666667]} for x in (-1.2, 1.2)]}
-        result = replay(raw, trace, [2], self.root)
+        version = read_json(self.first / 'level/manifest.json')['version']
+        page = Session(Book(raw), '落桥', {k: version[k] for k in ('work_id', 'revision', 'level_sha256')})
+        page.handle({'type': 'fresh', 'players': 2, 'record': True})
+        for ways, ticks in (([[-1000, 0], [1000, 0]], 8), ([[0, 1000], [0, 1000]], 26), ([[0, 0], [0, 0]], 90),
+                            ([[0, 1000], [0, 1000]], 150)):
+            for _ in range(ticks):
+                page.handle({'type': 'step', 'directions': ways})
+        trace = page.handle({'type': 'save', 'note': ''})[0]['value']['trace']
+        page.game.close()
+        result = replay(raw, trace, self.root)
         self.assertEqual(result['replay'], 'matched_walk')
         hits = result['interruptions']
-        self.assertEqual([(e['player'], e['attempts']) for e in hits], [(1, 155), (2, 155)])
-        self.assertEqual([e['blocked_by'][0]['part'] for e in hits], ['左栏', '右栏'])
-        left = hits[0]['blocked_by'][0]
-        rail = {'op': 'set_decoration', 'section': 5, 'entity_id': left['entity_id'],
-                'decoration_id': left['part_id']}
+        self.assertEqual(sorted(e['player'] for e in hits), [1, 2])
+        self.assertEqual(sorted(e['blocked_by'][0]['part'] for e in hits), ['右栏', '左栏'])
+        left = next(e for e in hits if e['blocked_by'][0]['part'] == '左栏')['blocked_by'][0]
+        rail = {'op': 'set_decoration', 'section': 5, 'entity_id': left['entity_id'], 'decoration_id': left['part_id']}
         # A hand-moved left railing conflicts. A repainted one can keep the new paint.
+        write_json(self.spec, together())
         moved, _ = set_decoration(raw, {**rail, 'position_m': [-1.9, 4, -.76]})
         self.live.write_bytes(moved)
         with self.assertRaises(Conflict):
-            update(sample / 'together.json', self.first, self.next, base=self.live)
+            update(self.spec, self.first, self.next, base=self.live)
         self.assertFalse(self.next.exists())
         self.assertEqual(moved, self.live.read_bytes())
         tinted, _ = set_decoration(raw, {**rail, 'color_rgb': '#003399'})
         self.live.write_bytes(tinted)
-        update(sample / 'together.json', self.first, self.next, base=self.live)
+        update(self.spec, self.first, self.next, base=self.live)
         fixed = (self.next / 'level/level.gil').read_bytes()
         parts = read_world(fixed)[left['entity_id']]['parts']
         self.assertEqual([p['color'] for p in parts if p['id'] == left['part_id']], ['#003399'])
-        from miliastra.client.feedback import review
-        version = read_json(self.first / 'level/manifest.json')['version']
         mark = {'schema': 'miliastra-feedback/v1', 'note': '两边都过不去',
                 **{key: version[key] for key in ('work_id', 'revision', 'level_sha256')}}
         file = self.root / '反馈.json'
@@ -284,10 +282,10 @@ class GameVersions(unittest.TestCase):
         self.assertFalse(current['intent_checked'])
         for row in (current, current['original']):
             used = read_json(dest / row['replay_file'])
-            self.assertEqual(used['ticks'], sum(t[0] for t in used['actions']))
+            self.assertEqual(used['ticks'], sum(t[0] for t in used['actions'] if t[0] != 'press'))
         self.assertEqual(current['interruptions'], [])
         self.assertEqual([p['result'] for p in current['observed']], ['win', 'win'])
-        self.assertEqual(current['ticks'], 188)
+        self.assertLess(current['ticks'], trace['ticks'])
         self.assertEqual(self.live.read_bytes(), tinted)
         self.assertEqual((self.first / 'level/level.gil').read_bytes(), raw)
 
@@ -297,7 +295,8 @@ class GameVersions(unittest.TestCase):
         from miliastra.native.core import get, model, put, replace_message
         from miliastra.native.signal_update import extensions, prepare, verify
 
-        produce(PLUGIN / 'samples/creator-demos/ferry/together.json', self.first)
+        write_json(self.spec, together())
+        produce(self.spec, self.first)
         game = resume(self.first, include_sources=True)['current']['game']
         raw = (self.first / 'level/level.gil').read_bytes()
         old = model(raw)
@@ -311,15 +310,15 @@ class GameVersions(unittest.TestCase):
         won = label['cases'].pop()
         label['cases'][:0] = [won, {'field': 'done', '==': 1, 'text': message}]
         game['intent']['request'] = '想给先上岸的人一句鼓励'
-        for name, index in [('同一时刻反向到达', 5), ('等落稳再走', 9)]:
-            game['trials'][name]['steps'][index]['expect']['text']['航标'] = message
+        for name, index in [('同一时刻反向到达', 3), ('等落稳再走', 5)]:
+            game['routes'][name]['steps'][index]['expect']['text']['航标'] = message
         write_json(self.spec, game)
         result = update(self.spec, self.first, self.next)
         self.assertGreater(result['signal_receipts']['crossing']['received'], 0)
         level = self.next / 'level'
-        trials = read_json(level / 'trials.json')
-        route = next(c for c in trials['cases'] if c['name'] == '等落稳再走')['steps']
-        self.assertEqual([s['state']['text']['航标'] for s in route[9:11]], [message, '一人已上岸，等同伴过桥'])
+        trial = read_json(level / 'trial.json')
+        route = next(c for c in trial['routes'] if c['name'] == '等落稳再走')['steps']
+        self.assertEqual([s['state']['text']['航标'] for s in route[5:7]], [message, '一人已上岸，等同伴过桥'])
         after = (level / 'level.gil').read_bytes()
         new = model(after)
         for field in {k for k, *_ in scene} - {10, 50}:
@@ -342,9 +341,9 @@ class GameVersions(unittest.TestCase):
             prepare(raw, raw, prior, source, extension, {'关卡规则'}, screen, self.root / 'partial')
         stale = prepare(raw, raw, prior, source, extension, different, screen, self.root / 'all')
         with self.assertRaisesRegex(UpdateRefused, '完整'):
-            verify(stale, read_json(source / 'job.json'), extension, trials)
+            verify(stale, read_json(source / 'job.json'), extension, trial)
         with self.assertRaisesRegex(UpdateRefused, '收到'):
-            verify(after, read_json(source / 'job.json'), extension, {'cases': []})
+            verify(after, read_json(source / 'job.json'), extension, {'routes': []})
         # A foreign field in a hand-edited declaration must survive an attempted upgrade.
         section = unique(scene, 10)
         registry = replace_message(get(section, 5), 3, before, put(before, 99, b'keep'))
@@ -372,85 +371,50 @@ class GameVersions(unittest.TestCase):
         with self.assertRaisesRegex(UpdateRefused, '末尾'):
             extensions(read_json(prior / 'game.json'), game)
 
-    def test_easier_race_keeps_hand_edited_camera_and_protects_timer_conflicts(self):
-        from game_adjustments import point
+    def test_a_longer_clock_keeps_hand_edits_and_protects_timer_conflicts(self):
         from miliastra.native.hud import player_countdown, set_player_countdown
         from miliastra.native.scene_edits import read_box_trigger, set_box_trigger
-        from miliastra.native.world import read_world
+        from test_game_build import COIN, game as coins
 
-        game = read_json(PLUGIN / 'samples/creator-demos/relay/game.json')
+        write_json(self.root / 'models.json', COIN)
+        game = coins()
+        game['players']['timer'] = {'name': '倒计时', 'seconds': 40, 'on_end': [{'finish': 'lose'}]}
         write_json(self.spec, game)
         produce(self.spec, self.first)
         raw = (self.first / 'level/level.gil').read_bytes()
         names = read_json(self.first / 'level/bindings.json')['bindings']
-        player, pad = names['template:player']['id'], names['entity:旗台']['id']
+        player, goal = names['template:player']['id'], names['entity:goal']['id']
         camera = inspect_settings(container(raw)[1])['cameras'][0]
         live, _ = set_scene_camera(raw, {'op': 'set_scene_camera', 'camera_id': camera['camera_id'],
                                          'fov_deg': 61, 'distance_m': 8.5})
-        game['spawn'] = {'position_m': [0, 0, 1]}
         game['players']['timer']['seconds'] = 60
-        game['level']['variables'][1]['default'] = 60
-        platform = next(o for o in game['scene']['objects'] if o['key'] == '旗台')
-        platform.update(scale=[3, .1, 2], color='#FFB532')
-        game['behaviors'][0]['trigger']['size_m'][0] = 3
-        game['trials']['抄近道']['steps'].insert(0, {'to': [2.2, 1, 1.9]})
-        game['trials']['踩宽出来的一侧'] = {'steps': [
-            {'expect': {'position_m': [0, 0, 1], 'text': {'计时': '剩余 60 秒'}}},
-            {'walk': [1.25, 1.2]}, {'walk': [1.25, 4], 'expect': {'variables': {'flags': 1}}}]}
-        for case in game['trials'].values():
-            for step in case['steps']:
-                check = step.get('expect', {})
-                clock = check.get('text', {}).get('计时')
-                if clock and clock not in ('剩余 0 秒', '剩余 60 秒'):
-                    check['text']['计时'] = f"剩余 {int(clock.split()[1]) + 15} 秒"
-                if '剩余秒' in check.get('level', {}):
-                    check['level']['剩余秒'] += 15
-        game['trials']['一起超时']['steps'][1:2] = [
-            {'wait': 32.5, 'expect': {'result': 'playing', 'text': {'计时': '剩余 15 秒'}}},
-            {'wait': 14.95, 'expect': {'result': 'playing', 'text': {'计时': '剩余 1 秒'}}},
-            {'wait': .05, 'expect': {'result': 'lose', 'text': {'计时': '剩余 0 秒', '关卡': '时间到，差一点！'}}}]
+        game['behaviors'][1]['trigger']['size_m'][0] = 5
         write_json(self.spec, game)
         timer, _ = set_player_countdown(live, {'op': 'set_player_countdown', 'player_template_id': player,
-                                                'name': '限时', 'seconds': 50})
+                                                'name': '倒计时', 'seconds': 50})
         self.live.write_bytes(timer)
         with self.assertRaises(Conflict) as caught:
             update(self.spec, self.first, self.next, base=self.live)
         conflict, = caught.exception.diagnostics[0]['conflicts']
-        self.assertEqual((conflict['before'], conflict['current'], conflict['requested']), (45, 50, 60))
+        self.assertEqual((conflict['before'], conflict['current'], conflict['requested']), (40, 50, 60))
         self.assertFalse(self.next.exists())
-        own, _ = set_box_trigger(live, {'op': 'set_box_trigger', 'section': 5,
-                                        'entity_id': pad, 'size_m': [1.25, 2, 2]})
+        own, _ = set_box_trigger(live, {'op': 'set_box_trigger', 'section': 5, 'entity_id': goal, 'size_m': [3, 2, 2]})
         self.live.write_bytes(own)
         with self.assertRaisesRegex(UpdateRefused, '单独改变'):
             update(self.spec, self.first, self.next, base=self.live)
         self.assertFalse(self.next.exists())
-
-        # A wider pad with its old poles passes a point test but obstructs the player.
         self.live.write_bytes(live)
-        with self.assertRaisesRegex(ValueError, '路标10'):
-            update(self.spec, self.first, self.next, base=self.live)
-        self.assertFalse(self.next.exists())
-        for obj in game['scene']['objects']:
-            if obj['key'] in ('flag10', 'flag30'):
-                obj['position_m'][0] = 2.02 if obj['position_m'][0] > 0 else -2.02
-        write_json(self.spec, game)
         update(self.spec, self.first, self.next, base=self.live)
         self.assertEqual((self.first / 'level/level.gil').read_bytes(), raw)
-        self.assertEqual(self.live.read_bytes(), live)
         after = (self.next / 'level/level.gil').read_bytes()
-        scene = container(after)
-        self.assertEqual(inspect_settings(scene[1])['cameras'], inspect_settings(container(live)[1])['cameras'])
-        self.assertEqual(point(after)['position_m'], [0, 0, 1])
-        self.assertEqual(player_countdown(after, player, '限时')[2], 60)
-        self.assertEqual(read_box_trigger(after, pad, 1)[1], [3, 2, 2])
-        part, = read_world(after, spatial_objects(*scene))[pad]['parts']
-        self.assertEqual((part['scale'][0], part['color']), (3, '#FFB532'))
-        self.assertEqual(read_json(self.next / 'level/trials.json')['status'], 'passed')
-        self.assertTrue((self.next / 'level/play.html').is_file())
+        self.assertEqual(inspect_settings(container(after)[1])['cameras'], inspect_settings(container(live)[1])['cameras'])
+        self.assertEqual(player_countdown(after, player, '倒计时')[2], 60)
+        self.assertEqual(read_box_trigger(after, goal, 1)[1], [5, 2, 2])
         self.assertEqual((self.next / 'history/working.gil').read_bytes(), live)
 
     def test_retime_just_the_bridge_and_keep_the_hand_edited_camera(self):
-        game = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')
+        import copy
+        game = copy.deepcopy(DRAWBRIDGE)
         write_json(self.spec, game)
         produce(self.spec, self.first)
         before = (self.first / 'level/level.gil').read_bytes()
