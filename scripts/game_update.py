@@ -303,6 +303,9 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
         blocked.append('缺少原来的回归用例 ' + '、'.join(sorted(retired)))
     if old_ui.get('render_checks') and not new_ui.get('render_checks'):
         blocked.append('去掉了原来的画面检查')
+    if not blocked and (changes['trials'] or changes['play']):
+        from game_history import missing_evidence
+        blocked.extend(missing_evidence(old_game, new_game)[:8])
     return {'changes': changes, 'blocked': blocked}
 
 

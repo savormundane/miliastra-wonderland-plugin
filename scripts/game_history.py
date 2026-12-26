@@ -25,6 +25,51 @@ def validate_intent(intent):
             raise ValueError(f'intent.{key} 应为简短的创作说明')
 
 
+def _evidence(game):
+    """Preserve physical inputs and observations even when a case keeps its old name.
+
+    Count evidence within each case. New wording, timing, coordinates and extra steps are allowed.
+    The current build must still execute the checks; this is not a semantic comparison of two games.
+    """
+    from collections import Counter
+    from miliastra.client.regressions import pointer_events
+
+    proof = Counter()
+    ui = game.get('ui', {})
+    for key, case in [(None, ui.get('case', {})), *ui.get('regressions', {}).items()]:
+        name = '主界面' if key is None else f'回归「{key}」'
+        for row in pointer_events(case).get('events', []):
+            if row.get('kind') == 'pointer' and row.get('payload', {}).get('type') in ('down', 'up'):
+                proof[name, '画面按下' if row['payload']['type'] == 'down' else '画面松开'] += 1
+        for row in case.get('asserts', []):
+            if row.get('kind') == 'hit':
+                proof[name, '命中 ' + str(row.get('equals'))] += 1
+            elif row.get('kind') == 'control':
+                proof[name, f"核对 {row.get('name', row.get('binding'))} 的 {row.get('field')}"] += 1
+        for row in (ui if key is None else case).get('render_checks', []):
+            if 'visible_text' in row:
+                proof[name, '文字完整可见 ' + str(row.get('name'))] += 1
+    for key, case in game.get('trials', {}).items():
+        name = f'路线「{key}」'
+        for step in case['steps']:
+            actor = str(step.get('player', 1)) + ' 号'
+            if 'walk' in step:
+                proof[name, actor + '实际步行'] += 1
+            if 'reconnect' in step:
+                proof[name, actor + '重新进入'] += 1
+            if 'result' in step.get('expect', {}):
+                proof[name, actor + '核对结算状态'] += 1
+    return proof
+
+
+def missing_evidence(old, new):
+    try:
+        missing = _evidence(old) - _evidence(new)
+    except (AttributeError, KeyError, TypeError) as exc:
+        raise ValueError('无法核对两版的试玩步骤和观察结果，请保留原版并检查用例') from exc
+    return [f'{name} 缺少「{what}」{count} 次' for (name, what), count in missing.items()]
+
+
 def archive_sources(data, dest=None):
     """No extractall, implicit relative links, duplicate case variants or unbounded decompression."""
     result = {}

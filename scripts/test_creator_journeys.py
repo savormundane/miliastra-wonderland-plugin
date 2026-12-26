@@ -301,6 +301,17 @@ end
                 self.assertIn(message, str(failure))
                 self.assertFalse(target.exists())
                 self.assertEqual(level.read_bytes(), original)
+        from game_update import UpdateRefused
+        script.write_text(source.replace('378,610,100', '378,610,25'), encoding='utf-8')
+        weakened = read_json(sample / 'game.json')
+        for row in [weakened['ui'], *weakened['ui']['regressions'].values()]:
+            row['render_checks'] = [item for item in row['render_checks'] if item['name'] != 'Name']
+        write_json(self.description, weakened)
+        with self.assertRaisesRegex(UpdateRefused, '文字完整可见 Name'):
+            update(self.description, self.first, self.next)
+        self.assertFalse(self.next.exists())
+        self.assertEqual(level.read_bytes(), original)
+        write_json(self.description, game)
         script.write_text(source.replace('0.45, true', '0.38, true'), encoding='utf-8')
         update(self.description, self.first, self.next)
         changed = (self.next / 'level/level.gil').read_bytes()

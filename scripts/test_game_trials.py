@@ -120,6 +120,15 @@ class GameTrials(unittest.TestCase):
             {'walk': '归岸印', 'expect': {'movement': {'reached': True}, 'result': 'win'}},
         ]}
         self.assertEqual(run(self.raw, {'时刻': trial})['status'], 'passed')
+        # A poster blocks the bank. A direct jump to the exit would conceal that.
+        self.game['scene']['objects'].append({'key': 'poster', 'name': '广告牌', 'shape': 'cube',
+                                               'position_m': [0, 2, 14.7], 'scale': [3, 4, .65], 'color': '#66FF11'})
+        self.game['trials']['等落稳再走']['steps'][-1] = {'to': '归岸印', 'expect': {'result': 'win'}}
+        write_json(self.spec, self.game)
+        with self.assertRaisesRegex(UpdateRefused, '等落稳再走.*实际步行'):
+            update(self.spec, self.version, self.root / '绕过检查')
+        self.assertFalse((self.root / '绕过检查').exists())
+        self.game['scene']['objects'].pop()
         self.game.pop('trials')
         parts = self.game['scene']['models']['elements'][0]['parts']
         for part in parts:
