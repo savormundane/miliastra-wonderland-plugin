@@ -30,7 +30,7 @@ def extensions(before, after):
             raise UpdateRefused('不能改动已有信号的参数或接收者。只能在末尾追加整数 ' + name)
         changed[name] = [field['name'] for field in signal['fields'][size:]]
     if changed and not (before.get('ui', {}).get('labels') and after.get('ui', {}).get('labels') and after.get('trials')):
-        raise UpdateRefused('扩展信号需要原有的自动生成文字和能核对新提示的关卡试玩路线')
+        raise UpdateRefused('改了信号 ' + '、'.join(changed) + '。扩展信号需要原有的自动生成文字和能核对新提示的关卡试玩路线')
     return changed
 
 
