@@ -35,6 +35,7 @@ SKIPPED = {'__init__', 'register_handlers'}
 KEEP, READ = '设置局部变量', '获取局部变量'
 # Steps that change the list they are given, so the list needs a place of its own to live in.
 CHANGE_LIST = {'对列表设置值', '对列表移除值', '对列表插入值', '清除列表', '拼接列表', '列表排序'}
+CHANGE_DICT = {'对字典设置或新增键值对', '以键对字典移除键值对', '清空字典'}
 BY_CONTAINER = {'取值': ('获取列表对应值', '以键查询字典值'), '改值': ('对列表设置值', '对字典设置或新增键值对'),
                 '删值': ('对列表移除值', '以键对字典移除键值对'), '包含': ('列表是否包含该值', '查询字典是否包含特定键'),
                 '清空': ('清除列表', '清空字典'), 'len': ('获取列表长度', '查询字典长度')}
@@ -349,6 +350,12 @@ class Reader:
         if node.row['zh'] in STORES and 'definition' not in node.row:
             self.clock += 1
             self.writes[self.store_key(node)] = self.clock
+        if node.row['zh'] in CHANGE_LIST | CHANGE_DICT and 'definition' not in node.row:
+            # Aliases may refer to the same list through different local or custom
+            # variable nodes. Invalidate derived values, never the reference itself.
+            self.clock += 1
+            kind = 'L<' if node.row['zh'] in CHANGE_LIST else 'D<'
+            self.writes[kind, None] = self.clock
 
     # ---- values that change while the graph runs ----
 
@@ -374,6 +381,11 @@ class Reader:
                 found.add('chance')
             elif node.row['zh'] in STORES:
                 found.add(self.store_key(node))
+            # A pure query (length, item, membership, etc.) is evaluated on demand.
+            # Record it before stopping at a local place or a shared reference.
+            for index, pin in enumerate(node.row.get('in', ())):
+                if index in node.inputs and pin[1].startswith(('L<', 'D<')):
+                    found.add((pin[1][:2], None))
             waiting += node.inputs.values()
         return found
 
@@ -637,6 +649,18 @@ class Reader:
         if item.value is None:
             return
         value = self.expression(item.value, hint)
+        # A literal plugged into two different ports would be assembled twice. Give
+        # aliases one common container before either name is used to mutate it.
+        shared_literal = self.fresh and (isinstance(value, Literal) and isinstance(value.value, list)
+                                         or isinstance(value, Whole) and assembly(self.graph[value.node].row))
+        if shared_literal and isinstance(item.value, ast.Name):
+            self.need_place(item.value.id, item)
+        if shared_literal and len(targets) > 1 and isinstance(targets[0], ast.Name):
+            first, *targets = targets
+            if (self.method.name, first.id) not in self.kept:
+                self.need_place(first.id, item)
+            self.store(first, value, hint)
+            value = self.env[first.id]
         for target in targets:
             if isinstance(target, (ast.Tuple, ast.List)):
                 for index, part in enumerate(target.elts):
@@ -813,7 +837,7 @@ class Reader:
 
     def changes_list(self, row, item, value):
         """Whether a step changes a list that would be put together anew each time it is read."""
-        if row['zh'] not in CHANGE_LIST or 'definition' in row or not isinstance(item, ast.Name) or (self.method.name, item.id) in self.kept:
+        if row['zh'] not in CHANGE_LIST | CHANGE_DICT or 'definition' in row or not isinstance(item, ast.Name) or (self.method.name, item.id) in self.kept:
             return False
         return isinstance(value, Literal) or self.fresh and isinstance(value, Whole) and assembly(self.graph[value.node].row)
 

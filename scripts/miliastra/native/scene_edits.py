@@ -733,6 +733,50 @@ def add_box_trigger(data, op):
     }
 
 
+PATH_LOOPS = {'once': 1000, 'bounce': 1001, 'restart': 1002}
+
+
+def read_path_movers(data, entity, section=5):
+    """Read the path and startup switch actually placed on an object, or inherited if absent."""
+    number, _, target, inherited = dynamic_target(data, {'entity_id': entity, 'section': section})
+    carrier = 8 if number == 4 else 7
+    block = typed_record(target, carrier, 4, strict=True)
+    if block is None:
+        block = typed_record(inherited, 8, 4, strict=True)
+    if block is None:
+        return []
+    if singular(fields(block), 2, 0) != 1:
+        raise ValueError('运动器组件未启用')
+    result = []
+    seen = set()
+    loops = {v: k for k, v in PATH_LOOPS.items()}
+    for raw in vals(fields(singular(fields(block), 14, default=b'')), 3):
+        info = fields(raw)
+        motion_id = singular(info, 501, 0)
+        name = singular(info, 1, default=b'').decode('utf-8')
+        active = singular(info, 2, 0, 0)
+        body = fields(singular(info, 511, default=b''))
+        path = fields(singular(body, 502, default=b''))
+        loop = loops.get(singular(path, 2, 0))
+        if (not motion_id or motion_id in seen or not name or name in seen or active not in (0, 1)
+                or singular(body, 1, 0) != 2 or loop is None):
+            raise ValueError('需要唯一、可辨认的路径运动器')
+        points = []
+        for raw_point in vals(path, 501):
+            point = fields(raw_point)
+            seconds = struct.unpack('<f', singular(point, 4, 5, b'\0' * 4))[0]
+            if not 0 < seconds <= 600 or singular(point, 5, 0) != 900:
+                raise ValueError('暂时不能确认这个路径点的时长或插值')
+            points.append({'position_m': read_vector(singular(point, 2, default=b'')),
+                           'rotation_deg': read_vector(singular(point, 3, default=b'')), 'seconds': seconds})
+        if not 1 <= len(points) <= 20:
+            raise ValueError('不能识别这段运动的路径点')
+        result.append({'name': name, 'motion_id': motion_id, 'active': bool(active), 'loop': loop,
+                       'waypoints': points})
+        seen.update((motion_id, name))
+    return result
+
+
 def add_native_movers(data, op):
     from authoring_io import PLUGIN, sha_file
     from miliastra.native.gameplay import name_value, number
@@ -748,7 +792,7 @@ def add_native_movers(data, op):
         raise ValueError('请写运动；跟随组件用 native_components 的 follow')
     if any(typed_record(target,field,k) is not None or typed_record(inherited,8,k) is not None for k in (4,9)):
         raise ValueError('这个对象已经有运动器（自己的或从元件继承的）')
-    loops = {'once':1000,'bounce':1001,'restart':1002}
+    loops = PATH_LOOPS
     baseline = msg(502,integer(2,1000)+msg(502))
     rotation_body = (msg(1,encode_vector([1,0,1]))+msg(2)+integer(3,5501)+flt(4,1)
                      +integer(6,5600)+flt(7,1))

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from authoring_io import read_json, resolve
-from game_rules import (COUNTDOWN, CREATED, ENTER, HIT, KIND, LEAVE, MINE, OPTION, SEQUENCE, TEAM, Book, World, vector)
+from game_rules import (COUNTDOWN, CREATED, ENTER, HIT, KIND, LEAVE, MINE, MOTION_STOP, OPTION, SEQUENCE, TEAM, Book, World, vector)
 
 
 def schema(value: Any, allowed: tuple, required: tuple = (), label: str = '游戏描述') -> None:
@@ -118,6 +118,8 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
         scene_base = base
     if not isinstance(scene, dict) or not isinstance(scene.get('objects', []), list):
         raise ValueError('scene 须是布局对象或布局文件路径')
+    if scene.get('version', VERSION) != VERSION or scene.get('mode', MODE) != MODE:
+        raise ValueError(f'场景仅支持 {VERSION} {MODE}，无法保留指定的场景版本或模式')
     scene = {k: v for k, v in scene.items() if k not in ('schema', 'version', 'mode', 'name')}
     # The ground belongs to the scene; the sky and the lights are records of the level.
     around = scene.get('environment', {})
@@ -189,7 +191,9 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
     # Static scenery cannot carry triggers or logic in the editor. An object that has a behaviour
     # becomes its own one-part element, placed where it stood, so it can.
     acting = {b.get('object') for b in game.get('behaviors', []) if isinstance(b, dict)} - {None}
+    acting.update(o['key'] for o in scene.get('objects', []) if isinstance(o, dict) and 'motion' in o and 'key' in o)
     converted = []
+    dimensions = None
     for obj in scene.get('objects', []):
         if not isinstance(obj, dict) or obj.get('key') not in acting or 'model' in obj:
             continue
@@ -200,6 +204,16 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
             raise ValueError(f'元件名 {element} 已被占用')
         part = {k: obj[k] for k in ('shape', 'template_id', 'scale', 'color', 'opacity', 'blend', 'solid', 'rotation_deg')
                 if k in obj}
+        if 'size_m' in obj:
+            from miliastra.native.model_gia import model_id
+            from resource_catalogue import catalogue
+            from scene_authoring import object_scale
+
+            if dimensions is None:
+                resources = catalogue(VERSION, [resolve(scene_base, p) for p in scene.get('catalogues', [])],
+                                      include_model_candidates=True)
+                dimensions = {row['id']: row for row in resources['resources'] if row['type'] == 'model'}
+            part['scale'] = object_scale(obj, dimensions.get(model_id(obj, obj['key']), {}))
         model_spec['elements'].append({'key': element, 'name': obj.get('name', obj['key']), 'parts': [part]})
         element_keys.add(element)
         placed = {k: obj[k] for k in ('key', 'name', 'position_m', 'motion') if k in obj}
@@ -286,7 +300,7 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
 
     # Behaviours: what one element (every placement of it) or one placed object does.
     rules: list[tuple[str, int, str, dict[str, Any], str, bool]] = []
-    HEARD = ('on_enter', 'on_leave', 'options', 'on_hit', 'on_defeated')
+    HEARD = ('on_enter', 'on_leave', 'options', 'on_hit', 'on_defeated', 'on_motion_stop')
     for i, item in enumerate(game.get('behaviors', []), 1):
         label = f'behaviors[{i}]'
         schema(item, ('element', 'object', 'trigger', 'logic', *HEARD, *BEHAVIOUR_PARTS), (), label)
@@ -356,6 +370,20 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
                   names={**systems.names, 'template': element_keys | creature_keys, 'control': set(controls),
                          'element': creature_keys | {key for key, _, _, heard, _, _ in rules if 'on_defeated' in heard}})
     world.music_seconds = music_seconds
+    # A single component is shared by every placement of the same element.
+    # Resolve its name the same way as the native scene writer.
+    moving = {}
+    for obj in scene.get('objects', []):
+        if 'motion' in obj:
+            from miliastra.native.motion import mover
+            if not all(obj.get(k) for k in ('key', 'model', 'name')):
+                raise ValueError('运动物件需要 key、name 和可用的模型')
+            mover(obj['motion'], obj['name'], obj['key'] + '.motion')
+            moving[obj['model']] = obj
+    for obj in scene.get('objects', []):
+        motion = moving.get(obj.get('model'))
+        if motion and motion['motion'].get('active', True) is False:
+            world.motions[obj['key']] = motion['name']
     listed_rules = game.get('rules', [])
     if not isinstance(listed_rules, list):
         raise ValueError('rules 须是列表，每项写 when 和 do')
@@ -370,7 +398,7 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
     for key, section, ref, heard, label, by_player in rules:
         ident = re.sub(r'[^0-9A-Za-z_]', '_', key)
 
-        def answer(event: tuple, part: str, title: str, actions: Any, visitor: str, *, test: str | None = None, player: bool = True) -> None:
+        def answer(event: tuple, part: str, title: str, actions: Any, visitor: str | None, *, test: str | None = None, player: bool = True) -> None:
             sheet = book.sheet(f'{key}/{part}', f'{key}{title}', key)
             mounted[f'{key}/{part}'] = (f'logic/rules/{ident}-{digest(key)}-{part}.py', f'game_rule_{section}_{ident}', section, ref)
             opening = None if player else []
@@ -380,6 +408,13 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
             answer(ENTER, 'enter', '进入规则', heard['on_enter'], '进入者实体', player=by_player)
         if 'on_leave' in heard:
             answer(LEAVE, 'leave', '离开规则', heard['on_leave'], '离开者实体', player=by_player)
+        if 'on_motion_stop' in heard:
+            element = ref.removeprefix('template:')
+            if element not in moving:
+                raise ValueError(f'{label}.on_motion_stop 需要给元件设置 motion')
+            name = json.dumps(moving[element]['name'], ensure_ascii=False)
+            answer(MOTION_STOP, 'motion_stop', '运动结束规则', heard['on_motion_stop'], None,
+                   player=False, test=f'运动器名称 == {name}')
         for n, option in enumerate(heard.get('options', []), 1):
             answer(OPTION, 'option', '选项规则', option['do'], '选择者实体', test=f'选项卡序号 == {n}')
         if 'on_hit' in heard:
@@ -419,9 +454,10 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
         graph_names[relative] = _graph_name(out / relative)
         graphs.append({'source': relative, 'scope': 'server'})
         mounts.append({'graph_name': graph_names[relative], 'section': section, 'entity_id': {'ref': ref}})
-    if world.uses_sequence and SEQUENCE not in declared:
-        extra = {'name': SEQUENCE, 'type': 'integer', 'default': 0}
-        row = next((op for op in operations if op['op'] == 'add_native_variables' and 'template_id' in op), None)
+    for sequence in sorted(world.sequences - set(declared)):
+        extra = {'name': sequence, 'type': 'integer', 'default': 0}
+        row = next((op for op in operations if op['op'] == 'add_native_variables'
+                    and op.get('template_id') == {'ref': 'template:player'}), None)
         if row is None:
             operations.insert(0, {'op': 'add_native_variables', 'template_id': {'ref': 'template:player'},
                                   'variables': [extra]})

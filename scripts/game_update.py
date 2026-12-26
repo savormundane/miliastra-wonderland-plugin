@@ -109,7 +109,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     if old_game.get('players', {}).get('timer') != new_game.get('players', {}).get('timer'):
         blocked.append('改了玩家倒计时（要重新生成关卡）')
 
-    for field in ('environment', 'builder', 'spawn'):
+    for field in ('environment', 'builder', 'spawn', 'catalogues', 'version', 'mode'):
         if old_scene.get(field) != new_scene.get(field):
             blocked.append(f'场景的 {field} 改了')
     old_elements, new_elements = _elements(previous, old_scene), _elements(source, new_scene)
@@ -124,6 +124,9 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
         elif {k: v for k, v in old_elements[key].items() if k != 'name'} != {k: v for k, v in new_elements[key].items() if k != 'name'}:
             blocked.append(f'改了元件 {key} 的零件')
 
+    shifted = old_scene.get('offset_m', [0, 0, 0]) != new_scene.get('offset_m', [0, 0, 0])
+    if shifted and new_scene.get('builder'):
+        blocked.append('场景脚本产生的物件不能安全地整体平移')
     old_objects, new_objects = _objects(old_scene), _objects(new_scene)
     for key in sorted(set(old_objects) - set(new_objects)):
         blocked.append(f'删掉了物件 {key}')
@@ -137,6 +140,8 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
                 changes['static_added'].append(obj)
             continue
         before = old_objects[key]
+        if before.get('name') != obj.get('name'):
+            blocked.append(f'改了物件 {key} 的名称')
         if {k: v for k, v in before.items() if k not in TRANSFORM + LOOK + ('name',)} != \
                 {k: v for k, v in obj.items() if k not in TRANSFORM + LOOK + ('name',)}:
             blocked.append(f'改了物件 {key} 的模型或类型')
@@ -144,7 +149,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
         if any(before.get(k) != obj.get(k) for k in LOOK):
             changes['painted'].append((key, {k: obj[k] for k in LOOK if k in obj}))
         moved = {k: obj.get(k) for k in TRANSFORM if before.get(k) != obj.get(k)}
-        if moved:
+        if moved or shifted:
             if 'model' in obj and 'scale' in moved:
                 blocked.append(f'改了元件摆放 {key} 的缩放（元件摆放只能改位置和朝向）')
                 continue
@@ -337,7 +342,10 @@ def _update(description, previous, out, destination, base, review):
         # New placements of elements the level already had are written where the description puts them;
         # the scene build only knows the elements it makes itself.
         kept_elements = {e['key'] for e in read_json(source / 'game.json').get('existing', {}).get('elements', [])}
-        direct = {o['key']: {'position_m': o.get('position_m', [0, 0, 0]), 'rotation_deg': o.get('rotation_deg', [0, 0, 0])}
+        from miliastra.native.scene import vector
+        offset = vector(layout.get('offset_m', [0, 0, 0]), 'Scene offset')
+        direct = {o['key']: {'position_m': [v + d for v, d in zip(vector(o['position_m'], o['key']), offset)],
+                             'rotation_deg': o.get('rotation_deg', [0, 0, 0])}
                   for o in layout.get('objects', []) if o.get('model') in kept_elements}
         if direct:
             layout['objects'] = [o for o in layout['objects'] if o['key'] not in direct]

@@ -1,7 +1,9 @@
 """End-to-end regressions from creator requests. All inputs live in private test folders."""
+import os
 from pathlib import Path
 import shutil
 import tempfile
+from textwrap import indent
 import unittest
 from unittest.mock import patch
 
@@ -35,6 +37,62 @@ class CreatorJourneys(unittest.TestCase):
         action = 'COMPONENTS.taps.trigger()' if components else '"New scoreboard"'
         self.script.write_text(f'function OnStart() print({action}) end\n', encoding='utf-8')
         produce(self.description, self.first)
+
+    def use_canvas(self):
+        from beyond_native import NATIVE_BINARY, extract_native_archive, read_native_lock
+        if os.environ.get('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'):
+            return
+        archive = os.environ.get('MILIASTRA_TEST_BEYOND_ARCHIVE')
+        backend = PLUGIN / 'vendor/beyond'
+        if archive:
+            native_root = self.root / 'canvas'
+            extract_native_archive(read_native_lock(backend), Path(archive), native_root)
+            self.enterContext(patch.dict(os.environ, MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT=str(native_root)))
+        elif not (backend / NATIVE_BINARY).is_file():
+            self.skipTest('Provide MILIASTRA_TEST_BEYOND_ARCHIVE or the bundled Canvas payload')
+
+    def test_finish_and_clock_on_the_actual_screen(self):
+        from beyond_backend import run
+
+        self.use_canvas()
+        for policy in ('snapshot', 'ordered'):
+            game = {'schema': 'miliastra-game/v1', 'name': '风标冲刺',
+                    'players': {'variables': [{'name': 'flags', 'type': 'integer'}]},
+                    'rules': [{'when': 'start', 'do': [{'each_player': [{'notify': 'sync'}]}]}],
+                    'signals': [{'name': 'sync', 'policy': policy, 'to': 'viewer', 'fields': [
+                        {'name': 'viewer', 'type': 'entity'}, {'name': 'flags', 'type': 'integer'}]}],
+                    'ui': {'labels': [
+                        {'name': '关卡', 'size': [440, 64], 'text': '已过 {flags} / 2', 'on': 'sync',
+                         'cases': [{'field': 'flags', '==': 2, 'text': '冲向出口'}]},
+                        {'name': '计时', 'size': [300, 60], 'text': '剩余 {left} 秒', 'countdown': 45,
+                         'anchor': 'top', 'offset_px': [0, -120]}]}}
+            write_json(self.description, game)
+            target = self.root / policy
+            produce(self.description, target)
+            path = target / 'level' / 'play.json'
+            play = read_json(path)
+            def packet(t, turn, seq, value, session='sync'):
+                return dict(t=t, kind='serverSend', name='sync', params=[session, turn, seq, 1, value])
+
+            def check(t, name, text):
+                return dict(at=t, kind='control', name=name, field='text', equals=text)
+
+            play['case'].update(duration=46, events=[
+                packet(.1, 1, 1, 1), packet(.2, 1, 3, 2), packet(.6, 1, 2, 2),
+                packet(.7, 1, 2, 1), packet(.8, 1, 1, 0), packet(.9, 1, 4, 0, 'other'),
+                packet(2, 2, 1, 1), packet(2.1, 1, 5, 2), packet(2.2, 2, 2, 'bad'),
+                packet(3, 2, 2, 2)
+            ], asserts=[
+                check(.05, '计时', '剩余 45 秒'),
+                check(.4, '关卡', '冲向出口' if policy == 'snapshot' else '已过 1 / 2'),
+                check(1.4, '关卡', '冲向出口'), check(1.4, '计时', '剩余 44 秒'),
+                check(2.5, '关卡', '已过 1 / 2'), check(4, '关卡', '冲向出口'),
+                check(12.5, '计时', '剩余 33 秒'), check(45.5, '计时', '剩余 0 秒')])
+            case = path.with_name('trial.json')
+            write_json(case, play)
+            result = run(case, None, self.root / (policy + '-play'), preview=True)
+            self.assertEqual(result['status'], 'passed', result['diagnostics'])
+            self.assertEqual(result['checks']['assertions']['executed'], 8)
 
     def test_read_never_owns_an_adjacent_directory(self):
         marker = self.root / '改版.reading' / '作者手稿.txt'
@@ -165,3 +223,136 @@ class CreatorJourneys(unittest.TestCase):
         (root / 'public-files.txt').write_text('\n'.join(approved), encoding='utf-8')
         write_json(root / 'distribution.json', {'schema': 1, 'exclude_prefixes': []})
         self.assertEqual(sorted(toolchain_inventory(root)), approved)
+
+    def test_queue_remembers_the_original_head_and_count(self):
+        """先记住队首和人数，插队、离队或清空后，仍能按原队列发奖。"""
+        from game_read import contents
+        from joint_simulator import evaluate
+        from level_authoring import compile_spec
+        from miliastra.native.core import model
+        from node_build import build
+
+        base, _ = compile_spec({'schema': 'miliastra-level-spec/v1', 'id': 'queue'}, self.root)
+        owner = contents(base)['builtin']['entity:level']
+        (self.root / 'base.gil').write_bytes(base)
+        write_json(self.description, {
+            'schema': 1, 'graphs': [{'source': 'queue.py'}], 'formats': ['gil', 'gia'], 'base_gil': 'base.gil',
+            'mounts': [{'graph_name': '排队发奖', 'section': 5, 'entity_id': owner}],
+        })
+        save = '设置自定义变量(self.game, 目标实体=事件源实体, 变量名="{}", 变量值={}, 是否触发事件=False)'
+        stored = save.format('排队', '[2,3]') + '\n队列: "整数列表" = 获取自定义变量(self.game, 目标实体=事件源实体, 变量名="排队")'
+        literal = '队列 = [2, 3]'
+        scenarios = [
+            (literal, '旧值 = len(队列)\n队列.append(5)', '旧值', 2),
+            (literal, '旧值 = len(队列) + 10\n队列.append(5)', '旧值', 12),
+            (literal, '旧值 = 队列[0]\n队列[0] = 8', '旧值', 2),
+            (literal, '旧值 = 队列[0]\n队列.pop(0)', '旧值', 2),
+            (literal, '旧值 = 队列[1]\n队列.clear()', '旧值', 3),
+            (stored, '旧值 = len(队列)\n队列.append(4)', '旧值', 2),
+            (literal, '队列.append(5)', 'len(队列)', 3),
+            (literal, '别名 = 队列\n旧值 = len(队列)\n别名.append(5)', '旧值 * 10 + len(队列)', 23),
+        ]
+        for i, (setup, actions, expression, expected) in enumerate(scenarios):
+            with self.subTest(actions=actions):
+                body = '\n'.join([setup, actions, save.format('结果', expression)])
+                (self.root / 'queue.py').write_text(
+                    '"""\ngraph_id: queue\ngraph_name: 排队发奖\ngraph_type: server\n"""\n'
+                    'class Queue:\n    def on_实体创建时(self, 事件源实体, 事件源GUID):\n'
+                    + indent(body, '        ') + '\n', encoding='utf-8')
+                out = self.root / f'queue-{i}'
+                result = build(self.description, out)
+                self.assertTrue(read_json(result['report'])['mount_contract_checked'])
+                graph, = model((out / 'level.gil').read_bytes())['graphs']
+                report = evaluate({
+                    'schema': 2, 'clients': [], 'server': {'source': 'level.gil', 'graph_ids': [graph['id']]},
+                    'steps': [{'op': 'entity_created', 'entity': owner}],
+                    'assertions': [{'entity': owner, 'path': 'variable', 'variable': '结果', 'equals': expected}],
+                }, out)
+                self.assertEqual(report['status'], 'passed', report['diagnostics'])
+
+    def test_native_timer_rounding_preserves_the_minimum_interval(self):
+        from struct import pack, unpack
+        from miliastra.native.timers import TimerClock
+
+        for offset in (0.1, 0.2, 1, 2):
+            clock = TimerClock()
+            endpoints = list(unpack('ff', pack('ff', offset, offset + .03)))
+            clock.command('start', 1, 'beat', False, endpoints, serialized=True)
+            fired = []
+            clock.tick(3, lambda *event: fired.append(event))
+            self.assertEqual([event[2] for event in fired], [1, 2])
+        for times in ([0.1, 0.12], [1, 1.02999999], [2, 2], [2, 1]):
+            with self.assertRaisesRegex(ValueError, '0.03'):
+                TimerClock().command('start', 1, 'beat', False, times)
+
+    def test_ferry_waits_for_the_bridge_it_placed(self):
+        from miliastra.native.core import model
+        from miliastra.native.graph_file import Words, write
+        from miliastra.native.scene_edits import read_box_trigger, read_path_movers
+
+        game = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')
+        write_json(self.description, game)
+        produce(self.description, self.first)
+        level = self.first / 'level'
+        data = (level / 'level.gil').read_bytes()
+        ids = {key: row['id'] for key, row in read_json(level / 'bindings.json')['bindings'].items()}
+        for key in ('switch', 'exit'):
+            expected = next(b['trigger'] for b in game['behaviors'] if b.get('object') == key)
+            offset, size = read_box_trigger(data, ids['entity:' + key], 1)
+            self.assertEqual(offset, expected['offset_m'])
+            self.assertEqual([round(n, 3) for n in size], expected['size_m'])
+        bridge = ids['entity:bridge']
+        path, = read_path_movers(data, bridge)
+        self.assertEqual([path], read_path_movers(data, ids['template:drawbridge'], 4))
+        self.assertFalse(path['active'])
+        self.assertEqual(path['loop'], 'once')
+        end, = path['waypoints']
+        self.assertAlmostEqual(end['seconds'], 2.4, places=5)
+        self.assertEqual(end['rotation_deg'], [90, 0, 0])
+        actual = model(data)
+        graphs = {g['id']: write(g, Words(actual))[0] for g in actual['graphs']}
+        attached = {m['entity_id']: graphs[m['graph_id']] for m in actual['mounts'] if m['section'] == 5}
+        start = attached[ids['entity:switch']]
+        self.assertIn(f'GUID={bridge}), 运动器名称="落桥"', start)
+        self.assertIn(f"GUID={ids['entity:switchlit']}", start)
+        self.assertIn('是否激活=True', start)
+        self.assertIn('是否激活=False', attached[ids['entity:level']])
+        self.assertIn('if 运动器名称 == "落桥"', attached[bridge])
+        self.assertIn('if bridge_phase == 2', attached[ids['entity:exit']])
+        self.assertIn('结算状态="胜利"', attached[ids['entity:exit']])
+        next(o for o in game['scene']['objects'] if o['key'] == 'bridge')['motion']['active'] = True
+        write_json(self.description, game)
+        with self.assertRaisesRegex(ValueError, '等待触发'):
+            produce(self.description, self.next)
+        self.assertFalse(self.next.exists())
+
+    def test_door_size_and_offset_survive_logic_and_repainting(self):
+        from game_read import contents
+        from level_inventory import container
+        from miliastra.native.scene import spatial_objects
+
+        gate = {'template_id': 20001757, 'size_m': [5, 3, 1.5]}
+        scene = {'objects': [dict(gate, key='west', name='西门', position_m=[-10, 0, 6]),
+                             dict(gate, key='east', name='东门', position_m=[10, 0, 6]),
+                             dict(shape='cube', key='step', name='台阶', position_m=[6, 0, 2])]}
+        game = {'schema': 'miliastra-game/v1', 'name': '双门试炼', 'scene': scene, 'behaviors': [
+            {'object': 'east', 'trigger': {'size_m': [5, 3, 2], 'offset_m': [0, 1.5, 0]},
+             'on_enter': [{'finish': 'win'}]}]}
+        write_json(self.description, game)
+        produce(self.description, self.first)
+        scene['offset_m'] = [10, 0, 0]
+        scene['objects'][2]['color'] = '#FF7777'
+        write_json(self.description, game)
+        update(self.description, self.first, self.next)
+        data = (self.next / 'level/level.gil').read_bytes()
+        placed = {o['name']: o for (kind, _), o in spatial_objects(*container(data)).items() if kind == 'entity'}
+        self.assertEqual(placed['西门']['transform']['scale'],
+                         placed['东门']['decorations'][0]['transform']['scale'])
+        self.assertEqual([placed[n]['transform']['position_m'][0] for n in ['西门', '东门', '台阶']], [0, 20, 16])
+        self.assertEqual(next(o for o in contents(data)['objects'] if o['name'] == '台阶')['color'], '#FF7777')
+        scene['objects'][2]['name'] = '朱红台阶'
+        write_json(self.description, game)
+        blocked = self.root / '混合修改'
+        with self.assertRaises(ValueError):
+            update(self.description, self.first, blocked)
+        self.assertFalse(blocked.exists())

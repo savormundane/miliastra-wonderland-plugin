@@ -117,6 +117,7 @@ samples/beyond-button/button.lua
 samples/beyond-button/preview.json
 samples/beyond-button/project.json
 samples/creator-demos/README.md
+samples/creator-demos/ferry/game.json
 samples/creator-demos/gil/README.md
 samples/creator-demos/gil/diff.json
 samples/creator-demos/gil/edited/level.gil

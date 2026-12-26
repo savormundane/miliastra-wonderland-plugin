@@ -479,7 +479,7 @@ class NativeModel:
                                     if (not server_builtin(n,79) or source_guid!=(event_id,1) or target!=owner
                                             or guid!=self.entity_guids.get(str(owner))):
                                         raise ValueError('Timer extra GUID must match the target event owner')
-                            self.timers.command('start',target,inp(n,1),inp(n,2),inp(n,3))
+                            self.timers.command('start',target,inp(n,1),inp(n,2),inp(n,3),serialized=True)
                         else:self.timers.command(title.split('_')[0].lower(),target,inp(n,1))
                     elif title=='Multiple_Branches' and self.builtin_event(n,3):
                         selected,labels=inp(n,0),inp(n,1)

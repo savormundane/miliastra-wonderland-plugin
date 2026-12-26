@@ -40,6 +40,19 @@ def scene_spec(path, *, allow_whitebox=False):
     return spec, inputs
 
 
+def object_scale(obj, model):
+    """Use the same physical dimensions for a static object and a part that carries rules."""
+    key = str(obj['key'])
+    if 'size_m' not in obj:
+        return vector(obj.get('scale', [1, 1, 1]), 'Scale for ' + key, positive=True)
+    dims = model.get('dimensions')
+    measured = model.get('dimensions_verified') or model.get('dimensions_evidence') == 'third_party_catalogue'
+    if 'scale' in obj or not dims or not measured or min(dims) <= 0:
+        raise ValueError('用 size_m 时模型须有样本里的正尺寸，且不能同时写 scale：' + key)
+    size = vector(obj['size_m'], 'Size for ' + key, positive=True)
+    return vector([value / basis for value, basis in zip(size, dims)], 'Scale for ' + key, positive=True)
+
+
 def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=None):
     from resource_catalogue import catalogue
 
@@ -97,15 +110,7 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
         position = vector(obj['position_m'], 'Position for ' + key)
         position = vector([p + d for p, d in zip(position, offset)], 'World position for ' + key)
         rotation = vector(obj.get('rotation_deg', [0, 0, 0]), 'Rotation for ' + key)
-        if 'size_m' in obj:
-            dims = model['dimensions']
-            measured = model.get('dimensions_verified') or model.get('dimensions_evidence') == 'third_party_catalogue'
-            if 'scale' in obj or dims is None or not measured or min(dims) <= 0:
-                raise ValueError('用 size_m 时模型须有样本里的正尺寸，且不能同时写 scale：' + key)
-            size = vector(obj['size_m'], 'Size for ' + key, positive=True)
-            scale = vector([value / basis for value, basis in zip(size, dims)], 'Scale for ' + key, positive=True)
-        else:
-            scale = vector(obj.get('scale', [1, 1, 1]), 'Scale for ' + key, positive=True)
+        scale = object_scale(obj, model)
         layout[key] = {
             'name': name, 'template_id': template, 'static': True,
             'position_m': position, 'rotation_deg': rotation, 'scale': scale,
@@ -143,18 +148,25 @@ def static_layout(path, spec, inputs, *, draft=False, elements=None, instances=N
     return ordered, selected
 
 
+def scene_elements(path, spec, inputs, *, draft=False):
+    from miliastra.native.model_gia import normalize
+
+    if 'models' not in spec:
+        return None
+    model_path = resolve(path.parent, spec['models'])
+    model_raw = model_path.read_bytes()
+    inputs[str(model_path)] = sha(model_raw)
+    if draft and model_path.suffix == '.py':
+        raise ValueError('草案预览不执行建模脚本。可预览已生成的模型 JSON 或构建结果。')
+    model_spec = (builder_spec(model_path) if model_path.suffix == '.py'
+                  else json.loads(model_raw.decode('utf-8-sig')))
+    return {e['key']: e for e in normalize(model_spec)}
+
+
 def build(path, out):
     path = Path(path).resolve()
     spec, inputs = scene_spec(path)
-    elements, instances = None, {}
-    if 'models' in spec:
-        from miliastra.native.model_gia import normalize
-        model_path = resolve(path.parent, spec['models'])
-        model_raw = model_path.read_bytes()
-        inputs[str(model_path)] = sha(model_raw)
-        model_spec = (builder_spec(model_path) if model_path.suffix == '.py'
-                      else json.loads(model_raw.decode('utf-8-sig')))
-        elements = {e['key']: e for e in normalize(model_spec)}
+    elements, instances = scene_elements(path, spec, inputs), {}
     ordered, models = static_layout(path, spec, inputs, elements=elements, instances=instances)
     coplanar_fixed = spec.pop('_coplanar_fixed', 0) + sum(e.get('coplanar_fixed', 0) for e in (elements or {}).values())
     if not ordered and not instances:
@@ -182,7 +194,7 @@ def build(path, out):
         drawn = list(expected)
         moving = [{'parts': elements[item['model']]['parts'], 'position_m': item['position_m'],
                    'rotation_deg': item['rotation_deg'], 'motion': item['motion']}
-                  for item in instances.values() if 'motion' in item]
+                  for item in instances.values() if 'motion' in item and item['motion'].get('active', True)]
         for item in instances.values():
             for part in elements[item['model']]['parts']:
                 turned = _rotate(part['position_m'], item['rotation_deg'])
@@ -196,7 +208,7 @@ def build(path, out):
         from model_web import write_html
         still = list(expected)
         for item in instances.values():
-            if 'motion' not in item:
+            if 'motion' not in item or not item['motion'].get('active', True):
                 for part in elements[item['model']]['parts']:
                     turned = _rotate(part['position_m'], item['rotation_deg'])
                     still.append({**part, 'position_m': [a + b for a, b in zip(turned, item['position_m'])],

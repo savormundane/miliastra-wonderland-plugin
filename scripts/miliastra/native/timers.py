@@ -1,5 +1,26 @@
 """Deterministic entity-local timer clock for the restricted native model."""
 import math
+import struct
+
+
+def _rounding_radius(value):
+    """Half an ULP only for an actual binary32 value read out of a graph."""
+    if not value or value > 3.4028234663852886e38:
+        return 0
+    if struct.unpack('<f', struct.pack('<f', value))[0] != value:
+        return 0
+    return 2.0 ** max(-150, math.frexp(value)[1] - 25)
+
+
+def _valid_interval(a, b, serialized):
+    # The source checker still uses the original decimal literals. At playback,
+    # either endpoint may have rounded inward. Never accept equal deadlines.
+    if b - a >= .03 - 1e-12:
+        return True
+    if not serialized or b <= a:
+        return False
+    left, right = _rounding_radius(a), _rounding_radius(b)
+    return bool((a == 0 or left) and right and b - a + left + right >= .03)
 
 class TimerClock:
     def __init__(self,index_base=1):
@@ -10,13 +31,13 @@ class TimerClock:
     def deadline(self):
         return min((entry['due']for entry in self.entries.values()if entry['paused']is None),default=None)
 
-    def command(self,action,entity,name,loop=None,sequence=None):
+    def command(self,action,entity,name,loop=None,sequence=None,*,serialized=False):
         if type(entity)!=int or entity<0 or not isinstance(name,str)or not name:raise ValueError('Invalid timer identity')
         key=(entity,name)
         if action=='start':
             if type(loop)!=bool or not isinstance(sequence,list)or not 1<=len(sequence)<=100:raise ValueError('Invalid timer sequence')
             if any(type(v)not in(int,float)or not math.isfinite(v)or v<0 for v in sequence)or sequence[-1]<=0:raise ValueError('Invalid timer time')
-            if any(b-a<.03-1e-12 for a,b in zip(sequence,sequence[1:])):raise ValueError('Timer sequence must increase by at least 0.03')
+            if any(not _valid_interval(a,b,serialized) for a,b in zip(sequence,sequence[1:])):raise ValueError('Timer sequence must increase by at least 0.03')
             if key not in self.entries and sum(k[0]==entity for k in self.entries)>=100:raise ValueError('Timer entity capacity exceeded')
             self.serial+=1
             self.entries[key]={'order':self.serial,'sequence':list(sequence),'loop':loop,'cycle':0,'index':0,'due':self.time+sequence[0],'paused':None}

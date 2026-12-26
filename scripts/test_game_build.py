@@ -159,7 +159,8 @@ class ScreenTests(unittest.TestCase):
         code, _ = screen_script([{'name': '时间', 'text': '剩余 {left} 秒', 'size': [300, 60], 'countdown': 60}], {}, {})
         self.assertIn('labels["时间"].text = "剩余 " .. 60 .. " 秒"', code)
         self.assertIn('function OnUpdate(deltaTime)', code)
-        self.assertIn('math.ceil(60 - elapsed)', code)
+        self.assertIn('script:EnableUpdate(true)', code)
+        self.assertIn('math.ceil(60 - elapsed - 1e-6)', code)
 
     def test_labels_follow_signal_fields(self):
         code, templates = screen_script([

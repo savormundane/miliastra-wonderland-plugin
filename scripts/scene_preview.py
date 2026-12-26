@@ -150,7 +150,7 @@ def whitebox_draft(groups):
 
 
 def preview_draft(path, out):
-    from scene_authoring import scene_spec, static_layout
+    from scene_authoring import scene_elements, scene_spec, static_layout
 
     spec, inputs = scene_spec(path, allow_whitebox=True)
     rows = {}
@@ -159,7 +159,8 @@ def preview_draft(path, out):
         rows, groups = whitebox_draft(spec['groups'])
         details = {'scope': 'axis_aligned_whitebox_pivot_geometry', 'pivot_groups': groups}
     else:
-        layout, models = static_layout(path, spec, inputs, draft=True)
+        elements, instances = scene_elements(path, spec, inputs, draft=True), {}
+        layout, models = static_layout(path, spec, inputs, draft=True, elements=elements, instances=instances)
         spec.pop('_coplanar_fixed', None)
         pending = []
         for key, obj in layout:
@@ -169,6 +170,13 @@ def preview_draft(path, out):
             if selection != 'native_verified':
                 pending.append(key)
         details = {'scope': 'proposed_static_world_positions', 'pending_native_evidence': pending}
+        if instances:
+            details.update(scope='proposed_initial_world_positions', motion_playback='not_checked')
+            for key, item in instances.items():
+                rows[key] = {'key': key, 'name': item['name'], 'model': item['model'],
+                             'parts': len(elements[item['model']]['parts']),
+                             'transform': {k: item[k] for k in ('position_m', 'rotation_deg')},
+                             'motion': item.get('motion')}
     with output_directory(out) as stage:
         views = {name: render(stage / f'{name}.png', axes, rows, {}, {}, draft=True)
                  for name, axes in (('top', (0, 2)), ('side', (0, 1)))}
