@@ -6,6 +6,44 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+# Keep module and class fixtures together. Unclassified and newly discovered tests
+# run in core, including unittest's synthetic import-error tests.
+SHARDS = ("host", "game", "core")
+
+
+def shard(module):
+    if module in {"test_mcp_native_workflow", "test_agent_protocols", "test_native_entity_transform"}:
+        return "host"
+    if module in {"test_game_existing", "test_game_systems", "test_play"}:
+        return "game"
+    return "core"
+
+
+def cases(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from cases(item)
+        else:
+            yield item
+
+
+def run_shard(group):
+    if group not in SHARDS:
+        raise ValueError(f"Unknown test group: {group}")
+    # Use the same discovery as the serial full suite. Never filter by a fixed
+    # filename list: load_tests hooks and failures must be represented too.
+    discovered = unittest.defaultTestLoader.discover(str(ROOT / "scripts"))
+    selected = unittest.TestSuite(test for test in cases(discovered)
+                                  if shard(type(test).__module__) == group)
+    if not selected.countTestCases():
+        raise ValueError(f"Empty test group: {group}")
+    result = unittest.TextTestRunner(verbosity=2).run(selected)
+    return 0 if result.wasSuccessful() else 1
 
 
 # PRs check adapter contracts with Python fixtures. Only Release installs real hosts.
@@ -17,7 +55,7 @@ ADAPTERS = (
     "scripts/test_dsh_host.py", "scripts/mcp_launcher.cjs", "scripts/mcp_worker.py",
     "scripts/miliastra/mcp/*", "scripts/marketplace_release.py", "distribution.json",
 )
-LOCKS = ("pyproject.toml", "uv.lock", "scripts/runtime-requirements.lock")
+LOCKS = ("pyproject.toml", "uv.lock", "scripts/runtime-requirements.lock", ".github/sync_runtime.py")
 STATIC = ("site/*", "docs/*", ".github/*", "public-files.txt", "scripts/README.md", "scripts/test_gil.mjs")
 # npm can include root README files even when package.json does not list them.
 NPM_INPUTS = (
@@ -74,6 +112,9 @@ def plan(event, paths=(), *, draft=False, version_changed=False):
 
     tests = set()
     for path in paths:
+        if path in (".github/ci_plan.py", ".github/workflows/ci.yml", ".github/dsh_acceptance.py"):
+            tests.add("all")
+            continue
         adapter = matches(path, ADAPTERS)
         if not adapter and (matches(path, STATIC) or ("/" not in path and path.endswith(".md"))):
             continue
@@ -128,10 +169,14 @@ def main():
     print(f"Python: {tests or 'repository only'}, npm check: {npm_check}, release candidate: {packages}")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print(f"tests={tests}", file=output)
+        groups = SHARDS if tests == "all" else ("selected",)
+        print(f"groups={json.dumps(groups)}", file=output)
         for key, enabled in (("packages", packages), ("npm_check", npm_check),
                              ("locks", locks), ("gil", gil), ("lint", lint)):
             print(f"{key}={str(enabled).lower()}", file=output)
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "run":
+        sys.exit(run_shard(sys.argv[2]))
     main()

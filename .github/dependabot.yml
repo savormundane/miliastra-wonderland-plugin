@@ -10,7 +10,7 @@ updates:
         patterns: ['*']
   # Python runtime dependencies pinned in pyproject.toml and uv.lock.
   # scripts/runtime-requirements.lock is not updated by Dependabot; CI fails until it is
-  # regenerated with the uv export command in docs/contributing/maintenance.md.
+  # regenerated with python -B .github/sync_runtime.py on the dependency branch.
   - package-ecosystem: uv
     directory: /
     target-branch: dev
