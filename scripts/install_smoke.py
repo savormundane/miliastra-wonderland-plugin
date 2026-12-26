@@ -5,9 +5,11 @@ import asyncio
 import json
 import os
 import subprocess
+import sys
 import tempfile
 from mcp import Client, StdioServerParameters
-from beyond_native import NATIVE_BINARY, native_canvas_environment, read_native_lock, verify_native_files
+from beyond_native import (NATIVE_BINARY, extract_native_archive, native_canvas_environment,
+                           native_canvas_supported, native_library_path, read_native_lock, verify_native_files)
 from miliastra.mcp.bridge import OPERATIONS
 
 
@@ -51,11 +53,25 @@ async def check(config, node, adapter=None, *, require_render=False):
             if result.is_error or result.structured_content['status'] != 'passed':
                 raise ValueError('MCP 查询未成功。查询项 ' + symbol)
     backend = bundle / 'vendor/beyond'
-    native_lock = read_native_lock(backend)
     software_png = 'not_checked'
-    if native_lock is None or verify_native_files(backend, native_lock):
-        binding = backend / NATIVE_BINARY if native_lock else None
+    if native_canvas_supported():
+        native_lock = read_native_lock(backend)
+        bundled = native_lock is None or verify_native_files(backend, native_lock)
+        # The Windows ZIP must work offline with its own verified payload.
+        # On Linux the Git/npm install resolves a separate pinned native package.
+        linux_probe = sys.platform == 'linux' and require_render
+    else:
+        bundled = linux_probe = False
+    if bundled or linux_probe:
         with tempfile.TemporaryDirectory(prefix='ugc-smoke-') as td:
+            binding = backend / NATIVE_BINARY if native_lock else None
+            if not bundled:
+                if archive := os.environ.get('MILIASTRA_TEST_BEYOND_ARCHIVE'):
+                    native = Path(td) / 'canvas'
+                    extract_native_archive(native_lock, Path(archive), native)
+                    binding = native / NATIVE_BINARY
+                else:
+                    binding = native_library_path(backend, lock=native_lock)
             probe = Path(td) / 'render.mjs'
             probe.write_text('import {createStudio} from ' + json.dumps((backend / 'studio/index.js').as_uri()) + ';\n'
                              'import {createDefaultProject} from ' + json.dumps((backend / 'studio/ui/authoring.js').as_uri()) + ';\n'
@@ -66,7 +82,7 @@ async def check(config, node, adapter=None, *, require_render=False):
             subprocess.run([node, str(probe)], check=True, env=native_canvas_environment(binding))
         software_png = 'passed'
     if require_render and software_png != 'passed':
-        raise ValueError('随包 Windows Canvas 未生成软件预览。')
+        raise ValueError('当前平台的 Canvas 未生成软件预览。')
     print(json.dumps({'stdio': 'passed', 'tools': len(tools), 'software_png': software_png,
                       'agent_host': 'not_checked', 'editor': 'not_checked', 'game_host': 'not_checked'}))
 

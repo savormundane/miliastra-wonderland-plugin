@@ -347,6 +347,11 @@ class NativeWorkflowTests(unittest.TestCase):
                 output = Path(delivery["output"])
                 self.assertEqual(output, self.outputs / "portable")
                 snapshot = read_json(output / "portable/portable.json")
+                if sys.platform == "linux":
+                    import sysconfig
+                    dynload = Path(sysconfig.get_config_var('DESTSHARED'))
+                    self.assertEqual(snapshot['backends']['python']['extensions'],
+                                     {p.name: sha_file(p) for p in dynload.glob('*.so') if p.is_file()})
                 self.assertTrue(snapshot["backends"]["node"]["available"])
                 self.assertEqual(snapshot["backends"]["node"]["executable"], sha_file(node))
                 manifest = output / "manifest.json"
@@ -1244,7 +1249,7 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
-    @unittest.skipUnless(sys.platform == "win32" and shutil.which("node"), "Windows Node.js required")
+    @unittest.skipUnless(shutil.which("node"), "Node.js required")
     def test_junction_diagnostic_keeps_the_link_component(self):
         from portable_delivery import collect
 
@@ -1257,11 +1262,15 @@ class NativeWorkflowTests(unittest.TestCase):
         for link, target in (
             (project_link, self.project), (output_link, self.outputs), (child_link, child),
         ):
-            subprocess.run([
-                "node", "-e", "require('node:fs').symlinkSync(process.argv[1], process.argv[2], 'junction')",
-                str(target), str(link),
-            ], check=True, capture_output=True, timeout=10)
-            self.addCleanup(link.rmdir)
+            if sys.platform == "win32":
+                subprocess.run([
+                    "node", "-e", "require('node:fs').symlinkSync(process.argv[1], process.argv[2], 'junction')",
+                    str(target), str(link),
+                ], check=True, capture_output=True, timeout=10)
+                self.addCleanup(link.rmdir)
+            else:
+                link.symlink_to(target, target_is_directory=True)
+                self.addCleanup(link.unlink)
 
         job = self.project / "portable.json"
         write_json(job, {"schema": 2})
@@ -1879,7 +1888,7 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
-    @unittest.skipUnless(sys.platform == "win32" and shutil.which("node"), "Windows Node.js required")
+    @unittest.skipUnless(shutil.which("node"), "Node.js required")
     def test_launcher_reads_updated_runtime_workspace_without_restart(self):
         second = self.root / "second"
         second.mkdir()

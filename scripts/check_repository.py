@@ -322,11 +322,12 @@ def check(root: Path = ROOT) -> list[str]:
         from beyond_native import read_native_lock, verify_native_files
 
         try:
-            native_lock = read_native_lock(backend)
-            verify_native_files(backend, native_lock)
             pin = root / "scripts/beyond-revision.json"
             _, manifest = read_bundle_revision(backend, pin)
-            verify_bundle_files(backend, manifest, native_lock)
+            for platform in ("win32", "linux"):
+                native_lock = read_native_lock(backend, platform=platform)
+                verify_native_files(backend, native_lock)
+                verify_bundle_files(backend, manifest, native_lock)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             errors.append(f"Beyond distribution: {exc}")
 

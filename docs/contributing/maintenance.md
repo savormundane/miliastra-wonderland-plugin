@@ -47,22 +47,22 @@ python -B scripts/prepare_beyond_revision.py studio/play/session.js --reason "�
 | --- | --- |
 | 草稿 PR、普通文档或站点 PR、版本未变的 `dev` 推送 | 仓库与公开范围检查，含 CI 和发布逻辑的离线用例 |
 | 可审阅的 PR 改动根目录 README、包配置、分发清单或打包脚本 | 在仓库检查中额外执行一次离线 npm 打包，核对文件清单和内容，检查后删除临时包 |
-| 可审阅的代码 PR，含安装、宿主接入和定版改动 | 按文件选择 Windows 用例，未分类的共享代码运行完整套件。安装器和宿主接口用离线用例检查 |
+| 可审阅的代码 PR，含安装、宿主接入和定版改动 | 按文件选择 Windows 和 Linux 用例，未分类的共享代码运行完整套件。安装器和宿主接口用离线用例检查 |
 | `dev` 上 `plugin.json` 版本变化、在 `dev` 手动运行 CI | 完整回归与候选构建并行。构建 ZIP 和 TGZ，检查解包后的三个启动入口和 DSH 宿主 |
 | 每周一 UTC 02:17、02:47 | 分别检出 `main`、`dev`，固定各自的提交，运行完整回归和节点图便携重建，不生成发布候选 |
 | 正式发布 | 再次校验候选包并查询 DSH `latest`。提交、CI 运行、插件、TGZ 摘要和运行环境全部匹配时复用验收记录。缺失或不匹配时重新安装并验收，包校验失败则停止 |
 
-完整回归按测试模块并行分成三组。每组都从同一个提交发现全部用例。`host` 检查宿主和 MCP，`game` 检查关卡更新、系统和自动试玩，`core` 承接其余模块及新模块。长时间试玩保留原有重试。单组可用 `python -B .github/ci_plan.py run game` 复现。分支保护和发布检查共用 `Windows and Python 3.12.10`，任一分组失败或取消都会阻止放行。
+Windows 和 Linux 各自运行同一套完整回归，按测试模块并行分成三组。每组都从同一个提交发现全部用例。`host` 检查宿主和 MCP，`game` 检查关卡更新、系统和自动试玩，`core` 承接其余模块及新模块。长时间试玩保留原有重试。单组可用 `python -B .github/ci_plan.py run game` 复现。分支保护和发布检查共用 `Windows and Python 3.12.10`，任一分组失败或取消都会阻止放行。
 
 工作流中的外部 Action 使用完整提交 SHA。新增来源时在 `.github/test_pipeline.py` 的许可名单中一并审查。
 
-改动组件定义或接口时，Windows 任务同时检查组件、组合、接口和游戏描述里的组件装配，并通过 MCP 查询组件目录。若同一批改动已选中整个 MCP 测试模块，目录查询只执行一次。
+改动组件定义或接口时，两端任务同时检查组件、组合、接口和游戏描述里的组件装配，并通过 MCP 查询组件目录。若同一批改动已选中整个 MCP 测试模块，目录查询只执行一次。
 
 如需复现 npm 清单问题，可运行 `python -B scripts/prepare_release.py --check-npm`。它从当前 Git 提交读取输入，忽略工作区中尚未提交的修改。此命令不生成发行 ZIP、不上传工件，也不启动 DSH。
 
-Python 3.11 检查语法和关卡模块导入，Windows 完整回归和发布验收使用 Python 3.12.10。若 DSH `latest` 超出 `engines.dsh` 的声明范围，先核对上游接口并更新兼容声明，禁止回退到旧宿主完成发布。
+Python 3.11 检查语法和关卡模块导入，Windows 和 Linux 完整回归及 Windows 发布验收使用 Python 3.12.10。若 DSH `latest` 超出 `engines.dsh` 的声明范围，先核对上游接口并更新兼容声明，禁止回退到旧宿主完成发布。
 
-修改导出器或重建逻辑时，可在本地设置 `MILIASTRA_TEST_GRAPH_REBUILD=1` 运行 `test_release_behaviors.py` 中的 `test_portable_graph_reuses_export_time_and_checks_exact_bytes`。
+CI 的回归都会做节点图便携重建。修改导出器或重建逻辑时，也可在本地设置 `MILIASTRA_TEST_GRAPH_REBUILD=1` 运行 `test_release_behaviors.py` 中的 `test_portable_graph_reuses_export_time_and_checks_exact_bytes`。
 
 根目录 `plugin.json` 是发行版本的来源。确认目标版本和 `Unreleased` 内容后，在以远端 `dev` 为基线的任务分支运行以下命令。它同步插件与 npm 清单、安装器、版本链接，并将待发行条目归入指定版本。
 
@@ -100,7 +100,7 @@ GitHub **Settings → Environments** 中的 `npm` 环境将部署分支限定为
 
 npm 会将账户邮箱写入公开 Registry 元数据。用专门供项目公开的地址维护 npm 账户。在 GitHub **Settings → Secrets and variables → Actions → Secrets** 中设置仓库级 Secret `NPM_PUBLIC_CONTACT_EMAIL`，填入维护者批准公开的邮箱。新版本公开后核对来源字段、可信发布证明和维护者联系信息。历史版本中同一维护者已公开的地址按继承处理，新增地址须与批准值一致。 [npm 账户资料](https://docs.npmjs.com/managing-your-profile-settings/) · [历史元数据说明](https://docs.npmjs.com/threats-and-mitigations/#by-registering-an-expired-email-domain)
 
-手动更新依赖或处理 Dependabot 的 Python PR 时，在对应分支运行以下命令，检查并一并提交两个锁文件的差异。MCP 版本从 `pyproject.toml` 读取。CI 使用 `--check` 只检查，不覆盖锁文件。
+手动更新依赖或处理 Dependabot 的 Python PR 时，在对应分支用 CI 所固定的 uv 0.13.10 运行以下命令，检查并一并提交两个锁文件的差异。不同版本的 uv 生成的平台条件文本可能不同。MCP 版本从 `pyproject.toml` 读取。CI 使用 `--check` 只检查，不覆盖锁文件。
 
 ```text
 python -B .github/sync_runtime.py

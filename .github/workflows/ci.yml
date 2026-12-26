@@ -109,22 +109,23 @@ jobs:
           "$RUNNER_TEMP/actionlint" -shellcheck="" -pyflakes=""
 
   regressions:
-    name: Windows tests (${{ matrix.group }})
+    name: ${{ matrix.runner == 'windows-2025' && 'Windows' || 'Linux' }} tests (${{ matrix.group }})
     needs: repository
     if: needs.repository.outputs.tests != ''
     strategy:
       fail-fast: false
       matrix:
+        runner: [windows-2025, ubuntu-24.04]
         group: ${{ fromJSON(needs.repository.outputs.groups) }}
-    runs-on: windows-2025
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
-    env: &windows
+    env: &runtime
       PYTHONUTF8: '1'
       PYTHON_VERSION: '3.12.10'
       NODE_VERSION: *node-version
     steps:
       - &temp
-        name: Use one Windows temporary path for the test fixtures
+        name: Use one temporary path for the test fixtures
         shell: pwsh
         run: |
           $tmp = Join-Path $env:RUNNER_TEMP 'mw-tmp'
@@ -149,27 +150,108 @@ jobs:
           architecture: x64
           package-manager-cache: false
       - &dependencies
-        name: Install locked Windows runtime
+        name: Install locked runtime
         run: |
           python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/runtime-requirements.lock
+      - name: Install Chinese system fonts for the offline Linux regressions
+        if: runner.os == 'Linux'
+        run: |
+          if [[ ! -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc ]]; then
+            sudo apt-get -o Acquire::Retries=3 update
+            sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y fonts-noto-cjk
+            test -s /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+          fi
+      - name: Install the verified LuaLS binary for client type checks
+        if: matrix.group == 'core' || contains(needs.repository.outputs.tests, 'test_client_types')
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = '3.19.4'
+          if ($IsWindows) {
+            $suffix = 'win32-x64.zip'
+            $digest = '2e4c5e5bf7c0efc88af194c16e5defe2bda684ed9c26bdcdfeb8408ca889e95c'
+          } else {
+            $suffix = 'linux-x64.tar.gz'
+            $digest = 'a43117ea088ff99c5b312e57c2d491d5fe4d31c9014550778d95aee1e356a558'
+          }
+          $archive = "$env:RUNNER_TEMP/lua-language-server-$version-$suffix"
+          $dest = "$env:RUNNER_TEMP/luals"
+          curl -fsSL --retry 3 -o $archive "https://github.com/LuaLS/lua-language-server/releases/download/$version/lua-language-server-$version-$suffix"
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $digest) { throw 'LuaLS checksum mismatch' }
+          New-Item -ItemType Directory -Path $dest | Out-Null
+          if ($IsWindows) {
+            Expand-Archive -LiteralPath $archive -DestinationPath $dest
+            $binary = "$dest/bin/lua-language-server.exe"
+          } else {
+            tar -xzf $archive -C $dest
+            $binary = "$dest/bin/lua-language-server"
+          }
+          & $binary --version
+          "MILIASTRA_WONDERLAND_LUALS=$binary" >> $env:GITHUB_ENV
       - name: Check the runtime launcher
         shell: pwsh
         run: |
           $env:MILIASTRA_WONDERLAND_PYTHON = (Get-Command python).Source
           node scripts/mcp_launcher.cjs --check
       - &canvas
-        name: Fetch the locked Windows Canvas
-        shell: pwsh
+        name: Fetch the locked native Canvas
+        shell: python
         run: |
-          "MILIASTRA_TEST_BEYOND_ARCHIVE=$env:RUNNER_TEMP/canvas.zip" >> $env:GITHUB_ENV
-          python -B -c "import os,sys; from pathlib import Path; sys.path.insert(0,'scripts'); from beyond_native import download_native_archive,read_native_lock; download_native_archive(read_native_lock(Path('vendor/beyond')), Path(os.environ['RUNNER_TEMP']) / 'canvas.zip')"
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from beyond_native import download_native_archive, read_native_lock
+          backend = Path('vendor/beyond')
+          archive = Path(os.environ['RUNNER_TEMP']) / ('canvas.zip' if sys.platform == 'win32' else 'canvas.tgz')
+          download_native_archive(read_native_lock(backend), archive)
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as env:
+              print(f'MILIASTRA_TEST_BEYOND_ARCHIVE={archive}', file=env)
+      - name: Fetch the Windows payload for ZIP tests on Linux
+        if: runner.os == 'Linux' && (matrix.group == 'core' || contains(needs.repository.outputs.tests, 'test_distribution'))
+        shell: python
+        run: |
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from beyond_native import download_native_archive, read_native_lock
+          archive = Path(os.environ['RUNNER_TEMP']) / 'canvas.zip'
+          download_native_archive(read_native_lock(Path('vendor/beyond'), platform='win32'), archive)
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as env:
+              print(f'MILIASTRA_TEST_WINDOWS_ARCHIVE={archive}', file=env)
+      - name: Exercise all three MCP declarations and software rendering on Linux
+        if: runner.os == 'Linux' && (matrix.group == 'host' || matrix.group == 'selected')
+        shell: pwsh
+        run: &adapters |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $plugin = $env:GITHUB_WORKSPACE
+          if ($IsWindows) {
+            $archive = (Get-ChildItem -LiteralPath "$env:RUNNER_TEMP/release" -Filter '*.zip').FullName
+            $plugin = "$env:RUNNER_TEMP/mw"
+            python -m zipfile -e $archive $plugin
+          }
+          $runtime = "$env:RUNNER_TEMP/mw-runtime"
+          New-Item -ItemType Directory "$runtime/project", "$runtime/outputs" | Out-Null
+          $config = "$runtime/runtime.json"
+          @{
+            schema = 1
+            python = (Get-Command python).Source
+            project_root = "$runtime/project"
+            output_root = "$runtime/outputs"
+          } | ConvertTo-Json | Set-Content -LiteralPath $config -Encoding utf8
+          foreach ($adapter in @('agent-plugins', 'codex', 'claude-code')) {
+            python -B "$plugin/scripts/install_smoke.py" --config $config --node (Get-Command node).Source --adapter $adapter --require-render
+          }
       - name: Run selected Python regressions
         env:
           TESTS: ${{ needs.repository.outputs.tests }}
           GROUP: ${{ matrix.group }}
-          MILIASTRA_TEST_GRAPH_REBUILD: ${{ github.event_name == 'schedule' && '1' || '0' }}
+          MILIASTRA_TEST_GRAPH_REBUILD: '1'
+          # Regression renders use the installed system fonts and stay offline.
+          # The launcher smoke above covers the pinned preview font download.
+          QXQY_FONT_CONFIG_PATH: ${{ runner.temp }}/system-font.json
         shell: pwsh
         run: |
+          if ($IsLinux) { '{"mode": "system"}' | Set-Content -LiteralPath $env:QXQY_FONT_CONFIG_PATH -Encoding utf8 }
           if ($env:TESTS -eq 'all') {
             python -B .github/ci_plan.py run $env:GROUP
           } else {
@@ -195,7 +277,7 @@ jobs:
     if: needs.repository.outputs.packages == 'true'
     runs-on: windows-2025
     timeout-minutes: 20
-    env: *windows
+    env: *runtime
     steps:
       - *temp
       - *checkout
@@ -211,23 +293,7 @@ jobs:
           python -B scripts/prepare_release.py @releaseArgs
       - name: Exercise the Agent Plugins, Codex and Claude MCP declarations from the ZIP
         shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $archive = (Get-ChildItem -LiteralPath "$env:RUNNER_TEMP/release" -Filter '*.zip').FullName
-          $unpacked = "$env:RUNNER_TEMP/mw"
-          python -m zipfile -e $archive $unpacked
-          $runtime = "$env:RUNNER_TEMP/mw-runtime"
-          New-Item -ItemType Directory "$runtime/project", "$runtime/outputs" | Out-Null
-          $config = "$runtime/runtime.json"
-          @{
-            schema = 1
-            python = (Get-Command python).Source
-            project_root = "$runtime/project"
-            output_root = "$runtime/outputs"
-          } | ConvertTo-Json | Set-Content -LiteralPath $config -Encoding utf8
-          foreach ($adapter in @('agent-plugins', 'codex', 'claude-code')) {
-            python -B "$unpacked/scripts/install_smoke.py" --config $config --node (Get-Command node).Source --adapter $adapter --require-render
-          }
+        run: *adapters
       - name: Exercise the exact candidate in DSH latest
         if: needs.repository.outputs.distribution_allowed == 'true' && github.ref == 'refs/heads/dev'
         env:

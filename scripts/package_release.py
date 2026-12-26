@@ -182,7 +182,7 @@ def build_release(source, output, layout='auto', archive_root=None, *, beyond_na
                                        read_native_lock, verify_native_files)
             if native_lock not in members or beyond / 'bundle.json' not in members:
                 raise ValueError('The full Windows ZIP must include the Beyond lock and manifest')
-            lock = read_native_lock(source / beyond)
+            lock = read_native_lock(source / beyond, platform='win32')
             native_files = {beyond / relative: relative for relative in lock['files']}
             if any(path.as_posix() in excluded_files or path.as_posix().startswith(tuple(excluded))
                    for path in native_files):

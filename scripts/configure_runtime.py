@@ -1,12 +1,13 @@
 """Explicit local installation step; never executed implicitly by an MCP query."""
 from pathlib import Path
 import argparse,json,subprocess,sys,os,hashlib
-from runtime_policy import PYTHON_RANGE,supported_python
+from runtime_policy import PYTHON_RANGE,supported_platform,supported_python
 
 def configure(python,destination,project,outputs,config,resume=False):
     python=Path(python).resolve(strict=True);destination=Path(destination).resolve()
     project=Path(project).resolve(strict=True);outputs=Path(outputs).resolve()
     config=Path(config).resolve()
+    if not supported_platform():raise ValueError('自动安装依赖只支持 Windows x64 和 Linux x86_64 glibc。')
     requirements=Path(__file__).resolve().parent/'runtime-requirements.lock'
     binding={'python':str(python),'project':str(project),'outputs':str(outputs),'config':str(config),
              'lock_sha256':hashlib.sha256(requirements.read_bytes()).hexdigest()}
@@ -23,7 +24,7 @@ def configure(python,destination,project,outputs,config,resume=False):
     subprocess.run([str(python),'-m','venv',str(destination)],check=True)
     exe=destination/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
     subprocess.run([str(exe),'-m','pip','install','--disable-pip-version-check','--require-hashes','--only-binary=:all:','-r',str(requirements)],check=True)
-    subprocess.run([str(exe),'-c','import mcp,PIL'],check=True)
+    subprocess.run([str(exe),'-I','-X','utf8','-B',str(requirements.with_name('runtime_policy.py'))],check=True,stdout=subprocess.DEVNULL)
     lock=subprocess.check_output([str(exe),'-m','pip','freeze','--all'],text=True)
     (destination/'installed-requirements.lock').write_text(lock,encoding='utf-8')
     outputs.mkdir(parents=True,exist_ok=True);config=Path(config).resolve();config.parent.mkdir(parents=True,exist_ok=True)

@@ -1,6 +1,7 @@
 """Actual execution prerequisites and source-bound capability evidence."""
 
-import importlib.util, importlib.metadata, json, os, platform, shutil, sys, subprocess
+import importlib.util, importlib.metadata, json, os, shutil, sys, subprocess
+from beyond_native import native_canvas_supported
 from pathlib import Path
 from authoring_io import PLUGIN, canonical, inventory, read_json, sha, sha_file
 from miliastra.mcp.bridge import BUILTIN_OPERATIONS, OPERATIONS, project_context
@@ -379,7 +380,7 @@ SUPPORT = {
         'studio': {
             'entry': 'simulate preview / play / review',
             'commit': '2f88c2a5872d46fda3a48b924a037601d9fc2d7b',
-            'dependency': 'bundled Windows x64 canvas; Node 22+',
+            'dependency': 'pinned Canvas for Windows x64 or Linux x86_64 (glibc); Node 22+',
             'gil_controls': ['container', 'text', 'area', 'button'],
             'rendering': 'software PNG',
             'production_binding': '@level final GIL and SHA256',
@@ -924,8 +925,8 @@ def doctor(compare=None):
         'lua_runtime': node_supported and (PLUGIN / 'vendor/beyond/client/lua-runtime/wasm/lua53.wasm').is_file(),
         'beyond': {
             'bundled': (PLUGIN / 'vendor/beyond/bundle.json').is_file(),
-            'platform': '客户端 Lua 运行在所有平台；画面预览、试玩、复盘和试玩用例需要 Windows x64',
-            'studio': sys.platform == 'win32' and platform.machine().lower() in ('amd64', 'x86_64'),
+            'platform': '客户端 Lua 可独立运行。Beyond 画布支持 Windows x64 和 Linux x86_64（glibc）。',
+            'studio': native_canvas_supported() and node_supported,
             'requires': 'Node 22+',
             'integrity': 'checked_on_run',
             'runtime': 'not_checked',

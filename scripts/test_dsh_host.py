@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -112,6 +113,7 @@ def run_host(cli, stage, environment, *, broken_python=False):
             [*cli, '--profile', 'web', '--patch', str(stage / 'probe.yml'),
              '--host', '127.0.0.1', '--port', '0', '--no-open'],
             cwd=stage, env=host_env, stdout=log, stderr=subprocess.STDOUT,
+            start_new_session=os.name == 'posix',
         )
         try:
             deadline = time.monotonic() + 120
@@ -126,7 +128,13 @@ def run_host(cli, stage, environment, *, broken_python=False):
             print(re.sub(r'(token=)[^&\s]+', r'\1<redacted>', log_text)[-6000:], file=sys.stderr)
             raise SystemExit(f'DSH Web Host smoke failed ({label})')
         finally:
-            if host.poll() is None:
+            if os.name == 'posix':
+                # The web host can launch MCP descendants. Only stop this probe's group.
+                try:
+                    os.killpg(host.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            elif host.poll() is None:
                 subprocess.run(
                     ['taskkill.exe', '/PID', str(host.pid), '/T', '/F'],
                     capture_output=True, timeout=20,
@@ -142,8 +150,6 @@ def main():
     parser.add_argument('--dsh', type=Path, required=True, help='Installed DSH lib/bin.js entry point')
     parser.add_argument('--node', default='node', help='Node.js executable for this DSH version')
     args = parser.parse_args()
-    if sys.platform != 'win32':
-        parser.error('The complete Miliastra runtime requires Windows x64')
     node = shutil.which(args.node)
     if not node or not shutil.which('pnpm'):
         parser.error('Node.js and pnpm must be available')

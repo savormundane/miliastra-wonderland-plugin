@@ -8,13 +8,30 @@
 
 | 项目 | 要求 |
 | --- | --- |
-| 操作系统 | 完整的本地工具需要 Windows x64。macOS、Linux 和 ARM 版 Windows 只能读 Skill 里的资料。 |
+| 系统 | Windows x64 或 Linux x86_64（glibc）。其他平台可指定已有 Python 环境试用核心工具，暂未纳入发布验收。 |
 | Python | 推荐 CPython 3.12 x64，发布验收使用此版本。安装器仍接受 CPython x64 3.11–3.14。MCP 启动器会复用已装好依赖的 Python，没有时用 PATH 上的 uv 自动准备。PowerShell 安装器需要本机已有兼容的 Python。 |
 | Node.js | MCP 启动器和内置界面预览需要 x64 Node.js 22 或以上。DeepSeek Harness 需要 24.9 或以上，并满足所用 DSH 版本自己的 Node.js 要求。 |
 | DeepSeek Harness | 安装范围见 [`engines.dsh`](../package.json)。DSH 0.3 需要插件 1.4.5 或更高版本。正式发布前只验收 npm 的 `latest` 版本。旧版 DSH 运行正常时可继续使用，遇到兼容问题请先升级 DSH。 |
 | 客户端 | 要调用工具，客户端得能启动本地 stdio MCP，或者直接在终端运行 CLI。只能载入 Skill 的会话可以用随包资料辅助创作，但调用不了工具，见下表最后一列。 |
 
 Python 版本和依赖以 [`pyproject.toml`](../pyproject.toml) 和 [`uv.lock`](../uv.lock) 为准。发行 ZIP 已带界面预览用的 Windows 画布组件。通过 Git 或 Cordis 安装时，第一次运行预览会检查本地组件，缺少就下载并校验。首次准备依赖和下载组件可能需要联网。 [启动配置](runtime-environment.md) · [画布组件下载与代理](runtime-environment.md#预览组件首次下载)
+
+## Linux 和云端环境
+
+在能运行子进程的 Linux 主机上通过 Git、插件市场或 DSH 安装。使用源码时，在有 `plugin.json` 的目录下准备 Node.js 22+ 和 uv，执行以下命令。Windows 发行 ZIP 和 PowerShell 安装器只用于 Windows。
+
+```sh
+node scripts/mcp_launcher.cjs --setup
+node scripts/mcp_launcher.cjs --check
+```
+
+客户端可通过标准输入输出启动 `node scripts/mcp_launcher.cjs`。在容器内配置[工程与输出目录](runtime-environment.md#连接-mcp-或切换工程)时，使用容器中实际可见的绝对路径。短生命周期环境可以把 `MILIASTRA_WONDERLAND_INSTALL_ROOT` 指向可持久化的独立目录。仅加载 Skill 的会话无法代替 MCP 进程。
+
+节点查询、关卡制作和 Lua 执行无需图形桌面。第一次运行下面的示例会下载并校验 Linux 画布和预览字体。输出目录须尚未存在。中文固定用思源黑体（Noto Sans SC）显示，不依赖系统字体。鼠标试玩另需图形桌面和带 Tcl/Tk 的 Python。
+
+```sh
+UV_PROJECT_ENVIRONMENT="$HOME/.cache/miliastra-cli" uv run --locked --no-build python -B scripts/qianxing.py simulate preview samples/beyond-button/preview.json --out "$HOME/miliastra-preview"
+```
 
 ## 安装协议与客户端
 
@@ -122,7 +139,7 @@ PowerShell 卸载需要能运行对应客户端的命令和一个可用的 Pytho
 
 在支持斜杠命令的 DeepSeek Harness 对话框里输入 `/miliastra-check`，可以直接看到本地运行检查的结果。MCP 启动失败时也能用。
 
-其他客户端连不上工具时，在 Windows PowerShell 里进入要检查的插件目录：
+其他客户端连不上工具时，在终端进入插件目录。Linux 上运行 `node scripts/mcp_launcher.cjs --check`。Windows 上也可以按下面的步骤使用 PowerShell。
 
 - 客户端自己安装的副本：从 MCP 日志里找到 `scripts\mcp_launcher.cjs` 的路径，往上两级就是插件目录。
 - 用 PowerShell 登记的插件：在[安装记录](runtime-environment.md#复用-powershell-安装器配置的环境)的 `current.home` 下找 `miliastra-wonderland` 子目录。

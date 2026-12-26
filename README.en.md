@@ -8,7 +8,7 @@
 
 Language: **English** | [简体中文](README.md)
 
-[![Latest release](https://img.shields.io/github/v/release/savormundane/miliastra-wonderland-plugin?label=release)](https://github.com/savormundane/miliastra-wonderland-plugin/releases/latest) [![npm](https://img.shields.io/npm/v/dsh-miliastra-wonderland?label=DSH%20package)](https://www.npmjs.com/package/dsh-miliastra-wonderland) [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey)](docs/installation.md#运行要求)
+[![Latest release](https://img.shields.io/github/v/release/savormundane/miliastra-wonderland-plugin?label=release)](https://github.com/savormundane/miliastra-wonderland-plugin/releases/latest) [![npm](https://img.shields.io/npm/v/dsh-miliastra-wonderland?label=DSH%20package)](https://www.npmjs.com/package/dsh-miliastra-wonderland) [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20x64-lightgrey)](docs/installation.md#运行要求)
 
 </div>
 
@@ -50,7 +50,7 @@ The plugin supports three protocols: **Agent Plugins, Claude and DSH**. [Protoco
 
 **Other ways to install.** [Local install](docs/installation.md#本地安装) · [CLI install](docs/installation.md#cli-安装)
 
-Requires Windows x64. [Requirements](docs/installation.md#运行要求) · [Installation check](docs/installation.md#安装自检)
+Runs on Windows x64 and Linux x86_64 (glibc). [Linux setup](docs/installation.md#linux-和云端环境) · [Requirements](docs/installation.md#运行要求) · [Installation check](docs/installation.md#安装自检)
 
 **Current version `1.7.1`**. [Release and downloads](https://github.com/savormundane/miliastra-wonderland-plugin/releases/tag/v1.7.1) · [Changelog](CHANGELOG.md)
 

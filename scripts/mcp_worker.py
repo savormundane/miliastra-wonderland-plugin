@@ -242,6 +242,15 @@ def main():
         read_only_files.add(Path(sys.executable).resolve())
         if node := shutil.which('node'):
             read_only_files.add(Path(node).resolve())
+        # Debian and Ubuntu link the standard library's already imported
+        # sitecustomize.py into /etc. Its bytes are part of the portable fingerprint.
+        if sys.platform == 'linux':
+            import sysconfig
+            site = Path(sysconfig.get_path('stdlib')) / 'sitecustomize.py'
+            target = Path('/etc') / f'python{sys.version_info.major}.{sys.version_info.minor}' / site.name
+            if (getattr(sys.modules.get('sitecustomize'), '__file__', None) == str(site)
+                    and site.is_symlink() and site.resolve() == target):
+                read_only_files.add(target)
     if production or (op in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
         from beyond_native import NATIVE_FILES, native_cache_root
         if override := os.environ.get('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'):

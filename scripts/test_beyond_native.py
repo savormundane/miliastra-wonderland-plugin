@@ -1,11 +1,13 @@
 import asyncio
 from base64 import b64decode
+from io import BytesIO
 import json
 from pathlib import Path
 import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -13,8 +15,8 @@ import zipfile
 
 from authoring_io import PLUGIN, read_json, sha, sha_file, write_json
 from beyond_native import (
-    LOCK_NAME, NATIVE_BINARY, NATIVE_FILES, extract_native_archive,
-    native_library_path, read_native_lock,
+    FONT_NAME, LOCK_NAME, LINUX_BINARY, NATIVE_BINARY, WINDOWS_BINARY, WINDOWS_FILES, extract_native_archive,
+    native_canvas_environment, native_library_path, read_native_lock,
 )
 
 
@@ -26,7 +28,7 @@ class BeyondNativeTests(unittest.TestCase):
         self.backend = self.root / 'plugin' / 'vendor' / 'beyond'
         self.backend.mkdir(parents=True)
         self.data = self.root / 'data'
-        self.payload = {name: name.encode() for name in NATIVE_FILES}
+        self.payload = {name: name.encode() for name in WINDOWS_FILES}
         self.archive = self.root / 'asset.zip'
         self.write_archive(self.payload)
         self.lock = {
@@ -45,25 +47,26 @@ class BeyondNativeTests(unittest.TestCase):
                 archive.writestr(name, contents)
 
     def test_first_use_caches_verified_files_then_refuses_tampered_cache(self):
+        lock = read_native_lock(self.backend, platform='win32')
         with patch('os.environ', {'MILIASTRA_WONDERLAND_PLUGIN_DATA': str(self.data)}):
             with patch('beyond_native.download_native_archive',
                        side_effect=lambda _lock, path: shutil.copyfile(self.archive, path)) as download:
-                binding = native_library_path(self.backend)
-                self.assertEqual(binding.read_bytes(), self.payload[NATIVE_BINARY])
+                binding = native_library_path(self.backend, lock=lock)
+                self.assertEqual(binding.read_bytes(), self.payload[WINDOWS_BINARY])
                 self.assertTrue(binding.is_relative_to(self.data))
-                self.assertEqual(native_library_path(self.backend), binding)
+                self.assertEqual(native_library_path(self.backend, lock=lock), binding)
                 download.assert_called_once()
-                self.assertFalse((self.backend / NATIVE_BINARY).exists())
+                self.assertFalse((self.backend / WINDOWS_BINARY).exists())
                 binding.write_bytes(b'corrupt')
                 with self.assertRaisesRegex(ValueError, 'file SHA-256 mismatch'):
-                    native_library_path(self.backend)
+                    native_library_path(self.backend, lock=lock)
                 download.assert_called_once()
 
     def test_bundled_pair_needs_no_network(self):
         extract_native_archive(self.lock, self.archive, self.root / 'offline')
         with patch('beyond_native.download_native_archive') as download:
             binding = native_library_path(self.root / 'offline', lock=self.lock)
-            self.assertEqual(binding, self.root / 'offline' / NATIVE_BINARY)
+            self.assertEqual(binding, self.root / 'offline' / WINDOWS_BINARY)
             binding.unlink()
             with self.assertRaisesRegex(ValueError, 'Incomplete'):
                 native_library_path(self.root / 'offline', lock=self.lock)
@@ -72,9 +75,9 @@ class BeyondNativeTests(unittest.TestCase):
     def test_archive_and_file_digests_and_entry_names_are_checked(self):
         destination = self.root / 'extracted'
         for payload, lock_archive, error in (
-            ({**self.payload, NATIVE_BINARY: b'corrupt'}, False, 'archive SHA-256 mismatch'),
+            ({**self.payload, WINDOWS_BINARY: b'corrupt'}, False, 'archive SHA-256 mismatch'),
             ({**self.payload, '../extra': b'extra'}, True, 'Unexpected.*archive entries'),
-            ({**self.payload, NATIVE_BINARY: b'corrupt'}, True, 'file SHA-256 mismatch'),
+            ({**self.payload, WINDOWS_BINARY: b'corrupt'}, True, 'file SHA-256 mismatch'),
         ):
             with self.subTest(error=error):
                 self.write_archive(payload)
@@ -86,7 +89,84 @@ class BeyondNativeTests(unittest.TestCase):
     def test_lock_must_match_manifest(self):
         (self.backend / 'bundle.json').write_text('{"files":{}}', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'differs from the bundled file manifest'):
-            read_native_lock(self.backend)
+            read_native_lock(self.backend, platform='win32')
+
+    def test_linux_native_selection_and_integrity(self):
+        backend = PLUGIN / 'vendor/beyond'
+        linux = read_native_lock(backend, platform='linux')
+        windows = read_native_lock(backend, platform='win32')
+        self.assertEqual(set(linux['files']), {LINUX_BINARY})
+        self.assertEqual(set(windows['files']), WINDOWS_FILES)
+        self.assertNotEqual(linux['sha256'], windows['sha256'])
+        record = read_json(backend / LOCK_NAME)
+        shutil.copyfile(backend / 'bundle.json', self.backend / 'bundle.json')
+        for change in ({'url': 'https://example.invalid/canvas.tgz'}, {'files': {LINUX_BINARY: 'a' * 64}}):
+            write_json(self.backend / LOCK_NAME, {**record, 'linux': {**record['linux'], **change}})
+            with self.assertRaises(ValueError):
+                read_native_lock(self.backend, platform='linux')
+
+    def test_linux_preview_font_is_pinned_cached_and_yields_to_a_user_choice(self):
+        font = b'OTTO pinned preview font'
+        config = self.root / 'config'
+        environment = {'MILIASTRA_WONDERLAND_PLUGIN_DATA': str(self.data), 'XDG_CONFIG_HOME': str(config)}
+        binding = self.root / 'canvas.node'
+        with (patch('os.environ', environment), patch('beyond_native.sys.platform', 'linux'),
+              patch('beyond_native.FONT_SHA256', sha(font)),
+              patch('beyond_native.download_native_archive',
+                    side_effect=lambda _lock, path: path.write_bytes(font)) as download):
+            self.assertNotIn('QXQY_FONT_PATH', native_canvas_environment(None))
+            path = Path(native_canvas_environment(binding)['QXQY_FONT_PATH'])
+            self.assertEqual(path, self.data / 'beyond-native' / sha(font) / FONT_NAME)
+            self.assertEqual(path.read_bytes(), font)
+            self.assertEqual(native_canvas_environment(binding)['QXQY_FONT_PATH'], str(path))
+            download.assert_called_once()
+            environment['QXQY_FONT_PATH'] = '/fonts/own.ttf'
+            self.assertEqual(native_canvas_environment(binding)['QXQY_FONT_PATH'], '/fonts/own.ttf')
+            del environment['QXQY_FONT_PATH']
+            (config / 'beyond-simulator').mkdir(parents=True)
+            (config / 'beyond-simulator/font.json').write_text('{"mode": "system"}', encoding='utf-8')
+            self.assertNotIn('QXQY_FONT_PATH', native_canvas_environment(binding))
+            (config / 'beyond-simulator/font.json').unlink()
+            path.write_bytes(b'OTTO tampered')
+            with self.assertRaisesRegex(ValueError, 'font cache is invalid'):
+                native_canvas_environment(binding)
+            shutil.rmtree(path.parent)
+            download.side_effect = lambda _lock, target: target.write_bytes(b'OTTO other')
+            with self.assertRaisesRegex(ValueError, 'font SHA-256 mismatch'):
+                native_canvas_environment(binding)
+            self.assertFalse(path.parent.exists())
+
+    def test_linux_tgz_installs_only_the_pinned_binary(self):
+        binary = b'Linux x64 test payload'
+        archive = self.root / 'canvas.tgz'
+        destination = self.root / 'linux'
+        for case in ('unexpected', 'symlink', 'tampered', 'valid'):
+            with self.subTest(case=case):
+                members = ['package.json', 'README.md', Path(LINUX_BINARY).name]
+                if case == 'unexpected':
+                    members.append('../../extra')
+                with tarfile.open(archive, 'w:gz') as output:
+                    for name in members:
+                        info = tarfile.TarInfo('package/' + name)
+                        if case == 'symlink' and name.endswith('.node'):
+                            info.type = tarfile.SYMTYPE
+                            info.linkname = '../../extra'
+                            output.addfile(info)
+                        else:
+                            info.size = len(binary)
+                            output.addfile(info, BytesIO(binary))
+                lock = {'sha256': sha_file(archive), 'files': {
+                    LINUX_BINARY: sha(binary if case != 'tampered' else b'other'),
+                }}
+                if case != 'valid':
+                    with self.assertRaises(ValueError):
+                        extract_native_archive(lock, archive, destination)
+                    self.assertFalse(destination.exists())
+                else:
+                    extract_native_archive(lock, archive, destination)
+                    files = [p for p in destination.rglob('*') if p.is_file()]
+                    self.assertEqual(files, [destination / LINUX_BINARY])
+                    self.assertEqual(files[0].read_bytes(), binary)
 
     def test_mcp_forwards_proxy_settings_only_when_beyond_can_run(self):
         from types import SimpleNamespace
@@ -105,6 +185,8 @@ class BeyondNativeTests(unittest.TestCase):
             'https_proxy': 'http://127.0.0.1:8443',
             'NO_PROXY': 'localhost',
             'MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT': str(self.root / 'provided-canvas'),
+            'QXQY_FONT_PATH': str(self.root / 'font.otf'),
+            'QXQY_FONT_CONFIG_PATH': str(self.root / 'font.json'),
         }
 
         async def worker(*args, **kwargs):
@@ -165,7 +247,7 @@ class BeyondNativeTests(unittest.TestCase):
             read_bundle_revision(self.backend, pin)
         new_pin, new_manifest = read_bundle_revision(self.backend, destination / 'scripts/beyond-revision.json')
         self.assertEqual(new_pin['bundle_sha256'], result['bundle_sha256'])
-        self.assertEqual(verify_bundle_files(self.backend, new_manifest, read_native_lock(self.backend)), {})
+        self.assertEqual(verify_bundle_files(self.backend, new_manifest, read_native_lock(self.backend, platform='win32')), {})
         changes = read_json(destination / 'PUBLIC_SOURCES.json')['distribution_changes']
         self.assertEqual({row['path'] for row in changes}, {
             'vendor/beyond/studio/index.js', 'vendor/beyond/bundle.json',
@@ -181,7 +263,7 @@ class BeyondNativeTests(unittest.TestCase):
             native_root = self.root / 'provided-canvas'
             extract_native_archive(lock, Path(archive), native_root)
         elif not (backend / NATIVE_BINARY).is_file():
-            self.skipTest('Provide MILIASTRA_TEST_BEYOND_ARCHIVE or a bundled Windows Canvas payload')
+            self.skipTest('Provide MILIASTRA_TEST_BEYOND_ARCHIVE or a bundled native Canvas payload')
 
         project = self.root / 'preview project'
         shutil.copytree(PLUGIN / 'samples/beyond-button', project)
@@ -197,6 +279,10 @@ class BeyondNativeTests(unittest.TestCase):
         env['MILIASTRA_WONDERLAND_PLUGIN_DATA'] = str(self.data)
         if archive:
             env['MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'] = str(native_root)
+        if 'QXQY_FONT_CONFIG_PATH' not in env:
+            # Stay offline: no preview font download into the plugin data directory.
+            env['QXQY_FONT_CONFIG_PATH'] = str(self.root / 'font.json')
+            write_json(Path(env['QXQY_FONT_CONFIG_PATH']), {'mode': 'system'})
         server = StdioServerParameters(
             command=sys.executable,
             args=['-X', 'utf8', '-B', str(PLUGIN / 'scripts/qianxing.py'), 'mcp', 'serve',
@@ -343,13 +429,14 @@ import shutil, sys
 
 sys.path.insert(0, sys.argv.pop(1))
 from authoring_io import sha_file
-from beyond_native import native_library_path
+from beyond_native import native_library_path, read_native_lock
 import mcp_worker
 
 def produce(backend, archive):
     with patch('beyond_native.download_native_archive',
                side_effect=lambda _lock, path: shutil.copyfile(archive, path)):
-        binding = native_library_path(Path(backend).parent)
+        root = Path(backend).parent
+        binding = native_library_path(root, lock=read_native_lock(root, platform='win32'))
     try:
         Path(archive).with_suffix('.forbidden').write_text('refuse')
     except ValueError as error:
@@ -367,8 +454,8 @@ mcp_worker.main()
                                env={**os.environ, 'MILIASTRA_WONDERLAND_PLUGIN_DATA': str(self.data), 'MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT': ''})
         self.assertEqual(child.returncode, 0, child.stderr)
         binding = Path(json.loads(result.read_text(encoding='utf-8'))['binding'])
-        self.assertEqual(binding, self.data / 'beyond-native' / self.lock['sha256'] / NATIVE_BINARY)
-        self.assertEqual(sha_file(binding), self.lock['files'][NATIVE_BINARY])
+        self.assertEqual(binding, self.data / 'beyond-native' / self.lock['sha256'] / WINDOWS_BINARY)
+        self.assertEqual(sha_file(binding), self.lock['files'][WINDOWS_BINARY])
         self.assertFalse(archive.with_suffix('.forbidden').exists())
 
 

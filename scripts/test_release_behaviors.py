@@ -258,7 +258,7 @@ class TimerFixture:
         return
 '''
 
-    @unittest.skipUnless(os.environ.get('MILIASTRA_TEST_GRAPH_REBUILD') == '1', 'weekly portable GIA rebuild')
+    @unittest.skipUnless(os.environ.get('MILIASTRA_TEST_GRAPH_REBUILD') == '1', 'portable GIA rebuild; set MILIASTRA_TEST_GRAPH_REBUILD=1')
     def test_portable_graph_reuses_export_time_and_checks_exact_bytes(self):
         from production_core import produce
 

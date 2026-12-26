@@ -12,7 +12,7 @@
 python -B scripts/check_repository.py
 ```
 
-需要运行工具时，用支持的 Windows x64、Python 和 Node.js 环境。已有插件专用 Python 可直接复用，或在仓库根创建锁定的专用环境。 [运行要求](../installation.md#运行要求) · [复用已安装的环境](../runtime-environment.md)
+需要运行工具时，在 Windows x64 或 Linux x86_64（glibc）上准备 Python 和 Node.js 环境。已有插件专用 Python 可直接复用，或在仓库根创建锁定的专用环境。 [运行要求](../installation.md#运行要求) · [复用已安装的环境](../runtime-environment.md)
 
 ```powershell
 uv sync --locked --no-build
@@ -45,7 +45,7 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | 发行工件选择与 npm 发布 | `python -B -m unittest discover -s .github -bv`（离线测试，不上传） |
 | 安装器、客户端声明和打包 | `& $miliastraPython -B scripts/test_agent_protocols.py -v`、`& $miliastraPython -B scripts/test_distribution.py -v`、`python -B scripts/test_release.py -v` |
 
-`$miliastraPython` 为有锁定依赖的解释器绝对路径。完整公开 Python 用例可使用 `& $miliastraPython -B -m unittest discover -s scripts -v`。Beyond 测试可通过 `MILIASTRA_TEST_BEYOND_ARCHIVE` 指向已锁定的本地 Canvas ZIP。运行分发测试前按打包条件准备资产。测试输入用公开样例或由测试生成。 [Canvas 锁](../../vendor/beyond/native-canvas.json) · [公开验证清单](../../scripts/validation-contract.json) · [验证层级](../../references/workflows/validation.md)
+`$miliastraPython` 为有锁定依赖的解释器绝对路径。完整公开 Python 用例可使用 `& $miliastraPython -B -m unittest discover -s scripts -v`。Beyond 测试可通过 `MILIASTRA_TEST_BEYOND_ARCHIVE` 指向当前平台锁定的 Canvas 归档。Linux 上测试 Windows ZIP 打包时可用 `MILIASTRA_TEST_WINDOWS_ARCHIVE` 指向 Windows 画布压缩包。运行分发测试前按打包条件准备资产。测试输入用公开样例或由测试生成。 [Canvas 锁](../../vendor/beyond/native-canvas.json) · [公开验证清单](../../scripts/validation-contract.json) · [验证层级](../../references/workflows/validation.md)
 
 MCP 流程测试覆盖[公开样例](../../samples/creator-demos/gil/README.md)的模板变量修改和过期输入。改客户端接入方式时，除了上表的测试，还要从打好的成品核对安装入口和客户端实际发现的工具。
 

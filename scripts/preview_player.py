@@ -24,11 +24,11 @@ def play_window(command, env, *, record=None):
         from tkinter import filedialog, ttk
         from PIL import Image, ImageTk
     except ImportError as exc:
-        raise ValueError('鼠标试玩需要带 Tcl/Tk 的 Python。可用 Windows Python 安装器添加 Tcl/Tk，或用 simulate preview 回放。') from exc
+        raise ValueError('鼠标试玩需要带 Tcl/Tk 的 Python 和图形桌面。无桌面时可用 simulate preview 回放。') from exc
     try:
         window = tk.Tk()
     except tk.TclError as exc:
-        raise ValueError(f'无法打开本地试玩窗口：{exc}') from exc
+        raise ValueError(f'无法打开本地试玩窗口。无桌面时可用 simulate preview 回放。{exc}') from exc
     window.title('千星奇域 · 软件试玩')
     window.resizable(False, False)
     canvas = tk.Canvas(window, width=480, height=270, background='#20242b', highlightthickness=0)

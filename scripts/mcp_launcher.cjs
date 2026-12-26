@@ -1,17 +1,21 @@
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {spawn, spawnSync} = require('node:child_process');
 
 const plugin = path.resolve(__dirname, '..');
+const windows = process.platform === 'win32';
+const uvCommand = windows ? 'uv.exe' : 'uv';
+const venvPython = windows ? 'Scripts/python.exe' : 'bin/python';
 const probe = path.join(__dirname, 'runtime_policy.py');
 const pythonProbeFlags = ['-I', '-X', 'utf8', '-B'];
 const cli = path.join(__dirname, 'qianxing.py');
 const checking = process.argv[2] === '--check';
 const settingUp = process.argv[2] === '--setup';
 const playing = ['--play', '--review'].includes(process.argv[2]);
-const retryCheck = '在插件目录运行 node .\\scripts\\mcp_launcher.cjs --check，按报告修正后重新打开客户端。';
-const prepareRuntime = '在插件目录运行 node .\\scripts\\mcp_launcher.cjs --setup，再重新打开客户端。';
+const retryCheck = '在插件目录运行 node scripts/mcp_launcher.cjs --check，按报告修正后重新打开客户端。';
+const prepareRuntime = '在插件目录运行 node scripts/mcp_launcher.cjs --setup，再重新打开客户端。';
 const mirrorRecovery = '若依赖源连接缓慢或镜像与锁文件冲突，按 docs/runtime-environment.md 用镜像预装哈希锁定的依赖并绑定 Python。';
 
 // Clients such as Codex start MCP servers without the user's environment; runtime.json sets these instead.
@@ -31,9 +35,23 @@ function probeDetail(result) {
 }
 
 function probeUv(env) {
-  return spawnSync('uv.exe', ['--version'], {
+  return spawnSync(uvCommand, ['--version'], {
     cwd: plugin, env, encoding: 'utf8', timeout: 2500, windowsHide: true,
   });
+}
+
+// The lock covers these targets. A preconfigured Python can serve portable
+// commands independently of the availability of an automatic installation.
+function supportsLockedInstall() {
+  return process.arch === 'x64' && (windows
+    || (process.platform === 'linux' && Boolean(process.report.getReport().header.glibcVersionRuntime)));
+}
+
+function installRoot(env) {
+  if (env.MILIASTRA_WONDERLAND_INSTALL_ROOT) return env.MILIASTRA_WONDERLAND_INSTALL_ROOT;
+  if (windows) return env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Miliastra Wonderland');
+  const data = path.isAbsolute(env.XDG_DATA_HOME || '') ? env.XDG_DATA_HOME : path.join(os.homedir(), '.local', 'share');
+  return path.join(data, 'miliastra-wonderland');
 }
 
 function pathExecutables(name) {
@@ -171,16 +189,12 @@ function start() {
   }
   if (checking) console.log('插件启动文件齐全。');
   const node = `Node.js ${process.version} (${process.execPath})`;
-  if (process.platform !== 'win32' || process.arch !== 'x64') {
-    throw startupError('runtime.platform', '完整工具需要 Windows x64 和 x64 版 Node.js。',
-      '在 Windows x64 上安装 x64 版 Node.js，再运行自检。', `${process.platform}/${process.arch}, ${node}`);
-  }
   if (Number(process.versions.node.split('.')[0]) < 22) {
     throw startupError('runtime.node', '当前 Node.js 版本过低。',
       '安装 Node.js 22 或更高版本，再重新打开终端和客户端。DeepSeek Harness 需要 24.9+。',
       `所需版本为 Node.js 22 或更高版本。当前环境 ${node}`);
   }
-  if (checking) console.log(`${node} 可用（Windows x64）。`);
+  if (checking) console.log(`${node} 可用（${windows ? 'Windows' : process.platform} ${process.arch}）。`);
   const env = {...process.env, PYTHONNOUSERSITE: '1', PYTHONDONTWRITEBYTECODE: '1'};
   delete env.PYTHONPATH;
   delete env.PYTHONHOME;
@@ -195,11 +209,10 @@ function start() {
     explicit = workspaceConfig ? readBinding(workspaceConfig) : null;
     // Variables the client passed through take precedence over the binding.
     for (const [name, value] of Object.entries(explicit?.environment ?? {})) env[name] ??= value;
-    root = env.MILIASTRA_WONDERLAND_INSTALL_ROOT
-      || (env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Miliastra Wonderland'));
+    root = installRoot(env);
     chosen = env.MILIASTRA_WONDERLAND_PYTHON;
     if (!root || !path.isAbsolute(root)) throw new Error('MILIASTRA_WONDERLAND_INSTALL_ROOT 需使用绝对路径。');
-    installed = chosen ? [] : installedPythons(root);
+    installed = windows && !chosen ? installedPythons(root) : [];
   } catch (error) {
     throw startupError('runtime.binding', '无法读取插件运行配置。',
       '检查安装根目录和 MILIASTRA_WONDERLAND_RUNTIME_CONFIG 指向的 runtime.json。修正路径或绑定后重试。', error.message);
@@ -212,23 +225,23 @@ function start() {
     throw startupError('runtime.python', '指定的 Python 路径无效。', pythonRecovery, 'MILIASTRA_WONDERLAND_PYTHON 需使用绝对路径。');
   }
   const active = env.VIRTUAL_ENV && path.isAbsolute(env.VIRTUAL_ENV)
-    ? path.join(env.VIRTUAL_ENV, 'Scripts', 'python.exe') : null;
+    ? path.join(env.VIRTUAL_ENV, venvPython) : null;
   let uvEnvironment, uvPython, uvReady;
   if (!chosen) {
     const digest = createHash('sha256').update(
       fs.readFileSync(path.join(plugin, 'uv.lock'), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
-    uvEnvironment = path.join(root, 'env', digest);
-    uvPython = path.join(uvEnvironment, 'Scripts', 'python.exe');
+    uvEnvironment = path.join(root, 'env', windows ? '' : `${process.platform}-${process.arch}`, digest);
+    uvPython = path.join(uvEnvironment, venvPython);
     uvReady = path.join(uvEnvironment, '.miliastra-ready');
   }
   const prepared = uvReady && fs.existsSync(uvReady) && fs.existsSync(uvPython) ? uvPython : null;
-  const pathPythons = chosen ? [] : pathExecutables('python.exe');
+  const pathPythons = chosen ? [] : (windows ? ['python.exe'] : ['python3', 'python']).flatMap(pathExecutables);
   const configuredPython = chosen || explicit?.python;
   const candidates = chosen ? [chosen] : [explicit?.python, active, ...installed, prepared, ...pathPythons];
   const failures = [];
   const checked = new Set();
   const checkPython = candidate => {
-    const key = path.normalize(candidate).toLowerCase();
+    const key = windows ? path.normalize(candidate).toLowerCase() : path.normalize(candidate);
     if (checked.has(key)) return null;
     checked.add(key);
     return probePython(candidate, [...pythonProbeFlags, probe], env, failures,
@@ -243,22 +256,26 @@ function start() {
     throw startupError('runtime.python', '指定的 Python 环境未通过启动检查。', pythonRecovery, failures.join('\n'));
   }
   if (!command) {
-    if (!pathPythons.length) failures.push('PATH 上未找到可探测的 python.exe。');
-    command = findLauncherPython(env, checkPython, failures);
+    if (!pathPythons.length) failures.push(windows ? 'PATH 上未找到可探测的 python.exe。' : 'PATH 上未找到可探测的 python3 或 python。');
+    if (windows) command = findLauncherPython(env, checkPython, failures);
   }
   const operation = playing ? ['simulate', process.argv[2].slice(2), ...process.argv.slice(3)] : ['mcp', 'serve'];
   const runArgs = settingUp ? [...pythonProbeFlags, probe] : ['-X', 'utf8', '-B', cli, ...operation];
   let args = runArgs;
   let useUv = false;
   if (!command) {
+    if (!supportsLockedInstall()) {
+      throw startupError('runtime.platform', '当前平台不在自动安装的依赖锁范围内（Windows x64、Linux x64 glibc）。',
+        pythonRecovery, [`${process.platform}/${process.arch}, ${node}`, ...failures].join('\n'));
+    }
     const check = uv || probeUv(env);
     if (check.status !== 0) {
       throw startupError('runtime.python', '未找到可用的 Python 运行环境，PATH 上也没有可用的 uv。',
         '安装 uv 并确认 uv --version 能运行，或通过 MILIASTRA_WONDERLAND_PYTHON 指定已配置依赖的 Python。重新打开客户端后重试。',
-        [...failures, 'uv.exe: ' + probeDetail(check)].join('\n'));
+        [...failures, uvCommand + ': ' + probeDetail(check)].join('\n'));
     }
     env.UV_PROJECT_ENVIRONMENT = uvEnvironment;
-    command = 'uv.exe';
+    command = uvCommand;
     args = ['run', '--project', plugin, '--locked', '--no-build', 'python', ...runArgs];
     useUv = true;
   }

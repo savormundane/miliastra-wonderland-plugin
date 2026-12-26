@@ -142,7 +142,7 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 | `regressions` | 命名的回归用例，跟着 `case` 逐条运行，都要通过。 |
 | `render_checks` | 画面检查：某一帧某个控件应在的位置和尺寸，跟着 `case` 运行。 |
 
-`case`、`regressions` 和 `render_checks` 用界面预览运行，需要 Windows x64。
+`case`、`regressions` 和 `render_checks` 使用 Beyond 画布，支持 Windows x64 和 Linux x86_64（glibc）。
 
 超限模式关卡的自绘界面由客户端 Lua 承载。平台自带的按钮、进度条、计时器和选择卡牌写在 `ui.hud` 和 `ui.choices`，可以和 Lua 界面同时使用，[写法](game-systems.md#按钮进度条和选择)。`fullscreen` 会挡住整个画面，不和它们一起用。生成的关卡按编辑器 7.2 的存档写法写出：版本号文本与编辑器版本一致，玩家模板、职业和资源树带齐编辑器新增的属性，默认布局带编辑器自带的系统控件，界面段写入五个层级根，根控件清单登记全部没有父级的控件。版本号和根控件清单在写完后核对。
 

@@ -81,33 +81,33 @@ def backend_inventory():
             'executable': sha(Path(sys.executable).read_bytes()),
         }
     }
-    # Native interpreter/runtime libraries are separate from the executable on Windows.
-    runtime = Path(sys.executable).parent
-    result['python']['runtime_files'] = {
-        p.name: sha(p.read_bytes())
-        for pattern in ('python*.dll', 'python*.zip')
-        for p in sorted(runtime.glob(pattern))
-    }
     stdlib = Path(sysconfig.get_path('stdlib'))
     result['python']['stdlib'] = {
         p.relative_to(stdlib).as_posix(): sha(p.read_bytes())
         for p in sorted(stdlib.rglob('*.py'))
         if 'site-packages' not in p.parts
     }
-    result['python']['extensions'] = {
-        p.name: sha(p.read_bytes()) for p in sorted((runtime / 'DLLs').glob('*')) if p.is_file()
-    }
-    base_runtime = Path(sys.base_prefix)
-    result['python']['base_runtime_files'] = {
-        p.name: sha(p.read_bytes())
-        for pattern in ('python*.dll', 'python*.zip')
-        for p in sorted(base_runtime.glob(pattern))
-    }
-    result['python']['base_extensions'] = {
-        p.name: sha(p.read_bytes())
-        for p in sorted((base_runtime / 'DLLs').glob('*'))
-        if p.is_file()
-    }
+    # A Unix venv's bin directory contains unrelated commands. Fingerprint
+    # the interpreter and its actual runtime, without granting MCP directory access.
+    if sys.platform == 'win32':
+        for prefix, root in (('', Path(sys.executable).parent), ('base_', Path(sys.base_prefix))):
+            result['python'][prefix + 'runtime_files'] = {
+                p.name: sha(p.read_bytes())
+                for pattern in ('python*.dll', 'python*.zip')
+                for p in sorted(root.glob(pattern))
+            }
+            result['python'][prefix + 'extensions'] = {
+                p.name: sha(p.read_bytes()) for p in sorted((root / 'DLLs').glob('*')) if p.is_file()
+            }
+    else:
+        extensions = Path(sysconfig.get_config_var('DESTSHARED') or stdlib / 'lib-dynload')
+        result['python']['extensions'] = {
+            p.name: sha(p.read_bytes()) for p in sorted(extensions.glob('*.so')) if p.is_file()
+        }
+        libdir = sysconfig.get_config_var('LIBDIR')
+        soname = sysconfig.get_config_var('INSTSONAME')
+        if libdir and soname and (library := Path(libdir) / soname).is_file():
+            result['python']['runtime_files'] = {library.name: sha(library.read_bytes())}
     result['dependency_versions'] = {
         d.metadata['Name']: d.version
         for d in importlib.metadata.distributions()
