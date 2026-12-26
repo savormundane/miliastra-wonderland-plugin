@@ -51,6 +51,19 @@ class CreatorJourneys(unittest.TestCase):
         elif not (backend / NATIVE_BINARY).is_file():
             self.skipTest('Provide MILIASTRA_TEST_BEYOND_ARCHIVE or the bundled Canvas payload')
 
+    def test_drafts_are_inline_only_and_have_bounded_size(self):
+        from game_draft import MAX_SOURCE_BYTES, validate
+        game = read_json(PLUGIN / 'samples/creator-demos/lantern/game.json')
+        for fields in ({'scene': '../a.json'}, {'scene': {'models': 'a.py'}}, {'scene': {'builder': 'a.py'}},
+                       {'players': {'logic': 'a.py'}}, {'existing': {}}, {'ui': {'script': '../a.lua'}},
+                       {'name': '灯' * MAX_SOURCE_BYTES}, {'schema': 'miliastra-game-update/v1'}):
+            with self.assertRaises(ValueError):
+                validate({**game, **fields}, 'function OnStart() end')
+        for source in [None, '   ', '\0', 'x' * (MAX_SOURCE_BYTES + 1)]:
+            with self.assertRaises(ValueError):
+                validate(game, source)
+        validate(read_json(PLUGIN / 'samples/creator-demos/ferry/game.json'))
+
     def test_finish_and_clock_on_the_actual_screen(self):
         from beyond_backend import run
 

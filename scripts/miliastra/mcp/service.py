@@ -344,6 +344,20 @@ def server(bridge):
                           contract_sha256=contract_sha256,mapping=mapping,check_api=check_api,
                           check_types=check_types,source_map=source_map,source_map_sha256=source_map_sha256)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
+    async def test_creation(ctx: Context) -> dict[str, Any]:
+        """在授权输出区临时制作一盏灯，回读成品、试点空白处与灯笼并检查画面。自动清理，首次渲染可能下载画布。"""
+        return await call('test_creation', ctx)
+    @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
+    async def create_game(
+        game: Annotated[dict[str, Any], Field(description='自包含的 miliastra-game/v1 描述。界面用 ui.labels，或 ui.script 固定为 screen.lua。不可引用外部文件。')],
+        output: OutputDirectory,
+        ctx: Context,
+        screen_lua: Annotated[str | None, Field(description='可选的完整界面 Lua 源码。描述和脚本各限 256 KiB。')] = None,
+    ) -> Annotated[types.CallToolResult, dict[str, Any]]:
+        """没有通用文件编辑工具时从空白制作新作品。返回工程副本、关卡和可用的续改入口。已有文件用 produce。"""
+        result = await call('create_game', ctx, game=game, output=output, screen_lua=screen_lua)
+        return _preview_result(result, images_first=True, error_on_failure=False)
+    @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def produce(
         spec: Annotated[str, Field(description='描述制作步骤及输入文件的任务配置 JSON 路径。')],
         sha256: SpecChecksum,

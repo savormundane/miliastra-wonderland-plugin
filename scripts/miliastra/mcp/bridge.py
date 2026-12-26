@@ -6,6 +6,7 @@ from authoring_io import input_failure,DiagnosticError,PLUGIN,sha_file,schema,re
 from miliastra.mcp.workspace import data_directory, mounted_path, workspace as project_context
 
 OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'api_lookup':('symbol',),'nodes_lookup':(),'resources_lookup':('version',),'diagnose':('spec',),
+            'test_creation':(), 'create_game':('game','output'),
             'level_inspect':('input',),'native_audit':('input',),
             'project_inspect':('input',),'client_check':('input',),'graph_check':('input',),'graph_build':('spec','output'),
             'native_diff':('input','other'), 'scene_preview':('input','output'), 'asset_preview':('input','output'),
@@ -34,6 +35,7 @@ READ_FILE_OPERATIONS={
 }
 OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,
                  'doctor':('file_tools','interactive'),
+                 'create_game':('screen_lua',),
                  'api_lookup':('version',),'native_plan':('patch','spec','spec_sha256','summary'),'produce':('summary',),
                  'simulate':('preview','mapping','recording','recording_sha256','compare'), 'asset_generate':('template_index','preview'),
                  'nodes_lookup':('query','scope','limit'),'verify':('rebuild','portable','trusted_inputs_sha256','artifacts_only')}
@@ -129,7 +131,7 @@ class Bridge:
         return resolved
 
     async def call(self,operation,arguments,progress=None,*,roots=()):
-        build=operation in ('produce','native_apply','asset_fit','graph_build') or operation=='verify' and arguments.get('rebuild')
+        build=operation in ('produce','create_game','test_creation','native_apply','asset_fit','graph_build') or operation=='verify' and arguments.get('rebuild')
         if operation == 'client_check' and arguments.get('check_types'):
             build = True  # LuaLS can take longer than the ordinary request timeout.
         kind = 'build' if build else 'ordinary'
@@ -171,7 +173,8 @@ class Bridge:
         project = Path(context['project_root']) if not builtin and context['project_root'] else None
         output_root = Path(context['output_root']) if not builtin and context['output_root'] else None
         project_required = not builtin and project is None
-        if project_required or ('output' in args and output_root is None):
+        trial = operation == 'test_creation'
+        if project_required or (('output' in args or trial) and output_root is None):
             if project_required:
                 code = 'mcp.workspace_ambiguous' if context['status'] == 'ambiguous' else 'mcp.workspace_required'
                 message, detail = context['message'], context.get('detail')
@@ -261,6 +264,11 @@ class Bridge:
         if operation=='verify' and any(type(args.get(k,False)) is not bool for k in ('rebuild','portable','artifacts_only')):
             raise ValueError('Verification flags must be boolean')
         destination = None
+        if operation == 'create_game':
+            from game_draft import validate
+            validate(args['game'], args.get('screen_lua'))
+        if trial and context['output_source'] == 'plugin_data':
+            output_root.mkdir(parents=True, exist_ok=True)
         if 'output' in args:
             default_output = context['output_source'] == 'plugin_data'
             destination = self.path(args['output'], project, output_root, output=True, default_output=default_output)
@@ -272,7 +280,7 @@ class Bridge:
         with (
             compiler as build_scratch,
             tempfile.TemporaryDirectory(
-                prefix='qianxing-mcp-', dir=output_root if destination else None,
+                prefix='qianxing-mcp-', dir=output_root if destination or trial else None,
             ) as temporary,
         ):
             scratch=Path(temporary);request=scratch/'request.json';result_path=scratch/'result.json'
@@ -295,7 +303,7 @@ class Bridge:
                 try:
                     from portable_trust import child_environment
                     env={**child_environment(),'PYTHONDONTWRITEBYTECODE':'1'}
-                    if operation == 'produce' or (operation in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
+                    if operation in ('produce', 'create_game', 'test_creation') or (operation in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
                         env.update({
                             name: value for name, value in os.environ.items()
                             if name.upper() in ('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY')
@@ -373,7 +381,7 @@ class Bridge:
             if destination:
                 delivery=scratch/'delivery'
                 manifest = delivery / 'manifest.json'
-                if operation == 'produce':
+                if operation in ('produce', 'create_game'):
                     # Portable deliveries can list thousands of files. Keep the handoff compact.
                     # A game description delivers its level under level/ beside the expanded source/.
                     level = 'level/' if (delivery / 'level').is_dir() and (delivery / 'source').is_dir() else ''
@@ -399,9 +407,10 @@ class Bridge:
                         'input': args['input'], 'sha256': input_hashes['input'],
                         'plan': str(destination / 'plan.json'), 'plan_sha256': output_hashes['plan.json'],
                     }
-                if operation=='produce' and 'output_directory' in result:result['output_directory']=str(destination/'level' if any(k.startswith('level/') for k in output_hashes) else destination)
+                if operation in ('produce', 'create_game') and 'output_directory' in result:
+                    result['output_directory']=str(destination/'level' if any(k.startswith('level/') for k in output_hashes) else destination)
                 play = next((name for name in output_hashes if name in ('play.json', 'level/play.json')), None)
-                if operation in ('produce', 'native_apply') and play:
+                if operation in ('produce', 'create_game', 'native_apply') and play:
                     result['play_arguments'] = {
                         'spec': str(destination / play), 'sha256': output_hashes[play], 'preview': True,
                     }

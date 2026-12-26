@@ -14,6 +14,7 @@ SKILL_RULES = {
     'miliastra-editor': [
         '创作者只需描述玩法或反馈。由你设计、制作、找对象、检查、修复并交付新副本。只问可行性时只回答，不动作品。',
         '先看本次工程授权和可用工具。通过 MCP 时用 doctor，按实际工具填写 file_tools 和 interactive。只知道插件已安装时不要承诺能制作或开窗。不要让创作者代写工程、运行命令或挑技术路线。',
+        '首次制作或环境变化后，有可用画布时用 test_creation 自测写出、启动、点击和画面。无通用编辑能力但已绑定工程和输出时，用 create_game 提交自包含描述和可选的 screen_lua。常规桌面会话直接编辑隔离副本，用 produce 制作。',
         '先做一局能判断方向的小作品。自行决定可撤销的细节，只有会改变核心玩法、扩大授权或影响已有投入的歧义才问。用玩家能看到的区别说清影响。',
         '用最终成品试正常操作、误操作和重开，核对可见反馈。失败先自行定位、修改并重放。先给一个能用的入口、已试过的结果和未验证的部分。区分亲手试玩、操作回放、静态图、离线检查和官方环境。',
         'docs_search 只返回索引时，打开官方链接核对；打不开就说明未查到规则依据，不凭记忆补充。',
@@ -77,7 +78,7 @@ TASK_ENTRYPOINTS = {
         'cli': ['produce GAME_DESCRIPTION.json --out NEW_DIR', 'game read LEVEL.gil --out NEW_DIR',
                 'game update GAME_DESCRIPTION.json --from READ_OR_BUILD_DIR [--review EXPORT.json] --out NEW_DIR',
                 'project components', 'ids plan INPUT SPEC.json --out DIR', 'produce JOB.json --out DIR'],
-        'mcp': ['produce', 'native_plan', 'native_apply', 'simulate', 'verify'],
+        'mcp': ['test_creation', 'create_game', 'produce', 'native_plan', 'native_apply', 'simulate', 'verify'],
     },
     'editor': {
         'domain': 'editor',

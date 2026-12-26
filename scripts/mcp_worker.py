@@ -170,20 +170,29 @@ def _rendered_asset_images(output, result):
 
 
 def production_continuation(report, request):
-    spec = Path(request['arguments']['spec'])
+    output = Path(request['destination'])
+    spec = Path(request['arguments'].get('spec', output / 'source/game.json'))
     project = Path(request['project'])
     if not spec.is_relative_to(project) and spec.is_relative_to(request['output_root']):
         # Editable starters may live in a separately bound output directory.
         project = spec.parent
-    output = Path(request['destination'])
     if report.get('kind') in ('miliastra-game-update', 'miliastra-game-read') or 'game' in report:
         # A game description's level sits under level/; the expanded, editable description under source/.
         level = output / 'level' / 'level.gil'
-        return {'spec': str(spec), 'project_root': str(project),
+        continuation = {'spec': str(spec), 'project_root': str(project),
                 'level': {'path': str(level), 'sha256': report.get('level_sha256') or
                           report.get('files', report.get('files_sha256', {})).get('level.gil')},
                 'description': str(output / 'source' / 'game.json'),
-                'note': '改游戏时编辑 description 那份游戏描述；已导入编辑器又改过的关卡，用 miliastra-game-update/v1 任务把改动写进现在的关卡'}
+                'note': '续改时在隔离副本中编辑 description，用最新导出的关卡合并，保留原件。'}
+        preview = Path(request['arguments']['output']) / 'level/beyond'
+        if (preview / 'preview.png').is_file() and (preview / 'external-simulation.json').is_file():
+            check = read_json(preview / 'external-simulation.json')
+            if continuation['level']['sha256'] and (check.get('gil_binding') or {}).get('sha256') == continuation['level']['sha256']:
+                continuation['preview'] = {'artifact_scope': 'final_gil',
+                                           'artifact_sha256': continuation['level']['sha256'],
+                                           'sha256': sha_file(preview / 'preview.png'),
+                                           'path': str(output / 'level/beyond/preview.png')}
+        return continuation
     inputs = report.get('inputs', report.get('source_sha256', {}))
     files = report.get('files', report.get('files_sha256', {}))
     bundled_example = spec.parent != PLUGIN and spec.parent.is_relative_to(PLUGIN)
@@ -236,7 +245,7 @@ def main():
     read_only_files = set()
     if op == 'asset_preview' and (font := _comparison_font_path()):
         read_only_files.add(font.resolve())
-    production = op == 'produce'
+    production = op in ('produce', 'create_game', 'test_creation')
     if production or (op == 'verify' and args.get('rebuild')):
         # Portable production and rebuild fingerprint the executables selected by this worker.
         read_only_files.add(Path(sys.executable).resolve())
@@ -494,16 +503,24 @@ def main():
             if Path(args['input']).name!='manifest.json':raise ValueError('Verification input must be manifest.json')
             result=verify(Path(args['input']).parent,args.get('rebuild',False),args.get('portable',False),
                           args.get('trusted_inputs_sha256'),artifacts_only=args.get('artifacts_only',False))
-        elif op=='produce':
+        elif op == 'test_creation':
+            from game_draft import trial
+            result = trial(scratch)
+        elif op in ('produce', 'create_game'):
             from production_core import produce,produce_summary,ProductionError
             try:
-                result=produce(args['spec'],args['output'])
+                if op == 'create_game':
+                    from game_draft import create
+                    result = create(**args)
+                else:
+                    result=produce(args['spec'],args['output'])
                 continuation = production_continuation(result, request)
-                if args.get('summary'):result=produce_summary(result)
+                if op == 'create_game' or args.get('summary'):
+                    result=produce_summary(result)
                 result['continuation'] = continuation
                 if preview := continuation.get('preview'):
                     caption = '本次关卡的软件预览' if preview['artifact_scope'] == 'final_gil' else '独立场景的软件预览'
-                    png = Path(args['output']) / 'beyond/preview.png'
+                    png = Path(args['output']) / Path(preview['path']).relative_to(request['destination'])
                     result['_inline_previews'] = [_inline_png(png.read_bytes(), caption)]
             except ProductionError as exc:
                 result={'status':'failed','error':str(exc),'evidence':exc.production_evidence,

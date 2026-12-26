@@ -1694,6 +1694,43 @@ class NativeWorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_inline_creation_uses_the_same_final_gil_and_leaves_no_project_files(self):
+        if not self.configure_canvas():
+            self.skipTest('需要锁定的 Canvas 运行库')
+        empty = self.root / '新委托'
+        empty.mkdir()
+        self.server.args[-3] = str(empty)
+        src = PLUGIN / 'samples/creator-demos/lantern'
+        game = read_json(src / 'game.json')
+        lua = (src / 'screen.lua').read_text(encoding='utf-8')
+
+        async def run():
+            async with Client(self.server, mode="legacy") as client:
+                trial = (await self.call(client, 'test_creation', {}))['result']
+                self.assertEqual(trial['verified']['interaction'], 'passed')
+                self.assertEqual(trial['verified']['window'], 'not_checked')
+                self.assertFalse(list(self.outputs.iterdir()))
+                bad = await self.call(client, 'create_game', {
+                    'game': game, 'screen_lua': lua.replace('"Lantern", 0, 0, 244', '"Lantern", 450, 0, 244'),
+                    'output': '错误版',
+                }, 'failed')
+                self.assertIn('0.8', bad['error'])
+                self.assertFalse(list(self.outputs.iterdir()))
+                made = await client.call_tool('create_game', {'game': game, 'screen_lua': lua, 'output': '初版'})
+                self.assertFalse(made.is_error)
+                self.assertEqual(sum(item.type == 'image' for item in made.content), 1)
+                result = made.structured_content['result']
+                saved = result['continuation']
+                self.assertEqual(saved['level']['sha256'], trial['level_sha256'])
+                self.assertEqual(sha_file(saved['level']['path']), trial['level_sha256'])
+                self.assertEqual(saved['preview']['artifact_scope'], 'final_gil')
+                self.assertTrue(Path(saved['description']).is_file())
+                again = await self.call(client, 'simulate', {**result['play_arguments'], 'output': '再试'})
+                self.assertEqual(again['result']['checks']['assertions']['executed'], 3)
+                self.assertFalse(list(empty.iterdir()))
+
+        asyncio.run(run())
+
     def test_creation_follows_session_permissions_not_client_brand(self):
         roots = []
 
@@ -1715,7 +1752,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertIsNone(first["candidate_delivery"])
                 roots.append(self.project)
                 await route("check_host")
-                await route("existing_inputs", file_tools=False)
+                await route("inline_game", file_tools=False)
                 preview = await route("workspace_copy", file_tools=True, interactive=False)
                 self.assertIn(preview["candidate_delivery"], ("replay", "files"))
                 play = await route("workspace_copy", file_tools=True, interactive=True)

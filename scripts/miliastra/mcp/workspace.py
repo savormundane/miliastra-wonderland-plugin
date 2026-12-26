@@ -316,7 +316,7 @@ def creation_route(runtime, context, *, file_tools=None, interactive=None):
     elif file_tools is None:
         route, action = 'check_host', 'AI 核对当前会话能否创建和编辑工程文件，再按实际能力传 file_tools。'
     elif not file_tools:
-        route, action = 'existing_inputs', '目前可处理已有输入。新建作品需要能编辑文件的会话，勿让创作者写配置。'
+        route, action = 'inline_game', '可用 create_game 直接提交自包含描述与界面脚本。需要外部文件的任务仍需已有工程。'
     else:
         route, action = 'workspace_copy', '在隔离副本中制作和自测。仅在实际打开交互窗口后提供试玩。'
     return {
@@ -324,6 +324,7 @@ def creation_route(runtime, context, *, file_tools=None, interactive=None):
         'host_report': {'file_tools': file_tools, 'interactive': interactive},
         'candidate_delivery': ('local_window' if studio and interactive else
                                'replay' if studio else 'files') if output and route != 'runtime_required' else None,
+        'trial': 'test_creation' if output and route != 'runtime_required' and studio else None,
         'verified': {k: 'not_checked' for k in ('write', 'startup', 'interaction', 'window', 'editor')},
     }
 

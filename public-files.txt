@@ -123,6 +123,9 @@ samples/creator-demos/gil/diff.json
 samples/creator-demos/gil/edited/level.gil
 samples/creator-demos/gil/entrance.gil
 samples/creator-demos/gil/review/plan.json
+samples/creator-demos/lantern/README.md
+samples/creator-demos/lantern/game.json
+samples/creator-demos/lantern/screen.lua
 samples/creator-demos/lua/README.md
 samples/creator-demos/mech/README.md
 samples/creator-demos/mech/mech.py
@@ -189,6 +192,7 @@ scripts/experiments.py
 scripts/game_build.py
 scripts/game_changes.py
 scripts/game_delivery.py
+scripts/game_draft.py
 scripts/game_read.py
 scripts/game_rules.py
 scripts/game_systems.py
