@@ -17,14 +17,12 @@ from pathlib import Path
 from typing import Any
 
 from authoring_io import output_directory, read_json, sha, sha_file, write_json
+from game_merge import Merge, UpdateRefused, retime_operation, verify_retiming
 
 TRANSFORM = ('position_m', 'rotation_deg', 'scale')
 LOOK = ('color', 'opacity', 'blend', 'material')
 NATIVE_FIELDS = [4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 27, 32]
 
-
-class UpdateRefused(ValueError):
-    pass
 
 
 def _objects(scene: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -61,7 +59,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     changes: dict[str, Any] = {'static_added': [], 'instances_added': [], 'static_moved': [],
                                'instances_moved': [], 'variables_added': [], 'variable_defaults': [],
                                'triggers_added': [], 'graphs_replaced': [], 'graphs_added': [], 'screen': None,
-                               'existing_moved': [], 'existing_graphs': [], 'painted': []}
+                               'existing_moved': [], 'existing_graphs': [], 'painted': [], 'retimed': []}
 
     # What the level already had when it was read back: only moved or resized here, never rebuilt.
     old_existing, new_existing = old_game.get('existing', {}), new_game.get('existing', {})
@@ -142,8 +140,21 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
         before = old_objects[key]
         if before.get('name') != obj.get('name'):
             blocked.append(f'改了物件 {key} 的名称')
-        if {k: v for k, v in before.items() if k not in TRANSFORM + LOOK + ('name',)} != \
-                {k: v for k, v in obj.items() if k not in TRANSFORM + LOOK + ('name',)}:
+        if before.get('motion') != obj.get('motion'):
+            from miliastra.native.motion import mover
+            if 'motion' in before and 'motion' in obj and 'model' in obj:
+                old_move, new_move = (mover(row['motion'], row['name']) for row in (before, obj))
+                def untimed(item):
+                    return {**item, 'waypoints': [dict(step, seconds=None) for step in item['waypoints']]}
+                if untimed(old_move) == untimed(new_move):
+                    changes['retimed'].append({'key': key, 'model': obj['model'], 'before': old_move,
+                                               'seconds': [p['seconds'] for p in new_move['waypoints']]})
+                else:
+                    blocked.append(f'改了 {key} 的运动路径或启动方式，目前可单独改时长')
+            else:
+                blocked.append(f'增删了 {key} 的运动')
+        if {k: v for k, v in before.items() if k not in TRANSFORM + LOOK + ('name', 'motion')} != \
+                {k: v for k, v in obj.items() if k not in TRANSFORM + LOOK + ('name', 'motion')}:
             blocked.append(f'改了物件 {key} 的模型或类型')
             continue
         if any(before.get(k) != obj.get(k) for k in LOOK):
@@ -241,6 +252,14 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     # Playtest cases live next to the level, not in it: only play.json changes.
     play_keys = ('case', 'regressions', 'render_checks')
     changes['play'] = any(old_game.get('ui', {}).get(k) != new_game.get('ui', {}).get(k) for k in play_keys)
+    old_ui, new_ui = (g.get('ui', {}) for g in (old_game, new_game))
+    if old_ui.get('case') and not new_ui.get('case'):
+        blocked.append('去掉了原来的试玩检查')
+    retired = set(old_ui.get('regressions', {})) - set(new_ui.get('regressions', {}))
+    if retired:
+        blocked.append('缺少原来的回归用例 ' + '、'.join(sorted(retired)))
+    if old_ui.get('render_checks') and not new_ui.get('render_checks'):
+        blocked.append('去掉了原来的画面检查')
     return {'changes': changes, 'blocked': blocked}
 
 
@@ -256,6 +275,8 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
     moved = changes['static_moved'] + changes['instances_moved'] + [key for key, _ in changes['existing_moved']]
     if moved:
         lines.append('调整物件 ' + '、'.join(moved))
+    if changes['retimed']:
+        lines.append('调整运动时长 ' + '、'.join(c['key'] for c in changes['retimed']))
     if changes['painted']:
         lines.append('换颜色或材质 ' + '、'.join(key for key, _ in changes['painted']))
     if changes['variables_added']:
@@ -279,16 +300,15 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
 
 
 def update(description: str | Path, previous: str | Path, out: str | Path, *,
-           base: str | Path | None = None, review: str | Path | None = None) -> dict[str, Any]:
+           base: str | Path | None = None, review: str | Path | None = None, decisions=None) -> dict[str, Any]:
     """Write the difference between the previous build's description and DESCRIPTION into BASE (default: the previous level)."""
     destination = Path(out).absolute()
     with output_directory(destination) as stage:
-        return _update(Path(description).resolve(), Path(previous).resolve(), stage, destination, base, review)
+        return _update(Path(description).resolve(), Path(previous).resolve(), stage, destination, base, review, decisions)
 
 
-def _update(description, previous, out, destination, base, review):
-    import zipfile
-
+def _update(description, previous, out, destination, base, review, decisions):
+    from game_history import archive_sources, read_snapshot
     from game_build import BASELINE, expand, keep_baseline
     from game_changes import resolved, touched_since
     from level_authoring import replace_lua, with_template_alias
@@ -299,17 +319,23 @@ def _update(description, previous, out, destination, base, review):
         if not (previous / needed).is_file():
             raise ValueError(f'上次的制作目录里缺少 {needed}；请传 produce 游戏描述得到的输出目录')
     base_path = Path(base).resolve() if base else previous / 'level' / 'level.gil'
-    raw = base_path.read_bytes()
+    snapshot = read_snapshot(previous)
+    parent = snapshot[0]['level.gil']
+    original = raw = base_path.read_bytes() if base else parent
     original_sha = sha(raw)
     work = Path(tempfile.mkdtemp(prefix='game-update-'))
     try:
         # Compare with what the previous level was made from, not with previous/source, which the creator may have edited.
         baseline = work / 'built'
-        with zipfile.ZipFile(previous / 'level' / BASELINE) as archive:
-            archive.extractall(baseline)
+        archive_sources(snapshot[0][BASELINE], baseline)
         source = work / 'source'
         applied = []
         candidate = read_json(description)
+        earlier = read_json(baseline / 'game.json')
+        if earlier.get('intent'):
+            from game_history import validate_intent
+            validate_intent(candidate.get('intent', {}))
+            candidate['intent'] = {**earlier['intent'], **candidate.get('intent', {})}
         if review:
             candidate, applied = apply_review(candidate, previous, review, read_json(baseline / 'game.json'), raw)
         expand(description, source, candidate=candidate)
@@ -317,13 +343,13 @@ def _update(description, previous, out, destination, base, review):
         changes, blocked = result['changes'], result['blocked']
         if blocked:
             raise UpdateRefused('这些改动不能直接写进现有关卡：' + '；'.join(blocked)
-                                + '。可以改用 produce 按新描述重新生成整关（编辑器里做过的改动不会保留）。')
+                                + '。未写入。请保留已有改动和检查，缩小变更范围后重试。')
         summary = _summary(changes, source)
         if not summary:
             raise UpdateRefused('新描述和上次相比没有可写入的改动')
 
         # Keys of the previous build, kept only where the same object is still in this level.
-        previous_ids = {name: row['id'] for name, row in read_json(previous / 'level' / 'bindings.json')['bindings'].items()}
+        previous_ids = {name: row['id'] for name, row in json.loads(snapshot[0]['bindings.json'])['bindings'].items()}
         present = _identities(raw)
         kept = {n: i for n, i in previous_ids.items() if (n.partition(':')[0], i) in present}
         gone = sorted(set(previous_ids) - set(kept))
@@ -382,7 +408,7 @@ def _update(description, previous, out, destination, base, review):
             for row in made:
                 bindings.add('entity', row['key'], row['entity_id'])
 
-        operations: list[dict[str, Any]] = []
+        operations = [retime_operation(change, raw, ident) for change in changes['retimed']]
         for key, moved in changes['existing_moved']:
             operations.append({'op': 'set_entity_transform', 'section': 5, 'entity_id': ident('entity:' + key), **moved})
         for key in changes['static_moved']:
@@ -405,18 +431,28 @@ def _update(description, previous, out, destination, base, review):
             operations.append({'op': 'add_native_variables', 'template_id': ident('template:player'), 'variables': new_variables})
         for var in changes['variable_defaults']:
             operations.append({'op': 'set_custom_variable_default', 'section': 4, 'entity_id': ident('template:player'),
-                               'name': var['name'], 'value': var['default']})
+                               'name': var['name'], 'value': var.get('default', defaults[var['type']])})
         for name, trigger in changes['triggers_added']:
             operations.append({'op': 'add_box_trigger', 'section': 4, 'entity_id': ident('template:' + name), **trigger})
         records = changes['records']
         if records['changed']:
-            touched = touched_since(records['changed'], (previous / 'level' / 'level.gil').read_bytes(), raw, ident)
+            touched = touched_since(records['changed'], parent, raw, ident)
             if touched:
                 raise UpdateRefused('这些内容在编辑器里又改过，照新描述写会盖掉那些改动：' + '、'.join(touched) + '。请把编辑器里的改动写进描述，或在编辑器里直接改。')
         operations += resolved(records['operations'], ident)
         for name, relative in changes['existing_graphs']:
-            _rebase_graph(name, source / relative, (previous / 'level' / 'level.gil').read_bytes(), raw)
+            _rebase_graph(name, source / relative, parent, raw)
             operations.append({'op': 'edit_graph', 'source': relative})
+        from node_build import metadata
+        merge = Merge(parent, original, snapshot[1], decisions, previous_ids)
+        screens = {}
+        if screen := changes['screen']:
+            code = (source / screen['source']).read_bytes()
+            if screen['alias']:
+                code = with_template_alias(code, screen['alias'], _alias_indices(raw, screen['mapping'], screen['alias']))
+            screens[screen['mapping']] = sha(code)
+        merge.reconcile(baseline, source, operations, screens,
+                        {metadata(source / relative)['graph_name'] for relative in changes['graphs_replaced']})
         native_report = None
         if operations:
             # The level may already carry findings from the editor or an earlier tool; keep those, add none.
@@ -456,13 +492,10 @@ def _update(description, previous, out, destination, base, review):
             graph_report = build_graphs(work / 'graphs-update.json', work / 'graphs')
             raw = (work / 'graphs' / 'level.gil').read_bytes()
 
-        if changes['screen']:
-            screen = changes['screen']
-            code = (source / screen['source']).read_bytes()
-            if screen['alias']:
-                code = with_template_alias(code, screen['alias'], _alias_indices(raw, screen['mapping'], screen['alias']))
+        if screen:
             raw = replace_lua(raw, screen['mapping'], code)
 
+        verify_retiming(raw, changes['retimed'], ident)
         checked = audit(raw)
         if checked['status'] != 'passed':
             raise ValueError('写入后的原生审计没有通过，未保存结果')
@@ -504,6 +537,7 @@ def _update(description, previous, out, destination, base, review):
         report = {'schema': 1, 'kind': 'miliastra-game-update', 'status': 'passed',
                   'base': str(base_path), 'base_sha256': original_sha, 'level_sha256': sha(raw),
                   'changes': summary, 'keys_missing_in_base': gone,
+                  'preserved': merge.preserved, 'decisions': merge.applied,
                   'native_operations': [op['op'] for op in (native_report or {}).get('operations', [])],
                   'graphs_written': [Path(g).name for g in changes['graphs_replaced'] + changes['graphs_added']],
                   'checks': {'native_audit': 'passed', 'playtest_cases': cases, 'client_check': client['status'],
@@ -516,7 +550,12 @@ def _update(description, previous, out, destination, base, review):
             raise UpdateRefused('写入期间原关卡已更改，请按当前版本重试')
         write_json(level_dir / 'update-report.json', report)
         from game_delivery import seal
-        seal(out, kind=report['kind'], parent=original_sha)
+        if read_snapshot(previous)[0] != snapshot[0]:
+            raise UpdateRefused('制作期间上一版发生变化，请重新比对')
+        deliver = seal(out, kind=report['kind'], parent=original_sha,
+                       revision={'snapshot': snapshot, 'base': original, 'changes': summary,
+                                 'preserved': merge.preserved, 'decisions': merge.applied})
+        report['version'] = deliver['version']
         return report
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -649,14 +688,14 @@ def from_job(path: str | Path, out: str | Path) -> dict[str, Any]:
 
     path = Path(path).resolve()
     job = read_json(path)
-    unknown = set(job) - {'schema', 'description', 'previous', 'base', 'review'}
+    unknown = set(job) - {'schema', 'description', 'previous', 'base', 'review', 'decisions'}
     missing = {'description', 'previous'} - set(job)
     if unknown or missing:
         raise ValueError('更新任务写 description（新游戏描述）、previous（上次的制作目录），'
                          '可选 base（现在的关卡 GIL）和 review（复盘页的导出）')
     description, previous = resolve(path.parent, job['description']), resolve(path.parent, job['previous'])
     return update(description, previous, out, base=resolve(path.parent, job['base']) if job.get('base') else None,
-                  review=resolve(path.parent, job['review']) if job.get('review') else None)
+                  review=resolve(path.parent, job['review']) if job.get('review') else None, decisions=job.get('decisions'))
 
 
 def main(argv=None):
@@ -672,12 +711,19 @@ def main(argv=None):
     change.add_argument('--from', dest='previous', required=True, help='上次 build 或 read 的输出目录')
     change.add_argument('--base', help='现在的关卡，例如从编辑器重新导出的 GIL（默认用上次的关卡）')
     change.add_argument('--review', help='复盘页导出的组件修改或新增用例，仅写入新版本的 source/game.json')
+    change.add_argument('--decide', action='append', help='仅采纳已核对且符合明确意图的本次冲突选择，可重复')
     change.add_argument('--out', required=True)
     reading = sub.add_parser('read', help='把已有关卡读回成游戏描述，之后用 update 写回改动')
     reading.add_argument('level', help='关卡 GIL，编辑器导出的或其他工具做的都可以')
     reading.add_argument('--name', help='关卡名，默认用文件名')
     reading.add_argument('--out', required=True, help='新目录')
+    opening = sub.add_parser('resume', help='读取作品版本、已保留的改动、旧版差异和本地未制作的草稿')
+    opening.add_argument('folder')
+    opening.add_argument('--sources', action='store_true', help='包含两版描述和自包含的界面脚本')
     args = parser.parse_args(argv)
+    if args.operation == 'resume':
+        from game_history import resume
+        return resume(args.folder, include_sources=args.sources)
     if args.operation == 'read':
         from game_read import read
 
@@ -686,4 +732,4 @@ def main(argv=None):
         from production_core import produce, produce_summary
 
         return produce_summary(produce(args.description, args.out))
-    return update(args.description, args.previous, args.out, base=args.base, review=args.review)
+    return update(args.description, args.previous, args.out, base=args.base, review=args.review, decisions=args.decide)

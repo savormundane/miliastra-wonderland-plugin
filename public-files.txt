@@ -196,6 +196,8 @@ scripts/game_build.py
 scripts/game_changes.py
 scripts/game_delivery.py
 scripts/game_draft.py
+scripts/game_history.py
+scripts/game_merge.py
 scripts/game_read.py
 scripts/game_rules.py
 scripts/game_systems.py
@@ -397,6 +399,7 @@ scripts/test_distribution.py
 scripts/test_dsh_host.py
 scripts/test_game_build.py
 scripts/test_game_systems.py
+scripts/test_game_versions.py
 scripts/test_gil.mjs
 scripts/test_graph_edit.py
 scripts/test_interfaces.py

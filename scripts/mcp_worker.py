@@ -184,6 +184,10 @@ def production_continuation(report, request):
                           report.get('files', report.get('files_sha256', {})).get('level.gil')},
                 'description': str(output / 'source' / 'game.json'),
                 'note': '续改时在隔离副本中编辑 description，用最新导出的关卡合并，保留原件。'}
+        manifest = Path(request['arguments']['output']) / 'level/manifest.json'
+        if manifest.is_file():
+            continuation['resume_arguments'] = {'input': str(output / 'level/manifest.json'),
+                                                'sha256': sha_file(manifest), 'scope': 'version'}
         preview = Path(request['arguments']['output']) / 'level/beyond'
         if (preview / 'preview.png').is_file() and (preview / 'external-simulation.json').is_file():
             check = read_json(preview / 'external-simulation.json')
@@ -325,7 +329,12 @@ def main():
             path=Path(args['input'])
             if op=='project_inspect':
                 from project_index import build,consumers,inspect,inspect_summary,search
-                if args.get('scope') == 'effects':
+                if args.get('scope') == 'version':
+                    from game_history import resume
+                    if path.name != 'manifest.json' or path.parent.name != 'level':
+                        raise ValueError('接续委托需要上次的 level/manifest.json')
+                    result = resume(path.parent.parent, include_sources=args.get('query') == 'sources')
+                elif args.get('scope') == 'effects':
                     from project_index import effect_search
                     result = effect_search(path, args['query'], near_m=args.get('near_m'),
                                            radius_m=args.get('radius_m'), limit=args.get('limit', 20))
@@ -334,11 +343,12 @@ def main():
                 else:
                     result=build(path.read_bytes(),include_defaults=True)
                     result['inputs']={str(path):result['artifacts']['level']['sha256']}
-                if 'query' in args and args.get('scope') != 'effects':
-                    result=search(result,args['query'],args.get('kind'),args.get('limit',20))
-                elif 'selector' in args:
-                    result=consumers(result,args['selector'],args.get('transitive',False))
-                if args.get('summary'):result=inspect_summary(result)
+                if args.get('scope') not in ('version', 'effects'):
+                    if 'query' in args:
+                        result=search(result,args['query'],args.get('kind'),args.get('limit',20))
+                    elif 'selector' in args:
+                        result=consumers(result,args['selector'],args.get('transitive',False))
+                    if args.get('summary'):result=inspect_summary(result)
             else:
                 if op=='level_inspect':
                     from level_report import report

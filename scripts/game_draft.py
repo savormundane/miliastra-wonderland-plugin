@@ -6,7 +6,7 @@ import tempfile
 from authoring_io import PLUGIN, read_json, sha_file, write_json
 
 
-DRAFT_KEYS = {'schema', 'name', 'ui', 'players', 'level', 'scene', 'spawn', 'behaviors', 'rules', 'signals'}
+DRAFT_KEYS = {'schema', 'name', 'intent', 'ui', 'players', 'level', 'scene', 'spawn', 'behaviors', 'rules', 'signals'}
 MAX_SOURCE_BYTES = 256 * 1024
 
 
@@ -44,7 +44,7 @@ def validate(game, screen_lua=None):
         raise ValueError('游戏描述超过 256 KiB，请改用工程文件')
 
 
-def create(game, output, screen_lua=None):
+def create(game, output, screen_lua=None, *, input=None, sha256=None):
     from production_core import produce
 
     validate(game, screen_lua)
@@ -53,6 +53,14 @@ def create(game, output, screen_lua=None):
         if screen_lua is not None:
             (source / 'screen.lua').write_bytes(screen_lua.encode('utf-8'))
         write_json(source / 'game.json', game)
+        if input is not None:
+            from game_update import update
+            manifest = Path(input).resolve()
+            if manifest.name != 'manifest.json' or manifest.parent.name != 'level' or not manifest.is_file():
+                raise ValueError('续改需要上一版 level/manifest.json')
+            if sha256 is not None and sha_file(manifest) != sha256:
+                raise ValueError('上一版已经变化')
+            return update(source / 'game.json', manifest.parent.parent, output)
         return produce(source / 'game.json', output)
 
 

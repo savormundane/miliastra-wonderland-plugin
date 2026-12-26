@@ -996,6 +996,7 @@ def apply(data, spec, base, *, bindings=None):
         'add_scene_points',
         'add_point_light',
         'add_native_movers',
+        'retime_path_mover',
         'set_native_preset_state',
         'append_client_ui',
         'bind_client_lua',

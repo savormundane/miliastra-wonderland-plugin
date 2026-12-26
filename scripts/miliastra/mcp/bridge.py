@@ -35,7 +35,7 @@ READ_FILE_OPERATIONS={
 }
 OPTIONAL_FIELDS={**READ_FILE_OPERATIONS,
                  'doctor':('file_tools','interactive'),
-                 'create_game':('screen_lua',),
+                 'create_game':('screen_lua','input','sha256'),
                  'api_lookup':('version',),'native_plan':('patch','spec','spec_sha256','summary'),'produce':('summary',),
                  'simulate':('preview','mapping','recording','recording_sha256','compare'), 'asset_generate':('template_index','preview'),
                  'nodes_lookup':('query','scope','limit'),'verify':('rebuild','portable','trusted_inputs_sha256','artifacts_only')}
@@ -196,6 +196,9 @@ class Bridge:
             if 'selector' not in args or type(args['transitive']) is not bool:
                 raise ValueError('transitive requires a selector and a boolean value')
         if operation == 'project_inspect':
+            if args.get('scope') == 'version':
+                if set(args) & {'kind', 'selector', 'limit', 'transitive'} or args.get('query') not in (None, 'sources'):
+                    raise ValueError('version 可选 query=sources 获取两版可编辑底稿')
             if args.get('scope') == 'effects':
                 if 'query' not in args or 'kind' in args:
                     raise ValueError('effects requires an effect query without kind')
@@ -274,6 +277,8 @@ class Bridge:
         if operation == 'create_game':
             from game_draft import validate
             validate(args['game'], args.get('screen_lua'))
+            if ('input' in args) != ('sha256' in args):
+                raise ValueError('续改需要上一版 level/manifest.json 和对应的 sha256')
         if trial and context['output_source'] == 'plugin_data':
             output_root.mkdir(parents=True, exist_ok=True)
         if 'output' in args:

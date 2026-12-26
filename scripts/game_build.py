@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from authoring_io import read_json, resolve
+from game_history import BASELINE, validate_intent
 from game_rules import (COUNTDOWN, CREATED, ENTER, HIT, KIND, LEAVE, MINE, MOTION_STOP, OPTION, SEQUENCE, TEAM, Book, World, vector)
 
 
@@ -85,7 +86,8 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
     original = json.loads(json.dumps(game))
     from game_systems import BEHAVIOUR_PARTS, SECTIONS, Systems, element_parts, look_up, music_seconds
 
-    schema(game, ('schema', 'name', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', *SECTIONS), ('schema', 'name'))
+    validate_intent(game.get('intent', {}))
+    schema(game, ('schema', 'name', 'intent', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', *SECTIONS), ('schema', 'name'))
     if not isinstance(game['name'], str) or not game['name'].strip():
         raise ValueError('游戏描述需要 name')
     out = Path(source_dir)
@@ -632,8 +634,6 @@ def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None 
             report['game']['play'] = 'level/play.json'
         return seal(stage, report)
 
-
-BASELINE = 'built-source.zip'
 
 
 def keep_baseline(source: Path, level_dir: Path) -> None:

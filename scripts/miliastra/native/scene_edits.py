@@ -777,6 +777,41 @@ def read_path_movers(data, entity, section=5):
     return result
 
 
+def retime_path_mover(data, op):
+    """Patch just the seconds at each existing native waypoint. Require an explicit owner."""
+    schema(op, ('op', 'section', 'entity_id', 'name', 'seconds'), ('op', 'section', 'entity_id', 'name', 'seconds'))
+    number, records, target, _ = dynamic_target(data, op)
+    carrier = 8 if number == 4 else 7
+    block = typed_record(target, carrier, 4, strict=True)
+    if block is None:
+        raise ValueError('没有可独立修改的本地路径')
+    ident, name, durations = op['entity_id'], op['name'], op['seconds']
+    before = read_path_movers(data, ident, number)
+    path = one((p for p in before if p['name'] == name), 'Path mover')
+    if (not isinstance(durations, list) or len(durations) != len(path['waypoints'])
+            or any(type(s) not in (int, float) or not 0 < s <= 600 for s in durations)):
+        raise ValueError('每个已有路径点需要一个大于零且不超过 600 秒的时长')
+    times = [struct.unpack('<f', struct.pack('<f', v))[0] for v in durations]
+    if min(times) <= 0:
+        raise ValueError('路径点时长太短')
+    motions = get(block, 14)
+    record = one((r for r in vals(fields(motions), 3) if get(r, 501, 0) == path['motion_id']), 'Path record')
+    body = get(record, 511)
+    iterator = iter(times)
+    steps = b''.join(msg(501, patch_fields(value, {4: (5, next(iterator))})) if (key, wire) == (501, 2)
+                     else raw for key, wire, value, raw in fields(get(body, 502)))
+    changed = patch_fields(record, {511: (2, patch_fields(body, {502: (2, steps)}))})
+    newer = patch_fields(block, {14: (2, replace_message(motions, 3, record, changed))})
+    placed = replace_message(target, carrier, block, newer)
+    updated = set_section(data, number, replace_message(records, 1, target, placed))
+    original = [p['seconds'] for p in path['waypoints']]
+    for waypoint, seconds in zip(path['waypoints'], times):
+        waypoint['seconds'] = seconds
+    if read_path_movers(updated, ident, number) != before:
+        raise ValueError('运动时长读回不符')
+    return updated, {'section': number, 'entity_id': ident, 'name': name, 'before': original, 'after': times}
+
+
 def add_native_movers(data, op):
     from authoring_io import PLUGIN, sha_file
     from miliastra.native.gameplay import name_value, number
@@ -916,5 +951,5 @@ def set_linear_motion(data, op):
 
 SCENE_EDITS = {fn.__name__: fn for fn in (
     duplicate_entities, set_object_look, set_object_transform, set_entity_transform, set_decoration, append_decorations,
-    add_box_trigger, add_native_movers, set_linear_motion, set_native_preset_state,
+    add_box_trigger, add_native_movers, retime_path_mover, set_linear_motion, set_native_preset_state,
 )}

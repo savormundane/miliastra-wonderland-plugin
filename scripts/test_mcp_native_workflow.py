@@ -1767,6 +1767,19 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertTrue(Path(saved['description']).is_file())
                 again = await self.call(client, 'simulate', {**result['play_arguments'], 'output': '再试'})
                 self.assertEqual(again['result']['checks']['assertions']['executed'], 3)
+                opened = await self.call(client, 'project_inspect', dict(saved['resume_arguments'], query='sources'))
+                state = opened['result']
+                self.assertEqual(state['current']['screen_lua'], lua)
+                self.assertFalse(state['unbuilt_changes'])
+                self.assertEqual(result['version']['revision'], state['version']['revision'])
+                spec = state['current']['game']
+                spec['intent'] = {'request': '保留点灯规则，给脚本补一句说明。', 'keep': ['点空白处不会亮']}
+                revised = await self.call(client, 'create_game', {
+                    'input': saved['resume_arguments']['input'], 'sha256': opened['inputs_sha256']['input'],
+                    'game': spec, 'screen_lua': lua + '\n-- 灯火\n', 'output': '改版'})
+                self.assertEqual(revised['result']['version']['parent'], result['version']['revision'])
+                self.assertTrue((self.outputs / '改版/history/level.gil').is_file())
+                self.assertEqual(revised['result']['checks']['playtest_cases'], 'passed')
                 self.assertFalse(list(empty.iterdir()))
 
         asyncio.run(run())

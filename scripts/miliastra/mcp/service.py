@@ -317,7 +317,7 @@ def server(bridge):
         sha256: OptionalInputChecksum = None,
         selector: Annotated[dict[str, str | StrictInt] | None, Field(description='定位已知对象的选择器。与 query 二选一。')] = None,
         transitive: Annotated[bool | None, Field(description='给出 selector 时，可包含间接引用。')] = None,
-        scope: Annotated[Literal['scene', 'gameplay', 'effects'] | None, Field(description='按实际行为定位用 effects 搭配 query。scene 查场景，gameplay 查玩法。')] = None,
+        scope: Annotated[Literal['scene', 'gameplay', 'effects', 'version'] | None, Field(description='接续委托用 version 读取 level/manifest.json，可加 query=sources。按行为定位用 effects 搭配 query。scene 查场景，gameplay 查玩法。')] = None,
         summary: Annotated[bool, Field(description='返回工程概览。与 query 互斥。')] = False,
         query: Annotated[str | None, Field(description='effects 用操作或事件关键词（如传送、结算、运动器），其他范围用对象名或关键词。')] = None,
         kind: Annotated[str | None, Field(description='给出 query 时，按对象类型筛选。')] = None,
@@ -355,9 +355,11 @@ def server(bridge):
         output: OutputDirectory,
         ctx: Context,
         screen_lua: Annotated[str | None, Field(description='可选的完整界面 Lua 源码。描述和脚本各限 256 KiB。')] = None,
+        input: Annotated[str | None, Field(description='续改自包含作品时传上次的 level/manifest.json。')] = None,
+        sha256: OptionalInputChecksum = None,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
-        """没有通用文件编辑工具时从空白制作新作品。返回工程副本、关卡和可用的续改入口。已有文件用 produce。"""
-        result = await call('create_game', ctx, game=game, output=output, screen_lua=screen_lua)
+        """没有通用文件编辑工具时制作或续改自包含作品。续改请先用 project_inspect 读取 version 和清单摘要。返回工程副本、关卡和可用的续改入口。已有文件用 produce。"""
+        result = await call('create_game', ctx, game=game, output=output, screen_lua=screen_lua, input=input, sha256=sha256)
         return _preview_result(result, images_first=True, error_on_failure=False)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def produce(

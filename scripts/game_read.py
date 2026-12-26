@@ -266,7 +266,7 @@ def read(level: str | Path, out: str | Path, *, name: str | None = None) -> dict
                   'description': 'source/game.json', 'output_directory': str(out)}
         write_json(level_dir / 'read-report.json', report)
         from game_delivery import seal
-        seal(staging, kind=report['kind'])
+        report['version'] = seal(staging, kind=report['kind'])['version']
         if sha_file(level) != report['level_sha256']:
             raise ValueError('读回期间原关卡已更改，请重新读回当前版本')
     return report

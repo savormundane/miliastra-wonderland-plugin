@@ -22,7 +22,7 @@ def source_path(level, name, checked):
     raise ValueError('Unknown game input location: ' + name)
 
 
-def seal(folder, report=None, *, kind='production', parent=None):
+def seal(folder, report=None, *, kind='production', parent=None, revision=None):
     """Bind the final level, replay, recoverable baseline and editable sources after all writes."""
     source = folder / 'source'
     level = folder / 'level'
@@ -35,7 +35,12 @@ def seal(folder, report=None, *, kind='production', parent=None):
         return value
 
     result = dict(report or {'schema': 2, 'kind': kind, 'editor_tested': False, 'host_tested': False})
+    from game_history import record
     result.setdefault('status', 'passed')
+    result['version'] = record(folder, **(revision or {}))
+    for filename in ('read-report.json', 'update-report.json'):
+        if (level / filename).is_file():
+            write_json(level / filename, {**read_json(level / filename), 'version': result['version']})
     inputs = {relative(name): digest for name, digest in result.get('inputs', {}).items()}
     for name, digest in inventory(source).items():
         if inputs.setdefault('source/' + name, digest) != digest:
