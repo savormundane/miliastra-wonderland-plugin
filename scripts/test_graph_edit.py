@@ -8,20 +8,26 @@ from miliastra.native.core import audit, get, model
 from miliastra.native.graph_edit import apply_edit, edit
 from miliastra.native.graph_file import read_variable, variable_bytes, with_version, write
 from miliastra.native.graph_source import SourceError
+from miliastra.native.graph_file import kind_of
 from miliastra.native.graph_words import Words
+from editor_levels import editor_level
 
 PLUGIN = Path(__file__).resolve().parents[1]
-SAVED = PLUGIN / 'scripts/test-levels'
-MINIMAL, STRUCTURES, SIGNALS = SAVED / 'minimal.gil', SAVED / 'structures.gil', SAVED / 'signals.gil'
-LEVELS = [MINIMAL, STRUCTURES, SIGNALS, SAVED / 'variables.gil', SAVED / 'notify-server.gil', SAVED / 'client-nodes.gil',
-          PLUGIN / 'samples/creator-demos/gil/entrance.gil']
+ENTRANCE = PLUGIN / 'samples/creator-demos/gil/entrance.gil'
+
+
+def kept_issues(test, before, after):
+    """An edit may not add audit problems to a level the editor saved."""
+    old = audit(before)['issues']
+    test.assertFalse([issue for issue in audit(after)['issues'] if issue not in old])
 
 
 class Level:
     def __init__(self, path, name=None):
         self.data = path.read_bytes()
         self.words = Words(model(self.data))
-        self.record = next(graph for graph in self.words.contents['graphs'] if name in (None, graph['name']))
+        self.record = next(graph for graph in self.words.contents['graphs']
+                           if (graph['name'] == name if name else kind_of(graph) == 'server'))
         self.code = write(self.record, self.words)[0]
 
     def put(self, code):
@@ -37,7 +43,7 @@ def event(body, name='on_实体销毁时'):
 
 class RoundTripTests(unittest.TestCase):
     def test_text_without_an_edit_gives_back_the_same_bytes(self):
-        for path in LEVELS:
+        for path in [*map(editor_level, ('small', 'structures', 'signals', 'variables', 'client')), ENTRANCE]:
             words = Words.read(path.read_bytes())
             for record in words.contents['graphs'] + words.contents['composite_graphs']:
                 with self.subTest(path=path.name, graph=record['name']):
@@ -46,7 +52,7 @@ class RoundTripTests(unittest.TestCase):
                     self.assertFalse(any(report.values()))
 
     def test_every_node_can_be_written_again_from_its_text(self):
-        for path in (STRUCTURES, PLUGIN / 'samples/creator-demos/gil/entrance.gil', SAVED / 'notify-server.gil'):
+        for path in (editor_level('structures'), ENTRANCE, editor_level('variables')):
             words = Words.read(path.read_bytes())
             for record in words.contents['graphs'] + words.contents['composite_graphs']:
                 if record['name'] == '新建过滤器节点图':  # Holds nodes whose type nobody has chosen.
@@ -58,7 +64,7 @@ class RoundTripTests(unittest.TestCase):
                     self.assertEqual(len(record['nodes']), report['added'])
 
     def test_variables_keep_type_value_and_exposure(self):
-        words = Words.read((SAVED / 'variables.gil').read_bytes())
+        words = Words.read(editor_level('variables').read_bytes())
         count = 0
         for record in words.contents['graphs']:
             for raw in filter(None, vals(fields(record['raw']), 6)):
@@ -67,13 +73,13 @@ class RoundTripTests(unittest.TestCase):
                     continue
                 count += 1
                 self.assertEqual(variable, read_variable(variable_bytes(variable, words), words))
-        self.assertGreater(count, 15)
+        self.assertGreater(count, 10)
 
 
 class EditTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.level = Level(SIGNALS)
+        cls.level = Level(editor_level('signals'))
 
     def assert_kept(self, graph, but=()):
         for ident, raw in self.level.record['nodes'].items():
@@ -101,7 +107,7 @@ class EditTests(unittest.TestCase):
         打印字符串(self.game, 字符串="收尾")
 '''
         data, graph, words, report = self.level.put(code)
-        self.assertEqual('passed', audit(data)['status'])
+        kept_issues(self, self.level.data, data)
         self.assert_kept(graph)
         self.assertEqual((0, 0), (report['changed'], report['removed']))
         again = write(graph, words)[0]
@@ -129,14 +135,14 @@ class EditTests(unittest.TestCase):
         self.assertEqual((0, 1, 1), (report['added'], report['changed'], report['removed']))
 
     def test_variables_can_be_added_and_changed(self):
-        with_variables = Level(SAVED / 'variables.gil')
+        with_variables = Level(editor_level('variables'))
         code = with_variables.code.replace('GRAPH_VARIABLES = [\n', 'GRAPH_VARIABLES = [\n'
                                            '    GraphVariableConfig(name="新的", variable_type="字符串-整数字典", default_value={"甲": 1}, is_exposed=True),\n')
         data, graph, words, report = with_variables.put(code)
         self.assertEqual(1, report['variables'])
         added = read_variable(vals(fields(graph['raw']), 6)[0], words)
         self.assertEqual(('新的', 'D<Str,Int>', {'甲': 1}, True), (added.name, added.type, added.value, added.exposed))
-        self.assertEqual('passed', audit(data)['status'])
+        kept_issues(self, with_variables.data, data)
 
     def test_wrong_code_names_the_line(self):
         last = len(self.level.code.splitlines()) + 2
@@ -162,7 +168,7 @@ class EditTests(unittest.TestCase):
                 名次 = "2"
             打印字符串(self.game, 字符串=名次)
         '''))
-        self.assertEqual('passed', audit(data)['status'])
+        kept_issues(self, self.level.data, data)
         self.assertIn('设置局部变量(', write(graph, words)[0])
 
     def test_a_file_belongs_to_the_graph_it_was_read_from(self):
@@ -177,7 +183,7 @@ class EditTests(unittest.TestCase):
 
 class DeclaredNodeTests(unittest.TestCase):
     def test_structures(self):
-        level = Level(STRUCTURES)
+        level = Level(editor_level('structures'))
         name, members = next((words_name, ident) for ident, words_name in level.words.structs.items()
                              if words_name in level.words.struct_ids and any(
                                  level.words.declaration_kind(k) == 1004 and level.words.subject(k) == ident for k in level.words.definitions))
@@ -197,7 +203,7 @@ class DeclaredNodeTests(unittest.TestCase):
         self.assertIn(f'"结构体列表:{name}"', write(graph, words)[0])
 
     def test_signals(self):
-        level = Level(SIGNALS)
+        level = Level(editor_level('signals'))
         kinds = {level.words.declaration_kind(ident): ident for ident in level.words.definitions}
         name = level.words.subject(kinds[1001])
         data, graph, words, report = level.put(level.code + f'''
@@ -205,7 +211,7 @@ class DeclaredNodeTests(unittest.TestCase):
     def on_收到信号(self, 信号来源实体: "实体"):
         发送信号(self.game, 信号名="{name}")
 ''')
-        self.assertEqual('passed', audit(data)['status'])
+        kept_issues(self, level.data, data)
         again = write(graph, words)[0]
         self.assertIn(f'@监听信号("{name}")', again)
         self.assertIn(f'发送信号(self.game, 信号名="{name}"', again)

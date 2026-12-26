@@ -125,7 +125,8 @@ class ReleaseBehaviorTests(unittest.TestCase):
         from level_inventory import container, fields, unique, vals
 
         # 编辑器存下的关卡：根控件清单正好是所有没有父级的控件。
-        editor_levels = sorted((Path(__file__).resolve().parent / 'test-levels').glob('*.gil'))
+        from editor_levels import editor_levels as saved
+        editor_levels = saved()
         checked = 0
         for path in editor_levels:
             section = unique(container(path.read_bytes())[1], 9, default=None)
@@ -720,7 +721,8 @@ class TimerFixture:
         from miliastra.native.signals import audit_gia_signals, declared_ports
         from node_build import build as compile_graphs
 
-        base = PLUGIN / 'scripts/test-levels/minimal.gil'
+        from editor_levels import editor_level
+        base = editor_level('small')
         source = '''"""
 graph_id: static_definition_graph
 graph_name: StaticDefinitionGraph

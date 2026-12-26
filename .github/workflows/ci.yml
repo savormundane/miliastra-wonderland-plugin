@@ -163,6 +163,11 @@ jobs:
         run: |
           "MILIASTRA_TEST_BEYOND_ARCHIVE=$env:RUNNER_TEMP/canvas.zip" >> $env:GITHUB_ENV
           python -B -c "import os,sys; from pathlib import Path; sys.path.insert(0,'scripts'); from beyond_native import download_native_archive,read_native_lock; download_native_archive(read_native_lock(Path('vendor/beyond')), Path(os.environ['RUNNER_TEMP']) / 'canvas.zip')"
+      - name: Fetch the editor-saved levels used by tests
+        shell: pwsh
+        run: |
+          git clone --depth 1 --quiet https://github.com/savormundane/miliastra-wonderland-hub "$env:RUNNER_TEMP/hub"
+          "MILIASTRA_HUB=$env:RUNNER_TEMP/hub" >> $env:GITHUB_ENV
       - name: Run selected Python regressions
         env:
           TESTS: ${{ needs.repository.outputs.tests }}

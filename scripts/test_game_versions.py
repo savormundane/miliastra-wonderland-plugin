@@ -4,6 +4,7 @@ import shutil
 import tempfile
 import unittest
 from zipfile import ZipFile
+from editor_levels import editor_level
 
 from authoring_io import PLUGIN, read_json, sha, write_json
 from game_history import archive_sources, resume
@@ -137,10 +138,10 @@ class GameVersions(unittest.TestCase):
     def test_readback_keeps_record_ids_and_graphs_when_only_the_description_is_sent(self):
         from game_read import read
 
-        read(PLUGIN / 'scripts/test-levels/notify-server.gil', self.first)
+        read(editor_level('variables'), self.first)
         game = resume(self.first, include_sources=True)['current']['game']
         graph = next(row['source'] for row in game['existing']['graphs'] if 'source' in row)
-        game['players'] = {'variables': [{'name': '声望', 'type': 'integer', 'default': 9}]}
+        game.setdefault('players', {}).setdefault('variables', []).append({'name': '声望', 'type': 'integer', 'default': 9})
         game['goals'] = {'win': {'variable': '声望', '>=': 9}}
         write_json(self.spec, game)
         result = update(self.spec, self.first, self.next)

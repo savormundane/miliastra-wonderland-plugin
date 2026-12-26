@@ -72,12 +72,12 @@ def _node_index(scope):
             'scope': scope, 'call': call, 'signature': signature(row), 'type_id': row['id'],
             'graphs': [GRAPH_KINDS[kind] for kind in table_row['graphs'] if kind in GRAPH_KINDS],
             **{key: meta[key] for key in fields if key in meta},
-            **({'aliases': row['former_names']} if row['former_names'] else {}),
+            **({'aliases': row['other_names']} if row['other_names'] else {}),
             'implementation': path, 'implementation_line': table_line(row['id']),
         }
         text = normalize('NFKC', json.dumps(entry, ensure_ascii=False)).casefold()
         names = tuple(normalize('NFKC', name).casefold() for name in (row['name'], call))
-        labels = (*names, *(normalize('NFKC', alias).casefold() for alias in row['former_names']))
+        labels = (*names, *(normalize('NFKC', alias).casefold() for alias in row['other_names']))
         embedded = [label for label in labels if len(label) >= 2 and re.search(r'[\u3400-\u9fff]', label)]
         records.append((entry, _digest(TABLE), text, names, labels, embedded))
     return records

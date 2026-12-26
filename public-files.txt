@@ -175,6 +175,7 @@ scripts/delivery_verify.py
 scripts/dependency_runner.py
 scripts/dsh-paths.mjs
 scripts/dsh-runtime-check.mjs
+scripts/editor_levels.py
 scripts/evidence_report.py
 scripts/experiments.py
 scripts/game_adjustments.py
@@ -416,14 +417,6 @@ scripts/scene_authoring.py
 scripts/scene_pixel_art.py
 scripts/scene_preview.py
 scripts/studio_gil.mjs
-scripts/test-levels/SOURCE.json
-scripts/test-levels/client-nodes.gil
-scripts/test-levels/graphs.gil
-scripts/test-levels/minimal.gil
-scripts/test-levels/notify-server.gil
-scripts/test-levels/signals.gil
-scripts/test-levels/structures.gil
-scripts/test-levels/variables.gil
 scripts/test_agent_protocols.py
 scripts/test_art_capabilities.py
 scripts/test_beyond_native.py

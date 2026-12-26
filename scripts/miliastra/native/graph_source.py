@@ -6,7 +6,7 @@ import io
 import re
 import tokenize
 
-from graph_language import assembly, fill_ins, former_ports, identifier, spellings
+from graph_language import assembly, fill_ins, identifier
 from miliastra.native.graph_frame import ENTRY, EXIT, INPUTS, OUTPUT, frame_row, role
 from miliastra.native.graph_ir import CLASSES, Constant, Link, Node, base
 from miliastra.native.graph_sugar import LOOKUPS, plain_calls
@@ -58,7 +58,6 @@ STORES = {'获取自定义变量': '自定义变量', '设置自定义变量': '
 CHANCE = {'获取随机整数', '获取随机浮点数', '获取随机数', '权重随机'}
 # Reading and writing a variable of the graph: which pin carries its value.
 GRAPH_VARIABLES = {337: ('out', 0), 323: ('in', 1)}
-OLD_STRUCT_PORTS = {'结构体实例'}
 
 
 class Unusable(Exception):
@@ -131,7 +130,6 @@ class Reader:
                 raise SourceError(exc.msg, line=exc.lineno) from exc
         self.remarks = remarks(code)
         self.calls, self.symbols = words.vocabulary(kind)[0], {}
-        self.former = spellings('server' if kind == 'server' else 'client')
         for name, ident in self.calls.items():
             row = nodes().get(ident)
             if row and row['zh'] in OPERATORS:
@@ -237,7 +235,6 @@ class Reader:
             names = {name: index for index, name in self.words.ports(row['id'])['out'].items()}
             for position, parameter in enumerate(parameters):
                 output = names.get(parameter.arg)
-                output = names.get(self.former_port(row, parameter.arg)) if output is None else output
                 if output is None and position < len(names) and re.sub(r'_\d+$', '', parameter.arg) in names:
                     output = names[re.sub(r'_\d+$', '', parameter.arg)]
                 if output is None:
@@ -286,7 +283,7 @@ class Reader:
         if name.startswith('信号_'):
             return self.declaration(LISTEN, name.removeprefix('信号_'), item)
         for spelling in dict.fromkeys((self.events.get(item.name, name), name, re.sub(r'_\d+$', '', name))):
-            ident = self.calls.get(identifier(spelling)) or self.former.get(spelling, {}).get('id')
+            ident = self.calls.get(identifier(spelling))
             row = self.row(ident) if ident else None
             if row and row.get('flow_out') and not row.get('flow_in'):
                 return row
@@ -891,7 +888,7 @@ class Reader:
         """Why a name cannot be called here: a node of other graphs, or a slip of the pen."""
         here, places = GRAPH_NAMES[self.kind], []
         for kind in GRAPH_NAMES:
-            if name in self.words.vocabulary(kind)[0] or name in spellings('server' if kind == 'server' else 'client'):
+            if name in self.words.vocabulary(kind)[0]:
                 places.append(GRAPH_NAMES[kind])
         if places and here not in places:
             return f"「{name}」不能用在{here}里，它是{'、'.join(places)}的节点。"
@@ -912,9 +909,6 @@ class Reader:
         name = item.func.id
         if (name == 'len' or name in LOOKUPS) and name not in self.calls:
             return self.by_container(name, item.args, item, hint)
-        if name not in self.calls and name in self.former and name not in DECLARED_CALLS:
-            row = self.row(self.former[name]['id'])
-            return self.hinted(self.call_node(item, row), hint)
         if name in DECLARED_CALLS and (name not in self.calls or any(
                 keyword.arg in ('信号名', '结构体名') for keyword in item.keywords)):
             return Whole(self.call_node(item, self.declared_row(name, item), hint).id)
@@ -949,9 +943,6 @@ class Reader:
         call = ast.copy_location(ast.Call(func=ast.Name(id=name), args=item.args, keywords=item.keywords), item)
         return self.hinted(self.call_node(call, self.row(ident), into=entry), hint)
 
-    def former_port(self, row, name):
-        return former_ports(row).get(name, name) if 'definition' not in row or name in OLD_STRUCT_PORTS else name
-
     def call_node(self, item, row, hint=None, into=0):
         ports = {name: index for index, name in self.words.ports(row['id'])['in'].items()}
         values, kind, written = {}, None, {}
@@ -962,8 +953,6 @@ class Reader:
         for index, argument in zip(order, positional):
             values[index], written[index] = self.expression(argument), argument
         for keyword in item.keywords:
-            if keyword.arg not in ports and keyword.arg:
-                keyword = ast.copy_location(ast.keyword(arg=self.former_port(row, keyword.arg), value=keyword.value), keyword)
             if keyword.arg == '类型' and generic_names(row) and 'definition' not in row:
                 kind = keyword.value
             elif keyword.arg == '流程入':

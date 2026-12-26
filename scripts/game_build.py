@@ -456,7 +456,7 @@ def expand(path: str | Path, source_dir: str | Path, earlier: Path | None = None
                 places += [f'if 序号 == {slot}:', f'    设置自定义变量(self.game, 目标实体=玩家, 变量名="{TEAM}", 变量值={number}, 是否触发事件=False)']
         for slots, position, rotation in systems.starts:
             for slot in slots:
-                places += [f'if 序号 == {slot}:', f'    传送玩家(self.game, 玩家实体=玩家, 目标位置={vector(position)}, 目标旋转={vector(rotation)})']
+                places += [f'if 序号 == {slot}:', f'    传送玩家_超限(self.game, 玩家实体=玩家, 目标位置={vector(position)}, 目标旋转={vector(rotation)})']
         book.player().on(*CREATED, MINE, None, places)
     for skill, slot in systems.slots:
         book.character().on(*CREATED, ['玩家 = 获取角色归属的玩家实体(self.game, self.owner_entity)'], None, [

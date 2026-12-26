@@ -90,7 +90,6 @@ Documentation is in Chinese.
 
 **Node graphs and simulation**
 
-- Thanks to Ayaya_Miliastra_Editor for laying the groundwork for the node graph toolchain. [Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
 - Thanks to miliastra-beyond-simulator for offline simulation and interface preview. [miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
 - Thanks to miliastra-search for organizing node IDs, ports and enums. [miliastra-search](https://github.com/klee-windtrace/miliastra-search)
 
@@ -107,6 +106,10 @@ Documentation is in Chinese.
 
 <details>
 <summary>Past references & inspiration</summary>
+
+**Node graphs and simulation**
+
+- Thanks to Ayaya_Miliastra_Editor for laying the groundwork for the node graph toolchain; Graph Code follows its way of writing graphs. [Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
 
 **Platform material and assets**
 

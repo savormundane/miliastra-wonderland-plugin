@@ -6,7 +6,6 @@
 
 | 内容 | 来源与许可 | 本项目中的使用 |
 | --- | --- | --- |
-| Ayaya_Miliastra_Editor | [上游](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)，[GPL-3.0](LICENSE) | 部分节点的旧名称、说明和漏写端口时的默认值，收入 [native-nodes.json](scripts/native-nodes.json)；测试用的小关卡，原样放在 [test-levels](scripts/test-levels/SOURCE.json) |
 | Beyond | [上游](https://github.com/1475505/miliastra-beyond-simulator)，[GPL-3.0-only](vendor/beyond/LICENSE) | 客户端 Lua 运行时（官方 Lua 5.3.6 编译的 WASM 和宿主接口）及无界面预览源码。上游提交见[修订锁](scripts/beyond-revision.json)，随包文件及其校验值见[bundle](vendor/beyond/bundle.json) |
 | luaparse | Oskar Schöldström，[MIT](vendor/luaparse/LICENSE) | Lua 语法解析器 |
 | miliastra-lua-api | haminpants，[上游](https://github.com/haminpants/miliastra-lua-api)，[MIT](vendor/miliastra-lua-api/LICENSE) | 客户端 Lua API 类型注解，供可选的 LuaLS 类型检查使用；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-lua-api/SOURCE.json) |

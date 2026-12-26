@@ -509,9 +509,9 @@ class ChineseLookupTests(unittest.TestCase):
             self.assertEqual(character['id'], ident)
         self.assertEqual(search_resources('7.2', '10000147', 'character')['matches'], 0)
         self.assertEqual(knowledge.official_api_usage('7.3').keys(), knowledge.official_api_usage('7.2').keys())
-        for name in ('取余运算', '余运算', '激活实体组件上的基础运动器'):
+        for name in ('取余运算', '激活实体组件上的基础运动器'):
             node, = catalog(name, 'server', 1)['nodes']
-            self.assertIn(name, [node['name'], *node['aliases']])
+            self.assertEqual(name, node['name'])
 
         beyond = profile('7.3', 'beyond')['limits']
         self.assertEqual((beyond['level_players'], beyond['level_factions']), (16, 30))

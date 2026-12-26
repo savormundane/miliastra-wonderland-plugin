@@ -10,8 +10,9 @@ from miliastra.native import core
 from miliastra.native.lint import LIMITS, collect, findings
 
 ROOT = Path(__file__).resolve().parents[1]
+from editor_levels import editor_level
+
 SAMPLE = ROOT / 'samples/creator-demos/gil/entrance.gil'
-SIGNALS = ROOT / 'scripts/test-levels/signals.gil'
 SEND_DEF, LISTEN_DEF, COMPOSITE_DEF = 0x40000001, 0x40000002, 0x40000003
 COMPOSITE = 0x60000001
 
@@ -84,7 +85,7 @@ def composite_level(ordinary, composites):
 
 
 def signal_level(*, legacy, send):
-    model = core.model(SIGNALS.read_bytes())
+    model = core.model(editor_level('signals').read_bytes())
     row = model['signals'][0]
     declarations = b''.join(msg(2, msg(1, d)) for d in model['definitions'].values())
     uses = b''
@@ -264,7 +265,7 @@ class RawLayoutTests(unittest.TestCase):
     def test_raw_layout_reads_what_the_main_parser_rejects(self):
         from level_inventory import container, raw_layout
 
-        data = SIGNALS.read_bytes()
+        data = editor_level('signals').read_bytes()
         good = raw_layout(data)
         self.assertEqual(good['status'], 'passed')
         self.assertEqual(len(good['fields']), len(container(data)[1]))

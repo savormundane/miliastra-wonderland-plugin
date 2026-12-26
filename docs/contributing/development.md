@@ -24,6 +24,8 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 
 ## 按改动选检查
 
+读写节点图、信号和结构体的测试要用编辑器存下的关卡。把[资产中心仓库](https://github.com/savormundane/miliastra-wonderland-hub)克隆到本地，设 `MILIASTRA_HUB` 为它的路径；没设时这些测试跳过，CI 每次都会取。
+
 | 改了什么 | 在仓库根运行 |
 | --- | --- |
 | 文档、安装链接、清单 | `python -B scripts/check_repository.py` |

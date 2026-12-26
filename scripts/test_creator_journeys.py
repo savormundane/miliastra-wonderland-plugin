@@ -7,6 +7,7 @@ import tempfile
 from textwrap import indent
 import unittest
 from unittest.mock import patch
+from editor_levels import editor_level
 
 from authoring_io import PLUGIN, read_json, sha, write_json
 from delivery_verify import verify
@@ -375,7 +376,7 @@ end
         marker = self.root / '改版.reading' / '作者手稿.txt'
         marker.parent.mkdir()
         marker.write_text('请保留', encoding='utf-8')
-        fixture = PLUGIN / 'scripts/test-levels/signals.gil'
+        fixture = editor_level('signals')
         with patch('miliastra.native.graph_file.write_all', side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 read(fixture, self.next)
@@ -388,7 +389,7 @@ end
     def test_losing_a_race_never_cleans_the_other_export(self):
         from game_build import keep_baseline
 
-        fixture = PLUGIN / 'scripts/test-levels/signals.gil'
+        fixture = editor_level('signals')
         marker = self.next / '其他会话.txt'
 
         def race(source, level):
@@ -474,7 +475,7 @@ end
         create = {'op': 'add_native_variables', 'template_id': template,
                   'variables': [{'name': name, 'type': 'integer', 'default': 50}]}
         change = {'op': 'set_custom_variable_default', 'name': name, 'section': 4, 'entity_id': template, 'value': 80}
-        raw = (PLUGIN / 'scripts/test-levels/signals.gil').read_bytes()
+        raw = (editor_level('signals')).read_bytes()
         before, _ = edit(raw, [4, 5], create, dict(change, section=5, entity_id=template + 1, value=88))
         with self.assertRaises(ValueError) as caught:
             edit(before, [4], change)
