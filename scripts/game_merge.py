@@ -46,7 +46,8 @@ def _values(data, player):
     graphs = unique_rows(full['graphs'], lambda g: g['name'])
     objects = spatial_objects(header, root)
     placed = unique_rows(vals(fields(unique(root, 5, default=b'')), 1), lambda r: get(r, 1, 0))
-    return variables, scripts, graphs, objects, placed
+    group = get(unique(root, 11, default=b''), 6, default=b'')
+    return variables, scripts, graphs, objects, placed, group
 
 
 def _same(one, other):
@@ -146,6 +147,7 @@ class Merge:
 
     def reconcile(self, baseline, source, operations, screen, graph_files):
         if self.left is not None:
+            self._players(operations)
             self._variables(operations)
             self._screens(screen)
             self._objects(baseline, source, operations)
@@ -154,6 +156,30 @@ class Merge:
             raise Conflict(self.base, self.conflicts)
         if self.decisions != {row['decision'] for row in self.applied}:
             raise UpdateRefused('冲突选择已过期，当前版本或目标值发生变化，请重新比对')
+
+    def _players(self, operations):
+        from miliastra.native.gameplay import stream
+
+        def group(data):
+            rows = vals(fields(data), 1)
+            if len(rows) != 1:
+                return None
+            slots = list(stream(get(rows[0], 4, default=b'')))
+            return {'min': get(rows[0], 3, 0, 1), 'max': get(rows[0], 502, 0, len(slots)),
+                    'slots': slots}
+
+        op = next((o for o in operations if o['op'] == 'set_native_player_group'), None)
+        old, live = self.left[5], self.right[5]
+        if not op and old == live:
+            return
+        before, now = group(old), group(live)
+        if not before or not now:
+            if op:
+                raise UpdateRefused('无法唯一核对原来的参赛人数，请重新读回关卡')
+            return
+        target = ({'min': op['min_players'], 'max': op['max_players'],
+                   'slots': list(range(1, op['max_players'] + 1))} if op else None)
+        self.field('players/count', '可参加的人数与席位', before, now, target, changed=bool(op))
 
     def _variables(self, operations):
         old, live = self.left[0], self.right[0]

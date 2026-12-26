@@ -1,0 +1,174 @@
+{
+  "schema": "miliastra-game/v1",
+  "name": "最后一只风筝",
+  "intent": {"request":"两个人抢最后一只风筝，每人五枚松果，先到柜台的人花三枚买到。带去坡顶放飞就赢。","keep":["库存共享","没买到的人不扣松果","重新进店不重复收费"]},
+  "spawn": {"position_m":[0,0.4,-2]},
+  "scene": {
+    "objects": [
+      {"key":"land","name":"风坡","position_m":[0,-0.24,3],"shape":"cube","scale":[13,0.48,15],"color":"#689973"},
+      {"key":"pay","name":"松果柜台","shape":"cube","position_m":[0,0.07,2],"scale":[3,0.14,2],"color":"#F8B04D"},
+      {"key":"go","name":"放飞台","shape":"cube","position_m":[0,0.1,8],"scale":[3,0.2,2],"color":"#66BEC3"},
+      {"key":"pole","name":"风标","shape":"cube","position_m":[2.15,1.3,8.25],"scale":[0.11,2.6,0.11],"color":"#473956"},
+      {"key":"flag","name":"风向旗","shape":"cube","position_m":[2.75,2.2,8.25],"scale":[1.2,0.65,0.13],"color":"#F36852"}
+    ]
+  },
+  "players": {"count":{"min":2,"max":2},"variables":[{"name":"pine","type":"integer","default":5},{"name":"kite","type":"integer"}]},
+  "level": {"variables":[{"name":"stock","type":"integer","default":1}]},
+  "behaviors": [
+    {
+      "object": "pay",
+      "trigger": {"size_m":[3,2,2],"offset_m":[0,1,0]},
+      "on_enter": [
+        {
+          "if": {"var":"stock",">":0},
+          "then": [
+            {
+              "if": {"var":"pine",">=":3},
+              "then": [{"add":"stock","by":-1},{"add":"pine","by":-3},{"set":"kite","to":1},{"teleport":[0,0.4,4.5]}]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": "go",
+      "trigger": {"size_m":[3,2,2],"offset_m":[0,1,0]},
+      "on_enter": [{"if":{"var":"kite","==":1},"then":[{"finish":"win","others":"lose"}]}]
+    }
+  ],
+  "rules": [
+    {"when":{"var":"stock","==":0},"do":[{"each_player":[{"notify":"ticket"}]}]},
+    {"when":{"every":2},"do":[{"each_player":[{"notify":"ticket"}]}]}
+  ],
+  "signals": [
+    {
+      "name": "ticket",
+      "to": "viewer",
+      "fields": [
+        {"name":"viewer","type":"entity"},
+        {"name":"pine","type":"integer"},
+        {"name":"kite","type":"integer"},
+        {"name":"stock","type":"integer"}
+      ]
+    }
+  ],
+  "ui": {
+    "labels": [
+      {
+        "name": "松果",
+        "size": [720,66],
+        "font_size": 32,
+        "text": "剩余 {pine} 枚松果  ·  库存 {stock}",
+        "anchor": "top",
+        "offset_px": [0,-92],
+        "on": "ticket"
+      },
+      {
+        "name": "摊主",
+        "size": [760,70],
+        "font_size": 38,
+        "text": "踩橙色柜台，三枚松果换风筝",
+        "anchor": "top",
+        "offset_px": [0,-22],
+        "on": "ticket",
+        "cases": [{"field":"kite","==":1,"text":"去风向旗旁的蓝台放飞"},{"field":"stock","==":0,"text":"已售罄，松果留着下次用"}]
+      }
+    ]
+  },
+  "trials": {
+    "同刻先到一号": {
+      "players": 2,
+      "steps": [
+        {
+          "player": 1,
+          "to": "松果柜台",
+          "expect": {
+            "variables": {"pine":2,"kite":1},
+            "level": {"stock":0},
+            "text": {"摊主":"去风向旗旁的蓝台放飞","松果":"剩余 2 枚松果  ·  库存 0"},
+            "position_m": [0,0.4,4.5]
+          }
+        },
+        {
+          "player": 2,
+          "to": "松果柜台",
+          "expect": {"variables":{"pine":5,"kite":0},"level":{"stock":0},"text":{"摊主":"已售罄，松果留着下次用","松果":"剩余 5 枚松果  ·  库存 0"}}
+        },
+        {
+          "player": 1,
+          "to": "松果柜台",
+          "expect": {"variables":{"pine":2,"kite":1},"level":{"stock":0},"text":{"摊主":"去风向旗旁的蓝台放飞","松果":"剩余 2 枚松果  ·  库存 0"}}
+        },
+        {
+          "player": 2,
+          "to": "放飞台",
+          "expect": {"variables":{"pine":5,"kite":0},"level":{"stock":0},"text":{"摊主":"已售罄，松果留着下次用","松果":"剩余 5 枚松果  ·  库存 0"},"result":"playing"}
+        },
+        {
+          "player": 1,
+          "to": "放飞台",
+          "expect": {"variables":{"pine":2,"kite":1},"level":{"stock":0},"text":{"摊主":"去风向旗旁的蓝台放飞","松果":"剩余 2 枚松果  ·  库存 0"},"result":"win"}
+        },
+        {
+          "player": 2,
+          "expect": {"variables":{"pine":5,"kite":0},"level":{"stock":0},"text":{"摊主":"已售罄，松果留着下次用","松果":"剩余 5 枚松果  ·  库存 0"},"result":"lose"}
+        }
+      ]
+    },
+    "同刻先到二号": {
+      "players": 2,
+      "steps": [
+        {
+          "player": 2,
+          "to": "松果柜台",
+          "expect": {
+            "variables": {"pine":2,"kite":1},
+            "level": {"stock":0},
+            "text": {"摊主":"去风向旗旁的蓝台放飞","松果":"剩余 2 枚松果  ·  库存 0"},
+            "position_m": [0,0.4,4.5]
+          }
+        },
+        {
+          "player": 1,
+          "to": "松果柜台",
+          "expect": {"variables":{"pine":5,"kite":0},"level":{"stock":0},"text":{"摊主":"已售罄，松果留着下次用","松果":"剩余 5 枚松果  ·  库存 0"}}
+        },
+        {
+          "player": 2,
+          "to": "松果柜台",
+          "expect": {"variables":{"pine":2,"kite":1},"level":{"stock":0},"text":{"摊主":"去风向旗旁的蓝台放飞","松果":"剩余 2 枚松果  ·  库存 0"}}
+        },
+        {
+          "player": 1,
+          "to": "放飞台",
+          "expect": {"variables":{"pine":5,"kite":0},"level":{"stock":0},"text":{"摊主":"已售罄，松果留着下次用","松果":"剩余 5 枚松果  ·  库存 0"},"result":"playing"}
+        },
+        {
+          "player": 2,
+          "to": "放飞台",
+          "expect": {"variables":{"pine":2,"kite":1},"level":{"stock":0},"text":{"摊主":"去风向旗旁的蓝台放飞","松果":"剩余 2 枚松果  ·  库存 0"},"result":"win"}
+        },
+        {
+          "player": 1,
+          "expect": {"variables":{"pine":5,"kite":0},"level":{"stock":0},"text":{"摊主":"已售罄，松果留着下次用","松果":"剩余 5 枚松果  ·  库存 0"},"result":"lose"}
+        }
+      ]
+    },
+    "丢了收据": {
+      "players": 2,
+      "faults": [
+        {"player":1,"signal":"ticket","occurrence":1,"action":"drop"},
+        {"player":2,"signal":"ticket","occurrence":1,"action":"duplicate"}
+      ],
+      "steps": [
+        {"walk":"松果柜台","expect":{"movement":{"reached":true,"reason":"teleported"},"variables":{"pine":2,"kite":1}}},
+        {
+          "player": 2,
+          "expect": {"variables":{"pine":5,"kite":0},"level":{"stock":0},"text":{"摊主":"已售罄，松果留着下次用","松果":"剩余 5 枚松果  ·  库存 0"}}
+        },
+        {"wait":2,"expect":{"variables":{"pine":2,"kite":1},"level":{"stock":0},"text":{"摊主":"去风向旗旁的蓝台放飞","松果":"剩余 2 枚松果  ·  库存 0"}}},
+        {"walk":"放飞台","expect":{"result":"win"}}
+      ]
+    }
+  }
+}

@@ -15,6 +15,7 @@ class Trial:
         self.positions = {p: list(level.spawn) for p in level.players}
         self.inside = {p: set() for p in level.players}
         self.screens = Screens(raw, self.actions, faults)
+        self.walker = None
 
     def __enter__(self):
         return self
@@ -93,15 +94,21 @@ class Trial:
                 self.flush_moves()
                 if intended and intended.owner not in self.inside[player]:
                     raise ValueError('中途传送或结算，没有到达指定触发区 ' + intended.name)
-                return
+                return 'settled' if self.actions.finished else 'teleported'
         self.positions[player] = end
         if intended:
             raise CoverageGap('未能验证指定触发区 ' + intended.name)
 
+    def walk(self, player, target, *, advance=True):
+        if self.walker is None:
+            from miliastra.native.footing import Walker
+            self.walker = Walker(self)
+        return self.walker.walk(player, target, advance=advance)
+
     def wait(self, seconds):
         if type(seconds) not in (float, int) or not 0 <= seconds <= 3600:
             raise ValueError('等待时间应在 0 到 3600 秒之间')
-        end = self.actions.time + seconds
+        end = self.actions.space.end_time(self.actions.time + seconds)
         for _ in range(10000):
             if self.actions.finished:
                 return
@@ -118,8 +125,9 @@ class Trial:
                 return
         raise CoverageGap('单次等待中的事件过多')
 
-    def state(self, player):
+    def state(self, player, objects=None):
         return {
+            **({'objects': self.actions.space.observe(objects)} if objects is not None else {}),
             'variables': deepcopy(self.server.db.get(str(player), {})),
             'level': deepcopy(self.server.db.get(str(self.level.level), {})),
             'text': self.screens.text(player),

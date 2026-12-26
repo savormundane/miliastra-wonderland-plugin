@@ -17,7 +17,7 @@ def same(actual, expected):
     return type(actual) is type(expected) and actual == expected
 
 
-def check(report, expected, state):
+def check(report, expected, state, prefix=''):
     require_fields(expected, state.keys())
     if not expected:
         raise ValueError('至少写一项实际要核对的结果')
@@ -25,14 +25,13 @@ def check(report, expected, state):
         if isinstance(state[key], dict):
             if not isinstance(value, dict) or not value:
                 raise ValueError('请写明要核对的字段及结果 ' + key)
-            checks = [(key + '.' + name, state[key].get(name), target) for name, target in value.items()]
-        else:
-            checks = [(key, state[key], value)]
-        for field, actual, target in checks:
-            if target is None or not same(actual, target):
-                report['difference'] = {'field': field, 'expected': target, 'actual': actual}
-                raise ValueError(f'{field} 预期 {target!r}，实际 {actual!r}')
-            report['assertions'] += 1
+            check(report, value, state[key], prefix + key + '.')
+            continue
+        field, actual = prefix + key, state[key]
+        if value is None or not same(actual, value):
+            report['difference'] = {'field': field, 'expected': value, 'actual': actual}
+            raise ValueError(f'{field} 预期 {value!r}，实际 {actual!r}')
+        report['assertions'] += 1
 
 
 def play_case(raw, name, case):
@@ -48,15 +47,18 @@ def play_case(raw, name, case):
         with Trial(raw, case.get('players', 1), case.get('faults', [])) as trial:
             trial.start()
             for i, step in enumerate(steps, 1):
-                require_fields(step, ('player', 'to', 'wait', 'reconnect', 'expect'))
-                if (sum(key in step for key in ('to', 'wait', 'reconnect')) > 1
+                require_fields(step, ('player', 'to', 'walk', 'wait', 'reconnect', 'expect'))
+                if (sum(key in step for key in ('to', 'walk', 'wait', 'reconnect')) > 1
                         or not set(step) - {'player'}):
                     raise ValueError('每步只能有一个动作，也可单独检查')
                 number = step.get('player', 1)
                 player = trial.seat(number)
                 row = {'step': i, 'player': number, 'input': step}
                 report['steps'].append(row)
-                if 'to' in step:
+                movement = None
+                if 'walk' in step:
+                    movement = trial.walk(player, step['walk'])
+                elif 'to' in step:
                     trial.move(player, step['to'])
                 elif 'wait' in step:
                     trial.wait(step['wait'])
@@ -64,7 +66,15 @@ def play_case(raw, name, case):
                     if step['reconnect'] is not True or trial.actions.finished:
                         raise ValueError('界面重建只接受进行中的一局')
                     trial.screens.create(player)
-                row.update(at=trial.actions.time, state=trial.state(player))
+                expected = step.get('expect', {})
+                if not isinstance(expected, dict):
+                    raise ValueError('预期应为需要核对的结果及数值')
+                row.update(at=trial.actions.time, state=trial.state(player, expected.get('objects')))
+                if movement:
+                    row['state']['movement'] = movement
+                    intended = expected.get('movement')
+                    if not movement['reached'] and not (isinstance(intended, dict) and 'reached' in intended):
+                        raise ValueError('未走到目的地。' + movement['reason'])
                 if 'expect' in step:
                     check(report, step['expect'], row['state'])
             trial.screens.verify()
@@ -94,7 +104,7 @@ def run(raw, cases):
     status = next((s for s in ('failed', 'not_checked') if any(r['status'] == s for r in results)), 'passed')
     return {'schema': 'miliastra-trials/v1', 'status': status, 'level_sha256': sha(raw), 'cases': results,
             'scope': 'mounted_graphs_and_local_lua', 'editor_tested': False, 'host_tested': False,
-            'limits': ['point_routes', 'no_physics', 'local_character_handles', 'deterministic_order',
+            'limits': ['point_routes', 'sampled_whitebox_walk', 'no_host_physics', 'local_character_handles', 'deterministic_order',
                        'logical_text_only', 'no_real_network', 'no_platform_storage']}
 
 

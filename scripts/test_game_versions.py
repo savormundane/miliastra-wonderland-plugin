@@ -127,6 +127,40 @@ class GameVersions(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '路径'):
             archive_sources(path.read_bytes(), self.root / 'bad')
 
+    def test_add_a_second_pressure_plate_with_no_files_from_the_prior_session(self):
+        from game_draft import create
+        from miliastra.native.gameplay import set_native_player_group
+
+        sample = PLUGIN / 'samples/creator-demos/ferry'
+        produce(sample / 'game.json', self.first)
+        raw = (self.first / 'level/level.gil').read_bytes()
+        recovered = resume(self.first, include_sources=True)['current']
+        self.assertIsInstance(recovered['game']['scene']['models'], dict)
+        game = read_json(sample / 'together.json')
+        earlier = read_json(self.first / 'level/bindings.json')['bindings']
+        # Same float32 point with a different decimal spelling, as in a recovered older draft.
+        game['scene']['models']['elements'][0]['parts'][-1]['position_m'][1] = 7.819999999999999
+        create(game, self.next, input=self.first / 'level/manifest.json')
+        report = read_json(self.next / 'level/trials.json')
+        self.assertEqual(report['status'], 'passed')
+        rows = {row['name']: row for row in report['cases']}
+        actual = rows['同一时刻反向到达']['steps']
+        self.assertEqual(actual[0]['at'], actual[1]['at'])
+        self.assertEqual([s['state']['result'] for s in actual[-2:]], ['win', 'win'])
+        ids = read_json(self.next / 'level/bindings.json')['bindings']
+        for original in ('entity:bridge', 'entity:near', 'entity:exit', 'template:beacon'):
+            self.assertEqual(earlier[original]['id'], ids[original]['id'])
+        self.assertIn('entity:switch2', ids)
+        self.assertEqual(resume(self.next, include_sources=True)['previous'], recovered)
+        manual, _ = set_native_player_group(raw, {'min_players': 1, 'max_players': 3})
+        self.live.write_bytes(manual)
+        refused = self.root / '不要覆盖三人版'
+        with self.assertRaises(Conflict) as e:
+            update(sample / 'together.json', self.first, refused, base=self.live)
+        self.assertEqual(e.exception.diagnostics[0]['conflicts'][0]['field'], 'players/count')
+        self.assertFalse(refused.exists())
+        self.assertEqual(self.live.read_bytes(), manual)
+
     def test_retime_just_the_bridge_and_keep_the_hand_edited_camera(self):
         game = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')
         write_json(self.spec, game)

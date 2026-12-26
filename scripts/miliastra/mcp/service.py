@@ -434,7 +434,7 @@ def server(bridge):
         recording: Annotated[str | None, Field(description='用 preview=true 重放。网页反馈用原版 level/manifest.json 作 spec，桌面 recording.json 用本轮预览配置。')] = None,
         recording_sha256: Annotated[str | None, Field(description='recording 文件的 SHA-256，提供记录时必填。')] = None,
         compare: Annotated[bool, Field(description='允许在相同画布上对照新版产物。默认严格匹配原版。')] = False,
-        trials: Annotated[dict[str, Any] | None, Field(description='对成品 GIL 直接试走关卡。按名称给出 players 和 steps，步骤用 to、wait、reconnect 及 expect，自动读回挂载、玩家和界面。')] = None,
+        trials: Annotated[dict[str, Any] | None, Field(description='对成品 GIL 直接试走关卡。按名称给出 players 和 steps，步骤用 walk、to、wait、reconnect 及 expect，自动读回挂载、玩家和界面。')] = None,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
         """直接运行 Lua 或 GIL 脚本的离线启动检查，或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面，可能下载渲染依赖。
 
@@ -446,7 +446,7 @@ def server(bridge):
         if trials is not None and response.get('result', {}).get('schema') == 'miliastra-trials/v1':
             result = response['result']
             passed = sum(c['status'] == 'passed' for c in result['cases'])
-            summary = f"离线关卡路线通过 {passed} / {len(result['cases'])}。物理碰撞、真实设备与联机仍需另验。"
+            summary = f"离线关卡路线通过 {passed} / {len(result['cases'])}。官方物理、真实设备与联机仍需另验。"
         elif recording and response.get('result', {}).get('kind') == 'game-feedback':
             summary = {
                 'not_recorded': '已核对反馈版本。只有留言，没有操作记录。',

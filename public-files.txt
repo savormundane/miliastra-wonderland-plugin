@@ -118,11 +118,13 @@ samples/beyond-button/preview.json
 samples/beyond-button/project.json
 samples/creator-demos/README.md
 samples/creator-demos/ferry/game.json
+samples/creator-demos/ferry/together.json
 samples/creator-demos/gil/README.md
 samples/creator-demos/gil/diff.json
 samples/creator-demos/gil/edited/level.gil
 samples/creator-demos/gil/entrance.gil
 samples/creator-demos/gil/review/plan.json
+samples/creator-demos/kite/game.json
 samples/creator-demos/lantern/README.md
 samples/creator-demos/lantern/game.json
 samples/creator-demos/lantern/screen.lua
@@ -277,6 +279,7 @@ scripts/miliastra/native/creatures.py
 scripts/miliastra/native/declarations.py
 scripts/miliastra/native/economy.py
 scripts/miliastra/native/effects.py
+scripts/miliastra/native/footing.py
 scripts/miliastra/native/gameplay.py
 scripts/miliastra/native/gameplay_index.py
 scripts/miliastra/native/graph_composite.py
@@ -314,6 +317,7 @@ scripts/miliastra/native/screens.py
 scripts/miliastra/native/signals.py
 scripts/miliastra/native/skills.py
 scripts/miliastra/native/sky.py
+scripts/miliastra/native/space.py
 scripts/miliastra/native/spawn.py
 scripts/miliastra/native/statuses.py
 scripts/miliastra/native/structures.py

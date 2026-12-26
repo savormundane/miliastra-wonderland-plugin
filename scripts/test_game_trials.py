@@ -91,6 +91,47 @@ class GameTrials(unittest.TestCase):
         self.assertFalse(refused.exists())
         self.assertEqual((self.version / 'level/level.gil').read_bytes(), self.raw)
 
+    def test_a_moving_bridge_is_not_evidence_of_a_walkable_bridge(self):
+        cases = self.create('ferry')
+        normal = cases['等落稳再走']
+        self.assertIn('落桥', normal['steps'][-1]['state']['movement']['surfaces'])
+        trial = {'steps': [
+            {'to': '踏灯'},
+            {'wait': 1.2, 'expect': {'objects': {'落桥': {'rotation_deg': [45, 0, 0]}}}},
+            {'wait': 1.199, 'expect': {'level': {'bridge_phase': 1}}},
+            {'wait': .001, 'expect': {'level': {'bridge_phase': 2}}},
+            {'walk': '归岸印', 'expect': {'movement': {'reached': True}, 'result': 'win'}},
+        ]}
+        self.assertEqual(run(self.raw, {'时刻': trial})['status'], 'passed')
+        self.game.pop('trials')
+        parts = self.game['scene']['models']['elements'][0]['parts']
+        for part in parts:
+            part['position_m'][1] *= .75
+            part['scale'][1] *= .75
+        write_json(self.spec, self.game)
+        broken = self.root / '少两米'
+        produce(self.spec, broken)
+        report = run((broken / 'level/level.gil').read_bytes(), {'时刻': trial})
+        self.assertEqual(report['status'], 'failed')
+        final = report['cases'][0]['steps'][-1]['state']
+        self.assertEqual(final['text']['航标'], '桥已落稳，走到对岸的双灯下')
+        self.assertEqual(final['movement']['reason'], 'gap')
+        self.assertEqual(final['result'], 'playing')
+
+    def test_last_kite_both_arrival_orders_and_failed_sale(self):
+        cases = self.create('kite')
+        for name in ('同刻先到一号', '同刻先到二号'):
+            first, second = cases[name]['steps'][:2]
+            self.assertEqual(first['at'], second['at'])
+            self.assertEqual(first['state']['variables']['pine'], 2)
+            self.assertEqual(second['state']['variables']['pine'], 5)
+        # Re-introduce overselling after a successful delivery.
+        self.game['behaviors'][0]['on_enter'][0]['if'] = {'var': 'stock', '>=': 0}
+        write_json(self.spec, self.game)
+        with self.assertRaisesRegex(ValueError, 'stock'):
+            update(self.spec, self.version, self.root / '超卖')
+        self.assertFalse((self.root / '超卖').exists())
+
     def test_open_box_never_counts_only_a_corner(self):
         box = Box(1, 1, '边缘', (0, 1, 1), (2, 2, 2))
         self.assertEqual(box.intervals([0, 1, -1], [2, 1, 1]), [])

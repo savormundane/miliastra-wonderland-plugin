@@ -1,6 +1,42 @@
 {
   "schema": "miliastra-game/v1",
   "name": "暮灯渡",
+  "intent": {"request":"做一座傍晚的渡口，踩亮岸边的灯，桥放下来，过河算赢。","keep":["灯亮才开桥","桥放稳才能走过河","获胜前要到对岸"]},
+  "trials": {
+    "等落稳再走": {
+      "steps": [
+        {
+          "expect": {
+            "objects": {"岸灯亮":{"visible":false,"collision":false},"落桥":{"moving":false,"rotation_deg":[0,0,0]}},
+            "text": {"航标":"踩亮岸灯，放下折桥"}
+          }
+        },
+        {
+          "walk": "踏灯",
+          "expect": {
+            "objects": {"岸灯亮":{"visible":true,"collision":true},"落桥":{"moving":true}},
+            "text": {"航标":"桥正在落下，请稍等"},
+            "movement": {"reached":true}
+          }
+        },
+        {"walk":"归岸印","expect":{"movement":{"reached":false,"reason":"obstacle"},"result":"playing"}},
+        {
+          "wait": 5,
+          "expect": {"objects":{"落桥":{"moving":false,"rotation_deg":[90,0,0],"collision":true}},"text":{"航标":"桥已落稳，走到对岸的双灯下"}}
+        },
+        {"walk":"归岸印","expect":{"result":"win","movement":{"reached":true,"reason":"settled"}}}
+      ]
+    },
+    "沿河绕行": {
+      "steps": [
+        {"walk":[3,1]},
+        {"walk":[3,12],"expect":{"movement":{"reached":false,"reason":"gap"},"objects":{"岸灯亮":{"visible":false}},"result":"playing"}}
+      ]
+    },
+    "再踩不重放": {
+      "steps": [{"to":"踏灯"},{"wait":5},{"to":"@spawn"},{"to":"踏灯","expect":{"objects":{"落桥":{"moving":false}},"level":{"bridge_phase":2}}}]
+    }
+  },
   "spawn": {"position_m":[0,0.45,-2.3]},
   "players": {"count":{"min":1,"max":1}},
   "level": {"variables":[{"name":"bridge_phase","type":"integer","default":0}]},

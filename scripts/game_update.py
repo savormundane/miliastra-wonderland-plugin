@@ -41,6 +41,21 @@ def _elements(source: Path, scene: dict[str, Any]) -> dict[str, Any]:
     return {row['key']: row for row in rows}
 
 
+def _geometry(row):
+    """Scene transforms are stored as float32. Decimal spelling can change on a round trip."""
+    from miliastra.native.scene import vector
+
+    return {k: vector(value, k) if k in TRANSFORM and isinstance(value, list) else value
+            for k, value in row.items()}
+
+
+def _element_parts(element):
+    if not isinstance(element, dict):
+        return element
+    return {k: [_geometry(p) for p in value] if k == 'parts' else value
+            for k, value in element.items() if k != 'name'}
+
+
 def _files(source: Path, relative: list[str]) -> dict[str, bytes]:
     return {name: (source / name).read_bytes() for name in relative}
 
@@ -58,7 +73,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     blocked: list[str] = []
     changes: dict[str, Any] = {'static_added': [], 'instances_added': [], 'static_moved': [],
                                'instances_moved': [], 'variables_added': [], 'variable_defaults': [],
-                               'triggers_added': [], 'graphs_replaced': [], 'graphs_added': [], 'screen': None,
+                               'elements_added': [], 'triggers_added': [], 'graphs_replaced': [], 'graphs_added': [], 'screen': None,
                                'existing_moved': [], 'existing_graphs': [], 'painted': [], 'retimed': []}
 
     # What the level already had when it was read back: only moved or resized here, never rebuilt.
@@ -122,8 +137,11 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
         if key not in new_elements:
             blocked.append(f'删掉了元件 {key}')
         elif key not in old_elements:
-            blocked.append(f'新增了元件 {key}（新元件或新加行为的普通物件要重新生成关卡）')
-        elif {k: v for k, v in old_elements[key].items() if k != 'name'} != {k: v for k, v in new_elements[key].items() if k != 'name'}:
+            if not isinstance(new_elements[key], dict) or 'parts' not in new_elements[key]:
+                blocked.append(f'新增的元件 {key} 需要可核对的零件清单')
+            else:
+                changes['elements_added'].append(key)
+        elif _element_parts(old_elements[key]) != _element_parts(new_elements[key]):
             blocked.append(f'改了元件 {key} 的零件')
 
     shifted = old_scene.get('offset_m', [0, 0, 0]) != new_scene.get('offset_m', [0, 0, 0])
@@ -135,8 +153,10 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     for key, obj in new_objects.items():
         if key not in old_objects:
             if 'model' in obj:
-                if obj['model'] not in old_elements:
-                    continue  # reported with the new element
+                if 'motion' in obj:
+                    blocked.append(f'新增的 {key} 带有运动，可能改变同元件的其他摆放')
+                if obj['model'] not in new_elements:
+                    blocked.append(f'无法确认 {key} 的元件')
                 changes['instances_added'].append(obj)
             else:
                 changes['static_added'].append(obj)
@@ -163,7 +183,8 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             continue
         if any(before.get(k) != obj.get(k) for k in LOOK):
             changes['painted'].append((key, {k: obj[k] for k in LOOK if k in obj}))
-        moved = {k: obj.get(k) for k in TRANSFORM if before.get(k) != obj.get(k)}
+        a, b = _geometry(before), _geometry(obj)
+        moved = {k: obj.get(k) for k in TRANSFORM if a.get(k) != b.get(k)}
         if moved or shifted:
             if 'model' in obj and 'scale' in moved:
                 blocked.append(f'改了元件摆放 {key} 的缩放（元件摆放只能改位置和朝向）')
@@ -195,13 +216,18 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
         name = target[0] or target[1]
         if target not in old_triggers:
             if target[1] is not None:
-                blocked.append(f'给物件 {name} 新加了行为（要重新生成关卡）')
+                element = new_objects.get(name, {}).get('model')
+                if name in old_objects or element not in changes['elements_added']:
+                    blocked.append(f'给已有物件 {name} 新加行为会改变它的元件或其他摆放')
+                elif boxed(trigger):
+                    changes['triggers_added'].append((element, trigger))
             elif boxed(trigger):
                 changes['triggers_added'].append((name, trigger))
         elif old_triggers[target] != trigger:
             if old_triggers[target] is None and trigger:
                 if boxed(trigger):
-                    changes['triggers_added'].append((name, trigger))
+                    element = new_objects[name]['model'] if target[1] is not None else name
+                    changes['triggers_added'].append((element, trigger))
             elif boxed(old_triggers[target]) or boxed(trigger):
                 blocked.append(f'改了 {name} 的触发区')
     for target in set(old_triggers) - set(new_triggers):
@@ -278,6 +304,8 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
     def graph(relative: str) -> str:
         return metadata(source / relative)['graph_name']
     lines = []
+    if changes['elements_added']:
+        lines.append('新增元件 ' + '、'.join(changes['elements_added']))
     if changes['static_added'] or changes['instances_added']:
         lines.append('新增物件 ' + '、'.join(o['key'] for o in changes['static_added'] + changes['instances_added']))
     moved = changes['static_moved'] + changes['instances_moved'] + [key for key, _ in changes['existing_moved']]
@@ -417,6 +445,19 @@ def _update(description, previous, out, destination, base, review, decisions):
             raw, made = place_generated_objects(raw, objects)
             for row in made:
                 bindings.add('entity', row['key'], row['entity_id'])
+
+        if changes['elements_added']:
+            from miliastra.native.model_gia import add_elements_to_gil, normalize
+            # Append only the new definitions. Replacing the library would also
+            # replace hand-edited parts on every existing placement.
+            wanted = set(changes['elements_added'])
+            expanded = read_json(source / 'scene.json')
+            selected = [e for e in normalize(read_json(source / expanded['models'])) if e['key'] in wanted]
+            if len(selected) != len(wanted) or {e['key'] for e in selected} != wanted:
+                raise UpdateRefused('新元件的清单与场景不一致')
+            raw, made = add_elements_to_gil(raw, selected)
+            for key, value in made.items():
+                bindings.add('template', key, value)
 
         operations = [retime_operation(change, raw, ident) for change in changes['retimed']]
         for key, moved in changes['existing_moved']:

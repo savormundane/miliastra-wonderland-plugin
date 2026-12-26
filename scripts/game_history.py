@@ -188,6 +188,13 @@ def resume(folder, *, include_sources=False):
             if not items:
                 continue
             description = json.loads(items['game.json'])
+            # Expansion stores inline models separately. A fileless host must
+            # be able to resubmit this exact work using only the trusted archive.
+            scene = description.get('scene')
+            if isinstance(scene, dict) and isinstance(scene.get('models'), str):
+                models = scene['models']
+                if models.endswith('.json') and models in items:
+                    scene['models'] = json.loads(items[models])
             item = {'game': description}
             script = description.get('ui', {}).get('script')
             if script in items and Path(script).name == 'screen.lua':

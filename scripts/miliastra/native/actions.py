@@ -24,7 +24,8 @@ class Actions:
         self.finished = False
         self.countdowns = {}
         self.collision = {}
-        self.active = {}
+        from miliastra.native.space import Space
+        self.space = Space(self)
 
     @property
     def time(self):
@@ -106,6 +107,8 @@ class Actions:
             point = [location[k] for k in 'xyz']
             self.pending_moves.append((player, point))
             self.log('teleport', player=player, position_m=point, rotation_deg=[rotation[k] for k in 'xyz'])
+        elif code == 267:
+            self.space.start(self.entity(arg(0)), arg(1))
         elif code == 240:
             target, enabled = self.entity(arg(0)), arg(1)
             if type(enabled) is not bool:
@@ -127,11 +130,14 @@ class Actions:
 
     def deadlines(self):
         yield from self.countdowns.values()
+        for owner in self.space.active:
+            yield self.space.paths[owner]['due']
         timer = self.server.timers.deadline()
         if timer is not None:
             yield timer
 
     def fire(self):
+        yield from self.space.fire()
         for (owner, name), due in list(self.countdowns.items()):
             if not self.finished and due <= self.time and self.countdowns.get((owner, name)) == due:
                 del self.countdowns[owner, name]

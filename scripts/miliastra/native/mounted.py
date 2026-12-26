@@ -162,6 +162,8 @@ class MountedLevel:
         s.level_entity = self.level
         s.entity_guids = {str(e): e for e in s.entities if e != self.prototype}
         s.scene_objects = spatial_objects(header, root)
+        from miliastra.native.footing import motion_targets
+        self.motion_targets = motion_targets(records, s.parent_templates, templates)
         self.clocks = _clocks(root, [(o, records[o], templates.get(s.parent_templates.get(o)))
                                      for o in [*self.players, self.level]])
         self.boxes = {}

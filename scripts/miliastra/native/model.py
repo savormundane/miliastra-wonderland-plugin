@@ -546,6 +546,8 @@ class NativeModel:
                         if (port_type(n,3,0,self.model['definitions']),port_type(n,3,1,self.model['definitions']))!=(1,4):
                             raise ValueError('Model visibility node input contract differs')
                         self.model_visibility[target]=visible
+                        if self.level_run is not None:
+                            self.level_run.log('visibility', entity=target, visible=visible)
                         self.event_log.append({'entity':target,'model_visible':visible,'graph':graph['id'],
                                                'node':ident,'time':self.timers.time})
                     elif title=='Set_Custom_Variable':
