@@ -38,9 +38,15 @@ def seal(folder, report=None, *, kind='production', parent=None, revision=None):
     from game_history import record
     result.setdefault('status', 'passed')
     result['version'] = record(folder, **(revision or {}))
+    from miliastra.client.browser import build_page
+    if playtest := build_page(level, result['version']):
+        result['playtest'] = playtest
+        if 'game' in result:
+            result['game']['playtest'] = 'level/play.html'
     for filename in ('read-report.json', 'update-report.json'):
         if (level / filename).is_file():
-            write_json(level / filename, {**read_json(level / filename), 'version': result['version']})
+            write_json(level / filename, {**read_json(level / filename),
+                                          **{k: result[k] for k in ('version', 'playtest') if k in result}})
     inputs = {relative(name): digest for name, digest in result.get('inputs', {}).items()}
     for name, digest in inventory(source).items():
         if inputs.setdefault('source/' + name, digest) != digest:

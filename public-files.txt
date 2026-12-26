@@ -238,9 +238,13 @@ scripts/miliastra/client/__init__.py
 scripts/miliastra/client/api.py
 scripts/miliastra/client/api_catalogue.py
 scripts/miliastra/client/assembly.py
+scripts/miliastra/client/browser.html
+scripts/miliastra/client/browser.py
+scripts/miliastra/client/browser_worker.mjs
 scripts/miliastra/client/check.py
 scripts/miliastra/client/component_review.py
 scripts/miliastra/client/components.py
+scripts/miliastra/client/feedback.py
 scripts/miliastra/client/final.py
 scripts/miliastra/client/interfaces.py
 scripts/miliastra/client/luals.py

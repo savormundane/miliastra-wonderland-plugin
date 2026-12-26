@@ -63,6 +63,8 @@ After a first look, say “Let the bridge take two more seconds to come down.”
 
 The AI checks the tools and permissions in this session. It offers a playable entry when available or a copy with the results of offline checks. Editor import, multiplayer and device behavior need separate tests.
 
+For supported single-player UI games, open the local play page to try the game or watch a demonstration. Describe a change directly or save feedback for the exact version. Input recording is off by default. [Playtesting and feedback](references/workflows/playtest-recording.md)
+
 [Start with your own gameplay](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [Play Moon Chess and revise a rule](samples/creator-demos/moon/README.md)
 
 ## Contributing

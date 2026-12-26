@@ -1765,11 +1765,23 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertEqual(sha_file(saved['level']['path']), trial['level_sha256'])
                 self.assertEqual(saved['preview']['artifact_scope'], 'final_gil')
                 self.assertTrue(Path(saved['description']).is_file())
+                entry = saved['playtest']
+                self.assertEqual(entry['scope'], 'local_ui')
+                self.assertEqual(entry['sha256'], sha_file(entry['path']))
+                self.assertEqual(entry['level_sha256'], trial['level_sha256'])
                 again = await self.call(client, 'simulate', {**result['play_arguments'], 'output': '再试'})
                 self.assertEqual(again['result']['checks']['assertions']['executed'], 3)
                 opened = await self.call(client, 'project_inspect', dict(saved['resume_arguments'], query='sources'))
                 state = opened['result']
                 self.assertEqual(state['current']['screen_lua'], lua)
+                self.assertEqual(state['playtest']['sha256'], entry['sha256'])
+                note = self.outputs / 'feedback.json'
+                write_json(note, {'schema': 'miliastra-feedback/v1', 'note': '灯再暖一些',
+                                  **{k: result['version'][k] for k in ('work_id', 'revision', 'level_sha256')}})
+                feedback = await self.call(client, 'simulate', {
+                    'spec': saved['resume_arguments']['input'], 'sha256': saved['resume_arguments']['sha256'],
+                    'recording': str(note), 'recording_sha256': sha_file(note), 'preview': True, 'output': '回访'})
+                self.assertEqual(feedback['result']['replay'], 'not_recorded')
                 self.assertFalse(state['unbuilt_changes'])
                 self.assertEqual(result['version']['revision'], state['version']['revision'])
                 spec = state['current']['game']

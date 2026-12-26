@@ -358,7 +358,7 @@ def server(bridge):
         input: Annotated[str | None, Field(description='续改自包含作品时传上次的 level/manifest.json。')] = None,
         sha256: OptionalInputChecksum = None,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
-        """没有通用文件编辑工具时制作或续改自包含作品。续改请先用 project_inspect 读取 version 和清单摘要。返回工程副本、关卡和可用的续改入口。已有文件用 produce。"""
+        """没有通用文件编辑工具时制作或续改自包含作品。续改请先用 project_inspect 读取 version 和清单摘要。优先给出可访问的 continuation.playtest.path。已有文件用 produce。"""
         result = await call('create_game', ctx, game=game, output=output, screen_lua=screen_lua, input=input, sha256=sha256)
         return _preview_result(result, images_first=True, error_on_failure=False)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
@@ -371,6 +371,7 @@ def server(bridge):
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
         """按可信的任务配置制作产物并另存。提交前取消会停止交付。
 
+        交付时优先给出 continuation.playtest.path 供本地试玩，缺失时只说明已有的预览或可导入副本。
         continuation 给出原制作配置、读取的工程输入与交付关卡，供下一轮修改。任务已生成画面时会附图，
         并标明其来自本次关卡或独立场景。首次渲染可能下载依赖。信号和结构体使用静态声明。
         交付到已发布关卡时，改动存档模板或结构体可能让老玩家读档重置，交付前先向创作者说明。
@@ -430,7 +431,7 @@ def server(bridge):
         ctx: Context,
         preview: Annotated[bool, Field(description='在插件中运行挂载的客户端 Lua，生成界面预览并返回图片。')] = False,
         mapping: Annotated[str | None, Field(description='直接检查 GIL 启动时选定的脚本映射名称。')] = None,
-        recording: Annotated[str | None, Field(description='可选的桌面试玩 recording.json。用 preview=true 和本轮预览配置重放。')] = None,
+        recording: Annotated[str | None, Field(description='用 preview=true 重放。网页反馈用原版 level/manifest.json 作 spec，桌面 recording.json 用本轮预览配置。')] = None,
         recording_sha256: Annotated[str | None, Field(description='recording 文件的 SHA-256，提供记录时必填。')] = None,
         compare: Annotated[bool, Field(description='允许在相同画布上对照新版产物。默认严格匹配原版。')] = False,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
@@ -441,7 +442,14 @@ def server(bridge):
         response = await call('simulate', ctx, spec=spec, sha256=sha256, output=output, preview=preview,
                               mapping=mapping, recording=recording, recording_sha256=recording_sha256, compare=compare)
         summary = None
-        if recording and response['status'] == 'passed':
+        if recording and response.get('result', {}).get('kind') == 'game-feedback':
+            summary = {
+                'not_recorded': '已核对反馈版本。只有留言，没有操作记录。',
+                'matched_text': '已复现本局操作，反馈时刻的可见文字相同。画面与实际玩法仍需核对。',
+                'different_text': '重放时的文字与反馈不一致，尚未复现原结果。',
+                'no_text': '已重放操作，没有可比对的文字。',
+            }[response['result']['replay']]
+        elif recording and response['status'] == 'passed':
             result = response['result']
             difference = result['first_difference']
             detail = (f"首处差异在 {difference['at']:.3f} 秒。" if difference else '关键帧未发现画面、控件文字或按下目标差异。')

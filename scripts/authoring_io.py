@@ -196,6 +196,60 @@ def inventory(root: str | Path, *, cache=None) -> dict[str, str]:
     return dict(sorted(result.items()))
 
 
+def commit_output(stage: Path, out: Path) -> None:
+    """Publish on the requested volume without transferring a Windows temp directory's private ACL."""
+    stage, out = Path(stage), Path(out)
+    require_new_output(out)
+    if os.name != 'nt':
+        os.rename(stage, out)
+        return
+    _inherit_and_commit(stage, out)
+
+
+def _inherit_and_commit(stage: Path, out: Path) -> None:
+    # A worker and the creator's desktop may use different Windows accounts. os.rename
+    # preserves the owner-only ACL of TemporaryDirectory even after the job is done.
+    # Keep the build private. Only the finished tree inherits the chosen destination's
+    # permissions. Never edit ACLs, copy worker requests, or write into an existing path.
+    import shutil
+    import uuid
+
+    pending = out.with_name('.mw-' + uuid.uuid4().hex[:16])
+    pending.mkdir()
+    owned = pending.stat(follow_symlinks=False)
+    published = False
+
+    def still_owned():
+        try:
+            current = pending.lstat()
+        except FileNotFoundError:
+            return False
+        return (stat.S_ISDIR(current.st_mode) and os.path.samestat(owned, current)
+                and not getattr(current, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+    try:
+        for path in stage.rglob('*'):
+            info = path.lstat()
+            if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise ValueError('交付目录不能包含链接：' + str(path))
+            target = pending / path.relative_to(stage)
+            if stat.S_ISDIR(info.st_mode):
+                target.mkdir()
+            elif stat.S_ISREG(info.st_mode):
+                with path.open('rb') as source, target.open('xb') as destination:
+                    shutil.copyfileobj(source, destination)
+            else:
+                raise ValueError('不能交付特殊文件：' + str(path))
+        if not still_owned() or inventory(stage) != inventory(pending):
+            raise ValueError('交付副本已变化，请保留原件并重试')
+        require_new_output(out)
+        os.rename(pending, out)
+        published = True
+    finally:
+        if not published and still_owned():
+            shutil.rmtree(pending)
+
+
 @contextmanager
 def output_directory(out: str | Path) -> Iterator[Path]:
     out = Path(out).absolute()
@@ -205,8 +259,7 @@ def output_directory(out: str | Path) -> Iterator[Path]:
         stage = Path(td) / 'result'
         stage.mkdir()
         yield stage
-        require_new_output(out)
-        os.rename(stage, out)
+        commit_output(stage, out)
 
 
 def finish(stage, inputs, *, files=None, **details):

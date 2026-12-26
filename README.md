@@ -61,6 +61,8 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 AI 会检查本次能用的工程和工具。可以亲手操作时，先给你试玩入口。只能离线检查时，交付副本和实际检查结果。官方编辑器导入、联机和真机手感要分别验证。
 
+单人界面作品支持时，直接打开 AI 给出的试玩页。点「看一遍」可先看示范。想改哪里就说一句，也可以用「这里不对」保存反馈，默认不记录操作。[试玩与反馈](references/workflows/playtest-recording.md)
+
 [从自己的玩法开始](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [试玩月亮棋并改规则](samples/creator-demos/moon/README.md)
 
 ## 参与项目

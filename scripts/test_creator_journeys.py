@@ -156,6 +156,96 @@ class CreatorJourneys(unittest.TestCase):
             self.assertEqual(result['status'], 'passed', result['diagnostics'])
             self.assertEqual(result['checks']['assertions']['executed'], 8)
 
+    def test_only_finished_files_inherit_the_desktop_output_directory(self):
+        from authoring_io import _inherit_and_commit
+        root = self.root / 'finished'
+        nested = root / 'level'
+        nested.mkdir(parents=True)
+        (nested / 'play.html').write_text('一局', encoding='utf-8')
+        neighbor = self.root / 'request.json'
+        neighbor.write_text('private', encoding='utf-8')
+        original = shutil.copyfileobj
+        with patch('shutil.copyfileobj', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            _inherit_and_commit(root, self.first)
+        with patch('shutil.copyfileobj', return_value=None), self.assertRaisesRegex(ValueError, '交付副本'):
+            _inherit_and_commit(root, self.first)
+        self.assertFalse(self.first.exists())
+
+        def race(*args):
+            original(*args)
+            self.next.mkdir()
+            (self.next / '用户手稿').write_text('原样', encoding='utf-8')
+
+        with patch('shutil.copyfileobj', side_effect=race), self.assertRaisesRegex(ValueError, '已存在'):
+            _inherit_and_commit(root, self.next)
+        self.assertEqual((self.next / '用户手稿').read_text(encoding='utf-8'), '原样')
+        _inherit_and_commit(root, self.first)
+        self.assertEqual((self.first / 'level/play.html').read_bytes(), (nested / 'play.html').read_bytes())
+        self.assertFalse((self.first / 'request.json').exists())
+        self.assertEqual(neighbor.read_text(encoding='utf-8'), 'private')
+        self.assertFalse(list(self.root.glob('.mw-*')))
+
+    def test_offline_game_and_marker_cannot_switch_version_or_supply_code(self):
+        import json
+        from game_history import resume
+        from miliastra.client.browser import build_page
+        self.use_canvas()
+        demo = PLUGIN / 'samples/creator-demos/lantern'
+        game = read_json(demo / 'game.json')
+        source = (demo / 'screen.lua').read_text(encoding='utf-8')
+        attack = '</script><script>throw "injected"</script>'
+        (self.root / 'screen.lua').write_text(source + '\n-- ' + attack, encoding='utf-8')
+        write_json(self.description, game)
+        report = produce(self.description, self.first)
+        level = self.first / 'level'
+        play = level / 'play.html'
+        original = play.read_bytes()
+        self.assertEqual(report['files']['play.html'], sha(original))
+        self.assertEqual(report['playtest']['feedback_default'], 'off')
+        html = original.decode()
+        self.assertNotIn(attack, html)
+        self.assertIn("connect-src 'none'", html)
+        self.assertNotIn(str(self.root), html)
+        packet = json.loads(html.split('id="data">')[1].split('</script>')[0])
+        self.assertIn(attack, packet['game']['scripts'][0]['source'])
+        self.assertIn('studio/play/session.js', dict(packet['runtime']['modules']))
+        self.assertEqual(resume(self.first)['playtest']['sha256'], sha(original))
+        version = report['version']
+        build_page(level, version)
+        self.assertEqual(play.read_bytes(), original)
+        path = self.root / 'feedback.json'
+        value = {'schema': 'miliastra-feedback/v1', **packet['game']['id'], 'note': '灯再亮些'}
+
+        def run(mark, name):
+            write_json(path, mark)
+            return game_cli(['feedback', str(self.first), str(path), '--out', str(self.root / name)])
+
+        self.assertEqual(run(value, '留言')['replay'], 'not_recorded')
+        trace = {'tick': 6, 'events': [{'tick': 2, 'action': action, 'x': 800, 'y': 450}
+                                      for action in ('down', 'up')], 'labels': ['错误文字']}
+        mismatched = run(dict(value, trace=trace), '文字不符')
+        self.assertEqual(mismatched['replay'], 'different_text')
+        self.assertIn('灯亮了，再点一次熄灯', mismatched['observed_text'])
+        trace['labels'] = mismatched['observed_text']
+        reproduced = run(dict(value, trace=trace), '重现')
+        self.assertEqual(reproduced['replay'], 'matched_text')
+        self.assertEqual(reproduced['replay_inputs']['duration'], 0.2)
+        self.assertNotIn('asserts', reproduced['replay_inputs'])
+        self.assertTrue((self.root / '重现/preview.png').is_file())
+        for bad in [dict(value, revision='0' * 64), dict(value, trace=dict(trace, tick=3601)),
+                    dict(value, trace=dict(trace, events=[{'action': 'serverSend'}])),
+                    dict(value, trace=dict(trace, events=trace['events'][1:])),
+                    dict(value, trace=dict(trace, events=[dict(trace['events'][0], x=float('nan'))])),
+                    dict(value, spec='../game.json')]:
+            with self.assertRaises(ValueError):
+                run(bad, '拒绝')
+            self.assertFalse((self.root / '拒绝').exists())
+        play.write_text('edited', encoding='utf-8')
+        self.assertNotIn('playtest', resume(self.first))
+        game['scene'] = {'objects': [{'name': 'Bridge'}]}
+        write_json(self.first / 'source/game.json', game)
+        self.assertIsNone(build_page(level, version))
+
     def test_read_never_owns_an_adjacent_directory(self):
         marker = self.root / '改版.reading' / '作者手稿.txt'
         marker.parent.mkdir()

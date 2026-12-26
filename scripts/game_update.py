@@ -555,7 +555,7 @@ def _update(description, previous, out, destination, base, review, decisions):
         deliver = seal(out, kind=report['kind'], parent=original_sha,
                        revision={'snapshot': snapshot, 'base': original, 'changes': summary,
                                  'preserved': merge.preserved, 'decisions': merge.applied})
-        report['version'] = deliver['version']
+        report.update({k: deliver[k] for k in ('version', 'playtest') if k in deliver})
         return report
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -720,7 +720,14 @@ def main(argv=None):
     opening = sub.add_parser('resume', help='读取作品版本、已保留的改动、旧版差异和本地未制作的草稿')
     opening.add_argument('folder')
     opening.add_argument('--sources', action='store_true', help='包含两版描述和自包含的界面脚本')
+    feedback = sub.add_parser('feedback', help='核对试玩反馈来自哪一版，有记录时在原版复现操作')
+    feedback.add_argument('folder')
+    feedback.add_argument('recording')
+    feedback.add_argument('--out', required=True)
     args = parser.parse_args(argv)
+    if args.operation == 'feedback':
+        from miliastra.client.feedback import review
+        return review(args.folder, args.recording, args.out)
     if args.operation == 'resume':
         from game_history import resume
         return resume(args.folder, include_sources=args.sources)

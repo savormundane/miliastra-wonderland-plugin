@@ -3,12 +3,11 @@
 from pathlib import Path
 import json
 import math
-import os
 import re
 import shutil
 import tempfile
 from typing import Any
-from authoring_io import PLUGIN, read_json as load, require_fields as keys, sha
+from authoring_io import PLUGIN, commit_output, read_json as load, require_fields as keys, sha
 from knowledge import search_api_text as api  # compatibility import
 from level_authoring import replace_lua
 from miliastra.assets.core import ASSET_GENERATOR
@@ -475,7 +474,7 @@ def build_stages(path, job, job_digest, out, evidence, *, include_runtime=True, 
             'host_tested': False,
         }
         emit(stage / 'production-report.json', report)
-        os.rename(stage, out)
+        commit_output(stage, out)
     return report
 
 
@@ -483,7 +482,7 @@ def produce_summary(report):
     if report.get('kind') in ('miliastra-game-update', 'miliastra-game-read'):
         return report
     files = report.get('files', report.get('files_sha256', {}))
-    selected = ['level.gil', 'bindings.json', 'scene/scene.gia', 'whitebox/whitebox.gia', 'beyond/preview.png']
+    selected = ['level.gil', 'bindings.json', 'scene/scene.gia', 'whitebox/whitebox.gia', 'beyond/preview.png', 'play.html']
     selected.extend(name for name in files if name.startswith('fitted-assets/')
                     and name.endswith(('/mounted.lua', '/catalog.json')))
     inputs = report.get('inputs', report.get('source_sha256', {}))
@@ -506,7 +505,7 @@ def produce_summary(report):
         'input_count': len(inputs),
         'outputs_sha256': {name: files[name] for name in selected if name in files},
         'file_count': len(files),
-        **({'version': report['version']} if report.get('version') else {}),
+        **{k: report[k] for k in ('version', 'playtest') if k in report},
         'checks': checks,
         'diagnostics': [],
     }

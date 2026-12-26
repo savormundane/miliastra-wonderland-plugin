@@ -2,7 +2,7 @@
 from contextlib import nullcontext
 from pathlib import Path
 import argparse,asyncio,json,os,re,sys,tempfile,math
-from authoring_io import input_failure,DiagnosticError,PLUGIN,sha_file,schema,read_json,write_json,missing_input,require_new_output
+from authoring_io import commit_output,input_failure,DiagnosticError,PLUGIN,sha_file,schema,read_json,write_json,missing_input,require_new_output
 from miliastra.mcp.workspace import data_directory, mounted_path, workspace as project_context
 
 OPERATIONS={'doctor':(), 'capabilities':(), 'docs_search':('version','query'),'api_lookup':('symbol',),'nodes_lookup':(),'resources_lookup':('version',),'diagnose':('spec',),
@@ -378,7 +378,7 @@ class Bridge:
                             self.path(str(diagnostics), project, output_root, output=True)
                             field = 'files_sha256' if operation == 'asset_generate' else 'files'
                             hashes = {**read_json(manifest)[field], 'manifest.json': sha_file(manifest)}
-                            os.rename(delivery, diagnostics)
+                            commit_output(delivery, diagnostics)
                         except (ValueError, FileExistsError) as error:
                             response.setdefault('diagnostics', []).append({
                                 'code': 'diagnostics_output_unavailable',
@@ -402,8 +402,9 @@ class Bridge:
                     output_hashes = {report_name: sha_file(delivery / report_name)}
                     if (delivery / level / 'manifest.json').is_file():
                         output_hashes[level + 'manifest.json'] = sha_file(delivery / level / 'manifest.json')
-                    if (delivery / level / 'play.json').is_file():
-                        output_hashes[level + 'play.json'] = sha_file(delivery / level / 'play.json')
+                    for playable in ('play.json', 'play.html'):
+                        if (delivery / level / playable).is_file():
+                            output_hashes[level + playable] = sha_file(delivery / level / playable)
                 elif operation == 'asset_preview':
                     output_hashes = {
                         'report.json': sha_file(delivery / 'report.json'),
@@ -413,7 +414,7 @@ class Bridge:
                     field = 'files_sha256' if operation == 'asset_generate' else 'files'
                     output_hashes = {**read_json(manifest)[field], 'manifest.json': sha_file(manifest)}
                 self.path(str(destination),project,output_root,output=True)
-                os.rename(delivery,destination)
+                commit_output(delivery, destination)
                 if operation == 'native_plan':
                     result['apply_arguments'] = {
                         'input': args['input'], 'sha256': input_hashes['input'],

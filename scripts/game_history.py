@@ -146,6 +146,23 @@ def _source_diff(old, new):
     return changed
 
 
+def playtest_entry(folder, level_sha256):
+    """Never offer a missing, altered, unrelated or relocated arbitrary executable as the preview."""
+    level = Path(folder) / 'level'
+    manifest = listed_path(level, 'manifest.json')
+    if not manifest.is_file():
+        return None
+    report = read_json(manifest)
+    meta = report.get('playtest') or {}
+    if meta.get('file') != 'play.html' or meta.get('level_sha256') != level_sha256:
+        return None
+    path = listed_path(level, 'play.html')
+    digest = report.get('files', {}).get('play.html')
+    if path.is_file() and sha_file(path) == digest and sha_file(listed_path(level, 'level.gil')) == level_sha256:
+        return {'path': 'level/play.html', 'sha256': digest, 'scope': 'local_ui',
+                'level_sha256': level_sha256, 'requires_browser_self_test': True}
+
+
 def resume(folder, *, include_sources=False):
     """Read the shipped source, its differences and any unbuilt draft. Never run code on open."""
     folder = Path(folder)
@@ -163,6 +180,8 @@ def resume(folder, *, include_sources=False):
               'source_changes': _source_diff(old, files) if old else [],
               'editable': 'source/game.json', 'level': 'level/level.gil',
               'cases': list(game.get('ui', {}).get('regressions', {}))}
+    if entry := playtest_entry(folder, result['level_sha256']):
+        result['playtest'] = entry
     if include_sources:
         for label, items in [('current', files), ('previous', old)]:
             if not items:

@@ -186,6 +186,9 @@ def production_continuation(report, request):
                 'note': '续改时在隔离副本中编辑 description，用最新导出的关卡合并，保留原件。'}
         manifest = Path(request['arguments']['output']) / 'level/manifest.json'
         if manifest.is_file():
+            from game_history import playtest_entry
+            if entry := playtest_entry(manifest.parent.parent, continuation['level']['sha256']):
+                continuation['playtest'] = {**entry, 'path': str(output / entry['path'])}
             continuation['resume_arguments'] = {'input': str(output / 'level/manifest.json'),
                                                 'sha256': sha_file(manifest), 'scope': 'version'}
         preview = Path(request['arguments']['output']) / 'level/beyond'
@@ -475,6 +478,15 @@ def main():
                     finish(stage, request['inputs'], kind='simulation')
         elif op == 'simulate' and 'mapping' in args:
             raise ValueError('mapping 仅用于选择 GIL 内要运行的脚本，场景配置由配置文件指定挂载。')
+        elif op == 'simulate' and 'recording' in args and Path(args['spec']).name == 'manifest.json':
+            from miliastra.client.feedback import review
+            manifest = Path(args['spec'])
+            if manifest.parent.name != 'level' or args.get('compare'):
+                raise ValueError('网页反馈只在对应原版的 level/manifest.json 上复现')
+            result = review(manifest.parent.parent, args['recording'], args['output'])
+            if result.get('preview'):
+                png = Path(args['output']) / 'preview.png'
+                result['_inline_previews'] = [_inline_png(png.read_bytes(), '反馈时刻的本地重放')]
         elif op == 'simulate' and 'recording' in args:
             from beyond_backend import run
             result = run(args['spec'], None, args['output'], preview=True,
