@@ -47,7 +47,9 @@ class CreatorJourneys(unittest.TestCase):
         if archive:
             native_root = self.root / 'canvas'
             extract_native_archive(read_native_lock(backend), Path(archive), native_root)
-            self.enterContext(patch.dict(os.environ, MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT=str(native_root)))
+            # Restoring the whole process environment via patch.dict would lose
+            # empty Windows Git settings in unrelated tests that run afterwards.
+            self.enterContext(patch('os.environ', {**os.environ, 'MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT': str(native_root)}))
         elif not (backend / NATIVE_BINARY).is_file():
             self.skipTest('Provide MILIASTRA_TEST_BEYOND_ARCHIVE or the bundled Canvas payload')
 
@@ -63,6 +65,53 @@ class CreatorJourneys(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate(game, source)
         validate(read_json(PLUGIN / 'samples/creator-demos/ferry/game.json'))
+
+    def test_mailbox_rejects_bad_revisions_on_real_pointer_and_paint_results(self):
+        self.use_canvas()
+        sample = PLUGIN / 'samples/creator-demos/post-office'
+        game = read_json(sample / 'game.json')
+        source = (sample / 'post.lua').read_text(encoding='utf-8')
+        script = self.root / 'post.lua'
+        write_json(self.description, game)
+        script.write_text(source, encoding='utf-8')
+        produce(self.description, self.first)
+        level = self.first / 'level/level.gil'
+        original = level.read_bytes()
+        run = read_json(self.first / 'level/beyond/external-simulation.json')
+        self.assertEqual(run['gil_binding']['sha256'], sha(original))
+        self.assertEqual(run['checks']['assertions']['executed'], 17)
+        cases = run['checks']['regressions']['cases']
+        self.assertEqual(sum(c['executed'] for c in cases), 22)
+        self.assertTrue(all(c['render_assertions']['status'] == 'passed' for c in cases))
+        for number, (was, now, case, kind, message) in enumerate([
+            ('(lock>0 and route[n]==i)', 'lock>0', 'quick', 'control', '已送达  1 / 5'),
+            ('(lock>0 and route[n]==i)', 'false', 'same', 'control', '已送达  3 / 5'),
+            ("..i,x,-186,219,231", "..i,x+350,-186,219,231", 'miss', 'hit', 'Box1'),
+            ('378,610,100', '378,610,25', 'miss', 'render', '文字没有完整排下'),
+            ('    progress=text', '    rect(0,378,610,102,paper)\n    progress=text', 'miss', 'render', '没有改变最终画面'),
+        ]):
+            with self.subTest(fault=now):
+                self.assertIn(was, source)
+                script.write_text(source.replace(was, now), encoding='utf-8')
+                target = self.root / f'refused-{number}'
+                with self.assertRaisesRegex(ValueError, '回归用例未通过') as raised:
+                    if number == 2:
+                        produce(self.description, target)
+                    else:
+                        update(self.description, self.first, target)
+                problems = raised.exception.diagnostics[0]['cases']
+                failure = next(c['failure'] for c in problems if c['id'] == case)
+                self.assertEqual(failure['kind'], kind)
+                self.assertIn(message, str(failure))
+                self.assertFalse(target.exists())
+                self.assertEqual(level.read_bytes(), original)
+        script.write_text(source.replace('0.45, true', '0.38, true'), encoding='utf-8')
+        update(self.description, self.first, self.next)
+        changed = (self.next / 'level/level.gil').read_bytes()
+        self.assertNotEqual(changed, original)
+        rerun = read_json(self.next / 'level/beyond/external-simulation.json')
+        self.assertEqual(rerun['gil_binding']['sha256'], sha(changed))
+        self.assertEqual(rerun['checks']['regressions']['status'], 'passed')
 
     def test_finish_and_clock_on_the_actual_screen(self):
         from beyond_backend import run

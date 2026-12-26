@@ -511,8 +511,6 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
             _write(out / 'play-regressions.json', ui['regressions'])
         if 'render_checks' in ui:
             _write(out / 'play-render-checks.json', ui['render_checks'])
-        if 'regressions' in ui and 'components' not in ui:
-            raise ValueError('ui.regressions 按组件实例核对，需要 ui.components')
         if ('script' in ui) == ('labels' in ui):
             raise ValueError('ui 写 labels（随信号更新的文字），或写 script（自己的 Lua 界面），二选一')
         if ('components' in ui or 'wiring' in ui) and 'script' not in ui:

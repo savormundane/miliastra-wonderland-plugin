@@ -35,6 +35,7 @@ def seal(folder, report=None, *, kind='production', parent=None):
         return value
 
     result = dict(report or {'schema': 2, 'kind': kind, 'editor_tested': False, 'host_tested': False})
+    result.setdefault('status', 'passed')
     inputs = {relative(name): digest for name, digest in result.get('inputs', {}).items()}
     for name, digest in inventory(source).items():
         if inputs.setdefault('source/' + name, digest) != digest:

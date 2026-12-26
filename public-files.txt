@@ -161,6 +161,9 @@ samples/creator-demos/png/kingfisher.png
 samples/creator-demos/png/preview-grid-12-5.png
 samples/creator-demos/png/preview-grid-25.png
 samples/creator-demos/png/preview-original.png
+samples/creator-demos/post-office/README.md
+samples/creator-demos/post-office/game.json
+samples/creator-demos/post-office/post.lua
 samples/protocol/ordered.json
 samples/protocol/snapshot.json
 scripts/README.md
