@@ -18,7 +18,7 @@ from typing import Any
 
 from authoring_io import output_directory, read_json, sha, sha_file, write_json
 from game_merge import Merge, UpdateRefused, retime_operation, verify_retiming
-from game_adjustments import adjusted_operations, single_part, timing_and_spawn, verify_adjustments
+from game_adjustments import adjusted_operations, part_changes, timing_and_spawn, verify_adjustments
 
 TRANSFORM = ('position_m', 'rotation_deg', 'scale')
 LOOK = ('color', 'opacity', 'blend', 'material')
@@ -137,7 +137,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             else:
                 changes['elements_added'].append(key)
         elif _element_parts(old_elements[key]) != _element_parts(new_elements[key]):
-            converted = single_part(key, old_elements[key], new_elements[key], old_scene, new_scene)
+            converted = part_changes(key, old_elements[key], new_elements[key], old_scene, new_scene)
             if converted is None:
                 blocked.append(f'改了元件 {key} 的零件')
             else:

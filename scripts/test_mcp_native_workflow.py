@@ -1616,7 +1616,10 @@ class NativeWorkflowTests(unittest.TestCase):
                 preview = await client.call_tool('scene_preview', {'input': '旧作.gil', 'output': '外观'})
                 self.assertFalse(preview.is_error, preview)
                 manifest = preview.structured_content['result']
-                self.assertEqual(manifest['coverage']['current']['appearance']['parts'], 68)
+                authored = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')['scene']
+                models = {m['key']: len(m['parts']) for m in authored['models']['elements']}
+                expected = sum(models[o['model']] if 'model' in o else 1 for o in authored['objects'])
+                self.assertEqual(manifest['coverage']['current']['appearance']['parts'], expected)
                 images = [i for i in preview.content if isinstance(i, types.ImageContent)]
                 self.assertEqual(len(images), 3)
                 self.assertEqual(sha(b64decode(images[-1].data)), manifest['files']['appearance.png'])

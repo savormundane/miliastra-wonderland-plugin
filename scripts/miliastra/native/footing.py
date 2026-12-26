@@ -66,11 +66,11 @@ class Floor:
                 flat = False
             # Test a horizontal disk against the oriented footprint of each box.
             plane = [(a[0], a[2], length / 2) for a, length in zip(axes, scale) if abs(a[1]) < 1e-5]
-            self.parts.append((low, high, pos, plane if flat and len(plane) == 2 else None, owner))
+            self.parts.append((low, high, pos, plane if flat and len(plane) == 2 else None, owner, part['part_id']))
 
     def land(self, x, z, height, *, initial=False):
         tops, near = [], []
-        for lo, hi, pos, axes, owner in self.parts:
+        for lo, hi, pos, axes, owner, part in self.parts:
             if (lo[0] > x + RADIUS or hi[0] < x - RADIUS or lo[2] > z + RADIUS
                     or hi[2] < z - RADIUS or hi[1] < height - (1.25 if initial else STEP)
                     or lo[1] > height + HEIGHT + STEP):
@@ -82,7 +82,7 @@ class Floor:
                     continue
                 if hi[1] <= height + STEP + EPS:
                     tops.append((hi[1], owner, uv))
-            near.append((lo[1], hi[1], owner))
+            near.append((lo[1], hi[1], owner, part))
         covers = []
         for dx, dz in FOOT:
             hits = [(y, owner) for y, owner, uv in tops if all(
@@ -95,7 +95,7 @@ class Floor:
         y = max(p[0] for p in tops)
         if y - min(p[0] for p in covers) > STEP + EPS:
             return None, 'step', set()
-        blockers = {owner for lo, hi, owner in near if lo < y + HEIGHT and hi > y + SOLE}
+        blockers = [(owner, part) for lo, hi, owner, part in near if lo < y + HEIGHT and hi > y + SOLE]
         if blockers:
             return None, 'obstacle', blockers
         return y, 'clear', {ident for _, ident in covers}
@@ -116,6 +116,16 @@ class Walker:
         if self.frame != key:
             self.frame, self.floor = key, Floor(space)
         return self.floor
+
+    def blockers(self, hits):
+        result = []
+        for ident, part in sorted(hits, key=lambda hit: (hit[0], hit[1] or 0)):
+            owner = self.space.world[ident]
+            obj = {'name': owner['name'], 'entity_id': ident}
+            if part is not None:
+                obj.update(part_id=part, part=next(p['name'] for p in owner['parts'] if p['id'] == part))
+            result.append(obj)
+        return result
 
     def destination(self, target):
         if isinstance(target, str):
@@ -141,7 +151,7 @@ class Walker:
             raise ValueError('此局已结束')
         y, status, supports = self.ground().land(x, z, h, initial=True)
         if y is None:
-            names = '、'.join(space.world[i]['name'] for i in sorted(supports))
+            names = '、'.join(obj.get('part', obj['name']) for obj in self.blockers(supports))
             why = f'身体与「{names}」重叠' if names else '没有可验证的落脚处'
             raise CoverageGap(f'步行起点 [{x:.2f}, {z:.2f}] {why}')
         count = max(1, math.ceil(distance / STRIDE))
@@ -159,8 +169,7 @@ class Walker:
             az = z + (tz - z) * index / count
             y, status, under = self.ground().land(ax, az, y)
             if y is None:
-                blocked = {'blocked_at_m': [ax, az], 'blocked_by': [
-                    {'name': space.world[i]['name'], 'entity_id': i} for i in sorted(under)]}
+                blocked = {'blocked_at_m': [ax, az], 'blocked_by': self.blockers(under)}
                 break
             supports.update(under)
             end = [ax, y + .02, az]

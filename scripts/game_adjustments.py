@@ -3,8 +3,10 @@
 Apply through the same native transaction as ordinary game updates. Compare what the
 author changed with what is on screen now, down to each independently editable axis.
 """
+from collections import defaultdict
+
 from game_merge import UpdateRefused, _same, only_instance
-from level_inventory import container, unique
+from level_inventory import container, fields, unique, vals
 from miliastra.native.core import get
 from miliastra.native.hud import player_countdown
 from miliastra.native.model_gia import model_id
@@ -39,20 +41,36 @@ def timing_and_spawn(old, new, changes, blocked):
     changes['timer'] = prior, after
 
 
-def single_part(key, old, new, old_scene, new_scene):
-    """Only the element that game_build synthesized for this single object."""
-    if not key.endswith('·物件') or not all(
-            isinstance(e, dict) and len(e.get('parts', ())) == 1 for e in (old, new)):
+def part_changes(key, old, new, old_scene, new_scene):
+    """Edit named parts on an independent placement. Never infer a part from a similar shape."""
+    if not all(isinstance(e, dict) and e.get('parts') for e in (old, new)):
         return None
-    name = key.removesuffix('·物件')
-    for scene in (old_scene, new_scene):
-        if [obj['key'] for obj in scene.get('objects', []) if obj.get('model') == key] != [name]:
+    a, b = old['parts'], new['parts']
+    if len(a) != len(b) or len(a) > 128:
+        return None
+    if any(old.get(k) != new.get(k) for k in old.keys() | new.keys() if k not in ('name', 'parts')):
+        return None
+    placements = [[o['key'] for o in scene.get('objects', []) if o.get('model') == key]
+                  for scene in (old_scene, new_scene)]
+    if len(placements[0]) != 1 or placements[0] != placements[1]:
+        return None
+    names = [p.get('name') for p in a]
+    result = []
+    for prior, after in zip(a, b):
+        diff = {f for f in prior.keys() | after.keys() if prior.get(f) != after.get(f)}
+        if not diff:
+            continue
+        if not diff <= {'position_m', 'scale', 'rotation_deg', 'color'}:
             return None
-    a, b = old['parts'][0], new['parts'][0]
-    diff = {f for f in a.keys() | b.keys() if a.get(f) != b.get(f)}
-    if not diff <= {'scale', 'rotation_deg', 'color'} or 'color' in diff and not ('color' in a and 'color' in b):
-        return None
-    return {'key': name, 'model': key, 'before': a, 'after': b}
+        if 'color' in diff and not ('color' in prior and 'color' in after):
+            return None
+        name = prior.get('name')
+        if len(a) > 1 and (not name or names.count(name) != 1):
+            return None
+        result.append({'name': name, 'before': prior, 'after': after})
+    if result:
+        return {'key': placements[0][0], 'model': key, 'parts': result, 'count': len(a)}
+    return None
 
 
 def _vector_change(merge, key, label, old, actual, new):
@@ -70,41 +88,60 @@ def point(data):
     return points[0]
 
 
-def _part(data, section, owner):
-    root = container(data)[1]
+def _parts(root, section, owner):
     record = select_record(unique(root, section), 1, owner, '机关')
     _, ids = decoration_links(record, section)
-    if len(ids) != 1:
-        raise UpdateRefused('机关的零件数已改变，需保留其他零件')
-    row = select_record(unique(root, 27), section - 3, ids[0], '机关零件')
-    part = describe_decoration(row)
-    if part['owner_id'] != owner:
-        raise UpdateRefused('零件的实际归属已经改变')
-    return part, get(get(row, 12, default=b''), 1, 0), record
+    results = {}
+    index = defaultdict(list)
+    for row in vals(fields(unique(root, 27)), section - 3):
+        index[get(row, 1, 0)].append(row)
+    for part_id in ids:
+        matches = index[part_id]
+        if len(matches) != 1:
+            raise UpdateRefused('关卡里的零件没有唯一记录')
+        part = describe_decoration(matches[0])
+        if part['owner_id'] != owner:
+            raise UpdateRefused('零件的实际归属已经改变')
+        results[part_id] = part, get(get(matches[0], 12, default=b''), 1, 0)
+    return results, record
 
 
 def _part_ops(data, merge, ident, change):
-    name, old, new = change['key'], change['before'], change['after']
+    name = change['key']
     template, placed = only_instance(data, ident, change['model'], name)
-    master = None
-    for section, owner in ((4, template), (5, placed)):
-        current, parent, record = _part(data, section, owner)
-        if current['model_id'] != model_id(old, name) or section == 5 and parent != master:
-            raise UpdateRefused(f'「{name}」的造型或归属已变动，不能套用原尺寸')
-        master = current['decoration_id']
-        op = {'op': 'set_decoration', 'section': section, 'entity_id': owner, 'decoration_id': master}
-        key = f'part/{section}/{master}/'
-        label = name + ('原型' if section == 4 else '摆放')
-        for field, title, default in (('scale', '尺寸', [1] * 3), ('rotation_deg', '朝向', [0] * 3)):
-            if old.get(field) != new.get(field):
-                op[field] = _vector_change(merge, key + field, label + title, old.get(field, default),
-                                           current[field], new.get(field, default))
-        if old.get('color') != new.get('color'):
-            if 'color' in read_object_look(record, 7 if section == 4 else 6):
-                raise UpdateRefused(f'「{name}」上另有覆盖色，需要按实际外观调整')
-            op['color_rgb'] = merge.field(key + 'color', label + '颜色', old['color'].upper(), current['color_rgb'],
-                                          new['color'].upper(), changed=True)
-        yield op
+    root = container(data)[1]
+    masters, originals = _parts(root, 4, template)
+    copies, instances = _parts(root, 5, placed)
+    if (len(masters) != change['count'] or len(copies) != change['count'] or
+            {parent for _, parent in copies.values()} != masters.keys()):
+        raise UpdateRefused(f'「{name}」的零件数量或摆放关系已经改变')
+    for edit in change['parts']:
+        old, new = edit['before'], edit['after']
+        targets = [(part, origin) for part, origin in masters.values()
+                   if not edit['name'] or part['name'] == edit['name']]
+        if len(targets) != 1:
+            raise UpdateRefused(f"「{name}」里找不到唯一的「{edit['name']}」")
+        original, _ = targets[0]
+        copy = next(part for part, parent in copies.values() if parent == original['decoration_id'])
+        if (copy['name'] != original['name'] or copy['model_id'] != original['model_id']
+                or original['model_id'] != model_id(old, name)):
+            raise UpdateRefused(f'「{name}」的造型或归属已变动，请重新读回实际零件')
+        for section, owner, current, record in ((4, template, original, originals), (5, placed, copy, instances)):
+            part = current['decoration_id']
+            op = {'op': 'set_decoration', 'section': section, 'entity_id': owner, 'decoration_id': part}
+            key = f'part/{section}/{part}/'
+            label = name + ('原型' if section == 4 else '摆放') + '的' + current['name']
+            for field, title, default in (('position_m', '位置', [0] * 3), ('scale', '尺寸', [1] * 3),
+                                          ('rotation_deg', '朝向', [0] * 3)):
+                if old.get(field) != new.get(field):
+                    op[field] = _vector_change(merge, key + field, label + title, old.get(field, default),
+                                               current[field], new.get(field, default))
+            if old.get('color') != new.get('color'):
+                if 'color' in read_object_look(record, 7 if section == 4 else 6):
+                    raise UpdateRefused(f'「{name}」上另有覆盖色，需要按实际外观调整')
+                op['color_rgb'] = merge.field(key + 'color', label + '颜色', old['color'].upper(), current['color_rgb'],
+                                              new['color'].upper(), changed=True)
+            yield op
 
 
 def _box_op(data, merge, ident, change):
@@ -147,6 +184,7 @@ def adjusted_operations(data, merge, ident, changes):
 
 
 def verify_adjustments(data, operations, changes, ident):
+    parts = {}
     targets = {ident('template:' + change['model']): ident('entity:' + change['key']) for change in changes['boxes']}
     for op in operations:
         if op['op'] == 'set_box_trigger':
@@ -154,8 +192,12 @@ def verify_adjustments(data, operations, changes, ident):
             if (offset, size) != (op['offset_m'], op['size_m']):
                 raise UpdateRefused('成品的实际感应范围没有同步')
         elif op['op'] == 'set_decoration':
-            actual, _, _ = _part(data, op['section'], op['entity_id'])
-            if any(actual[k] != op[k] for k in ('scale', 'rotation_deg', 'color_rgb', 'decoration_id') if k in op):
+            key = op['section'], op['entity_id']
+            if key not in parts:
+                parts[key] = _parts(container(data)[1], *key)[0]
+            actual = parts[key].get(op['decoration_id'], ({},))[0]
+            if any(actual.get(k) != op[k] for k in ('position_m', 'scale', 'rotation_deg', 'color_rgb', 'decoration_id')
+                   if k in op):
                 raise UpdateRefused('成品的部件外观与预期不符')
         elif op['op'] == 'set_scene_point':
             actual = point(data)

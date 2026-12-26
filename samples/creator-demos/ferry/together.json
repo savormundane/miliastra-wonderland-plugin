@@ -72,7 +72,7 @@
       "trigger": {"offset_m":[0,1,0],"size_m":[2.6,2,1.7]}
     }
   ],
-  "intent": {"defaults":["调整为4.4秒"],"keep":["落桥四秒多","同一边挤两人不算","开桥前离开会灭灯","先到的人等同伴"],"request":"两个人各踩一边才开桥，两人都上岸才赢。"},
+  "intent": {"defaults":["调整为4.4秒"],"keep":["落桥四秒多","同一边挤两人不算","开桥前离开会灭灯","先到的人等同伴"],"request":"两个人各踩一边才开桥。桥要能从各自的灯下并肩直走，两人都上岸才赢。"},
   "level": {
     "variables": [
       {"default":0,"name":"bridge_phase","type":"integer"},
@@ -101,23 +101,23 @@
           "key": "drawbridge",
           "name": "折桥",
           "parts": [
-            {"color":"#593847","name":"桥心","position_m":[0,4,0],"scale":[3.45,8,0.2],"shape":"cube"},
-            {"color":"#BE7955","name":"桥板1","position_m":[0,0.5,-0.11],"scale":[3.3,0.96,0.08],"shape":"cube"},
-            {"color":"#CB8860","name":"桥板2","position_m":[0,1.5,-0.11],"scale":[3.3,0.96,0.08],"shape":"cube"},
-            {"color":"#BE7955","name":"桥板3","position_m":[0,2.5,-0.11],"scale":[3.3,0.96,0.08],"shape":"cube"},
-            {"color":"#CB8860","name":"桥板4","position_m":[0,3.5,-0.11],"scale":[3.3,0.96,0.08],"shape":"cube"},
-            {"color":"#BE7955","name":"桥板5","position_m":[0,4.5,-0.11],"scale":[3.3,0.96,0.08],"shape":"cube"},
-            {"color":"#CB8860","name":"桥板6","position_m":[0,5.5,-0.11],"scale":[3.3,0.96,0.08],"shape":"cube"},
-            {"color":"#BE7955","name":"桥板7","position_m":[0,6.5,-0.11],"scale":[3.3,0.96,0.08],"shape":"cube"},
-            {"color":"#CB8860","name":"桥板8","position_m":[0,7.5,-0.11],"scale":[3.3,0.96,0.08],"shape":"cube"},
-            {"color":"#DEAE64","name":"左栏","position_m":[-1.6,4,-0.76],"scale":[0.1,8,0.11],"shape":"cube"},
-            {"color":"#593847","name":"栏柱左0","position_m":[-1.6,0.18,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
-            {"color":"#593847","name":"栏柱左1","position_m":[-1.6,4,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
-            {"color":"#593847","name":"栏柱左2","position_m":[-1.6,7.82,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
-            {"color":"#DEAE64","name":"右栏","position_m":[1.6,4,-0.76],"scale":[0.1,8,0.11],"shape":"cube"},
-            {"color":"#593847","name":"栏柱右0","position_m":[1.6,0.18,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
-            {"color":"#593847","name":"栏柱右1","position_m":[1.6,4,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
-            {"color":"#593847","name":"栏柱右2","position_m":[1.6,7.82,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"}
+            {"color":"#593847","name":"桥心","position_m":[0,4,0],"scale":[4.85,8,0.2],"shape":"cube"},
+            {"color":"#BE7955","name":"桥板1","position_m":[0,0.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#CB8860","name":"桥板2","position_m":[0,1.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#BE7955","name":"桥板3","position_m":[0,2.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#CB8860","name":"桥板4","position_m":[0,3.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#BE7955","name":"桥板5","position_m":[0,4.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#CB8860","name":"桥板6","position_m":[0,5.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#BE7955","name":"桥板7","position_m":[0,6.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#CB8860","name":"桥板8","position_m":[0,7.5,-0.11],"scale":[4.66,0.96,0.08],"shape":"cube"},
+            {"color":"#DEAE64","name":"左栏","position_m":[-2.32,4,-0.76],"scale":[0.1,8,0.11],"shape":"cube"},
+            {"color":"#593847","name":"栏柱左0","position_m":[-2.32,0.18,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
+            {"color":"#593847","name":"栏柱左1","position_m":[-2.32,4,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
+            {"color":"#593847","name":"栏柱左2","position_m":[-2.32,7.82,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
+            {"color":"#DEAE64","name":"右栏","position_m":[2.32,4,-0.76],"scale":[0.1,8,0.11],"shape":"cube"},
+            {"color":"#593847","name":"栏柱右0","position_m":[2.32,0.18,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
+            {"color":"#593847","name":"栏柱右1","position_m":[2.32,4,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"},
+            {"color":"#593847","name":"栏柱右2","position_m":[2.32,7.82,-0.42],"scale":[0.15,0.15,0.65],"shape":"cube"}
           ]
         },
         {
@@ -215,8 +215,8 @@
         "shape": "cube",
         "solid": false
       },
-      {"color":"#342F43","key":"leftHinge","name":"左桥轴","position_m":[-1.95,0,5],"scale":[0.5,0.44,0.58],"shape":"cube"},
-      {"color":"#342F43","key":"rightHinge","name":"右桥轴","position_m":[1.95,0,5],"scale":[0.5,0.44,0.58],"shape":"cube"},
+      {"color":"#342F43","key":"leftHinge","name":"左桥轴","position_m":[-2.63,0,5],"scale":[0.5,0.44,0.58],"shape":"cube"},
+      {"color":"#342F43","key":"rightHinge","name":"右桥轴","position_m":[2.63,0,5],"scale":[0.5,0.44,0.58],"shape":"cube"},
       {
         "key": "bridge",
         "model": "drawbridge",
@@ -228,10 +228,10 @@
       {"key":"switchlit","model":"wick","name":"岸灯亮","position_m":[-3.68,2.13,2.9]},
       {"color":"#F6A446","key":"switch","name":"踏灯","position_m":[-1.65,0.1,2.9],"scale":[2.55,0.11,1.6],"shape":"cube"},
       {"color":"#3E968B","key":"exit","name":"归岸印","position_m":[0,0.12,16.9],"scale":[3.8,0.13,2],"shape":"cube"},
-      {"key":"farLP","model":"beacon","name":"归灯","position_m":[-2.36,0,17]},
-      {"key":"farLL","model":"wick","name":"归灯芯","position_m":[-2.36,2.13,17]},
-      {"key":"farRP","model":"beacon","name":"归灯","position_m":[2.36,0,17]},
-      {"key":"farRL","model":"wick","name":"归灯芯","position_m":[2.36,2.13,17]},
+      {"key":"farLP","model":"beacon","name":"归灯","position_m":[-2.91,0,17]},
+      {"key":"farLL","model":"wick","name":"归灯芯","position_m":[-2.91,2.13,17]},
+      {"key":"farRP","model":"beacon","name":"归灯","position_m":[2.91,0,17]},
+      {"key":"farRL","model":"wick","name":"归灯芯","position_m":[2.91,2.13,17]},
       {"color":"#FFDA95","key":"arch","name":"渡口匾","position_m":[0,3.05,17],"scale":[5.5,0.38,0.32],"shape":"cube"},
       {"color":"#8A8886","key":"Wrock","name":"青石W","position_m":[-5.3,0.29,-1.5],"scale":[1.75,0.56,1.37],"shape":"cylinder"},
       {"color":"#593847","key":"Wtrunk","name":"松木W","position_m":[-5.3,0.98,-1.5],"scale":[0.26,1.88,0.26],"shape":"cube"},
@@ -329,6 +329,17 @@
           "expect": {"level":{"bridge_phase":0},"objects":{"东灯亮":{"visible":false},"岸灯亮":{"visible":false}},"text":{"航标":"一人踩一边，点亮两盏岸灯"}},
           "player": 2
         }
+      ]
+    },
+    "两人从各自的灯直走": {
+      "players": 2,
+      "steps": [
+        {"player":1,"walk":"踏灯"},
+        {"player":2,"walk":"东踏灯"},
+        {"wait":4.4,"expect":{"level":{"bridge_phase":2}}},
+        {"player":1,"walk":[-1.65,16.9],"expect":{"variables":{"done":1},"result":"playing","movement":{"reached":true}}},
+        {"player":2,"walk":[1.65,16.9],"expect":{"variables":{"done":1},"result":"win","movement":{"reached":false,"reason":"settled"}}},
+        {"player":1,"expect":{"result":"win"}}
       ]
     },
     "等落稳再走": {

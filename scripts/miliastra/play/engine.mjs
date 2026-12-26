@@ -8,7 +8,7 @@ async function loadLua(assets) {
   return loadPinned(assets, urls => import(urls.get('client/lua-runtime/src/index.js')))
 }
 
-let data, lua, game, trace, tick, running, observed
+let data, lua, game, trace, tick, running, observed, round = 0
 const dt = .05
 
 function fresh(players, record) {
@@ -55,7 +55,7 @@ function frame(movement) {
     const step = game.ground.land(x,z,h,true)
     return [x,step.error ? h : step.y+.02,z]
   })
-  postMessage({type:'frame',tick,seats:observed,feet,poses,visible:Object.fromEntries(game.visible),movement,
+  postMessage({type:'frame',tick,round,seats:observed,feet,poses,visible:Object.fromEntries(game.visible),movement,
     countdown:clocks.length ? Math.ceil(Math.min(...clocks)-1e-8) : null, done:game.done,recording:!!trace})
 }
 
@@ -68,6 +68,7 @@ self.onmessage = async ({data:msg}) => {
       postMessage({type:'ready',tests:data.tests.length})
       fresh(data.seats.at(-1),false)
     } else if (msg.type === 'fresh' && data.seats.includes(msg.players)) {
+      round = msg.round
       fresh(msg.players,msg.record)
     } else if (msg.type === 'step' && running && !game.done) {
       let movement = []
@@ -75,7 +76,10 @@ self.onmessage = async ({data:msg}) => {
       frame(movement)
     } else if (msg.type === 'plan' && running && !game.done) {
       const path = steer(game,game.players[msg.seat],msg.goal)
-      postMessage({type:'path',path,id:msg.id})
+      postMessage({type:'path',path,id:msg.id,seat:msg.seat})
+    } else if (msg.type === 'forget' && running) {
+      trace = null
+      frame([])
     } else if (msg.type === 'save' && running) {
       const value = {schema:'miliastra-feedback/v1',...data.id, note:msg.note}
       if (trace) value.trace = {...trace,observed}

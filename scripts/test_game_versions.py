@@ -146,6 +146,15 @@ class GameVersions(unittest.TestCase):
         page = resume(self.next)['playtest']
         self.assertEqual((page['scope'], page['players']), ('local_walk', [2]))
         rows = {row['name']: row for row in report['cases']}
+        together = rows['两人从各自的灯直走']['steps']
+        self.assertEqual([step['state']['result'] for step in together[-2:]], ['win', 'win'])
+        from miliastra.native.world import read_world
+        bridge = earlier['entity:bridge']['id']
+        before = read_world(raw)[bridge]['parts']
+        after = read_world((self.next / 'level/level.gil').read_bytes())[bridge]['parts']
+        self.assertEqual([p['id'] for p in before], [p['id'] for p in after])
+        self.assertAlmostEqual(after[0]['scale'][0], 4.85, places=5)
+        self.assertGreater(after[0]['scale'][0], before[0]['scale'][0])
         actual = rows['同一时刻反向到达']['steps']
         self.assertEqual(actual[0]['at'], actual[1]['at'])
         self.assertEqual([s['state']['result'] for s in actual[-2:]], ['win', 'win'])
@@ -162,6 +171,57 @@ class GameVersions(unittest.TestCase):
         self.assertEqual(e.exception.diagnostics[0]['conflicts'][0]['field'], 'players/count')
         self.assertFalse(refused.exists())
         self.assertEqual(self.live.read_bytes(), manual)
+
+    def test_two_held_directions_show_both_rails_then_clear_after_a_local_edit(self):
+        """Replay the two independent controls from a failed browser crossing."""
+        from miliastra.native.scene_edits import set_decoration
+        from miliastra.native.world import read_world
+        from miliastra.play.feedback import replay
+
+        sample = PLUGIN / 'samples/creator-demos/ferry'
+        single = read_json(sample / 'game.json')
+        game = read_json(sample / 'together.json')
+        game['scene']['models']['elements'][0] = single['scene']['models']['elements'][0]
+        before = {o['key']: o for o in single['scene']['objects']}
+        for o in game['scene']['objects']:
+            if o['key'] in ('leftHinge', 'rightHinge', 'farLP', 'farLL', 'farRP', 'farRL'):
+                o['position_m'] = before[o['key']]['position_m']
+        del game['trials']['两人从各自的灯直走']
+        write_json(self.spec, game)
+        produce(self.spec, self.first)
+        raw = (self.first / 'level/level.gil').read_bytes()
+        trace = {'mode': 'walk', 'players': 2, 'ticks': 288,
+                 'actions': [[6, -1000, 0, 1000, 0], [22, 0, 1000, 0, 1000],
+                             [91, 0, 0, 0, 0], [169, 0, 1000, 0, 1000]],
+                 'observed': [{'result': 'playing', 'text': {'航标': '桥已落稳，走到对岸的双灯下'},
+                               'position_m': [x, .18, 4.9666667]} for x in (-1.2, 1.2)]}
+        result = replay(raw, trace, [2], self.root)
+        self.assertEqual(result['replay'], 'matched_walk')
+        hits = result['interruptions']
+        self.assertEqual([(e['player'], e['attempts']) for e in hits], [(1, 155), (2, 155)])
+        self.assertEqual([e['blocked_by'][0]['part'] for e in hits], ['左栏', '右栏'])
+        left = hits[0]['blocked_by'][0]
+        rail = {'op': 'set_decoration', 'section': 5, 'entity_id': left['entity_id'],
+                'decoration_id': left['part_id']}
+        # A hand-moved left railing conflicts. A repainted one can keep the new paint.
+        moved, _ = set_decoration(raw, {**rail, 'position_m': [-1.9, 4, -.76]})
+        self.live.write_bytes(moved)
+        with self.assertRaises(Conflict):
+            update(sample / 'together.json', self.first, self.next, base=self.live)
+        self.assertFalse(self.next.exists())
+        self.assertEqual(moved, self.live.read_bytes())
+        tinted, _ = set_decoration(raw, {**rail, 'color_rgb': '#003399'})
+        self.live.write_bytes(tinted)
+        update(sample / 'together.json', self.first, self.next, base=self.live)
+        fixed = (self.next / 'level/level.gil').read_bytes()
+        parts = read_world(fixed)[left['entity_id']]['parts']
+        self.assertEqual([p['color'] for p in parts if p['id'] == left['part_id']], ['#003399'])
+        current = replay(fixed, trace, [2], self.root)
+        self.assertEqual(current['interruptions'], [])
+        self.assertEqual([p['result'] for p in current['observed']], ['win', 'win'])
+        self.assertEqual(current['ticks'], 188)
+        self.assertEqual(self.live.read_bytes(), tinted)
+        self.assertEqual((self.first / 'level/level.gil').read_bytes(), raw)
 
     def test_add_a_personal_message_to_the_shared_bridge_without_moving_an_old_port(self):
         from level_authoring import set_section

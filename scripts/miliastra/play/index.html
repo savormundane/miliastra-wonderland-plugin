@@ -29,7 +29,7 @@ header button{pointer-events:auto}
 #hud{justify-self:center;display:flex;align-items:center;flex-direction:column;text-align:center;max-width:100%;gap:6px}
 #task{background:var(--glass);padding:12px 24px;border-radius:16px;box-shadow:inset 0 0 0 1px #ffffff27,0 4px 14px #44273520;font-weight:700;font-size:clamp(17px,1.6vw,23px);letter-spacing:.02em;white-space:pre-line;overflow-wrap:anywhere}
 #task > div+div{font-weight:500;font-size:.8em;opacity:.86;margin-top:3px}
-#time,#recording,#remaining{font-variant-numeric:tabular-nums;font-weight:600;background:#133445da;padding:6px 14px;border-radius:18px;font-size:14px;letter-spacing:.04em}
+#time,#recording{font-variant-numeric:tabular-nums;font-weight:600;background:#133445da;padding:6px 14px;border-radius:18px;font-size:14px;letter-spacing:.04em}
 #recording{color:#ffd198}
 #toolbar{display:flex;gap:8px;justify-self:end;align-items:center}
 #reset,#pause{width:43px;padding:6px;display:grid;place-items:center}
@@ -48,9 +48,9 @@ kbd{font:600 14px system-ui;display:inline-block;min-width:26px;text-align:cente
 .pin.active:after{content:"";position:absolute;top:calc(100% + 6px);width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid white}
 #p2,#seat.alt i{background:#6adec9}
 .primary{background:var(--amber);color:#293035}
-#done{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);padding:18px 24px;border-radius:22px;background:var(--glass);display:flex;align-items:center;gap:24px;text-align:center;box-shadow:0 15px 35px #0c172644;max-width:94vw}
+#done{width:max-content;position:fixed;bottom:20%;left:50%;transform:translateX(-50%);padding:18px 24px;border-radius:22px;background:var(--glass);display:flex;align-items:center;gap:24px;text-align:center;box-shadow:0 15px 35px #0c172644;max-width:94vw}
 #outcome{font-size:23px;font-weight:700;color:var(--amber);white-space:nowrap}
-#done small{display:block;color:#dee6e4;font-size:14px}
+#done small{white-space:nowrap;display:block;color:#dee6e4;font-size:14px}
 dialog{background:#142e39;color:white;padding:25px 27px;border-radius:24px;border:1px solid #ffffff36;width:min(415px,95vw);box-shadow:0 16px 60px #0004;user-select:text}
 dialog::backdrop{background:#11283b75;backdrop-filter:blur(3px)}
 h2{font-size:22px;margin:0 0 12px;letter-spacing:.04em}
@@ -74,11 +74,61 @@ header{top:14px;left:16px;right:16px;grid-template-columns:1fr auto;gap:9px}
 button{padding:8px 13px;font-size:14px;white-space:nowrap}
 #toolbar{gap:5px}#seat kbd{display:none}
 }
+@media(max-width:360px){#done{gap:9px;padding:12px}#done small{font-size:12px}#again{padding:6px 10px}}
 @media(max-height:520px){
 header{grid-template-columns:1fr 2fr 1fr}
 #hud{grid-row:1;grid-column:2}#task{font-size:14px}
 #about{max-width:140px}#stick{height:90px;width:90px}
 #done{bottom:15%}#status{bottom:80px}
+}
+#peer{display:none}
+#partner{display:flex;align-items:center;justify-content:center;gap:8px}
+.paired canvas{inset:0 auto 0 0;width:calc(50vw - 1px)}
+.paired #peer{display:block;left:auto;right:0}
+.paired #vignette{box-shadow:inset 0 -20px 90px #15274933}
+.paired #tools,.paired #about{display:none}
+.paired #bottom{justify-content:center}
+.paired #partner{background:#142e39e8;font-size:13px;min-height:39px}
+.paired header{display:block;inset:0;pointer-events:none}
+.paired #toolbar{position:fixed;left:50%;top:max(13px,env(safe-area-inset-top));transform:translateX(-50%)}
+.paired #task,.paired #task2{
+  position:fixed;top:76px;transform:translateX(-50%);width:max-content;max-width:45vw;
+  padding:10px 17px 12px;border-radius:16px;line-height:1.33;letter-spacing:.01em;
+  background:var(--glass);box-shadow:inset 0 0 0 1px #ffffff2a,0 5px 15px #0a26311a;
+  color:var(--white);font-weight:600;font-size:clamp(15px,1.32vw,21px);white-space:pre-line;overflow-wrap:anywhere
+}
+.paired #task{left:25%}
+.paired #task2{left:75%}
+.paired #task:before,.paired #task2:before{
+  content:"1 号   ·   W A S D";display:block;font-size:13px;font-weight:700;color:var(--amber);margin-bottom:4px
+}
+.paired #task2:before{content:"2 号   ·   方向键";color:var(--green)}
+.paired #task > div+div,.paired #task2 > div+div{font-weight:500;font-size:.9em;opacity:.94;margin-top:2px}
+.paired #recording,.paired #time{position:fixed;bottom:75px;background:var(--glass)}
+.paired #time{bottom:115px}
+.paired #done{bottom:16%}
+@media (pointer:coarse){
+  .paired #task:before{content:"1 号 · 轻点或拖动"}
+  .paired #task2:before{content:"2 号 · 轻点或拖动"}
+}
+@media (max-aspect-ratio:4/5){
+  .paired canvas{width:100%;height:calc(50dvh - 1px);inset:0 0 auto}
+  .paired #peer{top:auto;bottom:0}
+  .paired #toolbar{top:calc(50dvh - 20px);left:14px;transform:none;gap:4px}
+  .paired #toolbar button{min-height:40px;padding:6px 12px}
+  .paired #bottom{bottom:calc(50dvh - 20px);justify-content:flex-end}
+  .paired #task,.paired #task2{max-width:92vw;top:10px;left:50%;font-size:14px;padding:6px 15px}
+  .paired #task2{top:calc(50dvh + 32px)}
+  .paired #recording,.paired #time{bottom:12px;font-size:12px}
+  .paired #time{bottom:47px}
+  .paired #done{bottom:max(9px,env(safe-area-inset-bottom));padding:9px 14px}
+  .paired:has(#done:not([hidden])) #recording{bottom:calc(50dvh + 28px)}
+}
+@media (max-height:520px) and (min-aspect-ratio:4/5){
+  .paired #task,.paired #task2{top:10px;max-width:calc(50vw - 112px);font-size:13px;padding:6px 10px;transform:none}
+  .paired #task{left:10px}
+  .paired #task2{left:auto;right:10px}
+  .paired #task:before,.paired #task2:before{font-size:11px}
 }
 </style>
 </head>
@@ -89,7 +139,7 @@ header{grid-template-columns:1fr 2fr 1fr}
 <div class="pin" id="p1" hidden>1</div><div class="pin" id="p2" hidden>2</div>
 <header>
 <div id="about"><div id="title"></div><small>本机试玩 · 简化物理</small></div>
-<div id="hud" aria-live="polite"><div id="task" hidden></div><div id="time" hidden></div><div id="recording" hidden>正在记录本局</div></div>
+<div id="hud" aria-live="polite"><div id="task" hidden></div><div id="task2" hidden></div><div id="time" hidden></div><div id="recording" hidden>正在记录本局</div></div>
 <div id="toolbar">
 <button id="pause" title="暂停与玩法" aria-label="暂停与玩法"><svg viewBox="0 0 24 24"><path d="M8 5v14 M16 5v14" stroke-width="4"/></svg></button>
 <button id="reset" aria-label="重开" title="重开"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2.2 7M4 4v6h6"/></svg></button>
@@ -102,12 +152,12 @@ header{grid-template-columns:1fr 2fr 1fr}
   <div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动，也可点地面</span></div>
   <div id="stick" aria-label="拖动方向盘移动"><i id="nub"></i></div>
 </div>
-<div id="who"><div id="remaining" hidden></div><button id="seat" hidden><i>1</i><span>换人</span><kbd>Q</kbd></button></div>
+<div id="who"><button id="partner" hidden aria-pressed="false">分屏同玩</button><button id="seat" hidden><i>1</i><span>换人</span><kbd>Q</kbd></button></div>
 </div>
 <div id="done" hidden><div><div id="outcome"></div><small id="both"></small></div><button class="primary" id="again">再来一局</button></div>
 <dialog id="menu">
 <h2>已暂停</h2>
-<p>点地面、拖动方向盘或用方向键走动。碰到障碍可以绕开。按 R 重开。</p>
+<p>点地面、拖动方向盘或用方向键走动。开始移动后计时，按 R 重开。</p>
 <p id="duo" hidden>这是同一台设备上的两名玩家。按 Q 或点「换人」切换，另一人会留在原地。</p>
 <p>这里只模拟平地步行、触发区、脚本提示和已支持的机关。角色外观、镜头和碰撞是本地近似，真实联机与编辑器效果仍需实测。</p>
 <div class="line"><button id="mode" hidden>换人数</button><button class="primary" id="resume">继续玩</button></div>
@@ -116,8 +166,8 @@ header{grid-template-columns:1fr 2fr 1fr}
 <h2>这一局想改什么？</h2>
 <textarea id="note" maxlength="1200" placeholder="例如，等桥落下的时间有点长。"></textarea>
 <small id="privacy">默认只保存留言和作品版本。文件留在本机，不会自动发送。</small>
-<div class="line"><button id="record">重开并记录本局操作</button></div>
-<small>开启后只记录游戏内移动与最后状态，最多两分钟。把保存的文件交给 AI 后可以复现这一局。</small>
+<div class="line"><button id="record">重开并记录本局操作</button><button id="erase" hidden>停止并清除记录</button></div>
+<small>开启后会记录本局所有玩家的移动与最后状态，最多两分钟。双人同玩时先征得同伴同意。把保存的文件交给 AI 后可以复现这一局。</small>
 <div class="line"><button id="cancel">返回</button><button id="save" class="primary">保存反馈</button></div>
 </dialog>
 <div id="screen"><h2>正在核对这一版</h2><span>用成品里的规则走一遍路线…</span></div>

@@ -134,9 +134,9 @@ export class Journey extends Native {
       const next = this.ground.land(ax,az,y)
       if (next.error) {
         reason = next.error
-        const ids = [...(next.blockers || [])].sort((a,b) => a-b)
-        blocked = {blocked_at_m:[ax,az],blocked_by:ids.map(entity_id => ({
-          entity_id,name:this.data.owners[entity_id].name
+        const hits = (next.blockers || []).sort(([a,p],[b,q]) => a-b || (p.id || 0)-(q.id || 0))
+        blocked = {blocked_at_m:[ax,az],blocked_by:hits.map(([entity_id,p]) => ({
+          entity_id,name:this.data.owners[entity_id].name,...(p.decoration ? {part_id:p.id,part:p.name} : {})
         }))}
         break
       }

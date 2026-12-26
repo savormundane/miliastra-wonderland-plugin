@@ -39,7 +39,8 @@ def interrupted_walk(target, movement):
     if 'blocked_at_m' in movement:
         x, z = movement['blocked_at_m']
         where = f'行至 [{x:.2f}, {z:.2f}] 附近，'
-    names = '、'.join(f"「{o['name']}」" for o in movement.get('blocked_by', ()))
+    names = '、'.join(f"「{o['name']}」" + (f"的「{o['part']}」" if o.get('part') else '')
+                     for o in movement.get('blocked_by', ()))
     why = {'obstacle': names + '挡住去路', 'gap': '脚下没有足够的支撑', 'step': '地面高差超出可迈范围',
            'missed': '到达水平坐标却未进入目标区域', 'teleported': '途中触发了传送',
            'settled': '途中已结算'}.get(movement['reason'], movement['reason'])

@@ -111,7 +111,7 @@ def _world(space):
             parts.append({**{k: part[k] for k in ('position_m', 'rotation_deg', 'scale')},
                           'shape': 'box' if shape == 10009001 else 'cylinder',
                           'color': tint.get('color', '#DADFD8'), 'solid': part.get('solid', True),
-                          'decoration': part['id'] is not None})
+                          'decoration': part['id'] is not None, 'id': part['id'], 'name': part['name']})
         owners[ident] = {'name': obj['name'], 'parts': parts, 'solid': look['solid'],
                          'position_m': base['position_m'], 'rotation_deg': base['rotation_deg']}
     return owners, paths

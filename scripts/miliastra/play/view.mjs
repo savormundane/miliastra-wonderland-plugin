@@ -129,11 +129,28 @@ export class View {
       b[0] += split
     }
 
-    const focus = this.players[seat].p
+    const focus = [...this.players[seat].p]
     const aspect = this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight)
     const entered = this.data.view.cameras[0]
     const narrow = aspect<.85
-    const distance = clamp(entered?.distance_m ?? 7,this.tall ? 9.35 : 6.8,11)*this.zoom*(narrow?1.10:1)
+    // Keep nearby airborne actions in shot even on one half of a phone.
+    // Only bias the eye. Clicks still intersect the player's ground plane.
+    const cramped = clamp((1.35-aspect)*2,0,1)
+    if (cramped) {
+      let weight = 0, x = 0, y = 0
+      for (const [id,pose] of Object.entries(frame.poses)) {
+        if (frame.visible[id] === false) continue
+        const [dx,dy,dz] = pose.position_m.map((v,i)=>v-focus[i])
+        const near = clamp((9-Math.hypot(dx,dz))/4,0,1)
+        const amount = near * clamp((dy-1.5)/1.7,0,1)
+        weight += amount
+        x += amount*clamp(dx,-4,4)
+        y += amount*clamp(dy,0,5)
+      }
+      focus[0] += x*cramped*.42/Math.max(1,weight)
+      focus[1] += y*cramped*.31/Math.max(1,weight)
+    }
+    const distance = clamp(entered?.distance_m ?? 7,this.tall ? 9.35 : 6.8,11)*this.zoom*clamp(1.09/aspect,1,2.15)
     const pitch = (this.tall ? 27 : narrow ? 33 : 28)*Math.PI/180
     const lens = 1/Math.tan((clamp(entered?.fov_deg ?? 53,this.tall ? 58 : 51,65)+(narrow?9:0))*Math.PI/360)
     const eye = [focus[0],focus[1]+distance*(this.tall ? .97 : narrow ? .87 : .76),focus[2]-distance]

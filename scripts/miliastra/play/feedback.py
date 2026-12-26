@@ -38,6 +38,28 @@ def _validate(trace, seats):
             raise ValueError('无效的记录终点')
 
 
+def interruptions(events, players):
+    """One signal per continuous obstruction, even while both players hold their keys."""
+    active, runs = {}, []
+    for e in events:
+        if e['kind'] != 'walk':
+            continue
+        who = e['player']
+        if 'blocked_at_m' not in e:
+            active.pop(who, None)
+            continue
+        last = active.get(who)
+        if (last and e['at'] - last['until'] <= DT + 1e-6 and last['reason'] == e['reason']
+                and last['blocked_by'] == e['blocked_by']):
+            last.update(until=e['at'], attempts=last['attempts'] + 1)
+            continue
+        row = {k: e[k] for k in ('at', 'reason', 'blocked_at_m', 'blocked_by')}
+        row.update(player=players.index(who) + 1, until=e['at'], attempts=1)
+        active[who] = row
+        runs.append(row)
+    return runs
+
+
 def replay(raw, trace, seats, stage):
     _validate(trace, seats)
     step = DT * SPEED / 1000
@@ -60,13 +82,15 @@ def replay(raw, trace, seats, stage):
         events = game.actions.events
         route = [{'player': game.level.players.index(e['player']) + 1,
                   **{k: e[k] for k in ('kind', 'at', 'box')}} for e in events if e['kind'] in ('enter', 'exit')]
+        stops = interruptions(events, game.level.players)
         differences = [{'player': i, 'field': key} for i, (a, b) in enumerate(zip(actual, trace['observed']), 1)
                        for key in a if not same(a[key], b[key])]
         if ticks != trace['ticks']:
             differences.append({'field': 'ticks'})
-        write_json(stage / 'walk.json', {'players': trace['players'], 'ticks': ticks, 'events': events,
+        write_json(stage / 'walk.json', {'players': trace['players'], 'ticks': ticks, 'events': events, 'interruptions': stops,
                                           'actions': trace['actions'], 'observed': actual})
         return {'replay': 'different_walk' if differences else 'matched_walk',
                 'at': game.actions.time, 'ticks': ticks, 'players': len(actual),
                 'reported': trace['observed'], 'observed': actual, 'differences': differences,
+                'interruptions': stops[-12:], 'interruption_count': len(stops),
                 'route': route[-24:], 'crossings': len(route), 'replay_file': 'walk.json'}

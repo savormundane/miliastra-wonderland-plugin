@@ -30,7 +30,7 @@ function boxesFor(owner, pose, moving, collision) {
       plane = axes.map(([a,b,c],i) => Math.abs(b) < 1e-5 ? [a,c,part.scale[i]/2] : null).filter(Boolean)
       if (plane.length !== 2) plane = null
     }
-    list.push({center, plane, high:add3(center, half), low:center.map((v,i) => v-half[i])})
+    list.push({center, plane, part, high:add3(center, half), low:center.map((v,i) => v-half[i])})
   }
   return list
 }
@@ -58,7 +58,7 @@ export class Ground {
         item.collision = collision
         item.parts = boxesFor(owner, this.scene.pose(id), item.moving, collision)
       }
-      for (const {low:lo, high:hi, center, plane} of item.parts) {
+      for (const {low:lo, high:hi, center, plane, part} of item.parts) {
         if (lo[0]>x+r || hi[0]<x-r || lo[2]>z+r || hi[2]<z-r ||
             hi[1]<h-(start ? 1.25 : step) || lo[1]>h+height+step) continue
         if (plane) {
@@ -66,7 +66,7 @@ export class Ground {
           if (uv.reduce((sum,[a,b,u,k]) => sum + Math.max(0, Math.abs(u)-k)**2,0) > r*r) continue
           if (hi[1] <= h+step+1e-6) tops.push({y:hi[1],id,uv})
         }
-        near.push([lo[1],hi[1],id])
+        near.push([lo[1],hi[1],id,part])
       }
     }
     const supports = new Set()
@@ -82,9 +82,9 @@ export class Ground {
       supports.add(best.id)
     }
     if (y-lowest > step + 1e-6) return {error:'step'}
-    const blockers = new Set()
-    for (const [lo,hi,id] of near) if (lo < y+height && hi > y+sole) blockers.add(id)
-    if (blockers.size) return {error:'obstacle',blockers}
+    const blockers = []
+    for (const [lo,hi,id,part] of near) if (lo < y+height && hi > y+sole) blockers.push([id,part])
+    if (blockers.length) return {error:'obstacle',blockers}
     return {y, supports}
   }
 }
