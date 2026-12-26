@@ -8,8 +8,8 @@ const speed = (dx,dz) => {
   return [Math.round(dx*1000/length),Math.round(dz*1000/length)]
 }
 
-export function start(scene,runtime,url,fail) {
-  const worker = new Worker(url)
+// The page only draws and listens. The level runs in `game play --open`; WORKER carries the messages there.
+export function start(scene,worker,fail) {
   const canvas = document.querySelector('canvas')
   const view = new View(canvas,scene)
   let count = scene.seats.at(-1), seat = 0, round = 0, frame, ready = false, stopped = false
@@ -48,7 +48,7 @@ export function start(scene,runtime,url,fail) {
     previousHUD = ''
     update()
   }
-  const startTimer = setTimeout(()=>stop('该浏览器未能在本机核对关卡。可以保留关卡副本。'),30000)
+  const startTimer = setTimeout(()=>stop('没有连上本机的试玩，请重新运行 game play 关卡 --open。'),30000)
   $('title').textContent = scene.name
 
   function stop(message) {
@@ -57,7 +57,7 @@ export function start(scene,runtime,url,fail) {
     clearTimeout(startTimer)
     fail(message)
   }
-  worker.onerror = e => stop(e.message || '本机未能载入试玩组件')
+  worker.onerror = e => stop(e.message || '和本机试玩的连接断了，请重新运行 game play 关卡 --open。')
   function hint(text,seconds=2) {
     clearTimeout(hintTimer)
     $('status').hidden = false
@@ -111,6 +111,18 @@ export function start(scene,runtime,url,fail) {
         }))
       }
     }
+    const choices = frame.done ? [] : player.buttons || []
+    const shown = JSON.stringify([seat,choices])
+    if ($('choices').dataset.shown !== shown) {
+      $('choices').dataset.shown = shown
+      $('choices').replaceChildren(...choices.map(words => {
+        const b = document.createElement('button')
+        b.textContent = words
+        b.onclick = () => { started = true; worker.postMessage({type:'press',seat,words}) }
+        return b
+      }))
+    }
+    $('choices').hidden = !choices.length || paired
     $('time').hidden = frame.countdown == null || labels[seat].some(t=>t.includes('秒')) || frame.done
     if (!$('time').hidden) $('time').textContent = '还剩 '+frame.countdown+' 秒'
     $('seat').hidden = count===1 || paired
@@ -152,7 +164,12 @@ export function start(scene,runtime,url,fail) {
   }
   worker.onmessage = ({data:m}) => {
     if (m.type === 'failure') return stop(m.message)
-    if (m.type === 'feedback') return download(m.value)
+    if (m.type === 'hint') return hint(m.text,2.4)
+    if (m.type === 'feedback') {
+      if (!m.saved) return download(m.value)
+      $('notes').close()
+      return hint('反馈已存进作品目录，交给 AI 就能复现这一局',3)
+    }
     if (m.type === 'path' && m.id === inputs[m.seat].id) {
       const move = inputs[m.seat]
       move.path = m.path
@@ -181,7 +198,7 @@ export function start(scene,runtime,url,fail) {
       canvas.focus()
     }
   }
-  worker.postMessage({type:'start',scene,runtime})
+  worker.postMessage({type:'start'})
 
   function paused() { return document.hidden || $('menu').open || $('notes').open }
   const openDialog = id => { unpress(); $(id).showModal() }

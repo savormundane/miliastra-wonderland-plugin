@@ -1,4 +1,5 @@
-"""Let players on this computer play a level: from start to end, several times, well and badly.
+"""Let players on this computer play a level: from start to end, several times, well and badly, and along the routes
+whoever made it wrote down.
 
 `game build` and `game update` do this with every level they make. The report lies beside the level as trial.json.
 """
@@ -38,15 +39,17 @@ def checked_goals(goals: Any) -> dict[str, Any]:
     return goals
 
 
-def trial(level: Path, goals: Any = None, *, base: Path | None = None, budget: float = 30) -> dict[str, Any]:
+def trial(level: Path, goals: Any = None, routes: Any = None, *, base: Path | None = None, budget: float = 30) -> dict[str, Any]:
     """Play LEVEL and write the report beside it, compared with the level it was made from when BASE is given.
 
     What goes wrong here never takes away the level that was made.
     """
     from miliastra.play.report import compare, examine, lost
+    from miliastra.play.routes import checked
 
     try:
         raw, goals = level.read_bytes(), checked_goals(goals) if goals else None
+        routes = checked(routes) if routes else None
         with played(base, goals, budget) as before:
             report, before = examine(raw, goals=goals, budget=budget), before()
         if before and lost(report, before):          # the players may only have run out of time
@@ -56,10 +59,22 @@ def trial(level: Path, goals: Any = None, *, base: Path | None = None, budget: f
         # 'goals' includes inferred endings. Keep the request separately so removing
         # an explicit goal cannot reuse a trial run with that goal.
         report['requested_goals'] = goals
+        if routes:
+            walked(report, raw, routes)
     except Exception as exc:
         report = {'plays': [], 'endings': {}, 'problems': [], 'error': f'{type(exc).__name__}: {exc}'}
     write_json(level.with_name(REPORT), report)
     return brief(report)
+
+
+def walked(report: dict[str, Any], raw: bytes, routes: dict[str, Any]) -> None:
+    """Go along the routes and count a route that does not end as written as an error of the level."""
+    from miliastra.play.book import Book
+    from miliastra.play.routes import play
+
+    report['routes'] = play(Book(raw), routes)
+    failed = [{'level': 'error', 'kind': 'route', 'where': f"路线「{row['name']}」", 'text': row['message']} for row in report['routes'] if row['status'] != 'passed']
+    report['problems'] = failed + report['problems']
 
 
 @contextmanager
@@ -107,19 +122,23 @@ def brief(report: dict[str, Any]) -> dict[str, Any]:
     return {'report': REPORT, 'errors': fresh.count('error'), 'warnings': fresh.count('warning'), 'found': told(report)[:16]}
 
 
-def play(path: str | Path, out: str | Path | None = None, *, goals: str | Path | None = None, seconds: float = 900, budget: float = 45,
-         players: int | None = None) -> dict[str, Any]:
-    """Play a level file, or the level of a `game build` with the goals of its description."""
+def play(path: str | Path, out: str | Path | None = None, *, goals: str | Path | None = None, routes: str | Path | dict | None = None,
+         seconds: float = 900, budget: float = 45, players: int | None = None) -> dict[str, Any]:
+    """Play a level file, or the level of a `game build` with the goals and routes of its description."""
     from miliastra.play.report import examine, told
+    from miliastra.play.routes import checked
 
     path = Path(path).resolve()
-    inputs = [Path(goals)] if goals else []
+    inputs = [Path(one) for one in (goals, routes) if one and not isinstance(one, dict)]
     given = read_json(goals) if goals else None
+    ways = routes if isinstance(routes, dict) else read_json(routes) if routes else None
     if path.is_dir():
         description = path / 'source' / 'game.json'
         inputs.append(description)
-        if given is None and description.is_file():
-            given = read_json(description).get('goals')
+        if description.is_file():
+            game = read_json(description)
+            given = game.get('goals') if given is None else given
+            ways = game.get('routes') if ways is None else ways
         path = path / 'level' / 'level.gil'
     if path.suffix.lower() != '.gil' or not path.is_file():
         raise ValueError('game play 需要一个关卡 GIL，或者 game build 的输出目录')
@@ -128,7 +147,10 @@ def play(path: str | Path, out: str | Path | None = None, *, goals: str | Path |
         for source in [path, *inputs]:
             if target == source.resolve() or (target.exists() and source.exists() and target.samefile(source)):
                 raise ValueError(f'试玩报告不能覆盖输入文件：{source}')
-    report = examine(path.read_bytes(), goals=checked_goals(given) if given else None, seconds=seconds, budget=budget, players=players)
+    raw, ways = path.read_bytes(), checked(ways) if ways else None
+    report = examine(raw, goals=checked_goals(given) if given else None, seconds=seconds, budget=budget, players=players)
+    if ways:
+        walked(report, raw, ways)
     errors = [row['text'] for row in report['problems'] if row['level'] == 'error']
     report = {'kind': 'game_play', 'status': 'failed' if errors else 'passed', 'level': str(path), 'found': told(report), **report}
     if errors:
@@ -136,3 +158,33 @@ def play(path: str | Path, out: str | Path | None = None, *, goals: str | Path |
     if out:
         write_json(out, report)
     return report
+
+
+def open_page(path: str | Path, *, port: int = 0, browser: bool = True) -> dict[str, Any]:
+    """Play a level by hand in the browser of this computer while it runs here."""
+    from authoring_io import sha
+    from miliastra.play.live import serve
+
+    path = Path(path).resolve()
+    title, ident, out = path.stem, None, path.parent
+    if path.is_dir():
+        description = path / 'source' / 'game.json'
+        title = read_json(description).get('name', path.name) if description.is_file() else path.name
+        manifest = path / 'level' / 'manifest.json'
+        version = read_json(manifest).get('version') if manifest.is_file() else None
+        from game_history import playtest_entry
+        if version and (entry := playtest_entry(path, version['level_sha256'])):
+            # A game played on its scripted screen opens the offline page that runs those scripts.
+            page = path / entry['path']
+            if browser:
+                import webbrowser
+                webbrowser.open(page.as_uri())
+            return {'status': 'opened', 'url': page.as_uri(), 'scope': entry['scope']}
+        if version:
+            ident = {key: version[key] for key in ('work_id', 'revision', 'level_sha256')}
+        path, out = path / 'level' / 'level.gil', path / 'feedback'
+    if path.suffix.lower() != '.gil' or not path.is_file():
+        raise ValueError('game play --open 需要一个关卡 GIL，或者 game build 的输出目录')
+    raw = path.read_bytes()
+    return serve(raw, title, ident or {'level_sha256': sha(raw)}, port=port, browser=browser, out=out)
+

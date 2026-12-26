@@ -7,7 +7,7 @@ from authoring_io import PLUGIN, read_json, sha_file, write_json
 from game_systems import SECTIONS
 
 
-DRAFT_KEYS = {'schema', 'name', 'intent', 'trials', 'goals', 'ui', 'players', 'scene', 'spawn', 'behaviors', 'rules', 'signals', *SECTIONS}
+DRAFT_KEYS = {'schema', 'name', 'intent', 'routes', 'goals', 'ui', 'players', 'scene', 'spawn', 'behaviors', 'rules', 'signals', *SECTIONS}
 MAX_SOURCE_BYTES = 256 * 1024
 
 
@@ -66,31 +66,32 @@ def create(game, output, screen_lua=None, *, input=None, sha256=None):
 
 
 def trial(root):
-    """Check a real miss and hit on a newly written level without keeping a project."""
+    """Make, play and draw a real game on a level written now, without keeping a project."""
     from PIL import Image
 
-    sample = PLUGIN / 'samples/creator-demos/lantern'
+    sample = PLUGIN / 'samples/creator-demos/moon'
+    game = read_json(sample / 'game.json')
+    game['ui']['script'] = 'screen.lua'
     with tempfile.TemporaryDirectory(prefix='mw-test-', dir=root) as work:
         folder = Path(work) / 'trial'
-        made = create(read_json(sample / 'game.json'), folder, (sample / 'screen.lua').read_text(encoding='utf-8'))
+        made = create(game, folder, (sample / 'moon.lua').read_text(encoding='utf-8'))
         level = folder / 'level'
         digest = sha_file(level / 'level.gil')
-        # Simulated pointer events alone can reach a control even when the cursor is hidden.
         auto = made['trial']
         if auto.get('error') or auto['errors'] or read_json(level / 'trial.json')['level_sha256'] != digest:
-            raise ValueError('小灯自动试玩失败：' + (auto.get('error') or '、'.join(auto['found'])))
+            raise ValueError('月亮棋自动试玩失败：' + (auto.get('error') or '、'.join(auto['found'])))
         preview = level / 'beyond'
         report = read_json(preview / 'external-simulation.json')
+        checks = report['checks']
         if (report['gil_binding']['sha256'] != digest or report['status'] != 'passed'
-                or report['checks']['assertions'] != {'status': 'passed', 'executed': 3}
-                or report['rendering'] != 'passed'):
-            raise ValueError('没有从这份成品确认点灯效果')
+                or checks['assertions']['status'] != 'passed' or not checks['assertions']['executed']
+                or checks['render_assertions']['status'] != 'passed' or report['rendering'] != 'passed'):
+            raise ValueError('没有从这份成品确认下棋的结果和画面')
         with Image.open(preview / 'preview.png') as image:
-            # The message alone would miss a broken or covered lamp.
-            if image.size != (1600, 900) or image.convert('RGB').getpixel((800, 450)) != (255, 202, 92):
-                raise ValueError('点击后灯芯没有显示预期的亮色')
-        return {'status': 'passed', 'schema': 1, 'sample': '一盏小灯', 'level_sha256': digest,
+            if image.size != (1600, 900):
+                raise ValueError('画面尺寸不对')
+        return {'status': 'passed', 'schema': 1, 'sample': '月亮棋', 'level_sha256': digest,
                 'verified': {'write': 'passed', 'readback': 'passed', 'startup': 'passed',
                              'interaction': 'passed', 'window': 'not_checked', 'editor': 'not_checked'},
-                'result': '点夜空没有亮，点灯笼后灯芯和文字都改变了。临时样本已清理。',
+                'result': '和少女下了两局，一输一赢，棋盘画面和结算文字都对。临时样本已清理。',
                 'scope': 'software_preview'}

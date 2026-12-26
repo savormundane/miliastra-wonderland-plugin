@@ -86,9 +86,7 @@ def _previous(folder, version, value, walk, stage, inputs):
     stage.mkdir()
     if walk:
         from miliastra.play.feedback import replay
-        cases = json.loads(files['game.json']).get('trials') or {}
-        seats = {c.get('players', 1) for c in cases.values()}
-        prior = replay(raw, value['trace'], seats, stage)
+        prior = replay(raw, value['trace'], stage)
     else:
         if 'play.json' not in files:
             raise ValueError('缺少上一版的画面挂载记录')
@@ -114,15 +112,8 @@ def review(folder, feedback, out, *, expected_manifest=None, compare=False):
     if len(data) > 256 * 1024:
         raise ValueError('反馈文件超出限制')
     value = json.loads(data)
-    panel = isinstance(value, dict) and value.get('schema') == 'miliastra-panel-feedback/v1'
-    actual_manifest = (folder if panel else level) / 'manifest.json'
-    if expected_manifest is not None and actual_manifest != Path(expected_manifest).resolve():
+    if expected_manifest is not None and level / 'manifest.json' != Path(expected_manifest).resolve():
         raise ValueError('反馈类型与指定的试玩目录不一致')
-    if panel:
-        if compare:
-            raise ValueError('同屏操作要在原版复现。跨版对照需要带上版底稿的作品目录')
-        from miliastra.play.panel_feedback import review_panel
-        return review_panel(folder, feedback, data, value, out)
     manifest = listed_path(level, 'manifest.json')
     if (not isinstance(value, dict) or value.get('schema') != 'miliastra-feedback/v1'
             or set(value) - {'schema', 'work_id', 'revision', 'level_sha256', 'note', 'trace'}
@@ -135,18 +126,18 @@ def review(folder, feedback, out, *, expected_manifest=None, compare=False):
         raise ValueError('这条反馈来自另一版。请找到对应作品后重放，当前版本未修改')
     inputs.update({str(level / name): sha(raw) for name, raw in snapshot.items()})
     meta = read_json(manifest).get('playtest') or {}
-    walk = meta.get('scope') == 'local_walk' and meta.get('level_sha256') == version['level_sha256']
+    walk = isinstance(value.get('trace'), dict) and value['trace'].get('mode') == 'walk'
     report = {'status': 'passed', 'kind': 'game-feedback', 'revision': version['revision'],
               'level_sha256': version['level_sha256'], 'note': value['note'], 'replay': 'not_recorded',
               'scope': 'local_walk' if walk else 'local_ui', 'editor_tested': False}
     with output_directory(out) as stage:
         if compare:
-            if meta.get('scope') not in ('local_walk', 'local_ui') or meta.get('level_sha256') != version['level_sha256']:
+            if not walk and meta.get('level_sha256') != version['level_sha256']:
                 raise ValueError('新版尚无对应的试玩记录')
             report['original'] = _previous(folder, version, value, walk, stage / 'previous', inputs)
-        if 'trace' in value and walk:
+        if walk:
             from miliastra.play.feedback import replay
-            report.update(replay(snapshot['level.gil'], value['trace'], meta['players'], stage))
+            report.update(replay(snapshot['level.gil'], value['trace'], stage))
         elif 'trace' in value:
             path = listed_path(level, 'play.json')
             raw = path.read_bytes()

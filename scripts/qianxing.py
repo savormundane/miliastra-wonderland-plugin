@@ -102,7 +102,7 @@ def command_parser():
     for name in DELEGATED:
         sub.add_parser(name, help=SUMMARY[name])
     doctor_parser=sub.add_parser('doctor');doctor_parser.add_argument('--compare',metavar='PLUGIN_ROOT')
-    doctor_parser.add_argument('--trial', metavar='WORK_DIR', help='在指定临时目录里制作一盏灯，按位置点亮并检查成品，完成后清理')
+    doctor_parser.add_argument('--trial', metavar='WORK_DIR', help='在指定临时目录里制作月亮棋，按位置下两局并检查成品，完成后清理')
     capability=sub.add_parser('capabilities');capability.add_argument('--evidence')
     capability.add_argument(
         '--tests-root', type=Path, metavar='TEST_DIR',

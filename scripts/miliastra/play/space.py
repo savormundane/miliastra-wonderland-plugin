@@ -93,6 +93,13 @@ class Mover:
         self.unit, self.name, self.kind, self.seconds, self.more = unit, name, kind, seconds, more
         self.gone, self.paused, self.start, self.turn = 0.0, False, unit.pos, unit.rot
         self.leg, self.ahead = 0, True
+        self.at = None                        # when it last moved on
+
+    def length(self):
+        """How long it goes before it stops by itself, or None."""
+        if self.kind == 'path':
+            return sum(max(row.get('seconds', 0), 1e-3) for row in self.more['points']) if self.more.get('loop', 'once') == 'once' else None
+        return self.seconds if self.seconds > 0 else None
 
     def step(self, dt, space):
         """Move on. True while it has further to go."""
@@ -265,6 +272,29 @@ class Space:
             raise Fault('基础运动器只能推动物件')
         unit.movers[mover.name] = mover
         self.moving[unit] = unit.movers
+        mover.at = self.world.now
+        length = mover.length()
+        if length:      # it stops when it is due, not at the next look
+            self.world.later(length, lambda: self._advance(unit, mover))
+
+    def catch_up(self):
+        """Movers where they are this very moment, between two looks."""
+        for unit in list(self.moving):
+            for mover in list(unit.movers.values()):
+                self._advance(unit, mover)
+            if not unit.movers:
+                self.moving.pop(unit, None)
+
+    def _advance(self, unit, mover):
+        """Move a mover on to now; it stops there when it has gone all the way."""
+        if not unit.alive or unit.movers.get(mover.name) is not mover:
+            return
+        gone, mover.at = self.world.now - mover.at, self.world.now
+        if not mover.step(gone, self) and unit.movers.get(mover.name) is mover:
+            del unit.movers[mover.name]
+            self.world.emit(unit, STOPPED, unit, unit.guid, mover.name)
+        if not unit.movers:
+            self.moving.pop(unit, None)
 
     def stop_mover(self, unit, name=None):
         for held in [name] if name is not None else list(unit.movers):
@@ -274,13 +304,7 @@ class Space:
     # ---- every tenth of a second ----
 
     def step(self, dt):
-        for unit in list(self.moving):
-            for name, mover in list(unit.movers.items()):
-                if unit.alive and not mover.step(dt, self) and unit.movers.get(name) is mover:
-                    del unit.movers[name]
-                    self.world.emit(unit, STOPPED, unit, unit.guid, name)
-            if not unit.movers:
-                self.moving.pop(unit, None)
+        self.catch_up()
         for unit, order in list(self.walkers.items()):
             self._walk(unit, order, dt)
         for unit in list(self.following):

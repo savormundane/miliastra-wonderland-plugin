@@ -38,23 +38,12 @@ def seal(folder, report=None, *, kind='production', parent=None, revision=None, 
     from game_history import record
     result.setdefault('status', 'passed')
     result['version'] = record(folder, **(revision or {}))
-    game = read_json(source / 'game.json')
-    if 'trials' in game:
-        from game_trials import verify
-        result['trials'] = verify(level, game['trials'])
     if signal_fields:
         from miliastra.native.signal_update import verify as verify_messages
         result['signal_receipts'] = verify_messages((level / 'level.gil').read_bytes(), read_json(source / 'job.json'),
-                                                    signal_fields, read_json(level / 'trials.json'))
+                                                    signal_fields, read_json(level / 'trial.json'))
     from miliastra.client.browser import build_page
     playtest = build_page(level, result['version'])
-    if not playtest and 'trials' in game:
-        from miliastra.native.mounted import CoverageGap
-        from miliastra.play import build
-        try:
-            playtest = build(level, result['version'], game['name'])
-        except CoverageGap as exc:
-            result['playtest_unavailable'] = str(exc)
     if playtest:
         result['playtest'] = playtest
         if 'game' in result:
@@ -65,7 +54,7 @@ def seal(folder, report=None, *, kind='production', parent=None, revision=None, 
             if 'trial' in details:
                 result['trial'] = details['trial']
             write_json(level / filename, {**details,
-                                          **{k: result[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials', 'signal_receipts') if k in result}})
+                                          **{k: result[k] for k in ('version', 'playtest', 'signal_receipts') if k in result}})
     inputs = {relative(name): digest for name, digest in result.get('inputs', {}).items()}
     for name, digest in inventory(source).items():
         if inputs.setdefault('source/' + name, digest) != digest:

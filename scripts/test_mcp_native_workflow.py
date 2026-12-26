@@ -1565,7 +1565,10 @@ class NativeWorkflowTests(unittest.TestCase):
     def test_find_the_light_operating_the_bridge_from_just_the_finished_file(self):
         from production_core import produce
 
-        produce(PLUGIN / 'samples/creator-demos/ferry/game.json', self.root / 'draft')
+        from test_play import DRAWBRIDGE
+
+        write_json(self.root / 'game.json', DRAWBRIDGE)
+        produce(self.root / 'game.json', self.root / 'draft')
         source = self.root / 'draft/level/level.gil'
         shutil.copyfile(source, self.project / '旧作.gil')
 
@@ -1583,7 +1586,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 stopped = (await self.call(client, 'project_inspect', dict(
                     request, query='运动器停止', near_m=[0, 0, 5], radius_m=0.5)))['result']
                 self.assertEqual(stopped['matches'][0]['entity_id'], destination['entity_id'])
-                self.assertEqual(stopped['matches'][0]['part_count'], 17)
+                self.assertEqual(stopped['matches'][0]['part_count'], 3)
                 self.assertNotEqual(light['entity_id'], destination['entity_id'])
                 none = (await self.call(client, 'project_inspect', dict(
                     request, near_m=[0, 0, 5], radius_m=0.5)))['result']
@@ -1595,7 +1598,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 preview = await client.call_tool('scene_preview', {'input': '旧作.gil', 'output': '外观'})
                 self.assertFalse(preview.is_error, preview)
                 manifest = preview.structured_content['result']
-                description = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')
+                description = DRAWBRIDGE
                 authored = description['scene']
                 models = {m['key']: len(m['parts']) for m in authored['models']['elements']}
                 expected = sum(models[o['model']] if 'model' in o else 1 for o in authored['objects'])
@@ -1611,10 +1614,10 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertEqual(auto['result']['level_sha256'], params['sha256'])
                 self.assertTrue(auto['result']['plays'])
                 selected = await self.call(client, 'simulate', dict(
-                    params, trials=description['trials'], output='过桥复测'))
-                self.assertEqual(selected['result']['schema'], 'miliastra-trials/v1')
+                    params, routes=description['routes'], output='过桥复测'))
                 self.assertEqual(selected['result']['level_sha256'], params['sha256'])
-                self.assertEqual({row['name'] for row in selected['result']['cases']}, set(description['trials']))
+                self.assertEqual({row['name']: row['status'] for row in selected['result']['routes']},
+                                 dict.fromkeys(description['routes'], 'passed'))
                 self.assertEqual(sha_file(self.project / '旧作.gil'), params['sha256'])
 
         asyncio.run(run())
@@ -1741,9 +1744,10 @@ class NativeWorkflowTests(unittest.TestCase):
         empty = self.root / '新委托'
         empty.mkdir()
         self.server.args[-3] = str(empty)
-        src = PLUGIN / 'samples/creator-demos/lantern'
+        src = PLUGIN / 'samples/creator-demos/moon'
         game = read_json(src / 'game.json')
-        lua = (src / 'screen.lua').read_text(encoding='utf-8')
+        game['ui']['script'] = 'screen.lua'
+        lua = (src / 'moon.lua').read_text(encoding='utf-8')
 
         async def run():
             async with Client(self.server, mode="legacy") as client:
@@ -1752,10 +1756,8 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertEqual(trial['verified']['window'], 'not_checked')
                 self.assertFalse(list(self.outputs.iterdir()))
                 bad = await self.call(client, 'create_game', {
-                    'game': game, 'screen_lua': lua.replace('"Lantern", 0, 0, 244', '"Lantern", 450, 0, 244'),
-                    'output': '错误版',
-                }, 'failed')
-                self.assertIn('0.8', bad['error'])
+                    'game': game, 'screen_lua': lua.replace('"轮到你放月亮"', '"该你了"'), 'output': '错误版'}, 'failed')
+                self.assertIn('轮到你放月亮', bad['error'])
                 self.assertFalse(list(self.outputs.iterdir()))
                 made = await client.call_tool('create_game', {'game': game, 'screen_lua': lua, 'output': '初版'})
                 self.assertFalse(made.is_error)
@@ -1771,13 +1773,13 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertEqual(entry['sha256'], sha_file(entry['path']))
                 self.assertEqual(entry['level_sha256'], trial['level_sha256'])
                 again = await self.call(client, 'simulate', {**result['play_arguments'], 'output': '再试'})
-                self.assertEqual(again['result']['checks']['assertions']['executed'], 3)
+                self.assertEqual(again['result']['checks']['assertions']['executed'], 27)
                 opened = await self.call(client, 'project_inspect', dict(saved['resume_arguments'], query='sources'))
                 state = opened['result']
                 self.assertEqual(state['current']['screen_lua'], lua)
                 self.assertEqual(state['playtest']['sha256'], entry['sha256'])
                 note = self.outputs / 'feedback.json'
-                write_json(note, {'schema': 'miliastra-feedback/v1', 'note': '灯再暖一些',
+                write_json(note, {'schema': 'miliastra-feedback/v1', 'note': '少女下得太快',
                                   **{k: result['version'][k] for k in ('work_id', 'revision', 'level_sha256')}})
                 feedback = await self.call(client, 'simulate', {
                     'spec': saved['resume_arguments']['input'], 'sha256': saved['resume_arguments']['sha256'],
@@ -1786,10 +1788,10 @@ class NativeWorkflowTests(unittest.TestCase):
                 self.assertFalse(state['unbuilt_changes'])
                 self.assertEqual(result['version']['revision'], state['version']['revision'])
                 spec = state['current']['game']
-                spec['intent'] = {'request': '保留点灯规则，给脚本补一句说明。', 'keep': ['点空白处不会亮']}
+                spec['intent'] = {'request': '保留下棋规则，给脚本补一句说明。', 'keep': ['三轮连线算赢']}
                 revised = await self.call(client, 'create_game', {
                     'input': saved['resume_arguments']['input'], 'sha256': opened['inputs_sha256']['input'],
-                    'game': spec, 'screen_lua': lua + '\n-- 灯火\n', 'output': '改版'})
+                    'game': spec, 'screen_lua': lua + '\n-- 月亮棋\n', 'output': '改版'})
                 self.assertEqual(revised['result']['version']['parent'], result['version']['revision'])
                 self.assertTrue((self.outputs / '改版/history/level.gil').is_file())
                 self.assertEqual(revised['result']['checks']['playtest_cases'], 'passed')

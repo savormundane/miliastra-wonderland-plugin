@@ -341,7 +341,7 @@ def server(bridge):
                           check_types=check_types,source_map=source_map,source_map_sha256=source_map_sha256)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def test_creation(ctx: Context) -> dict[str, Any]:
-        """在授权输出区临时制作一盏灯，回读成品、试点空白处与灯笼并检查画面。自动清理，首次渲染可能下载画布。"""
+        """在授权输出区临时制作月亮棋，回读成品、按位置下两局并检查画面。自动清理，首次渲染可能下载画布。"""
         return await call('test_creation', ctx)
     @app.tool(structured_output=True, annotations=MAY_DOWNLOAD)
     async def create_game(
@@ -429,25 +429,25 @@ def server(bridge):
         recording: Annotated[str | None, Field(description='用 preview=true 重放。网页反馈用原版 manifest.json 作 spec，同屏试玩在交付目录，游戏试玩在 level 目录，桌面 recording.json 用本轮预览配置。')] = None,
         recording_sha256: Annotated[str | None, Field(description='recording 文件的 SHA-256，提供记录时必填。')] = None,
         compare: Annotated[bool, Field(description='默认在原版复现。对照网页反馈时 spec 用新版 level/manifest.json，只接受紧邻上一版的操作。桌面记录要求相同画布。')] = False,
-        trials: Annotated[dict[str, Any] | None, Field(description='对成品 GIL 直接试走关卡。按名称给出 players 和 steps，步骤用 walk、to、wait、reconnect 及 expect，自动读回挂载、玩家和界面。')] = None,
+        routes: Annotated[dict[str, Any] | None, Field(description='自动试玩成品 GIL 时一起走的具名路线：每条写 players 和 steps，步骤用 to、walk、wait、press、reconnect 和 expect，可加 faults 模拟消息丢失、重复或延迟。')] = None,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
-        """自动试玩关卡 GIL，报告走不到的结局、出错的节点和没有运行的图。提供 trials 时按实际挂载试走指定路线。也可检查 Lua 启动或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面。联合模拟可用 screen 取画面，tap 点画面，expect 核对已绘制的文字，restart_client 重开客户端。截图本身不算通过。绘制或坐标点击可能下载渲染依赖。
+        """自动试玩关卡 GIL，报告走不到的结局、出错的节点和没有运行的图。给 routes 时同时走这些路线。也可检查 Lua 启动或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面。联合模拟可用 screen 取画面，tap 点画面，expect 核对已绘制的文字，restart_client 重开客户端。截图本身不算通过。绘制或坐标点击可能下载渲染依赖。
 
         先展示附带的图，再说明检查结果或失败原因和下一步。失败时也可能附图，是否通过看 status。
         """
         response = await call('simulate', ctx, spec=spec, sha256=sha256, output=output, preview=preview,
-                              mapping=mapping, recording=recording, recording_sha256=recording_sha256, compare=compare, trials=trials)
+                              mapping=mapping, recording=recording, recording_sha256=recording_sha256, compare=compare, routes=routes)
         summary = None
-        if trials is not None and response.get('result', {}).get('schema') == 'miliastra-trials/v1':
-            result = response['result']
-            passed = sum(c['status'] == 'passed' for c in result['cases'])
-            summary = f"离线关卡路线通过 {passed} / {len(result['cases'])}。官方物理、真实设备与联机仍需另验。"
+        if routes is not None and 'routes' in response.get('result', {}):
+            walked = response['result']['routes']
+            passed = sum(row['status'] == 'passed' for row in walked)
+            summary = f"路线走通 {passed} / {len(walked)}。官方物理、真实设备与联机仍需另验。"
         elif recording and response.get('result', {}).get('kind') == 'game-feedback':
             summary = {
                 'not_recorded': '已核对反馈版本。只有留言，没有操作记录。',
                 'matched_text': '已复现本局操作，反馈时刻记录的文字相同。画面与实际玩法仍需核对。',
                 'different_text': '重放时的文字与反馈不一致，尚未复现原结果。',
-                'matched_walk': '已按原版关卡重走，终点位置、文字和结算一致。仅核对本地简化模型。',
+                'matched_walk': '已按原版关卡重走，终点位置、文字和结算一致。',
                 'different_walk': '原版关卡重走结果与反馈不同。先核对 differences 和穿过的区域，勿声称复现。',
                 'compared_walk': '已在上一版复现，再按相同方向和时长试走新版。请核对两次的阻挡、提示和结算，提前结算时停止。',
                 'compared_text': '已在上一版复现，再对新版使用相同操作。请按委托核对两张画面和文字，结果不同不等于修改正确。',
