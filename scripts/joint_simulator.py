@@ -8,10 +8,10 @@ from level_inventory import container,fields,vals
 
 class Client:
     """One client script in the shared Lua runtime, with signal packets normalized for transport."""
-    def __init__(self,source,bindings=None,mapping='main.lua',canvas=(1600,900),params=None,variables=None,timeout=30):
+    def __init__(self,source,bindings=None,mapping='main.lua',canvas=(1600,900),params=None,variables=None,timeout=30,*,pointer=False):
         from lua_host import LuaHost
         templates={t['template_guid']:{'name':t['name'],'kind':t.get('kind','container')}for t in(bindings or{}).get('templates',[])}
-        self.host=LuaHost(source,mapping=mapping,canvas=tuple(canvas),templates=templates,params=params,variables=variables,timeout=timeout)
+        self.host=LuaHost(source,mapping=mapping,canvas=tuple(canvas),templates=templates,params=params,variables=variables,timeout=timeout,pointer=pointer)
     def packets(self):
         out=self.host.packets()
         for packet in out:
@@ -75,10 +75,10 @@ def load_scenario(path, *, replay=False):
     return spec, base, inputs
 
 
-def execute(spec,base,trace=None,*,expected_inputs=None):
+def execute(spec,base,trace=None,*,expected_inputs=None,capture=False):
     clients={}
     try:
-        return _execute(spec,base,trace,expected_inputs,clients)
+        return _execute(spec,base,trace,expected_inputs,clients,capture)
     finally:
         for client in clients.values():client.close()
 
@@ -93,7 +93,7 @@ def _provenance(spec, server, client_sources, journal):
         if step['op'] not in ('tick', 'observe'):
             inputs.append({'step': index, **{k: step[k] for k in (
                 'op', 'client', 'entity', 'source', 'target', 'name', 'trigger_entity',
-                'trigger_id', 'control', 'event') if k in step}})
+                'trigger_id', 'control', 'event', 'x', 'y', 'hit') if k in step}})
     executed = []
     if server:
         origins = {(m['graph_id'], m['owner_entity']): m['origins'] for m in server.mount_origins}
@@ -114,7 +114,7 @@ def _provenance(spec, server, client_sources, journal):
     observed = []
     for index, row in enumerate(spec.get('assertions', []), 1):
         evidence = {'index': index, **{k: row[k] for k in
-                                      ('client', 'entity', 'path', 'variable') if k in row}}
+                                      ('client', 'entity', 'path', 'variable', 'control') if k in row}}
         if 'client' in row:
             evidence['last_incoming_packet'] = received.get(row['client'])
         elif row['path'] == 'variable':
@@ -126,7 +126,7 @@ def _provenance(spec, server, client_sources, journal):
             'observations': observed}
 
 
-def _execute(spec,base,trace,expected_inputs,clients):
+def _execute(spec,base,trace,expected_inputs,clients,capture):
     schema(spec,('schema','clients','server','steps','faults','assertions','observations','clock','expected_pending_packets'),('clients','steps'))
     expected_pending=spec.get('expected_pending_packets',0)
     if type(expected_pending) is not int or expected_pending<0:
@@ -151,6 +151,9 @@ def _execute(spec,base,trace,expected_inputs,clients):
     if not isinstance(spec['clients'],list) or (not spec['clients'] and 'server' not in spec):
         raise ValueError('Provide independent clients or a native server')
     native_only = not spec['clients']
+    use_pointer = any(step.get('op') == 'tap' for step in spec['steps'])
+    if use_pointer and native_only:
+        raise ValueError('点击测试需要实际的客户端界面')
     layer = 'native_graph_model' if native_only else 'lua_model'
     faults=spec.get('faults',[])
     fault_counts=[{'hits':0,'scheduled':0,'delivered':0,'dropped':0} for _ in faults]
@@ -170,9 +173,10 @@ def _execute(spec,base,trace,expected_inputs,clients):
         from miliastra.native.model import NativeModel
         s=spec['server'];schema(s,('source','initial','graph_ids','instances','entity_guids','required_timers','level_entity','timer_index_base'),('source',))
         graph_ids=s.get('graph_ids')
-        if native_only and (not isinstance(graph_ids,list) or not graph_ids or
+        if (native_only or use_pointer) and (not isinstance(graph_ids,list) or not graph_ids or
                             any(type(ident) is not int for ident in graph_ids) or len(set(graph_ids))!=len(graph_ids)):
-            raise ValueError('Native-only simulation requires explicit, unique server.graph_ids')
+            raise ValueError('Native-only simulation requires explicit, unique server.graph_ids' if native_only else
+                             '关卡点击联测需要列明要验证的挂载图 server.graph_ids')
         required_timers=s.get('required_timers',[])
         if not isinstance(required_timers,list):raise ValueError('required_timers must be a list')
         timer_keys=set()
@@ -186,14 +190,25 @@ def _execute(spec,base,trace,expected_inputs,clients):
         if trace is not None:trace.update(source=str(path),client='server',mapping=None)
         raw=read_source(path)
         server=NativeModel(raw,s.get('initial'),graph_ids,s.get('instances'),s.get('entity_guids'),s.get('level_entity'),
-                           mounted_only=native_only,timer_index_base=s.get('timer_index_base',1))
+                           mounted_only=native_only or use_pointer,timer_index_base=s.get('timer_index_base',1))
         server.timers.time=clock
     client_sources = []
+    launches = {}
+    if use_pointer and server:
+        server_level = sha(raw)
+        players = {get(p, 1, 0) for p in vals(fields(get(raw[20:-4], 5)), 1) if get(p, 8, 0) == 1000000}
+
+    def start_client(ident):
+        source, bindings, mapping, canvas, params, pointer = launches[ident]
+        initial = {row['scope'] + ':' + row['name']: server.variable(row['entity'], row['name'])
+                   for row in variable_bindings[ident]}
+        return Client(source, bindings, mapping, canvas, params, initial, pointer=pointer)
+
     for item in spec['clients']:
         if trace is not None:trace.update(client=item.get('id'),source=item.get('source'),mapping=item.get('mapping'))
         schema(item,('id','source','mapping','canvas','params','variables'),('id','source'))
         if item['id']in clients:raise ValueError('Duplicate client ID')
-        selections=item.get('variables',[]);keys=set();initial_variables={};scope_entities={}
+        selections=item.get('variables',[]);keys=set();scope_entities={}
         if not isinstance(selections,list):raise ValueError('Client variables require a list')
         for selection in selections:
             schema(selection,('scope','entity','name'),('scope','entity','name'))
@@ -205,7 +220,6 @@ def _execute(spec,base,trace,expected_inputs,clients):
             scope_entities[selection['scope']]=selection['entity']
             keys.add(key)
             if server is None:raise ValueError('Selected variables require a native server')
-            initial_variables[key]=server.variable(selection['entity'],selection['name'])
         variable_bindings[item['id']]=selections
         path=resolve(base,item['source']);mapping=item.get('mapping','main.lua')
         if trace is not None:trace.update(source=str(path),client=item['id'],mapping=mapping)
@@ -217,7 +231,19 @@ def _execute(spec,base,trace,expected_inputs,clients):
         client_sources.append({'client': item['id'], 'mapping': mapping if bindings else None,
                                'control_guids': controls, 'fixture_fields': [
                                    key for key in ('canvas', 'params', 'variables') if key in item]})
-        clients[item['id']]=Client(source,bindings,mapping,item.get('canvas',(1600,900)),item.get('params'),initial_variables)
+        canvas = item.get('canvas', (1600, 900))
+        pointer = None
+        if use_pointer:
+            from beyond_gil import interactive_subtree
+            if not bindings:
+                raise ValueError('坐标点击要从关卡读取界面尺寸和挂载脚本')
+            if server and (sha(raw) != server_level or type(item['id']) is not int or item['id'] not in players):
+                raise ValueError('坐标联测的界面、玩家和挂载图必须来自同一关卡')
+            pointer = interactive_subtree(raw, bindings, mapping, canvas)
+            client_sources[-1].update(root_guid=pointer['root_guid'], canvas=pointer['canvas'],
+                                      pointer_scope='default_layout_subtree')
+        launches[item['id']] = source, bindings, mapping, canvas, item.get('params'), pointer
+        clients[item['id']] = start_client(item['id'])
     def enqueue(source,target,name,params):
         nonlocal serial
         key=(source,str(target),name);occurrences[key]=occurrences.get(key,0)+1;delay=0;copies=1
@@ -254,6 +280,10 @@ def _execute(spec,base,trace,expected_inputs,clients):
                 clients[target].host.receive(name,params)
             for index in applied:fault_counts[index]['delivered']+=1
             collect()
+    from miliastra.client.frames import Screens
+    screens = Screens(clients, capture)
+    step_index = 0
+
     def observe(item,expected=False):
         if 'entity' in item:
             result_key='equals' if expected else 'name'
@@ -270,14 +300,26 @@ def _execute(spec,base,trace,expected_inputs,clients):
             if item['path']=='position_m':return server.position_m(ident)
             raise ValueError('Unknown native observation path')
         client=clients[item['client']]
+        if 'control' in item:
+            result_key = 'equals' if expected else 'name'
+            schema(item, ('client', 'path', 'control', result_key), ('client', 'path', 'control', result_key))
+            if item['path'] != 'text' or not isinstance(item['control'], str) or not item['control']:
+                raise ValueError('控件文字检查需要名称和 text 路径')
+            found = [row['text'] for row in client.host.labels() if row['name'] == item['control']]
+            if len(found) > 1:
+                raise ValueError('出现多个可见同名文本 ' + item['control'])
+            if use_pointer and expected and found and found[0] and item['equals'] == found[0]:
+                screens.check(client.host, item['client'], item['control'], found[0], step_index, clock)
+            return found[0] if found else None
         return client.host.value(item['path'])
-    values={};observation_steps=[];route_events=[]
+    values={};observation_steps=[];route_events=[];interactions=[]
     if trace is not None:
-        trace.update(observations=values, observation_steps=observation_steps)
+        trace.update(observations=values, observation_steps=observation_steps, interactions=interactions)
     collect();drain()
     for step_index,step in enumerate(spec['steps'],1):
         if trace is not None:trace.update(phase='step',step_index=step_index,step=step,clock=clock)
         op=step['op']
+        screens.note(step)
         if op=='tick':
             dt=step['dt']
             if type(dt)not in(int,float)or not 0<=dt<=3600:raise ValueError('Invalid joint tick')
@@ -298,6 +340,35 @@ def _execute(spec,base,trace,expected_inputs,clients):
                 collect();drain()
                 due=server.timers.deadline()if server else None
                 if clock>=end and (due is None or due>clock):break
+        elif op == 'tap':
+            schema(step, ('op', 'client', 'x', 'y', 'hit'), ('op', 'client', 'x', 'y'))
+            ident = step['client']
+            target = clients[ident].host.tap(step['x'], step['y'])
+            interactions.append({**step, 'hit': target, 'step': step_index, 'time': clock})
+            if 'hit' in step and target != step['hit']:
+                raise DiagnosticError('joint.target_missed', '画面点击没有命中预期控件',
+                                      phase='step', client=ident, step_index=step_index, time=clock,
+                                      x=step['x'], y=step['y'], expected=step['hit'], actual=target)
+        elif op == 'restart_client':
+            schema(step, ('op', 'client'), ('op', 'client'))
+            ident = step['client']
+            if any(ident in packet[2:4] for packet in queue):
+                raise ValueError('重开前仍有在途消息。请先显式丢弃或等待它们送达')
+            clients[ident].close()
+            clients[ident] = start_client(ident)
+            interactions.append({**step, 'step': step_index, 'time': clock})
+        elif op == 'expect':
+            item = {k: v for k, v in step.items() if k != 'op'}
+            if 'control' not in item and 'entity' not in item:
+                raise ValueError('中途检查需要指定关卡实体或可见控件')
+            actual = observe(item, expected=True)
+            interactions.append({**step, 'step': step_index, 'time': clock, 'actual': actual,
+                                 'after_packets': len(journal)})
+            if differing_path(actual, item['equals']) is not None:
+                raise DiagnosticError('joint.step_mismatch', '游戏过程与预期不符',
+                                      phase='step', step_index=step_index, time=clock, actual=actual,
+                                      expected=item['equals'], field=item['path'],
+                                      **{k: item[k] for k in ('control', 'client', 'variable', 'entity') if k in item})
         elif op=='observe':
             schema(step,('op','entity','path','variable','name'),('op','entity','path','name'))
             name=step['name']
@@ -368,7 +439,8 @@ def _execute(spec,base,trace,expected_inputs,clients):
             raise ValueError('Final observation name collides with an observation step')
         values[a['name']]=observe(a)
     gaps=[]
-    if not spec.get('assertions'):gaps.append('no assertions executed')
+    verified_steps = [i for i in interactions if i['op'] == 'expect']
+    if not assertions and not verified_steps:gaps.append('no assertions executed')
     native_gaps=[]
     if server:
         if not server.work:native_gaps.append('native server not executed')
@@ -389,6 +461,7 @@ def _execute(spec,base,trace,expected_inputs,clients):
     if not pending_matches:gaps.append(f'pending packets: expected {expected_pending}, actual {len(queue)}')
     acceptance={'status':'not_checked' if gaps else 'passed','gaps':gaps}
     provenance = _provenance(spec, server, client_sources, journal)
+    assertions = assertions + verified_steps
     native_assertions=sum('entity' in assertion for assertion in assertions)
     lua_assertions=len(assertions)-native_assertions
     checks={'assertions':{'status':'passed' if assertions else 'not_checked','executed':len(assertions),
@@ -412,15 +485,16 @@ def _execute(spec,base,trace,expected_inputs,clients):
             'model_visibility_events':[event for event in server.event_log if 'model_visible' in event] if server else [],
             'motion_events':[event for event in server.event_log if 'motion' in event] if server else [],
             **({'route_events': route_events} if route_events else {}),
+            **screens.report(), **({'interactions': interactions} if interactions else {}),
             'observation_steps':observation_steps,
             'host_tested':False,'editor_tested':False}
 
 
-def evaluate(spec,base,*,expected_inputs=None):
+def evaluate(spec,base,*,expected_inputs=None,capture=False):
     """Collect the same failure and coverage report in the CLI and MCP workers."""
     trace={}
     try:
-        return execute(spec,base,trace,expected_inputs=expected_inputs)
+        return execute(spec,base,trace,expected_inputs=expected_inputs,capture=capture)
     except Exception as exc:
         import traceback
         from miliastra.native.model import UncalibratedRoute, UncalibratedVariable
@@ -454,11 +528,13 @@ def evaluate(spec,base,*,expected_inputs=None):
             elif diagnostic['phase']=='assertion':
                 diagnostic.update(assertion_index=trace['assertion_index'],time=trace['clock'])
         assertion_failed=diagnostic['code']=='joint_assertion_failed'
+        check_failed=assertion_failed or diagnostic['code'] in ('joint.step_mismatch', 'joint.target_missed', 'joint.text_not_visible')
+        checked = sum(i['op'] == 'expect' for i in trace.get('interactions', []))
         return {'schema':2,'layer':trace.get('layer','lua_model'),'status':'failed',
                 'execution_status':'passed' if assertion_failed else 'failed',
                 'acceptance':{'status':'failed','gaps':[]},
-                'checks':{'assertions':{'status':'failed' if assertion_failed else 'not_checked',
-                                        'executed':diagnostic.get('assertion_index',0)}},
+                'checks':{'assertions':{'status':'failed' if check_failed else 'not_checked',
+                                        'executed':checked + diagnostic.get('assertion_index',0)}},
                 'diagnostics':[diagnostic],'inputs':trace.get('inputs',{}),
                 **({'route_events': trace['route_events']} if 'route_events' in trace else {}),
                 'error':str(exc),'trace':trace,'stack':traceback.format_exc(),
@@ -466,10 +542,16 @@ def evaluate(spec,base,*,expected_inputs=None):
 
 
 class SimulationFailure(ValueError):
-    def __init__(self,detail):self.detail=detail;super().__init__('Joint model failed: '+canonical(detail))
-def run(spec,base,timeout=30,*,expected_inputs=None):
+    def __init__(self, detail):
+        self.detail = detail
+        self.diagnostics = detail.get('diagnostics') or [{'code': 'joint_model_failed',
+                                                           'message': detail.get('error', '联合模拟失败')}]
+        issue = self.diagnostics[0]
+        location = '第 ' + str(issue['step_index']) + ' 步' if 'step_index' in issue else ''
+        super().__init__('联合模拟' + location + '未通过。' + issue['message'])
+def run(spec,base,timeout=30,*,expected_inputs=None,capture=False):
     env=os.environ.copy();env['PYTHONPATH']=os.pathsep.join(sys.path);env['PYTHONDONTWRITEBYTECODE']='1'
-    request=canonical({'spec':spec,'base':str(base),'expected_inputs':expected_inputs})
+    request=canonical({'spec':spec,'base':str(base),'expected_inputs':expected_inputs,'capture':capture})
     try:r=subprocess.run([sys.executable,'-X','utf8','-B',__file__,'--worker'],input=request,encoding='utf-8',capture_output=True,timeout=timeout,env=env)
     except subprocess.TimeoutExpired as e:raise ValueError('Joint model timeout')from e
     if r.returncode:
@@ -478,6 +560,6 @@ def run(spec,base,timeout=30,*,expected_inputs=None):
     return json.loads(r.stdout)
 if __name__=='__main__':
     v=json.loads(sys.stdin.read())
-    result=evaluate(v['spec'],v['base'],expected_inputs=v.get('expected_inputs'))
+    result=evaluate(v['spec'],v['base'],expected_inputs=v.get('expected_inputs'),capture=v.get('capture',False))
     print(canonical(result))
     if result['status']=='failed':raise SystemExit(2)

@@ -108,15 +108,20 @@ def lua_execute(chunk, timeout=30):
 
 class LuaHost:
     def __init__(self, source, *, mapping='main.lua', canvas=(1600, 900), templates=None, params=None,
-                 variables=None, timeout=10):
+                 variables=None, timeout=10, pointer=False):
         self.timeout = timeout
         self.serial = 0
+        env = None
+        if pointer:
+            from beyond_backend import BUNDLED
+            from beyond_native import native_canvas_environment, native_library_path
+            env = native_canvas_environment(native_library_path(BUNDLED))
         self.process = subprocess.Popen([node_command(), str(HOST)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=subprocess.PIPE, text=True, encoding='utf-8')
+                                        stderr=subprocess.PIPE, text=True, encoding='utf-8', env=env)
         if source is None:
             return
         try:
-            self.request('setup', width=canvas[0], height=canvas[1], mapping=mapping, source=source,
+            self.request('setup', width=canvas[0], height=canvas[1], mapping=mapping, source=source, pointer=pointer,
                          templates={str(k): v for k, v in (templates or {}).items()}, params=params or {},
                          variables=variables or {})
         except BaseException:
@@ -159,6 +164,13 @@ class LuaHost:
 
     def invoke(self, name, args=()):
         return self.request('invoke', name=name, args=list(args)).get('value')
+
+    def inspect_text(self, name, expected, *, capture=False):
+        return self.request('inspectText', name=name, expected=expected, capture=capture)
+
+    def tap(self, x, y):
+        """Dispatch through the same layout and pointer hit test as Studio."""
+        return self.request('tap', x=x, y=y)['target']
 
     def fire(self, path, family, event, data=None):
         self.request('fire', path=path, family=family, event=event, data=data or {})

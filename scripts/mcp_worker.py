@@ -231,6 +231,11 @@ def production_continuation(report, request):
         continuation['note'] = '需要续改时先复制便携工作区的工程输入，在副本制作。原包保持可验证。'
     if 'level.gil' in files:
         continuation['level'] = {'path': str(output / 'level.gil'), 'sha256': files['level.gil']}
+    if 'replay.html' in files:
+        replay = report['evidence']['replay']
+        if replay['level_sha256'] != files.get('level.gil'):
+            raise ValueError('回放对应的关卡已变化')
+        continuation['replay'] = {**replay, 'path': str(output / 'replay.html'), 'sha256':files['replay.html']}
     if 'beyond/preview.png' in files:
         preview = report['evidence']['external_software_preview']
         continuation['preview'] = {
@@ -269,7 +274,7 @@ def main():
         read_only_files.add(Path(sys.executable).resolve())
         if node := shutil.which('node'):
             read_only_files.add(Path(node).resolve())
-    if production or (op in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
+    if request.get('canvas') or production or (op in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
         from beyond_native import NATIVE_FILES, native_cache_root
         if override := os.environ.get('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'):
             root = Path(override)

@@ -304,11 +304,19 @@ def produce(
         ctx.validate = validate
 
         ctx.storage = ctx.job['storage']
-        schema(ctx.storage, ('spec', 'base', 'transport', 'host_section', 'previous'), ('spec',))
+        schema(ctx.storage, ('spec', 'base', 'transport', 'host_section', 'previous', 'client_as'), ('spec',))
         ctx.mode = ctx.storage.get('transport', 'client')
         if ctx.mode not in ('client', 'server'):
             raise ValueError('存档传输须是 client 或 server')
         ctx.storage_server = ctx.mode == 'server'
+        if 'client_as' in ctx.storage:
+            from level_authoring import LUA_KEYWORDS
+            alias = ctx.storage['client_as']
+            if (ctx.storage_server or 'level' not in ctx.job or not ctx.level.get('root_script')
+                    or not isinstance(alias, str) or not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*', alias)
+                    or alias in LUA_KEYWORDS or alias in ('game', 'script', '_ENV', '_G')
+                    or any(s.get('templates_as') == alias for s in ctx.level['scripts'])):
+                raise ValueError('存档客户端需要有主脚本的关卡和独立的 Lua 变量名 storage.client_as')
         if type(ctx.storage.get('host_section', 5)) is not int or ctx.storage.get(
             'host_section', 5
         ) not in (4, 5):

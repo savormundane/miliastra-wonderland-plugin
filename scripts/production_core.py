@@ -483,7 +483,7 @@ def produce_summary(report):
         return report
     files = report.get('files', report.get('files_sha256', {}))
     selected = ['level.gil', 'bindings.json', 'scene/scene.gia', 'whitebox/whitebox.gia', 'beyond/preview.png', 'play.html', 'trials.json',
-                'storage-comparison.json', 'storage-rehearsal.json']
+                'storage-comparison.json', 'storage-rehearsal.json', 'replay.html']
     selected.extend(name for name in files if name.startswith('fitted-assets/')
                     and name.endswith(('/mounted.lua', '/catalog.json')))
     inputs = report.get('inputs', report.get('source_sha256', {}))

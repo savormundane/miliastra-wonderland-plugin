@@ -66,6 +66,119 @@ class CreatorJourneys(unittest.TestCase):
                 validate(game, source)
         validate(read_json(PLUGIN / 'samples/creator-demos/ferry/game.json'))
 
+    def test_real_lighthouse_button_saves_once_and_survives_a_fresh_client(self):
+        """灯塔多点一次只算一次，离开再回来记住值班次数。"""
+        from copy import deepcopy
+        from joint_simulator import evaluate
+        from production_core import ProductionError
+
+        self.use_canvas()
+        # Both controls are local to the real script. A call by Lua variable name won't work.
+        source = """local tx, status
+function OnStart()
+    local hit=game.InstantiateClientUIControl(UI.Hit,script.object)
+    hit.name='值班'
+    hit:SetActive(true) hit:SetVisible(true) hit.raycastTarget=true
+    status=game.InstantiateClientUIControl(UI.Count,script.object)
+    status.name='记录' status:SetActive(true) status:SetVisible(true)
+    status:SetAnchoredPosition(0,100)
+    tx=Ledger(game,script,1,.1,1)
+    tx:read()
+    hit:AddCursorEventListener(Enum.CursorEventType.CursorClick,function()
+        if tx.ready and not tx.pending then tx:write({tx.cache[1]+1}) end
+    end)
+    script:EnableUpdate(true)
+end
+function OnUpdate(dt)
+    tx:tick(dt)
+    status.text=tx.pending and '正在核对' or tx.ready and '值班 '..tostring(tx.cache[1])..' 次' or '暂时无法确认'
+end
+"""
+        self.script.write_text(source, encoding='utf-8')
+        write_json(self.root / 'level.json', {
+            'schema': 'miliastra-level-spec/v1', 'id': 'Lighthouse',
+            'scripts': [{'name': 'watch.lua', 'source': self.script.name, 'templates_as': 'UI'}],
+            'templates': [{'name': 'Hit', 'kind': 'area', 'size': [300, 100]},
+                          {'name': 'Count', 'kind': 'text', 'size': [400, 60]}],
+            'root_script': 'watch.lua'})
+        write_json(self.root / 'profile.json', {
+            'schema': 3, 'name': 'Watch', 'graph_id': 1074100100, 'struct_id': 1074100101,
+            'template_id': 1074100102, 'slots': 1, 'capacity_bytes': 96,
+            'fields': [{'name': 'visits', 'type': 'integer', 'default': 0, 'confirm': 'equal'}]})
+        job = {'schema': 2, 'level': {'spec': 'level.json'},
+               'storage': {'spec': 'profile.json', 'client_as': 'Ledger'}, 'simulation': {'spec': 'route.json'}}
+        write_json(self.description, job)
+        first, second = 1086324737, 1086324738
+        clients = [{'id': i, 'mapping': 'watch.lua', 'source': '@level'} for i in (first, second)]
+        tap = {'op': 'tap', 'client': first, 'x': 930, 'y': 450, 'hit': '值班'}
+        tick = {'op': 'tick', 'dt': .03}
+
+        def expect(text, client=first):
+            return {'op': 'expect', 'client': client, 'path': 'text', 'control': '记录', 'equals': text}
+
+        route = {'schema': 2, 'clients': clients, 'server': {'source': '@level', 'graph_ids': [1074100100]},
+                 'faults': [{'name': 'Watch_v3_write_1_reply', 'target': first, 'action': 'drop', 'occurrence': 1}],
+                 'steps': [tick, expect('值班 0 次'), tap, tap, tick, expect('正在核对'),
+                           {'op': 'tick', 'dt': .11}, tick, expect('值班 1 次'), expect('值班 0 次', second),
+                           {'op': 'settle'}, {'op': 'reenter'}, {'op': 'restart_client', 'client': first},
+                           tick, expect('值班 1 次'), expect('值班 0 次', second)],
+                 'assertions': [{'entity': first, 'path': 'variable', 'variable': 'Watch_slot_1',
+                                 'equals': [{'qx_record_version': 1, 'qx_protocol': 3, 'qx_request': 0,
+                                             'qx_revision': 3, 'qx_session': 2, 'visits': 1}]}]}
+        write_json(self.root / 'route.json', route)
+        built = produce(self.description, self.first)
+        self.assertEqual(built['evidence']['storage_client']['scope'], 'bound_script')
+        model = read_json(self.first / 'simulation.json')
+        self.assertEqual(model['checks']['assertions']['executed'], 7)
+        self.assertEqual(model['rendered_text_checks'], 6)
+        self.assertNotIn('_screen_images', model)
+        replay = built['evidence']['replay']
+        self.assertFalse(replay['interactive'])
+        self.assertEqual(replay['level_sha256'], built['files']['level.gil'])
+        html = (self.first / replay['path']).read_text(encoding='utf-8')
+        self.assertNotIn('@' + '@STEPS@@', html)
+        self.assertNotIn('function OnUpdate(', html)
+        self.assertNotIn(self.root.name, html)
+        self.assertIn('值班 1 次', html)
+        self.assertIn(replay['level_sha256'], html)
+        self.assertEqual(model['evidence']['real_storage_reentry'], 'not_checked')
+        self.assertEqual(model['scope'], 'mounted_model')
+        self.assertTrue(all(c['root_guid'] in c['control_guids'] for c in model['provenance']['clients']))
+        self.assertEqual(model['faults'][0]['dropped'], 1)
+        self.assertEqual(sha(self.script.read_bytes()), sha(source.replace('\n', os.linesep).encode()))
+        # Keep the same script but move the hit outside the template's actual rectangle.
+        scenario = deepcopy(route)
+        for item in scenario['clients'] + [scenario['server']]:
+            item['source'] = 'level.gil'
+        scenario['steps'][2]['x'] = 970
+        rejected = evaluate(scenario, self.first)
+        self.assertEqual(rejected['diagnostics'][0]['code'], 'joint.target_missed')
+        self.assertEqual(rejected['diagnostics'][0]['step_index'], 3)
+        from joint_simulator import script_from_gil
+        from level_authoring import replace_lua
+        raw = (self.first / 'level.gil').read_bytes()
+        source, _ = script_from_gil(raw, 'watch.lua')
+        scenario['steps'][2]['x'] = 930
+        # Transparent fill alone still draws the glyph outline in the default template.
+        changed = source.replace("status.name='记录'",
+                                 "status.name='记录' status.enableOutline=false status.fontColor=Color(0,0,0,0)")
+        hidden = self.root / 'hidden.gil'
+        hidden.write_bytes(replace_lua(raw, 'watch.lua', changed.encode()))
+        for item in scenario['clients'] + [scenario['server']]:
+            item['source'] = hidden.name
+        rejected = evaluate(scenario, self.root)
+        self.assertEqual(rejected['diagnostics'][0]['code'], 'joint.text_not_visible')
+        self.assertEqual(rejected['diagnostics'][0]['step_index'], 2)
+        wrong = deepcopy(route)
+        wrong['steps'][5]['equals'] = '存好了'
+        write_json(self.root / 'route.json', wrong)
+        with self.assertRaises(ProductionError) as exc:
+            produce(self.description, self.next)
+        self.assertEqual(exc.exception.diagnostics[0]['actual'], '正在核对')
+        self.assertEqual(exc.exception.diagnostics[0]['code'], 'joint.step_mismatch')
+        self.assertFalse(self.next.exists())
+        self.assertTrue(verify(self.first, artifacts_only=True)['passed'])
+
     def test_mailbox_rejects_bad_revisions_on_real_pointer_and_paint_results(self):
         self.use_canvas()
         sample = PLUGIN / 'samples/creator-demos/post-office'

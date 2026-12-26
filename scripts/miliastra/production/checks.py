@@ -306,7 +306,7 @@ def run(ctx):
         else None
     )
     if 'simulation' in ctx.job:
-        from joint_simulator import run
+        from joint_simulator import run, SimulationFailure
         ctx.run = run
 
         ctx.sp = ctx.track(resolve(ctx.base, ctx.job['simulation']['spec']))
@@ -319,7 +319,13 @@ def run(ctx):
                 if ctx.item['source'] == '@level'
                 else str(ctx.track(resolve(ctx.sp.parent, ctx.item['source'])))
             )
-        ctx.result = ctx.run(ctx.scene, ctx.sp.parent, ctx.job['simulation'].get('timeout', 30))
+        capture = bool(ctx.final_gil_sha256 and all(item['source'] == ctx.staged_level
+                       for item in ctx.scene['clients'] + ([ctx.server] if ctx.server else [])))
+        try:
+            ctx.result = ctx.run(ctx.scene, ctx.sp.parent, ctx.job['simulation'].get('timeout', 30), capture=capture)
+        except SimulationFailure as exc:
+            ctx.evidence['simulation'] = {'status': 'failed', 'diagnostics': exc.diagnostics}
+            raise
         ctx.inputs.merge(
             {p: h for p, h in ctx.result['inputs'].items() if not Path(p).is_relative_to(ctx.stage)},
             'simulation',
@@ -336,6 +342,9 @@ def run(ctx):
             ctx.artifact_names.get(source, source): digest
             for source, digest in ctx.result['inputs'].items()
         }
+        if ctx.result.get('keyframes'):
+            from miliastra.client.frames import export
+            ctx.evidence['replay'] = export(ctx.stage, ctx.result, ctx.final_gil_sha256)
         write_json(ctx.stage / 'simulation.json', {**ctx.result, 'inputs': ctx.report_inputs})
         ctx.state('simulation')
         ctx.evidence['simulation']['layer'] = (

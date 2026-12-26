@@ -124,6 +124,11 @@ class BeyondNativeTests(unittest.TestCase):
                     env = spawn.await_args.kwargs['env']
                     self.assertEqual({name: env[name] for name in settings if name in env}, expected)
                     self.assertNotIn('OTHER_SECRET', env)
+                write_json(spec, {'steps': [{'op': 'tap', 'client': 1, 'x': 2, 'y': 5}]})
+                await bridge.call('simulate', {**args, 'sha256': sha_file(spec)})
+                env = spawn.await_args.kwargs['env']
+                self.assertEqual({name: env[name] for name in settings if name in env}, settings)
+                self.assertNotIn('OTHER_SECRET', env)
 
         asyncio.run(run())
 

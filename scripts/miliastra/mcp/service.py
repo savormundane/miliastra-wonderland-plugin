@@ -371,7 +371,7 @@ def server(bridge):
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
         """按可信的任务配置制作产物并另存。提交前取消会停止交付。
 
-        交付时优先给出 continuation.playtest.path 供本地试玩，缺失时只说明已有的预览或可导入副本。
+        交付时优先给出 continuation.playtest.path 供本地试玩。若只有 continuation.replay.path，明确为操作回放。否则只说明已有的预览或关卡副本。
         continuation 给出原制作配置、读取的工程输入与交付关卡，供下一轮修改。任务已生成画面时会附图，
         并标明其来自本次关卡或独立场景。首次渲染可能下载依赖。信号和结构体使用静态声明。
         交付到已发布关卡时，改动存档模板或结构体可能让老玩家读档重置，交付前先向创作者说明。
@@ -437,7 +437,7 @@ def server(bridge):
         compare: Annotated[bool, Field(description='允许在相同画布上对照新版产物。默认严格匹配原版。')] = False,
         trials: Annotated[dict[str, Any] | None, Field(description='对成品 GIL 直接试走关卡。按名称给出 players 和 steps，步骤用 walk、to、wait、reconnect 及 expect，自动读回挂载、玩家和界面。')] = None,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
-        """直接运行 Lua 或 GIL 脚本的离线启动检查，或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面，可能下载渲染依赖。
+        """直接运行 Lua 或 GIL 脚本的离线启动检查，或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面。联合模拟可用 tap 点画面，expect 检查玩家实际看到的文字，restart_client 重开客户端。绘制或坐标点击可能下载渲染依赖。
 
         先展示附带的图，再说明检查结果或失败原因和下一步。失败时也可能附图，是否通过看 status。
         """

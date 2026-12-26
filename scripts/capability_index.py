@@ -207,7 +207,7 @@ TASK_ENTRYPOINTS = {
     'simulation': {
         'domain': 'client',
         'label': '检查界面交互或联合模拟',
-        'steps': ['绑定实际脚本、模板或联合模拟配置', '说明画面、断言、日志及观察范围'],
+        'steps': ['用实际挂载和玩家身份联测，tap 从画面位置点击，expect 检查文字', '先修首处失败。区分交互试玩、关键画面回放与真实环境验证'],
         'cli': [
             'simulate check SOURCE.lua',
             'simulate preview SPEC.json --out DIR',

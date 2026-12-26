@@ -184,6 +184,16 @@ def finalize(ctx):
     raw = path.read_bytes()
     current = Release(raw, ctx.storage_spec, 'server' if ctx.storage_server else 'client')
     current.check()
+    if ctx.job['storage'].get('client_as'):
+        from level_authoring import inspect_bindings
+        binding = inspect_bindings(raw)
+        screen = ctx.storage_screen
+        if (screen not in binding['scripts'] or not any(row['script_guid'] == screen['id'] and row['mapping_found']
+                                                        for row in binding['script_bindings'])):
+            raise DiagnosticError('storage.client_changed', '接入存档后的界面脚本已被换掉或未挂载')
+        ctx.evidence['storage_client'] = {'status': 'passed', 'scope': 'bound_script',
+                                          'mapping': screen['name'], 'sha256': screen['sha256'],
+                                          'adapter_sha256': ctx.storage_report['files']['client_adapter.lua']}
     comparison = require_safe(prior, current)
     if comparison:
         write_json(ctx.stage / 'storage-comparison.json', comparison)

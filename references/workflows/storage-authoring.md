@@ -47,6 +47,46 @@ record_version可显式设为1..65535，默认1；原生记录增加保留的qx_
 - schema 3 客户端模式下，具备本地 Lua 运行时的制作任务在最终成品上执行合成演练。适配器连接到实际挂载的存档图，在旧图写入测试值，换新图读回。另测回执丢失后重试、迟到写入、重进、超时恢复及异常记录保护。有多名玩家或多槽位时抽查第二名玩家、末槽隔离。报告在 `storage-rehearsal.json`。这些测试没有接触真实玩家进度。schema 2、纯原生服务端或环境不足时要查看 `storage_rehearsal` 的未验标记。
 - 这一步独立运行生成的适配器。具体游戏的按钮、结算、重进和奖励逻辑需要用实际脚本再测。离线的 `passed` 不能代表平台配额、同一关卡的真实重进或升级成功。平台测试应使用隔离关卡和测试账号。
 
+### 让游戏界面使用本次生成的存档
+
+在有主脚本的 `level` 制作任务中，可以直接给本轮适配器起一个局部 Lua 名称。以灯塔值班为例，`storage.json` 使用 schema 3，只记一个整数，`try.json` 从最终界面实际点击按钮。
+
+```json
+{"schema":2,"level":{"spec":"level.json"},"storage":{"spec":"storage.json","client_as":"Ledger"},"simulation":{"spec":"try.json"}}
+```
+
+```lua
+-- watch.lua 的模板别名是 UI。Hit 为 300×100 点击区，Count 为 400×60 文本。
+local tx, count
+function OnStart()
+    local hit = game.InstantiateClientUIControl(UI.Hit, script.object)
+    hit.name = '值班'
+    hit:SetActive(true)
+    hit:SetVisible(true)
+    hit.raycastTarget = true
+    count = game.InstantiateClientUIControl(UI.Count, script.object)
+    count.name = '记录'
+    count:SetActive(true)
+    count:SetVisible(true)
+    count:SetAnchoredPosition(0, 100)
+    tx = Ledger(game, script, 1, .3, 1)
+    tx:read()
+    hit:AddCursorEventListener(Enum.CursorEventType.CursorClick, function()
+        if tx.ready and not tx.pending then tx:write({tx.cache[1] + 1}) end
+    end)
+    script:EnableUpdate(true)
+end
+function OnUpdate(dt)
+    tx:tick(dt)
+    count.text = tx.pending and '正在核对' or tx.ready and '值班 '..tostring(tx.cache[1])..' 次' or '暂时无法确认'
+end
+function OnDestroy()
+    if tx then tx:close() end
+end
+```
+
+`storage.client_as` 由制作器在读取主脚本原稿后引入，不能与模板别名复用。原稿不必复制或维护一整份适配器。该选项用于客户端模式，服务端模式仍用原生信号。`storage_client` 仅核对最终脚本与绑定。是否点对按钮、保存成功后才显示结果、第二个人没被加分和离开再回来是否正确，要用[联合测试](joint-simulation.md#从最终关卡点到保存结果)分别验证。
+
 ## schema 3 会话与修订保护
 
 新工程可显式设置schema=3，其余字段布局沿用schema 2。schema 2原有信号和记录保持兼容，不自动迁移既有记录。schema 3保留qx_record_version、qx_protocol、qx_session、qx_revision、qx_request五个整数元数据字段，逻辑头部为40字节；session、revision、ok及qx_前缀不得作为业务字段名。

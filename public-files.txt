@@ -252,11 +252,13 @@ scripts/miliastra/client/component_review.py
 scripts/miliastra/client/components.py
 scripts/miliastra/client/feedback.py
 scripts/miliastra/client/final.py
+scripts/miliastra/client/frames.py
 scripts/miliastra/client/interfaces.py
 scripts/miliastra/client/luals.py
 scripts/miliastra/client/observations.py
 scripts/miliastra/client/references.py
 scripts/miliastra/client/regressions.py
+scripts/miliastra/client/replay.html
 scripts/miliastra/client/signal_binding.py
 scripts/miliastra/client/variables.py
 scripts/miliastra/mcp/__init__.py
@@ -412,6 +414,7 @@ scripts/scene-model-looks.json
 scripts/scene_authoring.py
 scripts/scene_pixel_art.py
 scripts/scene_preview.py
+scripts/studio_gil.mjs
 scripts/test-levels/SOURCE.json
 scripts/test-levels/client-nodes.gil
 scripts/test-levels/graphs.gil

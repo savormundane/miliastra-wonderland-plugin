@@ -6,9 +6,13 @@ from authoring_io import PLUGIN,ProductionInputs,read_json,sha,sha_file,inventor
 from validation_evidence import backend_inventory
 
 
-def unbundled_canvas_lock(job, backend):
+def unbundled_canvas_lock(job, backend, base=None):
     if 'beyond' not in job:
-        return None
+        if 'simulation' not in job or base is None:
+            return None
+        scenario = read_json(base / job['simulation']['spec'])
+        if not any(step.get('op') == 'tap' for step in scenario['steps']):
+            return None
     from beyond_native import read_native_lock, verify_native_files
     lock = read_native_lock(backend)
     return lock if lock is not None and not verify_native_files(backend, lock) else None
@@ -189,7 +193,8 @@ def execute(bundle,out,trusted_inputs_sha256=None):
     with tempfile.TemporaryDirectory(prefix='qianxing-portable-run-')as temporary:
         scratch=Path(temporary);trace=scratch/'trace';trace.mkdir()
         beyond_backend = PLUGIN / 'vendor/beyond'
-        native_lock = unbundled_canvas_lock(read_json(work / record['job']), beyond_backend)
+        active = work / record['job']
+        native_lock = unbundled_canvas_lock(read_json(active), beyond_backend, active.parent)
         env = child_environment()
         if 'graph_export_epoch' in record:
             env['MILIASTRA_WONDERLAND_GRAPH_EXPORT_EPOCH'] = str(record['graph_export_epoch'])
@@ -249,7 +254,8 @@ def produce(path,out,evidence,*,job=None,job_digest=None):
             container[key]=value
         for source,(_,value)in configs.items():write_json(work/files[source],value)
         beyond_backend = PLUGIN / 'vendor/beyond'
-        native_lock = unbundled_canvas_lock(job, beyond_backend)
+        active = work / files[path]
+        native_lock = unbundled_canvas_lock(read_json(active), beyond_backend, active.parent)
         if native_lock is not None:
             from beyond_native import NATIVE_BINARY, native_library_path
             binary = native_library_path(beyond_backend, lock=native_lock)

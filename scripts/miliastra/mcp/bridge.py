@@ -312,7 +312,18 @@ class Bridge:
                 from miliastra.client.luals import find
                 executable, source = find()
                 luals = (str(executable) if executable else None, source)
-            write_json(request,{'operation':operation,'arguments':args,'inputs':bound,
+            canvas = operation in ('produce', 'create_game', 'test_creation') or (
+                operation in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview') is True)
+            if operation == 'simulate' and not canvas and Path(args['spec']).suffix.lower() == '.json':
+                # Read only the bound declaration. Resolve dependencies in the worker.
+                scenario = read_json(args['spec'])
+                if isinstance(scenario, dict):
+                    replay = scenario.get('replay', scenario)
+                    if isinstance(replay, dict) and replay.get('kind') == 'joint-simulation-replay':
+                        scenario = replay.get('scenario')
+                if isinstance(scenario, dict) and isinstance(scenario.get('steps'), list):
+                    canvas = any(isinstance(step, dict) and step.get('op') == 'tap' for step in scenario['steps'])
+            write_json(request,{'operation':operation,'arguments':args,'inputs':bound,'canvas':canvas,
                                'luals':luals,
                                'project':str(project) if project else None,
                                'output_root':str(output_root) if output_root else None,'scratch':str(scratch),
@@ -324,7 +335,7 @@ class Bridge:
                 try:
                     from portable_trust import child_environment
                     env={**child_environment(),'PYTHONDONTWRITEBYTECODE':'1'}
-                    if operation in ('produce', 'create_game', 'test_creation') or (operation in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
+                    if canvas:
                         env.update({
                             name: value for name, value in os.environ.items()
                             if name.upper() in ('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY')

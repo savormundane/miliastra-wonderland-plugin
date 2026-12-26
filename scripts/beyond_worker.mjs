@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {dirname,join} from 'node:path';
+import {studioProject, checkDrawing} from './studio_gil.mjs';
 
 function checkLuaExecution(studio) {
  const current = studio.playGet();
@@ -68,49 +69,6 @@ function failureAt(result, spec) {
  return {...failure,target:a.name??a.id,field:a.field,expected:a.equals};
 }
 
-// Compare the actual drawing. A .text value on a covered or clipped widget is insufficient.
-// Keep its original box, background and alignment and blank just one line for each probe.
-function checkDrawing(snap, checks, render, image) {
- for (const check of checks) {
-  const matches = snap.paint.filter(p => p.name === check.name);
-  const source = {target:check.name,frame:snap.frame,time:snap.time};
-  if (matches.length !== 1) {
-   return {...source,code:'beyond_render_target',message:'Render target missing or ambiguous: '+check.name,
-           expected:1,actual:matches.length};
-  }
-  const item=matches[0];
-  for (const [field,expected] of Object.entries(check)) {
-   if (field==='name') continue;
-   const failure=(actual,reason) => ({...source,code:'beyond_render_assertion_failed',field,expected,actual,
-    message:'Render assertion failed: '+check.name+'.'+field+(reason?' — '+reason:'')});
-   if (field!=='visible_text') {
-    if (item[field]!==expected) return failure(item[field]??null);
-    continue;
-   }
-   const layout=item.textLayout;
-   if (item.text!==expected) return failure(item.text??null,'文字不符');
-   if (item.kind!=='textbox' || !layout || layout.richLines || !layout.lines?.length) {
-    return failure(null,'无法确认可见行，请使用普通文本控件');
-   }
-   const lines=layout.lines;
-   if (layout.fits!==true || layout.visibleLineCount<lines.length ||
-       lines.join('').replace(/\s/g,'')!==expected.replace(/\s/g,'')) {
-    return failure(lines.slice(0,layout.visibleLineCount),'文字没有完整排下');
-   }
-   for (const [i,line] of lines.entries()) {
-    if (!line.trim()) continue;
-    const blank={...item,textLayout:{...layout,lines:lines.map((s,j)=>j===i?'':s)}};
-    const without=render(snap.paint.map(p=>p===item?blank:p), snap.canvasWidth,snap.canvasHeight,
-                         {background:'transparent'});
-    if (Buffer.compare(image.data,without.data)===0) {
-     return failure({line:i+1,drawn:false},'第 '+(i+1)+' 行没有改变最终画面，检查遮挡、透明度和位置');
-    }
-   }
-  }
- }
- return null;
-}
-
 function runRegressions(studio, cases, diagnostics) {
  const rows=[];
  for (const [id, spec] of Object.entries(cases)) {
@@ -158,30 +116,9 @@ const directory=dirname(process.argv[3]);
 const drawCase=Object.values(job.regressions||{}).some(test=>test.render_checks)
  ? (await import(new URL('./host-png.js', studioEntry))).renderPaintPng : null;
 if(job.gil){
- const {importGia}=await import(new URL('./gia/codec.js', studioEntry));
- const imported=importGia(Buffer.from(job.gil.envelope,'base64'));
- if(imported.warnings.length!==1) throw Error('Unexpected conversion warnings: '+imported.warnings.join('; '));
- job.project=imported.project;
- job.project.canvasId=job.gil.canvas;
- job.project.meta.assetType='server-control-template';
- job.project.meta.sourceFormat='gil-subtree';
- const byGuid=new Map();
- function visit(node){if(node.guid)byGuid.set(node.guid,node);for(const child of node.children||[])visit(child)}
- visit(job.project.root);
- if(job.gil.guids.length!==byGuid.size || job.gil.guids.some(g=>!byGuid.has(g)))throw Error('Converted GUID inventory differs');
+ const {project,byGuid}=await studioProject(job.gil, studioEntry);
+ job.project=project;
  for(const script of job.scripts){script.controlId=byGuid.get(script.control_guid).id;script.controlAsset='server-control-template';delete script.control_guid}
- if (job.gil.templates_envelope) {
-  const templates = importGia(Buffer.from(job.gil.templates_envelope, 'base64'));
-  const client = templates.project;
-  const indices = new Set(client.root.children.map(node => node.guid));
-  const expected = Object.values(job.gil.template_indices);
-  if (templates.warnings.length !== 1 || indices.size !== expected.length || expected.some(guid => !indices.has(guid))) {
-   throw Error('动态模板的 GUID 与关卡绑定不一致。');
-  }
-  client.canvasId = job.gil.canvas;
-  job.project = {format: 'qxqy-simulator-save', version: 4, activeAssetType: 'server-control-template',
-   assets: {server: job.project, client}};
- }
  writeFileSync(join(directory,'converted-project.json'),JSON.stringify(job.project,null,2));
 }
 const studio=createStudio(job.project);
