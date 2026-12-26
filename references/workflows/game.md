@@ -63,6 +63,8 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 | --- | --- | --- |
 | `schema` | 是 | 固定为 `miliastra-game/v1`。 |
 | `name` | 是 | 关卡名，同时写进场景。 |
+| `intent` | 否 | 用原话记下委托 `request` 和后续仍应保留的体验 `keep`。 |
+| `trials` | 否 | AI 在成品上要复测的[关卡路线](#用成品走一遍关卡)。 |
 | `scene` | 否 | 场景布局，内联对象或布局文件路径。只在屏幕上玩的游戏（例如棋盘）可以省略。 |
 | `spawn` | 否 | 玩家出生的位置 `position_m` 和朝向 `rotation_deg`，省略时在原点。 |
 | `players` | 否 | 玩家变量、倒计时、人数、职业属性、复苏、队伍、技能和挂在玩家模板上的节点图。 |
@@ -154,6 +156,32 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 
 超限模式关卡的自绘界面由客户端 Lua 承载。平台自带的按钮、进度条、计时器和选择卡牌写在 `ui.hud` 和 `ui.choices`，可以和 Lua 界面同时使用，[写法](game-systems.md#按钮进度条和选择)。`fullscreen` 会挡住整个画面，不和它们一起用。生成的关卡按编辑器 7.2 的存档写法写出：版本号文本与编辑器版本一致，玩家模板、职业和资源树带齐编辑器新增的属性，默认布局带编辑器自带的系统控件，界面段写入五个层级根，根控件清单登记全部没有父级的控件。版本号和根控件清单在写完后核对。
 
+### 用成品走一遍关卡
+
+由 AI 把委托写成具名的 `trials`。例如对[风标冲刺](../../samples/creator-demos/relay/game.json)要求「第二个人先跑完，第一人不能跟着得分」。
+
+```json
+{
+  "第二个人先冲线": {
+    "players": 2,
+    "steps": [
+      {"player":2,"to":"旗台","expect":{"variables":{"flags":1},"text":{"关卡":"已过 1 / 2"}}},
+      {"player":2,"to":"折返区","expect":{"position_m":[0,1,13],"text":{"关卡":"冲向出口"}}},
+      {"player":1,"expect":{"variables":{"flags":0},"text":{"关卡":"已过 0 / 2"}}},
+      {"player":2,"to":"出口","expect":{"result":"win"}},
+      {"player":1,"expect":{"result":"lose"}}
+    ]
+  }
+}
+```
+
+- 在 `produce`、`create_game` 或续改时随游戏描述提交。每个名字都会从成品重新启动一局。原有用例不能悄悄丢弃。未实际触发要求的故障、未覆盖所需节点、结果不符都会中止交付。AI 应先追查出错那一步，修复后用原用例和新反例复测。
+- 试走已有成品用 `game trial LEVEL.gil CASES.json --out NEW_DIR`。第二份输入直接使用上面的具名对象。MCP 可用 `simulate`，让 `spec` 指向成品 GIL，核对其摘要后传 `trials`。这种独立检查保留失败记录。读取 `status` 和 `cases` 判断成败。
+- 人数和操作席位都默认 1。每一步可以给出目标 `to`（唯一触发区名称、`@spawn` 或三维坐标）、`wait` 秒数或 `reconnect: true` 重建一个本地界面。操作后用 `expect` 检查玩家变量 `variables`、全局变量 `level`、脚本控件文字 `text`、所在区域列表 `inside`、坐标 `position_m` 和个人结果 `result`。不带动作也能检查。
+- [白格折返](../../samples/creator-demos/shuttle/game.json)覆盖擦边、穿过、停留、补发、超时和界面重建。[果园送货](../../samples/creator-demos/orchard/game.json)沿两侧绕开水洼，再核对果篮、仓库和结算。风标的 `faults` 演示指定信号第几次发给哪位玩家时延迟、重复或丢弃。
+- 这些路线从最终字节读取挂载、参与者、触发框和脚本。角色按席位在本地建模。点沿线段穿过开区间，传送只检查落点。未检查寻路、物理、原生控件像素、真实网络或登录重进。时间推进、两人先后顺序均是模型约定。
+- 旧版联合模拟允许单独测图。报告的 `artifact_scope` 说明文件来自哪里，`scope` 说明实际测了什么。手填了成品里不存在的挂载时标为 `logic_only`，`native_graph_model` 保留为 `not_checked`。`provenance` 列出操作、实际挂载、脚本绑定、最近一次变量赋值和最后收到的消息序号。收到消息本身无法证明它改变了显示。
+
 ## 交付目录
 
 | 位置 | 内容 |
@@ -163,6 +191,7 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 | `level/level.gil` | 完整关卡。 |
 | `level/scene/preview.html` | 可在浏览器中转动缩放的 3D 场景预览。 |
 | `level/production-report.json` | 各阶段的检查结果。 |
+| `level/trials.json` | 成品摘要、每一步所见、实际节点与挂载、显示文字和受控故障。 |
 | `level/play.html` | 支持的单人客户端作品可直接在浏览器里操作，也能看一遍并保存[版本反馈](playtest-recording.md)。 |
 | `level/play.json` | 写了界面时生成，交给 `simulate play` 试玩、`simulate review` 复盘。 |
 

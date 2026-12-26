@@ -87,7 +87,9 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
     from game_systems import BEHAVIOUR_PARTS, SECTIONS, Systems, element_parts, look_up, music_seconds
 
     validate_intent(game.get('intent', {}))
-    schema(game, ('schema', 'name', 'intent', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', *SECTIONS), ('schema', 'name'))
+    if 'trials' in game and (not isinstance(game['trials'], dict) or not game['trials']):
+        raise ValueError('trials 需要具名的关卡试玩用例')
+    schema(game, ('schema', 'name', 'intent', 'trials', 'scene', 'existing', 'spawn', 'players', 'behaviors', 'rules', 'logic', 'signals', 'ui', *SECTIONS), ('schema', 'name'))
     if not isinstance(game['name'], str) or not game['name'].strip():
         raise ValueError('游戏描述需要 name')
     out = Path(source_dir)

@@ -1,0 +1,87 @@
+{
+  "schema": "miliastra-game/v1",
+  "name": "白格折返",
+  "spawn": {"position_m":[0,0.2,0],"rotation_deg":[0,0,0]},
+  "scene": {
+    "objects": [
+      {"key":"ground","name":"跑道","shape":"cube","position_m":[0,-0.27,2],"scale":[14,0.5,16],"color":"#25425E"},
+      {"key":"target","name":"白色训练区","shape":"cube","position_m":[0,0.025,5],"scale":[4,0.05,3],"color":"#FFFFFF"}
+    ]
+  },
+  "players": {
+    "count": {"min":1,"max":1},
+    "variables": [{"name":"score","type":"integer","default":0},{"name":"ended","type":"integer","default":0}],
+    "timer": {"name":"折返限时","seconds":30,"on_end":[{"if":{"var":"ended","==":0},"then":[{"set":"ended","to":1},{"finish":"lose"}]}]}
+  },
+  "behaviors": [
+    {
+      "object": "target",
+      "trigger": {"size_m":[4,2,3],"offset_m":[0,1,0]},
+      "on_enter": [
+        {
+          "if": {"var":"ended","==":0},
+          "then": [
+            {"add":"score","by":1},
+            {"notify":"score_changed"},
+            {"if":{"var":"score",">=":3},"then":[{"set":"ended","to":1},{"finish":"win"}]}
+          ]
+        }
+      ]
+    }
+  ],
+  "rules": [{"when":{"every":2},"do":[{"each_player":[{"notify":"score_changed"}]}]}],
+  "signals": [{"name":"score_changed","to":"viewer","fields":[{"name":"viewer","type":"entity"},{"name":"score","type":"integer"}]}],
+  "ui": {
+    "labels": [
+      {
+        "name": "折返进度",
+        "text": "离开白格再进入    {score} / 3",
+        "on": "score_changed",
+        "size": [600,72],
+        "font_size": 36,
+        "anchor": "top",
+        "offset_px": [0,-34],
+        "cases": [{"field":"score",">=":3,"text":"白格折返    3 / 3    训练完成"}]
+      }
+    ],
+    "hud": [{"name":"剩余时间","anchor":"top","size":[200,60],"offset_px":[0,-116],"timer":"折返限时"}]
+  },
+  "intent": {"request":"做个30秒的白格折返挑战，踩三次就赢。","keep":["站着不会重复得分","得分只算实际进区的人","超时判负","重建界面后能恢复当前分数"]},
+  "trials": {
+    "停留和折返": {
+      "steps": [
+        {"to":"白色训练区","expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}},
+        {"wait":2,"expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}},
+        {"to":"白色训练区","expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}},
+        {"to":"@spawn","expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}},
+        {"to":"白色训练区","expect":{"variables":{"score":2,"ended":0},"text":{"折返进度":"离开白格再进入    2 / 3"},"result":"playing"}},
+        {"to":"@spawn","expect":{"variables":{"score":2,"ended":0},"text":{"折返进度":"离开白格再进入    2 / 3"},"result":"playing"}},
+        {"to":"白色训练区","expect":{"variables":{"score":3,"ended":1},"text":{"折返进度":"白格折返    3 / 3    训练完成"},"result":"win"}}
+      ]
+    },
+    "擦边不算进区": {
+      "steps": [
+        {"to":[2,1,2],"expect":{"variables":{"score":0,"ended":0},"text":{"折返进度":"离开白格再进入    0 / 3"},"result":"playing"}},
+        {"to":[2,1,8],"expect":{"variables":{"score":0,"ended":0},"text":{"折返进度":"离开白格再进入    0 / 3"},"result":"playing"}},
+        {"to":[0,1,8],"expect":{"variables":{"score":0,"ended":0},"text":{"折返进度":"离开白格再进入    0 / 3"},"result":"playing"}},
+        {"to":[0,1,2],"expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}}
+      ]
+    },
+    "超时": {
+      "steps": [
+        {"to":"白色训练区","expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}},
+        {"wait":29.9,"expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}},
+        {"wait":0.1,"expect":{"variables":{"score":1,"ended":1},"result":"lose"}}
+      ]
+    },
+    "补发与重建": {
+      "faults": [{"player":1,"signal":"score_changed","occurrence":1,"action":"drop"}],
+      "steps": [
+        {"to":"白色训练区","expect":{"variables":{"score":1},"text":{"折返进度":"离开白格再进入    0 / 3"}}},
+        {"wait":2,"expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}},
+        {"reconnect":true,"expect":{"text":{"折返进度":"离开白格再进入    0 / 3"}}},
+        {"wait":2,"expect":{"variables":{"score":1,"ended":0},"text":{"折返进度":"离开白格再进入    1 / 3"},"result":"playing"}}
+      ]
+    }
+  }
+}

@@ -28,18 +28,10 @@ def run(ctx):
         if 'client' in ctx.job and 'gil' not in ctx.job:
             raise ValueError('把客户端写进关卡需要明确写 gil.mapping')
         if ctx.job.get('protocol_native') and ctx.job.get('protocol', {}).get('schema') == 2:
-            from miliastra.client.signal_binding import bind_replies
-            ctx.bind_replies = bind_replies
+            from miliastra.client.signal_binding import bind_protocol
 
-            ctx.outgoing = [
-                s for s in ctx.job['protocol']['signals'] if s['direction'] == 'server_to_client'
-            ]
-            if ctx.outgoing:
-                ctx.raw, ctx.bound = ctx.bind_replies(
-                    (ctx.stage / 'level.gil').read_bytes(),
-                    [s['name'] for s in ctx.outgoing],
-                    {s['name']: s.get('target', 'signal_source') for s in ctx.outgoing},
-                )
+            ctx.raw, ctx.bound = bind_protocol((ctx.stage / 'level.gil').read_bytes(), ctx.job)
+            if ctx.bound:
                 (ctx.stage / 'level.gil').write_bytes(ctx.raw)
                 write_json(ctx.stage / 'protocol-client-targets.json', ctx.bound)
         if ctx.job.get('protocol_native'):
@@ -382,6 +374,7 @@ def run(ctx):
             ctx.evidence[ctx.layer] = {
                 'status': ctx.model_status if ctx.bound or not ctx.sources else 'not_checked',
                 'model_status': ctx.model_status,
+                'scope': ctx.result['scope'],
                 'report': 'simulation.json' if ctx.sources else None,
                 'artifact_scope': 'final_gil'
                 if ctx.bound
@@ -396,6 +389,8 @@ def run(ctx):
             for layer in ('lua_model', 'native_graph_model')
         )
         ctx.evidence['simulation'].update(
+            scope=ctx.result['scope'],
+            server_mounts=ctx.result['provenance']['server_mounts'],
             artifact_scope='final_gil' if ctx.final_scene else 'external_or_mixed',
             artifact_sha256=ctx.final_gil_sha256 if ctx.final_scene else None,
             report='simulation.json',

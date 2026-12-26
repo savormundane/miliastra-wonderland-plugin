@@ -6,7 +6,7 @@ import tempfile
 from authoring_io import PLUGIN, read_json, sha_file, write_json
 
 
-DRAFT_KEYS = {'schema', 'name', 'intent', 'ui', 'players', 'level', 'scene', 'spawn', 'behaviors', 'rules', 'signals'}
+DRAFT_KEYS = {'schema', 'name', 'intent', 'trials', 'ui', 'players', 'level', 'scene', 'spawn', 'behaviors', 'rules', 'signals'}
 MAX_SOURCE_BYTES = 256 * 1024
 
 

@@ -55,6 +55,7 @@ class NativeModel:
             if not str(entity).isdigit() or type(guid)!=int or guid<0:raise ValueError('Invalid entity GUID mapping')
             self.entity_guids[str(entity)]=guid
         self.event_log=[];self.created_entities=set();self.removed_entities=set();self.level_entity=level_entity
+        self.level_run = None  # populated only by a digest-bound, mounted level trial
         self.model_visibility={}
         self.scene_data=data;self.scene_objects=None;self.linear_motions={}
         entity_counts=Counter(e['entity_id'] for e in self.model['entities'] if e['section']==5)
@@ -83,10 +84,11 @@ class NativeModel:
                 template = get(locators[0],1,0)
                 if template_counts[template] == 1:
                     parent_templates[owner] = template
-        if instances is None or mounted_only:
-            for owner,template in parent_templates.items():
-                for graph in template_mounts.get(template,()):
-                    origins[graph,owner].append({'section':4,'entity_id':template})
+        # Explicit instance selection must not hide, or manufacture, template mounts.
+        for owner,template in parent_templates.items():
+            for graph in template_mounts.get(template,()):
+                origins[graph,owner].append({'section':4,'entity_id':template})
+        self.parent_templates = parent_templates
         self.initialize_variables(initial, parent_templates, {k for k,v in template_counts.items() if k is not None and v==1})
         mounts = [{'graph_id':graph,'owner_entity':owner} for graph,owner in origins]
         if mounted_only:
@@ -116,6 +118,7 @@ class NativeModel:
         mounted={m['graph_id']for m in mounts}
         self.instances.extend((g,None)for g in self.graphs if g['id']not in mounted)
         self.catalog=node_catalog()[0];self.locals={};self.executed_graphs=set();self.executed_instances=set()
+        self.last_writers = {}
         from miliastra.native.timers import TimerClock
         self.timers=TimerClock(timer_index_base)
         self.data_edges={}
@@ -356,6 +359,10 @@ class NativeModel:
                 p=pin(n,3,i)
                 if p is None:raise ValueError('Native input absent '+str((get(n,1,0),i)))
                 v=constant(get(p,3,default=b''));return bool(v)if get(p,4,0)==4 else v
+            def visit(n, ident):
+                if self.level_run is not None:
+                    self.level_run.visit(graph['id'], owner, ident, n)
+
             def output(ident,index=0):
                 if ident==event_id:
                     if change is not None and 'collision_enter' in change:
@@ -384,6 +391,8 @@ class NativeModel:
                             if index not in(2,3,4):raise ValueError('Unknown timer event output')
                             return change[{2:'name',3:'index',4:'cycle'}[index]]
                         if index==2:return change['name']
+                        if 'before' not in change:
+                            raise ValueError('Unknown named event output')
                         if index not in(3,4):raise ValueError('Unknown variable event output')
                         if change['type']in CONTAINER_TYPES:raise ValueError('Container variable events have no before/after values')
                         return change['before'if index==3 else'after']
@@ -395,13 +404,20 @@ class NativeModel:
                 active.add(key)
                 try:
                     n=nodes[ident];title=self.title(n)
+                    visit(n, ident)
+                    if self.level_run is not None:
+                        result = self.level_run.query(n, index, lambda i: inp(n, i))
+                        if result is not NotImplemented:
+                            return result
                     args=lambda:[inp(n,i)for i in sorted({slot(p)[1]for p in vals(fields(n),4)if slot(p)[0]==3}|{i for node_id,i in self.data_edges[graph['id']]if node_id==ident})]
-                    if title=='Finite_Loop':
-                        if index!=0 or ident not in loops:raise ValueError('Finite loop output requires an active iteration')
+                    if title=='Finite_Loop' or (title=='List_Iteration_Loop' and self.builtin_event(n,509)):
+                        if index!=0 or ident not in loops:raise ValueError('Loop output requires an active iteration')
                         return loops[ident]['value']
                     if title=='Get_Custom_Variable':
                         entity,variable_name=inp(n,0),inp(n,1)
                         if entity in self.removed_entities:raise ValueError('Variable target entity removed')
+                        if self.level_run is not None:
+                            return self.variable(entity, variable_name)
                         return self.variable(entity,variable_name,fallback_type=port_type(n,4,0,self.model['definitions']))
                     if title=='Get_Corresponding_Value_From_List':
                         value,index=inp(n,0),inp(n,1)
@@ -437,7 +453,7 @@ class NativeModel:
                     if title in ('Logical_Not','Logical_NOT_Operation','Not'):return not a[0]
                     if title in ('Logical_And','Logical_AND_Operation','And'):return a[0]and a[1]
                     if title in ('Logical_Or','Logical_OR_Operation','Or'):return a[0]or a[1]
-                    raise ValueError('Unsupported native output '+title)
+                    raise ValueError(f"Unsupported native output {title} in graph {graph['id']}, node {ident}")
                 finally:active.remove(key)
             def follow(n,branch):
                 p=pin(n,2,branch)
@@ -450,16 +466,26 @@ class NativeModel:
                 steps+=1;self.work+=1
                 if steps>10000:raise ValueError('Native execution budget exceeded')
                 n=nodes[ident];title=self.title(n);role=self.roles.get(definition_id(n,self.model['definitions']));branch=0
+                visit(n, ident)
                 if ident!=event_id:
-                    if title=='Finite_Loop':
+                    if self.level_run is not None and self.level_run.action(n, lambda i: inp(n, i)):
+                        pass
+                    elif title=='Finite_Loop' or (title=='List_Iteration_Loop' and self.builtin_event(n,509)):
                         if entry==1:
                             if ident not in loops:raise ValueError('Cannot break an inactive finite loop')
                             loops[ident]['broken']=True;return
                         if entry!=0 or ident in loops:raise ValueError('Invalid finite loop entry')
-                        first,last=inp(n,0),inp(n,1)
-                        if type(first)!=int or type(last)!=int:raise ValueError('Finite loop bounds must be integers')
-                        loops[ident]={'value':first,'broken':False}
-                        for value in range(first,last+1):
+                        if title == 'Finite_Loop':
+                            first,last=inp(n,0),inp(n,1)
+                            if type(first)!=int or type(last)!=int:raise ValueError('Finite loop bounds must be integers')
+                            values = range(first, last+1)
+                        else:
+                            items = inp(n,0)
+                            if not isinstance(items, list):
+                                raise ValueError('List iteration requires a list')
+                            values = list(items)
+                        loops[ident]={'value':None,'broken':False}
+                        for value in values:
                             steps+=1;self.work+=1
                             if steps>10000:raise ValueError('Native execution budget exceeded')
                             loops[ident]['value']=value;follow(n,0)
@@ -544,6 +570,12 @@ class NativeModel:
                                         change_value={'name':key,'type':typ,'before':deepcopy(before),'after':deepcopy(value)}
                                     pending.append((listener_graph,listener_owner,listener_id,None,[],change_value))
                             self.event_log.append({'entity':target,'variable':key,'type':typ})
+                        if self.level_run is not None:
+                            self.level_run.writing(target, key, value)
+                        self.last_writers[target, key] = {
+                            'graph_id': graph['id'], 'owner_entity': owner, 'node': ident,
+                            'event': event_id, 'sender': source, 'time': self.timers.time,
+                        }
                         self.db.setdefault(str(target),{})[key]=value
                     elif title in('Clear_List','Insert_Value_Into_List','Remove_Value_From_List','Set_List_Value','Concatenate_List'):
                         value=inp(n,0)

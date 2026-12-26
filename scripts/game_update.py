@@ -104,8 +104,12 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             changes['painted'].append((key, {k: after[k] for k in LOOK if k in after}))
     if old_game.get('spawn') != new_game.get('spawn'):
         blocked.append('改了出生点（要重新生成关卡）')
-    if old_game.get('players', {}).get('timer') != new_game.get('players', {}).get('timer'):
-        blocked.append('改了玩家倒计时（要重新生成关卡）')
+    # The deadline lives in section 12. Its outcome lives in the mounted player graph.
+    def timer_record(game):
+        return {key: value for key, value in game.get('players', {}).get('timer', {}).items() if key != 'on_end'}
+
+    if timer_record(old_game) != timer_record(new_game):
+        blocked.append('改了玩家倒计时的名称或时长（要重新生成关卡）')
 
     for field in ('environment', 'builder', 'spawn', 'catalogues', 'version', 'mode'):
         if old_scene.get(field) != new_scene.get(field):
@@ -255,6 +259,10 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     old_ui, new_ui = (g.get('ui', {}) for g in (old_game, new_game))
     if old_ui.get('case') and not new_ui.get('case'):
         blocked.append('去掉了原来的试玩检查')
+    changes['trials'] = old_game.get('trials') != new_game.get('trials')
+    lost = set(old_game.get('trials', {})) - set(new_game.get('trials', {}))
+    if lost:
+        blocked.append('缺少原来的关卡试玩路线 ' + '、'.join(sorted(lost)))
     retired = set(old_ui.get('regressions', {})) - set(new_ui.get('regressions', {}))
     if retired:
         blocked.append('缺少原来的回归用例 ' + '、'.join(sorted(retired)))
@@ -296,6 +304,8 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
         lines.append('更新界面脚本 ' + changes['screen']['mapping'])
     if changes.get('play'):
         lines.append('更新试玩用例')
+    if changes.get('trials'):
+        lines.append('更新关卡试玩路线')
     return lines
 
 
@@ -461,7 +471,7 @@ def _update(description, previous, out, destination, base, review, decisions):
             raw, native_report = apply(raw, spec, source, bindings=bindings)
             bindings.merge(native_report.get('bindings', {}).get('bindings', {}))
 
-        graph_report = None
+        graph_report, targets = None, []
         if changes['graphs_replaced'] or changes['graphs_added']:
             from level_inventory import inspect_file
             from node_build import build as build_graphs, metadata
@@ -491,6 +501,9 @@ def _update(description, previous, out, destination, base, review, decisions):
             write_json(work / 'graphs-update.json', spec)
             graph_report = build_graphs(work / 'graphs-update.json', work / 'graphs')
             raw = (work / 'graphs' / 'level.gil').read_bytes()
+            from miliastra.client.signal_binding import bind_protocol
+            written = {g['id'] for g in read_json(graph_report['report'])['graphs']}
+            raw, targets = bind_protocol(raw, read_json(source / 'job.json'), graph_ids=written)
 
         if screen:
             raw = replace_lua(raw, screen['mapping'], code)
@@ -532,6 +545,8 @@ def _update(description, previous, out, destination, base, review, decisions):
             shutil.copytree(resources, level_dir / 'protocol-graph-resources')
         write_json(level_dir / 'bindings.json', bindings_for_gil(raw, bindings))
         write_json(level_dir / 'native-audit.json', checked)
+        if targets:
+            write_json(level_dir / 'protocol-client-targets.json', targets)
         from game_build import write_play
         write_play(out / 'source', level_dir)
         report = {'schema': 1, 'kind': 'miliastra-game-update', 'status': 'passed',
@@ -555,7 +570,7 @@ def _update(description, previous, out, destination, base, review, decisions):
         deliver = seal(out, kind=report['kind'], parent=original_sha,
                        revision={'snapshot': snapshot, 'base': original, 'changes': summary,
                                  'preserved': merge.preserved, 'decisions': merge.applied})
-        report.update({k: deliver[k] for k in ('version', 'playtest') if k in deliver})
+        report.update({k: deliver[k] for k in ('version', 'playtest', 'trials') if k in deliver})
         return report
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -724,7 +739,14 @@ def main(argv=None):
     feedback.add_argument('folder')
     feedback.add_argument('recording')
     feedback.add_argument('--out', required=True)
+    trial = sub.add_parser('trial', help='用实际挂载和本地脚本在已有成品上检查指定路线')
+    trial.add_argument('level', help='关卡 GIL 或完整作品目录')
+    trial.add_argument('cases', help='按名称登记的路线和预期 JSON')
+    trial.add_argument('--out', required=True)
     args = parser.parse_args(argv)
+    if args.operation == 'trial':
+        from game_trials import inspect_level
+        return inspect_level(args.level, args.cases, args.out)
     if args.operation == 'feedback':
         from miliastra.client.feedback import review
         return review(args.folder, args.recording, args.out)

@@ -135,6 +135,7 @@ samples/creator-demos/moon/README.md
 samples/creator-demos/moon/game.json
 samples/creator-demos/moon/moon.lua
 samples/creator-demos/moon/preview.png
+samples/creator-demos/orchard/game.json
 samples/creator-demos/png/README.md
 samples/creator-demos/png/beacon-motion/base.json
 samples/creator-demos/png/beacon-motion/fit.json
@@ -164,6 +165,8 @@ samples/creator-demos/png/preview-original.png
 samples/creator-demos/post-office/README.md
 samples/creator-demos/post-office/game.json
 samples/creator-demos/post-office/post.lua
+samples/creator-demos/relay/game.json
+samples/creator-demos/shuttle/game.json
 samples/protocol/ordered.json
 samples/protocol/snapshot.json
 scripts/README.md
@@ -201,6 +204,7 @@ scripts/game_merge.py
 scripts/game_read.py
 scripts/game_rules.py
 scripts/game_systems.py
+scripts/game_trials.py
 scripts/game_update.py
 scripts/gil-toolkit.mjs
 scripts/graph_language.py
@@ -258,6 +262,7 @@ scripts/miliastra/mcp/bridge.py
 scripts/miliastra/mcp/service.py
 scripts/miliastra/mcp/workspace.py
 scripts/miliastra/native/__init__.py
+scripts/miliastra/native/actions.py
 scripts/miliastra/native/assets.py
 scripts/miliastra/native/atmosphere.py
 scripts/miliastra/native/bindings.py
@@ -295,14 +300,17 @@ scripts/miliastra/native/lint.py
 scripts/miliastra/native/model.py
 scripts/miliastra/native/model_gia.py
 scripts/miliastra/native/motion.py
+scripts/miliastra/native/mounted.py
 scripts/miliastra/native/new_graph.py
 scripts/miliastra/native/ports.py
 scripts/miliastra/native/prefabs.py
 scripts/miliastra/native/prototype.py
 scripts/miliastra/native/resources.py
+scripts/miliastra/native/route.py
 scripts/miliastra/native/scene.py
 scripts/miliastra/native/scene_edits.py
 scripts/miliastra/native/scene_settings.py
+scripts/miliastra/native/screens.py
 scripts/miliastra/native/signals.py
 scripts/miliastra/native/skills.py
 scripts/miliastra/native/sky.py
@@ -403,6 +411,7 @@ scripts/test_distribution.py
 scripts/test_dsh_host.py
 scripts/test_game_build.py
 scripts/test_game_systems.py
+scripts/test_game_trials.py
 scripts/test_game_versions.py
 scripts/test_gil.mjs
 scripts/test_graph_edit.py

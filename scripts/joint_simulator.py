@@ -83,6 +83,49 @@ def execute(spec,base,trace=None,*,expected_inputs=None):
         for client in clients.values():client.close()
 
 
+def _provenance(spec, server, client_sources, journal):
+    """Separate fixture choices, native attachment and observations from file identity."""
+    s = spec.get('server', {})
+    supplied = [k for k in ('instances', 'initial', 'entity_guids', 'level_entity',
+                            'timer_index_base') if k in s]
+    inputs = []
+    for index, step in enumerate(spec['steps'], 1):
+        if step['op'] not in ('tick', 'observe'):
+            inputs.append({'step': index, **{k: step[k] for k in (
+                'op', 'client', 'entity', 'source', 'target', 'name', 'trigger_entity',
+                'trigger_id', 'control', 'event') if k in step}})
+    executed = []
+    if server:
+        origins = {(m['graph_id'], m['owner_entity']): m['origins'] for m in server.mount_origins}
+        for graph, owner in sorted(server.executed_instances,
+                                   key=lambda pair: (pair[0], -1 if pair[1] is None else pair[1])):
+            native = origins.get((graph, owner), [])
+            attached = bool(native and owner in server.entities and
+                            len(native) == len({entry['section'] for entry in native}))
+            executed.append({'graph_id': graph, 'owner_entity': owner, 'origins': native,
+                             'mounted': attached})
+    mounted = bool(executed) and all(row['mounted'] for row in executed)
+    scope = ('client_model' if not server else 'logic_only' if not mounted else
+             'mounted_with_overrides' if set(supplied) - {'instances'} else 'mounted_model')
+    # Receiving a packet is not proof that it caused a particular client value.
+    received = {}
+    for index, entry in enumerate(journal, 1):
+        received[entry['target']] = index
+    observed = []
+    for index, row in enumerate(spec.get('assertions', []), 1):
+        evidence = {'index': index, **{k: row[k] for k in
+                                      ('client', 'entity', 'path', 'variable') if k in row}}
+        if 'client' in row:
+            evidence['last_incoming_packet'] = received.get(row['client'])
+        elif row['path'] == 'variable':
+            evidence['last_assignment'] = server.last_writers.get((row['entity'], row['variable']))
+        observed.append(evidence)
+    return {'scope': scope, 'server_mounts': ('not_applicable' if not server else
+            'confirmed' if mounted else 'unconfirmed'), 'executed': executed,
+            'clients': client_sources, 'server_fixture_fields': supplied, 'stimuli': inputs,
+            'observations': observed}
+
+
 def _execute(spec,base,trace,expected_inputs,clients):
     schema(spec,('schema','clients','server','steps','faults','assertions','observations','clock','expected_pending_packets'),('clients','steps'))
     expected_pending=spec.get('expected_pending_packets',0)
@@ -145,6 +188,7 @@ def _execute(spec,base,trace,expected_inputs,clients):
         server=NativeModel(raw,s.get('initial'),graph_ids,s.get('instances'),s.get('entity_guids'),s.get('level_entity'),
                            mounted_only=native_only,timer_index_base=s.get('timer_index_base',1))
         server.timers.time=clock
+    client_sources = []
     for item in spec['clients']:
         if trace is not None:trace.update(client=item.get('id'),source=item.get('source'),mapping=item.get('mapping'))
         schema(item,('id','source','mapping','canvas','params','variables'),('id','source'))
@@ -167,6 +211,12 @@ def _execute(spec,base,trace,expected_inputs,clients):
         if trace is not None:trace.update(source=str(path),client=item['id'],mapping=mapping)
         raw=read_source(path)
         source,bindings=script_from_gil(raw,mapping)if path.suffix.lower()=='.gil'else(raw.decode('utf-8-sig'),None)
+        guids = {row['id'] for row in (bindings or {}).get('scripts', ()) if row['name'] == mapping}
+        controls = sorted({row['control_guid'] for row in (bindings or {}).get('script_bindings', ())
+                           if row['script_guid'] in guids and row.get('mapping_found')})
+        client_sources.append({'client': item['id'], 'mapping': mapping if bindings else None,
+                               'control_guids': controls, 'fixture_fields': [
+                                   key for key in ('canvas', 'params', 'variables') if key in item]})
         clients[item['id']]=Client(source,bindings,mapping,item.get('canvas',(1600,900)),item.get('params'),initial_variables)
     def enqueue(source,target,name,params):
         nonlocal serial
@@ -338,6 +388,7 @@ def _execute(spec,base,trace,expected_inputs,clients):
     pending_matches=len(queue)==expected_pending
     if not pending_matches:gaps.append(f'pending packets: expected {expected_pending}, actual {len(queue)}')
     acceptance={'status':'not_checked' if gaps else 'passed','gaps':gaps}
+    provenance = _provenance(spec, server, client_sources, journal)
     native_assertions=sum('entity' in assertion for assertion in assertions)
     lua_assertions=len(assertions)-native_assertions
     checks={'assertions':{'status':'passed' if assertions else 'not_checked','executed':len(assertions),
@@ -347,9 +398,11 @@ def _execute(spec,base,trace,expected_inputs,clients):
             'coverage':acceptance}
     return {'schema':2,'layer':layer,'execution_status':'passed','status':acceptance['status'],
             'acceptance':acceptance,'checks':checks,
+            'scope':provenance['scope'],'provenance':provenance,
             'diagnostics':[{'code':'joint_coverage_missing','message':gap}for gap in gaps],
             'evidence':{'lua_model':'not_applicable' if native_only else 'passed' if lua_assertions else 'not_checked',
-                        'native_graph_model':('passed' if native_assertions and not native_gaps else 'not_checked') if server else 'not_applicable',
+                        'native_graph_model':('passed' if native_assertions and not native_gaps
+                                              and provenance['server_mounts']=='confirmed' else 'not_checked') if server else 'not_applicable',
                         'editor':'not_checked','host':'not_checked','real_storage_reentry':'not_checked'},
             'inputs':inputs,'journal':journal,'pending_packets':len(queue),'faults':fault_report,'observations':values,'assertions':len(assertions),'executed_graphs':sorted(server.executed_graphs)if server else [],'server_work':server.work if server else 0,'variable_syncs':variable_syncs,'server_variables':server.db if server else {},'lifecycle_events':[event for event in server.event_log if 'lifecycle'in event]if server else [],'timer_events':[event for event in server.event_log if 'timer'in event]if server else [],
             'mounts':server.mount_origins if server else [],

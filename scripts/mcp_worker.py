@@ -465,6 +465,18 @@ def main():
                 write_json(stage/'plan.json',result)
                 finish(stage,inputs,kind='native-plan')
             if args.get('summary'):result=plan_summary(result)
+        elif op == 'simulate' and 'trials' in args:
+            from authoring_io import finish, output_directory
+            from game_trials import run, summary
+            report = run(Path(args['spec']).read_bytes(), args['trials'])
+            result = summary(report)
+            if report['status'] == 'passed':
+                with output_directory(args['output']) as stage:
+                    write_json(stage / 'trials.json', report)
+                    finish(stage, request['inputs'], kind='mounted-playtest', status='passed')
+            else:
+                result['diagnostics'] = [{'code': 'game.trial_' + c['status'], **c}
+                                         for c in result['cases'] if c['status'] != 'passed']
         elif op == 'simulate' and Path(args['spec']).suffix.lower() in ('.lua', '.gil'):
             from authoring_io import finish, output_directory
             from client_simulator import check_startup

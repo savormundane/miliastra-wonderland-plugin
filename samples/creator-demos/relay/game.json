@@ -1,0 +1,91 @@
+{
+  "schema": "miliastra-game/v1",
+  "name": "风标冲刺",
+  "scene": {
+    "objects": [
+      {"key":"stage","name":"跑道","shape":"cube","position_m":[0,-0.25,8],"scale":[12,0.5,24]},
+      {"key":"旗台","name":"旗台","shape":"cube","position_m":[0,0.05,4],"scale":[2,0.1,2],"color":"#74BFA0"},
+      {"key":"折返区","name":"折返区","shape":"cube","position_m":[0,0.05,9],"scale":[2,0.1,2],"color":"#74BFA0"},
+      {"key":"出口","name":"出口","shape":"cube","position_m":[0,0.05,16],"scale":[2,0.1,2],"color":"#74BFA0"}
+    ]
+  },
+  "players": {
+    "count": {"min":1,"max":2},
+    "variables": [{"name":"flags","type":"integer"}],
+    "timer": {"name":"限时","seconds":45,"on_end":[{"finish":"lose","others":"lose"}]}
+  },
+  "behaviors": [
+    {
+      "object": "旗台",
+      "trigger": {"size_m":[2,2,2],"offset_m":[0,1,0]},
+      "on_enter": [{"if":{"var":"flags","==":0},"then":[{"add":"flags"},{"notify":"sync"}]}]
+    },
+    {
+      "object": "折返区",
+      "trigger": {"size_m":[2,2,2],"offset_m":[0,1,0]},
+      "on_enter": [{"if":{"var":"flags","==":1},"then":[{"add":"flags"},{"notify":"sync"},{"teleport":[0,1,13]}]}]
+    },
+    {
+      "object": "出口",
+      "trigger": {"size_m":[2,2,2],"offset_m":[0,1,0]},
+      "on_enter": [{"if":{"var":"flags",">=":2},"then":[{"finish":"win","others":"lose"}]}]
+    }
+  ],
+  "signals": [{"name":"sync","to":"viewer","fields":[{"name":"viewer","type":"entity"},{"name":"flags","type":"integer"}]}],
+  "ui": {
+    "labels": [
+      {
+        "name": "关卡",
+        "size": [440,64],
+        "anchor": "top",
+        "offset_px": [0,-40],
+        "font_size": 32,
+        "text": "已过 {flags} / 2",
+        "on": "sync",
+        "cases": [{"field":"flags","==":2,"text":"冲向出口"}]
+      },
+      {"name":"计时","size":[300,60],"anchor":"top","offset_px":[0,-120],"font_size":36,"text":"剩余 {left} 秒","countdown":45}
+    ]
+  },
+  "intent": {"request":"两人跑过两站再冲线，抢先绕到出口不算。","keep":["各算各的","到第二站传送","先到的人获胜","超时没人到达则都失败"]},
+  "trials": {
+    "第二位玩家先完成": {
+      "players": 2,
+      "steps": [
+        {"player":2,"to":"旗台","expect":{"variables":{"flags":1},"text":{"关卡":"已过 1 / 2"}}},
+        {"player":2,"to":"折返区","expect":{"variables":{"flags":2},"text":{"关卡":"冲向出口"},"position_m":[0,1,13]}},
+        {"player":1,"expect":{"variables":{"flags":0},"text":{"关卡":"已过 0 / 2"}}},
+        {"player":2,"to":"出口","expect":{"result":"win"}},
+        {"player":1,"expect":{"variables":{"flags":0},"text":{"关卡":"已过 0 / 2"},"result":"lose"}}
+      ]
+    },
+    "抄近道": {
+      "steps": [
+        {"to":[4,1,9]},
+        {"to":"折返区","expect":{"variables":{"flags":0},"text":{"关卡":"已过 0 / 2"}}},
+        {"to":"出口","expect":{"variables":{"flags":0},"text":{"关卡":"已过 0 / 2"},"result":"playing"}}
+      ]
+    },
+    "消息乱序": {
+      "players": 2,
+      "faults": [
+        {"signal":"sync","player":1,"occurrence":1,"action":"delay","seconds":1.5},
+        {"signal":"sync","player":1,"occurrence":2,"action":"duplicate"}
+      ],
+      "steps": [
+        {"to":"旗台","expect":{"variables":{"flags":1},"text":{"关卡":"已过 0 / 2"}}},
+        {"to":"折返区","expect":{"variables":{"flags":2},"text":{"关卡":"冲向出口"}}},
+        {"wait":1.5,"expect":{"text":{"关卡":"冲向出口","计时":"剩余 44 秒"}}},
+        {"player":2,"expect":{"variables":{"flags":0},"text":{"关卡":"已过 0 / 2"}}}
+      ]
+    },
+    "一起超时": {
+      "players": 2,
+      "steps": [
+        {"wait":12.5,"expect":{"text":{"计时":"剩余 33 秒"}}},
+        {"wait":32.5,"expect":{"text":{"计时":"剩余 0 秒"},"result":"lose"}},
+        {"player":2,"expect":{"result":"lose"}}
+      ]
+    }
+  }
+}

@@ -134,6 +134,15 @@ const commands = {
   evaluate({ code }) { return { value: evaluate(code) }; },
   value({ path }) { return { value: plain(script.invoke('__miliastra_value', [path])) }; },
   packets() { return { packets: sent.splice(0) }; },
+  labels() {
+    const labels = [];
+    for (const top of rt.roots) walkControls(top, c => {
+      if (!c.alive || !c.activeInHierarchy || !['textbox', 'textwindow'].includes(c.kind)) return;
+      for (let p = c; p; p = p.parent) if (!p.visible) return;
+      labels.push({name: c.name, text: String(c.text ?? '')});
+    });
+    return {labels};
+  },
   state() {
     return { logs: rt.logs.filter(row => row.level !== 'lua-error').map(row => row.text), live_controls: liveControls() };
   },

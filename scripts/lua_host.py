@@ -179,6 +179,10 @@ class LuaHost:
     def packets(self):
         return self.request('packets')['packets']
 
+    def labels(self):
+        """Text of active visible controls. A semantic check, not a pixel or occlusion test."""
+        return self.request('labels')['labels']
+
     def state(self):
         return self.request('state')
 

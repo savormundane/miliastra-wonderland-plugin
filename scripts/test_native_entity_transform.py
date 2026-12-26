@@ -440,6 +440,10 @@ class EntityTransformTests(unittest.TestCase):
                                 self.assertEqual(models[0]['artifact_sha256'], sha_file(moved / 'level.gil'))
                                 self.assertEqual(models[1]['bindings'][0]['source'], 'level.gil')
                                 self.assertEqual(simulation['executed_graphs'], [graph_id])
+                                self.assertEqual(simulation['scope'], 'logic_only')
+                                self.assertEqual(evidence['simulation']['server_mounts'], 'unconfirmed')
+                                self.assertEqual(models[1]['status'], 'not_checked')
+                                self.assertEqual(simulation['provenance']['executed'][0]['origins'], [])
                             self.assertEqual(set(simulation['inputs']), set(expected_sources))
                             for model in models:
                                 for binding in model['bindings']:

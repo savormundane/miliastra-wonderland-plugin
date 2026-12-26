@@ -179,7 +179,8 @@ def resume(folder, *, include_sources=False):
               'unbuilt_changes': edits, 'previous_available': bool(old),
               'source_changes': _source_diff(old, files) if old else [],
               'editable': 'source/game.json', 'level': 'level/level.gil',
-              'cases': list(game.get('ui', {}).get('regressions', {}))}
+              'cases': list(game.get('ui', {}).get('regressions', {})),
+              'trial_names': list(game.get('trials', {}))}
     if entry := playtest_entry(folder, result['level_sha256']):
         result['playtest'] = entry
     if include_sources:
