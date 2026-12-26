@@ -1,6 +1,6 @@
 # 工作原理
 
-插件由 4 个 Skill、一个本地 stdio MCP 服务和同源的 CLI 组成。Skill 告诉 AI 千星奇域的规则和做事步骤，MCP 工具在本机查询资料、编译、审阅和预览，产物另存到输出目录，再由创作者导入编辑器。这一页也是贡献者了解代码分工的起点。
+插件由 4 个 Skill、一个本地 stdio MCP 服务和同源的 CLI 组成。AI 理解委托、决定玩法并编写实现。插件负责读取实际关卡、编译、保护原件、执行操作和核对成品。支持的作品可以在本机先玩一局，直接把感受告诉 AI。这一页也是贡献者了解代码分工的起点。
 
 [返回首页](../README.md) · [文档目录](README.md) · [本地 MCP 服务](mcp.md) · [源码索引](../scripts/README.md)
 
@@ -9,7 +9,9 @@ flowchart LR
   U["中文需求"] --> C["AI 客户端<br>ChatGPT/Codex · Claude · DSH"]
   C -- 读取 --> S["4 个 Skill<br>平台规则与流程"]
   C -- stdio MCP --> M["本地工具<br>查询 · 编译 · 审阅 · 预览"]
-  M --> O["GIL · GIA · Lua<br>另存到输出目录"]
+  M --> O["新版本<br>原件与草稿保留"]
+  O --> P["本机试玩或回放"]
+  P -- 一句反馈 --> C
   O --> E["千星奇域编辑器<br>导入与试玩"]
 ```
 
@@ -40,6 +42,8 @@ MCP 工具（[`scripts/miliastra/mcp`](../scripts/miliastra/mcp)）和 CLI（[`s
 
 工具结果覆盖文件与静态检查、编译与写后读回、离线模型和软件预览。编辑器导入、游戏内运行和玩家验收需要人工完成。各层结果分开记录，一项通过只说明对应层和实际跑到的路径。 [验证等级](../references/workflows/validation.md)
 
+交付不同阶段需要的证据和可复跑的反例见[创作验收](contributing/creator-journeys.md)。
+
 ## MCP 工具一览
 
 参数和默认值以客户端的 `tools/list` 或 `python scripts/qianxing.py mcp schema TOOL` 为准。不确定该用哪个工具时，先调用 `capabilities`。
@@ -53,15 +57,17 @@ MCP 工具（[`scripts/miliastra/mcp`](../scripts/miliastra/mcp)）和 CLI（[`s
 | | `capabilities` | 查看插件版本、任务分组和可用工具 |
 | 节点图 | `graph_check` | 检查 Graph Code 源文件和工程声明 |
 | | `graph_build` | 编译独立 GIA，回读图名、图 ID 和节点数 |
-| 读取与修改 GIL | `project_inspect` | 查看工程概览，按关键词找对象和引用 |
+| 读取与修改 GIL | `project_inspect` | 按效果、位置和引用定位物件。用 `scope=version` 从交付目录找回版本、草稿差异和上次的约定 |
 | | `level_inspect` | 查关卡：结构、对象和变量、场景布局和客户端绑定 |
 | | `native_audit` | 只读审计类型、引用和编辑器上限 |
 | | `native_plan` | 预演修改并生成待审计划 |
 | | `native_apply` | 按确认的计划另存 GIL |
 | | `native_diff` | 比较原生文件，核对保护范围。用 `scope=storage` 对比两版存档布局 |
-| 制作玩法 | `produce` | 按[游戏描述](../references/workflows/game.md)或任务配置制作产物并另存，装配[玩法组件](../references/workflows/gameplay-components.md)，执行作者声明的[回归用例](../references/workflows/playtest-recording.md#回归用例)；读回已有关卡、把改动写回关卡也交给它 |
+| 制作玩法 | `test_creation` | 在隔离目录做最小交互，检查制作和软件画面。当前会话能否打开页面要单独确认 |
+| | `create_game` | 仅有插件写入能力时，接收受限的自包含描述和可选的界面脚本，可绑定原版续改 |
+| | `produce` | 按[游戏描述](../references/workflows/game.md)或任务配置制作产物并另存，装配[玩法组件](../references/workflows/gameplay-components.md)，执行作者声明的[回归用例](../references/workflows/playtest-recording.md#回归用例)；读回已有关卡、把改动写回关卡也交给它 |
 | Lua 检查与模拟 | `client_check` | 定位 Lua 语法错误，按需检查 API 调用；装了 LuaLS 时可加查类型 |
-| | `simulate` | 离线启动检查、联合模拟、界面预览与[试玩复盘](../references/workflows/playtest-recording.md) |
+| | `simulate` | 依成品实际挂载试走路线、运行联合模拟、绘制画面与[试玩复盘](../references/workflows/playtest-recording.md) |
 | | `experiment_run` | 按种子和策略运行离线 Lua 模拟 |
 | | `experiment_compare` | 配对比较两份观察报告 |
 | 界面素材 | `asset_preview` | 按目标尺寸比较原图和图元方案 |

@@ -30,6 +30,7 @@ assets/logo.png
 cordis.patch.yml
 distribution.json
 docs/README.md
+docs/contributing/creator-journeys.md
 docs/contributing/development.md
 docs/contributing/gameplay-components.md
 docs/contributing/maintenance.md

@@ -63,7 +63,7 @@ After a first look, say “Let the bridge take two more seconds to come down.”
 
 The AI checks the tools and permissions in this session. It offers a playable entry when available or a copy with the results of offline checks. Editor import, multiplayer and device behavior need separate tests.
 
-For supported single-player UI games, open the local play page to try the game or watch a demonstration. Describe a change directly or save feedback for the exact version. Input recording is off by default. [Playtesting and feedback](references/workflows/playtest-recording.md)
+Open the local page for supported games to play a round. Walk through a level, share the screen with a second player, or try the controls in a UI game. Describe a change directly or save feedback for the exact version. Input recording is off by default. [Playtesting and feedback](references/workflows/playtest-recording.md)
 
 [Start with your own gameplay](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [Play Moon Chess and revise a rule](samples/creator-demos/moon/README.md)
 
@@ -82,7 +82,7 @@ Documentation is in Chinese.
 
 - **Getting started.** Step-by-step installation, follow-along tutorials, a glossary and a FAQ. [Getting-started site](https://savormundane.github.io/miliastra-wonderland-plugin/en/) · [FAQ](https://savormundane.github.io/miliastra-wonderland-plugin/en/faq.html)
 - **User documentation.** Installation, troubleshooting, project binding, MCP and terminal tools. [Documentation index](docs/README.md)
-- **How it works.** The plugin's parts, how level edits avoid damaging the original file, how far the tools can verify, and all 28 MCP tools. [How it works](docs/how-it-works.md)
+- **How it works.** The plugin's parts, how level edits avoid damaging the original file, how far the tools can verify, and the MCP tool list. [How it works](docs/how-it-works.md)
 - **Tutorials and samples.** Moon Chess, level review, Lua debugging and image-to-primitive conversion. [Tutorial index](samples/creator-demos/README.md)
 - **Technical reference.** Platform sources, file formats, tool workflows and verification scope. [Reference index](references/README.md)
 

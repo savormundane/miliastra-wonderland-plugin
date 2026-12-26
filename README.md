@@ -61,9 +61,9 @@ Miliastra Wonderland 是面向原神「千星奇域」创作者的非官方 AI �
 
 AI 会检查本次能用的工程和工具。可以亲手操作时，先给你试玩入口。只能离线检查时，交付副本和实际检查结果。官方编辑器导入、联机和真机手感要分别验证。
 
-有试玩页时，直接打开 AI 给出的链接。界面小游戏可以点「看一遍」，支持步行的关卡可以点地面、踩机关，双人局还能在同一台设备上换人。想改哪里就说一句，也可以在页面上保存反馈，默认不记录操作。[试玩与反馈](references/workflows/playtest-recording.md)
+有试玩页时，直接打开 AI 给出的链接。界面小游戏可以点「看一遍」，支持步行的关卡可以点地面、踩机关，双人局可以分屏同玩，也能独自换人体验。想改哪里就说一句，也可以在页面上保存反馈，默认不记录操作。[试玩与反馈](references/workflows/playtest-recording.md)
 
-[从自己的玩法开始](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [试玩月亮棋并改规则](samples/creator-demos/moon/README.md)
+[试做一局，再改一处](samples/creator-demos/README.md) · [从自己的玩法开始](references/workflows/staged-production.md#从一句话到可试玩的客户端原型) · [试玩月亮棋并改规则](samples/creator-demos/moon/README.md)
 
 ## 参与项目
 
@@ -78,7 +78,7 @@ AI 会检查本次能用的工程和工具。可以亲手操作时，先给你�
 
 - **新手入门**。一步一步的安装说明、跟做教程、名词解释和常见问题。[新手网站](https://savormundane.github.io/miliastra-wonderland-plugin/) · [常见问题](https://savormundane.github.io/miliastra-wonderland-plugin/faq.html)
 - **使用文档**。安装、排错、工程绑定、MCP 和终端工具。[文档目录](docs/README.md)
-- **工作原理**。插件由哪几部分组成，改关卡时怎样避免写坏原文件，工具能验证到哪一层，28 个 MCP 工具一览。[工作原理](docs/how-it-works.md)
+- **工作原理**。插件由哪几部分组成，改关卡时怎样避免写坏原文件，工具能验证到哪一层，MCP 工具一览。[工作原理](docs/how-it-works.md)
 - **教程与样例**。跟做月亮棋、关卡审阅、Lua 排错或图片转图元。[教程目录](samples/creator-demos/README.md)
 - **技术参考**。平台资料来源、文件格式、工具流程和验证范围。[参考目录](references/README.md)
 
