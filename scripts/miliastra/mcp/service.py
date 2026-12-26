@@ -452,6 +452,8 @@ def server(bridge):
                 'not_recorded': '已核对反馈版本。只有留言，没有操作记录。',
                 'matched_text': '已复现本局操作，反馈时刻的可见文字相同。画面与实际玩法仍需核对。',
                 'different_text': '重放时的文字与反馈不一致，尚未复现原结果。',
+                'matched_walk': '已按原版关卡重走，终点位置、文字和结算一致。仅核对本地简化模型。',
+                'different_walk': '原版关卡重走结果与反馈不同。先核对 differences 和穿过的区域，勿声称复现。',
                 'no_text': '已重放操作，没有可比对的文字。',
             }[response['result']['replay']]
         elif recording and response['status'] == 'passed':

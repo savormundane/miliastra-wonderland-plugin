@@ -43,14 +43,22 @@ def seal(folder, report=None, *, kind='production', parent=None, revision=None):
         from game_trials import verify
         result['trials'] = verify(level, game['trials'])
     from miliastra.client.browser import build_page
-    if playtest := build_page(level, result['version']):
+    playtest = build_page(level, result['version'])
+    if not playtest and 'trials' in game:
+        from miliastra.native.mounted import CoverageGap
+        from miliastra.play import build
+        try:
+            playtest = build(level, result['version'], game['name'])
+        except CoverageGap as exc:
+            result['playtest_unavailable'] = str(exc)
+    if playtest:
         result['playtest'] = playtest
         if 'game' in result:
             result['game']['playtest'] = 'level/play.html'
     for filename in ('read-report.json', 'update-report.json'):
         if (level / filename).is_file():
             write_json(level / filename, {**read_json(level / filename),
-                                          **{k: result[k] for k in ('version', 'playtest', 'trials') if k in result}})
+                                          **{k: result[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials') if k in result}})
     inputs = {relative(name): digest for name, digest in result.get('inputs', {}).items()}
     for name, digest in inventory(source).items():
         if inputs.setdefault('source/' + name, digest) != digest:

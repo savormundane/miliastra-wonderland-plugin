@@ -201,7 +201,7 @@ MCP 的 `produce` 接收同一份文件的路径和 SHA-256。只做场景、只
 | `level/scene/preview.html` | 可在浏览器中转动缩放的 3D 场景预览。 |
 | `level/production-report.json` | 各阶段的检查结果。 |
 | `level/trials.json` | 成品摘要、每一步所见、实际节点与挂载、显示文字和受控故障。 |
-| `level/play.html` | 支持的单人客户端作品可直接在浏览器里操作，也能看一遍并保存[版本反馈](playtest-recording.md)。 |
+| `level/play.html` | 在浏览器里试玩本版。`local_ui` 可操作单人界面，`local_walk` 可走动、触发机关和在同一台设备换人。都支持[版本反馈](playtest-recording.md)。 |
 | `level/play.json` | 写了界面时生成，交给 `simulate play` 试玩、`simulate review` 复盘。 |
 
 ## 生成后接着改

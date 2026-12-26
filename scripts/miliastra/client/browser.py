@@ -29,7 +29,7 @@ def _json(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False).replace('<', '\\u003c')
 
 
-def _runtime(pin, manifest):
+def _runtime(pin, manifest, *, entries=(SESSION, RUNNER, RENDERER)):
     """Assemble a closed module graph. Adapters are applied in memory, never patched into the vendor tree."""
     def load(name):
         if name not in manifest['files']:
@@ -74,7 +74,7 @@ def _runtime(pin, manifest):
         modules[name] = IMPORT.sub(link, code)
         active.remove(name)
 
-    for entry in (SESSION, RUNNER, RENDERER):
+    for entry in entries:
         visit(entry)
     notices = [load('LICENSE').decode(), load(WASM + 'NOTICE.txt').decode()]
     # Keep corresponding simulator and VM build information accessible offline, including the adapter source.

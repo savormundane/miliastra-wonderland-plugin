@@ -159,7 +159,11 @@ def playtest_entry(folder, level_sha256):
     path = listed_path(level, 'play.html')
     digest = report.get('files', {}).get('play.html')
     if path.is_file() and sha_file(path) == digest and sha_file(listed_path(level, 'level.gil')) == level_sha256:
-        return {'path': 'level/play.html', 'sha256': digest, 'scope': 'local_ui',
+        scope = meta.get('scope', 'local_ui')
+        if scope not in ('local_ui', 'local_walk'):
+            return None
+        return {'path': 'level/play.html', 'sha256': digest, 'scope': scope,
+                **({'players': meta.get('players', [])} if scope == 'local_walk' else {}),
                 'level_sha256': level_sha256, 'requires_browser_self_test': True}
 
 

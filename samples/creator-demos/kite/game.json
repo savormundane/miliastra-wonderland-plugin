@@ -76,6 +76,13 @@
     ]
   },
   "trials": {
+    "开张前柜台": {
+      "players": 2,
+      "steps": [
+        {"player":1,"expect":{"level":{"stock":1},"text":{"松果":"剩余 5 枚松果  ·  库存 1"}}},
+        {"player":2,"expect":{"level":{"stock":1},"text":{"松果":"剩余 5 枚松果  ·  库存 1"}}}
+      ]
+    },
     "同刻先到一号": {
       "players": 2,
       "steps": [

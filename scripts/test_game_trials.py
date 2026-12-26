@@ -120,6 +120,8 @@ class GameTrials(unittest.TestCase):
 
     def test_last_kite_both_arrival_orders_and_failed_sale(self):
         cases = self.create('kite')
+        for step in cases['开张前柜台']['steps']:
+            self.assertEqual(step['state']['text']['松果'], '剩余 5 枚松果  ·  库存 1')
         for name in ('同刻先到一号', '同刻先到二号'):
             first, second = cases[name]['steps'][:2]
             self.assertEqual(first['at'], second['at'])
@@ -131,6 +133,62 @@ class GameTrials(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'stock'):
             update(self.spec, self.version, self.root / '超卖')
         self.assertFalse((self.root / '超卖').exists())
+
+    def test_the_walk_page_matches_the_gil_and_refuses_invalid_feedback(self):
+        from game_history import resume
+        from miliastra.client.feedback import review
+        from miliastra.native.mounted import CoverageGap
+        from miliastra.play import document, package, verify
+
+        cases = self.create('ferry')
+        level = self.version / 'level'
+        play = resume(self.version)['playtest']
+        self.assertEqual((play['scope'], play['players']), ('local_walk', [1]))
+        self.assertEqual(play['sha256'], sha((level / 'play.html').read_bytes()))
+        report = read_json(level / 'manifest.json')
+        self.assertEqual(report['playtest']['verified_cases'], len(cases))
+        title = '</title><script>fake()</script>'
+        scene = package(self.raw, read_json(level / 'trials.json'), title, report['version'])
+        self.assertNotIn(title, document(scene))
+        datum = scene['tests'][0]['steps'][0]['state']
+        initial = datum['result']
+        datum['result'] = 'other'
+        with self.assertRaisesRegex(CoverageGap, '逐步对照'):
+            verify(scene)
+        datum['result'] = initial
+        scene['spawn'] = [0, 100, 0]
+        with self.assertRaisesRegex(CoverageGap, '步行起点'):
+            verify(scene)
+        info = {'schema': 'miliastra-feedback/v1', **scene['id'], 'note': '等的时候想看倒计时'}
+        note = self.root / 'note.json'
+
+        def play_back(name):
+            write_json(note, info)
+            return review(self.version, note, self.root / name)
+
+        self.assertEqual(play_back('comment')['replay'], 'not_recorded')
+        seen = {'position_m': [0, .175, 2.9], 'result': 'playing', 'text': {'航标': '桥正在落下，请稍等'}}
+        info['trace'] = dict(mode='walk', players=1, ticks=26, actions=[[26, 0, 1000]], observed=[seen])
+        report = play_back('first')
+        self.assertEqual(report['replay'], 'matched_walk')
+        self.assertEqual([e['box'] for e in report['route']], ['踏灯'])
+        seen['result'] = 'win'
+        mismatch = play_back('lie')
+        self.assertEqual(mismatch['replay'], 'different_walk')
+        self.assertEqual(mismatch['observed'][0]['result'], 'playing')
+        self.assertEqual(mismatch['differences'], [{'player': 1, 'field': 'result'}])
+        for i, tamper in enumerate([{'ticks': 25}, {'ticks': 2401}, {'players': 2}, {'players': True},
+                                    {'actions': [[26, 800, 800]]}, {'actions': [[26, 1, False]]},
+                                    {'observed': [dict(seen, position_m=[0, 0, '1'])]}, {'source': 'extra'}]):
+            trace = info['trace']
+            info['trace'] = {**trace, **tamper}
+            dest = f'fault-{i}'
+            with self.assertRaises(ValueError):
+                play_back(dest)
+            self.assertFalse((self.root / dest).exists())
+            info['trace'] = trace
+        (level / 'play.html').write_text('edited')
+        self.assertNotIn('playtest', resume(self.version))
 
     def test_open_box_never_counts_only_a_corner(self):
         box = Box(1, 1, '边缘', (0, 1, 1), (2, 2, 2))

@@ -525,7 +525,9 @@ def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any
             if 'templates' in ui or 'templates_as' in ui:
                 raise ValueError('ui.labels 自动生成控件模板，不需要 templates')
             signal_rows = {row['name']: row for row in game.get('signals', []) if isinstance(row, dict)}
-            code, made = screen_script(ui['labels'], signal_rows, {v['name']: v.get('default', 0) for v in variables})
+            # A shared counter can be visible before the first server message.
+            initial = {v['name']: v.get('default', 0) for v in [*variables, *level_variables]}
+            code, made = screen_script(ui['labels'], signal_rows, initial)
             (out / 'ui').mkdir(parents=True, exist_ok=True)
             (out / 'ui' / 'screen.lua').write_text(code, encoding='utf-8')
             ui = {'script': None, 'templates': made, 'templates_as': 'SCREEN'}

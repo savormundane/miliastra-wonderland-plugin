@@ -1,4 +1,4 @@
-"""Replay only bounded pointer events against the recorded, immutable game revision."""
+"""Replay bounded pointer or walking inputs against the recorded, immutable game revision."""
 import json
 import math
 from pathlib import Path
@@ -87,11 +87,16 @@ def review(folder, feedback, out):
     if not version or any(value.get(k) != version[k] for k in keys):
         raise ValueError('这条反馈来自另一版。请找到对应作品后重放，当前版本未修改')
     inputs.update({str(level / name): sha(raw) for name, raw in snapshot.items()})
+    meta = read_json(manifest).get('playtest') or {}
+    walk = meta.get('scope') == 'local_walk' and meta.get('level_sha256') == version['level_sha256']
     report = {'status': 'passed', 'kind': 'game-feedback', 'revision': version['revision'],
               'level_sha256': version['level_sha256'], 'note': value['note'], 'replay': 'not_recorded',
-              'scope': 'local_ui', 'editor_tested': False}
+              'scope': 'local_walk' if walk else 'local_ui', 'editor_tested': False}
     with output_directory(out) as stage:
-        if 'trace' in value:
+        if 'trace' in value and walk:
+            from miliastra.play.feedback import replay
+            report.update(replay(snapshot['level.gil'], value['trace'], meta['players'], stage))
+        elif 'trace' in value:
             path = listed_path(level, 'play.json')
             raw = path.read_bytes()
             if sha(raw) != read_json(manifest)['files'].get('play.json'):

@@ -611,7 +611,7 @@ def _update(description, previous, out, destination, base, review, decisions):
         deliver = seal(out, kind=report['kind'], parent=original_sha,
                        revision={'snapshot': snapshot, 'base': original, 'changes': summary,
                                  'preserved': merge.preserved, 'decisions': merge.applied})
-        report.update({k: deliver[k] for k in ('version', 'playtest', 'trials') if k in deliver})
+        report.update({k: deliver[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials') if k in deliver})
         return report
     finally:
         shutil.rmtree(work, ignore_errors=True)

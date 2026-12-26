@@ -143,6 +143,8 @@ class GameVersions(unittest.TestCase):
         create(game, self.next, input=self.first / 'level/manifest.json')
         report = read_json(self.next / 'level/trials.json')
         self.assertEqual(report['status'], 'passed')
+        page = resume(self.next)['playtest']
+        self.assertEqual((page['scope'], page['players']), ('local_walk', [2]))
         rows = {row['name']: row for row in report['cases']}
         actual = rows['同一时刻反向到达']['steps']
         self.assertEqual(actual[0]['at'], actual[1]['at'])
