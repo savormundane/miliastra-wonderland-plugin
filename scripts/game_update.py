@@ -811,6 +811,7 @@ def main(argv=None):
     feedback = sub.add_parser('feedback', help='核对试玩反馈来自哪一版，有记录时在原版复现操作')
     feedback.add_argument('folder')
     feedback.add_argument('recording')
+    feedback.add_argument('--compare', action='store_true', help='用新版目录对照紧邻上一版的操作，先复现原结果')
     feedback.add_argument('--out', required=True)
     trial = sub.add_parser('trial', help='用实际挂载和本地脚本在已有成品上检查指定路线')
     trial.add_argument('level', help='关卡 GIL 或完整作品目录')
@@ -822,7 +823,7 @@ def main(argv=None):
         return inspect_level(args.level, args.cases, args.out)
     if args.operation == 'feedback':
         from miliastra.client.feedback import review
-        return review(args.folder, args.recording, args.out)
+        return review(args.folder, args.recording, args.out, compare=args.compare)
     if args.operation == 'resume':
         from game_history import resume
         return resume(args.folder, include_sources=args.sources)

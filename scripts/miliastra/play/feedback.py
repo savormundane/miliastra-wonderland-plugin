@@ -66,7 +66,11 @@ def replay(raw, trace, seats, stage):
     with Trial(raw, trace['players']) as game:
         game.start()
         ticks = 0
+        played = []
         for count, *directions in trace['actions']:
+            if game.actions.finished:
+                break
+            start = ticks
             for _ in range(count):
                 if game.actions.finished:
                     break
@@ -76,6 +80,7 @@ def replay(raw, trace, seats, stage):
                     if not game.actions.finished and (dx or dz):
                         x, _, z = game.positions[player]
                         game.walk(player, [x + step*dx, z + step*dz], advance=False)
+            played.append([ticks - start, *directions])
         game.screens.verify()
         actual = [{key: s[key] for key in ('text', 'position_m', 'result')}
                   for s in (game.state(p) for p in game.level.players)]
@@ -88,7 +93,7 @@ def replay(raw, trace, seats, stage):
         if ticks != trace['ticks']:
             differences.append({'field': 'ticks'})
         write_json(stage / 'walk.json', {'players': trace['players'], 'ticks': ticks, 'events': events, 'interruptions': stops,
-                                          'actions': trace['actions'], 'observed': actual})
+                                          'actions': played, 'observed': actual})
         return {'replay': 'different_walk' if differences else 'matched_walk',
                 'at': game.actions.time, 'ticks': ticks, 'players': len(actual),
                 'reported': trace['observed'], 'observed': actual, 'differences': differences,

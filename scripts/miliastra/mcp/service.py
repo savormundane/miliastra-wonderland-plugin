@@ -434,7 +434,7 @@ def server(bridge):
         mapping: Annotated[str | None, Field(description='直接检查 GIL 启动时选定的脚本映射名称。')] = None,
         recording: Annotated[str | None, Field(description='用 preview=true 重放。网页反馈用原版 manifest.json 作 spec，同屏试玩在交付目录，游戏试玩在 level 目录，桌面 recording.json 用本轮预览配置。')] = None,
         recording_sha256: Annotated[str | None, Field(description='recording 文件的 SHA-256，提供记录时必填。')] = None,
-        compare: Annotated[bool, Field(description='允许在相同画布上对照新版产物。默认严格匹配原版。')] = False,
+        compare: Annotated[bool, Field(description='默认在原版复现。对照网页反馈时 spec 用新版 level/manifest.json，只接受紧邻上一版的操作。桌面记录要求相同画布。')] = False,
         trials: Annotated[dict[str, Any] | None, Field(description='对成品 GIL 直接试走关卡。按名称给出 players 和 steps，步骤用 walk、to、wait、reconnect 及 expect，自动读回挂载、玩家和界面。')] = None,
     ) -> Annotated[types.CallToolResult, dict[str, Any]]:
         """直接运行 Lua 或 GIL 脚本的离线启动检查，或按场景配置运行联合模拟。preview=true 时按预览配置绘制界面。联合模拟可用 screen 取画面，tap 点画面，expect 核对已绘制的文字，restart_client 重开客户端。截图本身不算通过。绘制或坐标点击可能下载渲染依赖。
@@ -455,6 +455,8 @@ def server(bridge):
                 'different_text': '重放时的文字与反馈不一致，尚未复现原结果。',
                 'matched_walk': '已按原版关卡重走，终点位置、文字和结算一致。仅核对本地简化模型。',
                 'different_walk': '原版关卡重走结果与反馈不同。先核对 differences 和穿过的区域，勿声称复现。',
+                'compared_walk': '已在上一版复现，再按相同方向和时长试走新版。请核对两次的阻挡、提示和结算，提前结算时停止。',
+                'compared_text': '已在上一版复现，再对新版使用相同操作。请按委托核对两张画面和文字，结果不同不等于修改正确。',
                 'no_text': '已重放操作，没有可比对的文字。',
             }[response['result']['replay']]
         elif recording and response['status'] == 'passed':

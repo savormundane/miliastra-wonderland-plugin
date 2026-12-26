@@ -531,17 +531,22 @@ def main():
             from miliastra.client.feedback import review
             manifest = Path(args['spec'])
             panel = read_json(manifest).get('evidence', {}).get('playtest', {}).get('scope') == 'local_mounted_ui'
-            if (not panel and manifest.parent.name != 'level') or args.get('compare'):
-                raise ValueError('网页反馈只能在对应原版的 manifest.json 上复现')
+            if not panel and manifest.parent.name != 'level':
+                raise ValueError('网页反馈需要对应作品 level 目录内的 manifest.json')
             result = review(manifest.parent if panel else manifest.parent.parent, args['recording'],
-                            args['output'], expected_manifest=manifest)
+                            args['output'], expected_manifest=manifest, compare=args.get('compare', False))
             if result.get('screens'):
                 result['_inline_previews'] = [_inline_png(
                     (Path(args['output']) / s['file']).read_bytes(), '反馈时刻，玩家 {} 的本地重放'.format(s['player'])
                 ) for s in result['screens']]
             if result.get('preview'):
                 png = Path(args['output']) / 'preview.png'
-                result['_inline_previews'] = [_inline_png(png.read_bytes(), '反馈时刻的本地重放')]
+                if result.get('original', {}).get('preview'):
+                    original = png.parent / result['original']['preview']
+                    result['_inline_previews'] = [_inline_png(original.read_bytes(), '上一版反馈时刻'),
+                                                  _inline_png(png.read_bytes(), '相同操作在新版的结果')]
+                else:
+                    result['_inline_previews'] = [_inline_png(png.read_bytes(), '反馈时刻的本地重放')]
         elif op == 'simulate' and 'recording' in args:
             from beyond_backend import run
             result = run(args['spec'], None, args['output'], preview=True,

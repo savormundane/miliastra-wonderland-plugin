@@ -216,7 +216,30 @@ class GameVersions(unittest.TestCase):
         fixed = (self.next / 'level/level.gil').read_bytes()
         parts = read_world(fixed)[left['entity_id']]['parts']
         self.assertEqual([p['color'] for p in parts if p['id'] == left['part_id']], ['#003399'])
-        current = replay(fixed, trace, [2], self.root)
+        from miliastra.client.feedback import review
+        version = read_json(self.first / 'level/manifest.json')['version']
+        mark = {'schema': 'miliastra-feedback/v1', 'note': '两边都过不去',
+                **{key: version[key] for key in ('work_id', 'revision', 'level_sha256')}}
+        file = self.root / '反馈.json'
+        dest = self.root / '两个版本'
+        for mistake in ({'work_id': 'x'}, {'level_sha256': 'y'}, {'revision': 'z'}, {}):
+            write_json(file, {**mark, **({'trace': trace} if mistake else {}), **mistake})
+            with self.assertRaises(ValueError):
+                review(self.next, file, dest, compare=True)
+            self.assertFalse(dest.exists())
+        fake = [{**p, 'result': 'win'} for p in trace['observed']]
+        write_json(file, dict(mark, trace=dict(trace, observed=fake)))
+        with self.assertRaisesRegex(ValueError, '未能在上一版复现'):
+            review(self.next, file, dest, compare=True)
+        self.assertFalse(dest.exists())
+        write_json(file, dict(mark, trace=trace))
+        current = review(self.next, file, dest, compare=True)
+        self.assertEqual(current['replay'], 'compared_walk')
+        self.assertEqual(current['original']['interruptions'], hits)
+        self.assertFalse(current['intent_checked'])
+        for row in (current, current['original']):
+            used = read_json(dest / row['replay_file'])
+            self.assertEqual(used['ticks'], sum(t[0] for t in used['actions']))
         self.assertEqual(current['interruptions'], [])
         self.assertEqual([p['result'] for p in current['observed']], ['win', 'win'])
         self.assertEqual(current['ticks'], 188)

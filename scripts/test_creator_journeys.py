@@ -436,6 +436,25 @@ end
             with self.assertRaises(ValueError):
                 run(bad, '拒绝')
             self.assertFalse((self.root / '拒绝').exists())
+        # The direct successor carries the exact prior build, even after a directory move.
+        new_line = '窗前的灯亮了，轻点就能熄灭'
+        old_line = trace['labels'][-1]
+        write_json(self.description, json.loads(json.dumps(game, ensure_ascii=False).replace(old_line, new_line)))
+        (self.root / 'screen.lua').write_text(source.replace(old_line, new_line), encoding='utf-8')
+        update(self.description, self.first, self.next)
+        write_json(path, dict(value, trace=trace))
+        comparison = self.root / '重玩'
+        compare = ['feedback', str(self.next), str(path), '--out', str(comparison)]
+        with self.assertRaisesRegex(ValueError, '另一版'):
+            game_cli(compare)
+        changed = game_cli([*compare, '--compare'])
+        self.assertEqual(changed['replay'], 'compared_text')
+        self.assertIn(new_line, changed['observed_text'])
+        self.assertIn(old_line, changed['original']['observed_text'])
+        self.assertFalse(changed['same_observations'])
+        self.assertFalse(changed['intent_checked'])
+        self.assertNotEqual((comparison / changed['preview']).read_bytes(),
+                            (comparison / changed['original']['preview']).read_bytes())
         play.write_text('edited', encoding='utf-8')
         self.assertNotIn('playtest', resume(self.first))
         game['scene'] = {'objects': [{'name': 'Bridge'}]}

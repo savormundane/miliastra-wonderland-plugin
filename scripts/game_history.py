@@ -115,7 +115,7 @@ def record(folder, *, snapshot=None, base=None, changes=(), preserved=None, deci
     return {key: version[key] for key in ('work_id', 'revision', 'parent', 'level_sha256')}
 
 
-def _history(folder, version):
+def read_history(folder, version):
     result = {}
     for name, digest in version.get('history', {}).items():
         if name not in (*ESSENTIAL, 'working.gil'):
@@ -173,7 +173,7 @@ def resume(folder, *, include_sources=False):
     snapshot, version = read_snapshot(folder)
     files = archive_sources(snapshot[BASELINE])
     game = json.loads(files['game.json'])
-    history = _history(folder, version)
+    history = read_history(folder, version)
     old = archive_sources(history[BASELINE]) if history else {}
     visible = {k: sha(v) for k, v in files.items()}
     draft = inventory(folder / 'source') if (folder / 'source').is_dir() else {}
