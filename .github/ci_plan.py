@@ -32,6 +32,8 @@ MCP_CAPABILITIES = "test_mcp_native_workflow.NativeWorkflowTests.test_tool_metad
 SUITES = {
     f"{COMPONENT_TESTS} {MCP_CAPABILITIES}": ("miliastra/client/components.py", "miliastra/client/interfaces.py"),
     COMPONENT_TESTS: ("production_core.py", "miliastra/production/*", "game_*"),
+    "test_creator_journeys": ("game_*", "production_core.py", "miliastra/production/*", "miliastra/client/final.py",
+                              "authoring_io.py", "portable_*", "delivery_verify.py", "miliastra/native/*"),
     "test_playtest test_interfaces": ("playtest*", "preview_player*", "qianxing_playtest.py", "miliastra/client/observations.py"),
     "test_playtest test_components test_compositions": ("miliastra/client/component_review.py",),
     "test_playtest test_game_build test_interfaces": ("miliastra/client/regressions.py",),

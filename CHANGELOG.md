@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- 新建、读回和续改均在独立目录完成后才交付。复盘修改只写入新版，原稿和相邻文件保留。成品与源文件一起移动后仍可核对，更新也检查成品界面脚本的语法和启动。
+- 模板改动如果会影响已摆放的实例，所有入口都核对实际写入范围。修改默认值时可以看到哪些实例跟随、哪些保留了单独的设置。便携包只从公开清单收取工具文件。
 - 去掉改名前留下的兼容：不再识别旧的 `UGC_*` 环境变量；删除 `scripts/asset_core.py`、`scripts/asset_pipeline.py` 和 `scripts/client_check.py` 三个旧脚本入口，素材和 Lua 检查都走 `scripts/qianxing.py` 的 `assets` 和 `client` 命令。
 - 制作计划和试玩报告的 `domain` 改为 `miliastra-wonderland`，步骤的 `owner` 只认现在的 Skill、流程和能力名，素材清单的 `generator` 只认 `miliastra-wonderland-assets`，不再接受改名前的写法。
 - Codex 改用通用插件格式，不再需要单独的 `.codex-plugin`。Codex 不把终端里的环境变量传给插件，代理和插件设置写进 `runtime.json` 的新字段 `environment`。[写法](docs/runtime-environment.md#运行绑定文件-runtimejson)

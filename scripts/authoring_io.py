@@ -49,7 +49,7 @@ def missing_input(path: str | Path, detail: str = 'Input file missing') -> Diagn
 
 
 def require_new_output(path: Path) -> None:
-    if path.exists():
+    if path.exists() or path.is_symlink():
         raise DiagnosticError(
             'io.output_exists',
             f'输出目录 {path} 已存在。请换用尚不存在的输出目录后重试。',
@@ -198,13 +198,14 @@ def inventory(root: str | Path, *, cache=None) -> dict[str, str]:
 
 @contextmanager
 def output_directory(out: str | Path) -> Iterator[Path]:
-    out = Path(out).resolve()
+    out = Path(out).absolute()
     require_new_output(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='qianxing-stage-', dir=out.parent) as td:
         stage = Path(td) / 'result'
         stage.mkdir()
         yield stage
+        require_new_output(out)
         os.rename(stage, out)
 
 

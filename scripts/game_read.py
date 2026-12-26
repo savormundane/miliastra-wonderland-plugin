@@ -15,7 +15,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from authoring_io import read_json, sha, write_json
+from authoring_io import output_directory, read_json, sha, sha_file, write_json
 
 PLAYER_MODEL, CHARACTER_MODEL = 1000000, 1000001
 LEVEL_ENTITY = 1094713345
@@ -220,7 +220,7 @@ def read(level: str | Path, out: str | Path, *, name: str | None = None) -> dict
     from miliastra.native.graph_file import write_all
 
     level = Path(level).resolve()
-    out = Path(out).resolve()
+    out = Path(out).absolute()
     if out.exists():
         raise ValueError('输出目录已存在，请指定新目录：' + str(out))
     raw = level.read_bytes()
@@ -242,11 +242,7 @@ def read(level: str | Path, out: str | Path, *, name: str | None = None) -> dict
     for o in found['objects']:
         bindings.add('entity', o['key'], o['id'])
 
-    staging = out.parent / (out.name + '.reading')
-    if staging.exists():
-        shutil.rmtree(staging)
-    staging.mkdir(parents=True)
-    try:
+    with output_directory(out) as staging:
         graphs = write_all(model(raw), staging / 'graphs')
         game['existing']['graphs'] = [{'name': g['name'], **({'composite': True} if g.get('composite') else {}),
                                        **({'source': 'graphs/' + g['file']} if 'file' in g else {})} for g in graphs]
@@ -269,10 +265,10 @@ def read(level: str | Path, out: str | Path, *, name: str | None = None) -> dict
                   'kept_unchanged': found['summary'],
                   'description': 'source/game.json', 'output_directory': str(out)}
         write_json(level_dir / 'read-report.json', report)
-        staging.rename(out)
-    except BaseException:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise
+        from game_delivery import seal
+        seal(staging, kind=report['kind'])
+        if sha_file(level) != report['level_sha256']:
+            raise ValueError('读回期间原关卡已更改，请重新读回当前版本')
     return report
 
 

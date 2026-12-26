@@ -74,3 +74,35 @@ def follow_templates(before, after):
         source = changed.get(get(locator, 1, 0)) if locator and not get(locator, 2, 0, 0) else None
         out += msg(1, _follow(unit, *source)) if source else raw
     return set_section(after, 5, out) if out != section else after
+
+
+def variable_effects(before, after, operations):
+    """Compare final values, including independently edited copies that did not follow."""
+    from miliastra.native.variables import read, scalar_default, scalar_payload
+
+    targets = {(row['entity_id'], row['name']) for row in operations
+               if row['op'] == 'set_custom_variable_default' and row['section'] == 4}
+    if not targets:
+        return []
+
+    def values(root):
+        owners = {}
+        for row in vals(fields(unique(root, 5, default=b'')), 1):
+            locator = get(row, 2, default=b'')
+            if locator and not get(locator, 2, 0, 0):
+                owners[get(row, 1, 0)] = get(locator, 1, 0)
+        result = {}
+        for record in read(root)['records']:
+            entity, name = record['entity_id'], record['name']
+            template = owners.get(entity)
+            if record['section'] == 5 and (template, name) in targets:
+                try:
+                    result[template, name, entity] = scalar_default(scalar_payload(record), record['type_id'])
+                except ValueError:
+                    continue
+        return result
+
+    old, new = values(before), values(after)
+    return [{'template_id': t, 'name': name, 'entity_id': e, 'before': old[t, name, e],
+             'after': new[t, name, e], 'changed': old[t, name, e] != new[t, name, e]}
+            for t, name, e in sorted(old.keys() & new.keys())]

@@ -265,17 +265,18 @@ class ProduceTests(unittest.TestCase):
         self.assertEqual(sorted(play['component_map']['instances']), ['bonus', 'taps'])
         verify_map(play['component_map'], play['gil']['sha256'], code)
 
-        # A parameter changed on the review page goes back into the description, then into the same level.
-        from game_update import update, apply_review
+        # A replay edit belongs to the new version, never to the original draft.
+        from game_update import update
 
         write_json(tmp / 'edits.json', {'base_script_sha256': 'stale', 'edits': {'taps': {'set': {'step': 3}}}})
         with self.assertRaisesRegex(ValueError, '另一版界面脚本'):
-            apply_review(tmp / 'game.json', tmp / 'out', tmp / 'edits.json')
+            update(tmp / 'game.json', tmp / 'out', tmp / 'v2', review=tmp / 'edits.json')
         write_json(tmp / 'edits.json', {'base_script_sha256': play['component_map']['script_sha256'],
                                         'edits': {'taps': {'set': {'step': 3}}}})
-        self.assertEqual(apply_review(tmp / 'game.json', tmp / 'out', tmp / 'edits.json'), ['组件参数 taps'])
-        self.assertEqual(read_json(tmp / 'game.json')['ui']['components']['instances']['taps']['overrides'], {'step': 3})
-        report = update(tmp / 'game.json', tmp / 'out', tmp / 'v2')
+        report = update(tmp / 'game.json', tmp / 'out', tmp / 'v2', review=tmp / 'edits.json')
+        self.assertEqual(report['review_applied'], ['组件参数 taps'])
+        self.assertNotIn('overrides', read_json(tmp / 'game.json')['ui']['components']['instances']['taps'])
+        self.assertEqual(read_json(tmp / 'v2/source/game.json')['ui']['components']['instances']['taps']['overrides'], {'step': 3})
         self.assertEqual(report['changes'], ['更新界面脚本 screen-components.lua'])
         again = check_startup(tmp / 'v2' / 'level' / 'level.gil')
         self.assertEqual(again['logs'], ['taps 3 6', 'bonus 12'])

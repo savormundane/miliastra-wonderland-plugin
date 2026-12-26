@@ -47,6 +47,8 @@
     "THIRD_PARTY_NOTICES.md",
     "PUBLIC_SOURCES.json",
     "VISION.md",
+    "public-files.txt",
+    "distribution.json",
     "!.ruff_cache/**",
     "!node_modules/**",
     "!samples/seeds/**",
@@ -55,7 +57,6 @@
     "!vendor/beyond/node_modules/gifuct-js/demo/**",
     "!vendor/beyond/node_modules/js-binary-schema-parser/example/**",
     "!runtime.json",
-    "!public-files.txt",
     "!.claude-plugin/marketplace.json"
   ],
   "dsh": {

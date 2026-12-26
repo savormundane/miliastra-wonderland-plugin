@@ -77,11 +77,11 @@ def _key(value: Any, label: str) -> str:
     return value
 
 
-def expand(path: str | Path, source_dir: str | Path) -> dict[str, Any]:
+def expand(path: str | Path, source_dir: str | Path, *, candidate: dict[str, Any] | None = None) -> dict[str, Any]:
     """Write the staged configs for a game description into source_dir and return the job."""
     path = Path(path).resolve()
     base = path.parent
-    game = read_json(path)
+    game = read_json(path) if candidate is None else candidate
     original = json.loads(json.dumps(game))
     from game_systems import BEHAVIOUR_PARTS, SECTIONS, Systems, element_parts, look_up, music_seconds
 
@@ -581,28 +581,22 @@ def _normalized(game: dict[str, Any], base: Path, scene_base: Path, copied: dict
 
 def build(path: str | Path, out: str | Path, *, evidence: dict[str, Any] | None = None) -> dict[str, Any]:
     """Expand a game description into OUT/source and produce the level into OUT/level."""
+    from authoring_io import output_directory
+    from game_delivery import seal
     from miliastra.production import produce
 
-    out = Path(out).resolve()
-    if out.exists():
-        raise ValueError('输出目录已存在，请指定新目录：' + str(out))
     if read_json(Path(path)).get('existing'):
         raise ValueError('这份描述来自读回的关卡（含 existing），请用 game update 把改动写回那个关卡')
-    source = out / 'source'
-    try:
+    with output_directory(out) as stage:
+        source = stage / 'source'
         expand(path, source)
-        report = produce(source / 'job.json', out / 'level', evidence)
-    except BaseException:
-        # Nothing half-made stays behind, so the same folder can be used again once the mistake is fixed.
-        import shutil
-        shutil.rmtree(out, ignore_errors=True)
-        raise
-    keep_baseline(source, out / 'level')
-    report['game'] = {'schema': SCHEMA, 'description': str(Path(path).resolve()), 'source': 'source',
-                      'level': 'level/level.gil', 'preview': 'level/scene/preview.html'}
-    if write_play(source, out / 'level'):
-        report['game']['play'] = 'level/play.json'
-    return report
+        report = produce(source / 'job.json', stage / 'level', evidence)
+        keep_baseline(source, stage / 'level')
+        report['game'] = {'schema': SCHEMA, 'description': 'source/game.json', 'source': 'source',
+                          'level': 'level/level.gil', 'preview': 'level/scene/preview.html'}
+        if write_play(source, stage / 'level'):
+            report['game']['play'] = 'level/play.json'
+        return seal(stage, report)
 
 
 BASELINE = 'built-source.zip'

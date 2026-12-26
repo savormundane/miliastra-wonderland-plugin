@@ -187,6 +187,7 @@ scripts/evidence_report.py
 scripts/experiments.py
 scripts/game_build.py
 scripts/game_changes.py
+scripts/game_delivery.py
 scripts/game_read.py
 scripts/game_rules.py
 scripts/game_systems.py
@@ -230,6 +231,7 @@ scripts/miliastra/client/assembly.py
 scripts/miliastra/client/check.py
 scripts/miliastra/client/component_review.py
 scripts/miliastra/client/components.py
+scripts/miliastra/client/final.py
 scripts/miliastra/client/interfaces.py
 scripts/miliastra/client/luals.py
 scripts/miliastra/client/observations.py
@@ -380,6 +382,7 @@ scripts/test_chinese_lookup.py
 scripts/test_client_types.py
 scripts/test_components.py
 scripts/test_compositions.py
+scripts/test_creator_journeys.py
 scripts/test_distribution.py
 scripts/test_dsh_host.py
 scripts/test_game_build.py

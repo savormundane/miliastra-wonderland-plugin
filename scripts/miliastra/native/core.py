@@ -970,7 +970,8 @@ def apply(data, spec, base, *, bindings=None):
     from miliastra.native.hud import HUD_EDITS
     from miliastra.native.components import COMPONENT_EDITS
     from miliastra.native.creatures import CREATURE_EDITS
-    from miliastra.native.instances import follow_templates
+    from miliastra.native.instances import follow_templates, variable_effects
+    from miliastra.native.changes import protected_bytes
     from miliastra.native.level_rules import LEVEL_EDITS
     from miliastra.native.skills import SKILL_EDITS
     from miliastra.native.sky import SKY_EDITS
@@ -1371,19 +1372,18 @@ def apply(data, spec, base, *, bindings=None):
         logs.append({'op': kind, **detail})
     data = follow_templates(reached, data)
     checked = container(data)[1]
-    if 5 not in allowed and unique(before, 4, default=b'') != unique(checked, 4, default=b''):
-        # A template edit reaches the units already placed, and nothing else may change them.
-        original = set_section(data, 5, unique(before, 5, default=b''))
-        if follow_templates(input_data, original) == data:
-            checked = container(original)[1]
-    if [r for n, w, v, r in before if n not in allowed] != [
-        r for n, w, v, r in checked if n not in allowed
-    ]:
+    effects = variable_effects(before, checked, logs)
+    if not protected_bytes(input_data, data, allowed)['unchanged']:
+        fields_changed = sorted(n for n in {row[0] for row in before + checked} if n not in allowed
+                                and [r[3] for r in before if r[0] == n] != [r[3] for r in checked if r[0] == n])
         raise DiagnosticError(
             'native.protected_bytes_changed',
-            'Protected bytes changed',
+            'Protected bytes changed. 修改会影响未授权的已摆放对象，请核对联动范围。'
+            if 5 in fields_changed else 'Protected bytes changed',
             phase='result',
             allowed_top_level_fields=allowed,
+            unexpected_top_level_fields=fields_changed,
+            instance_changes=effects,
         )
     report = audit(data, spec.get('strict_audit', True))
     if report['status'] != 'passed':
@@ -1416,6 +1416,8 @@ def apply(data, spec, base, *, bindings=None):
         'protected_fields_unchanged': True,
         'sha256': sha(data),
     }
+    if effects:
+        result['instance_changes'] = effects
     if bindings.ids:
         result['bindings'] = bindings.payload()
     if layout_bindings.ids:

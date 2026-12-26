@@ -177,21 +177,26 @@ class InterfaceTests(unittest.TestCase):
                 resolve_regressions({'bad': {'events': [], 'asserts': [{**good, 'expected_from': value}]}}, mapping)
 
     def test_review_adds_cases_without_overwriting_any(self):
-        from game_update import apply_review
+        from game_update import update
+        from production_core import produce
 
         case = {'events': [], 'asserts': [{'kind': 'log', 'contains': 'done'}]}
         first = {'events': [], 'asserts': [{'kind': 'log', 'contains': 'done'}]}
-        write_json(self.root / 'game.json', game(components=components(), case=case, regressions={'first': first}))
+        (self.root / 'screen.lua').write_text('function OnStart() print("done") end', encoding='utf-8')
+        counters = {'instances': {'score': {'type': 'counter@1'}}}
+        write_json(self.root / 'game.json', game(components=counters, case=case, regressions={'first': first}))
         build = self.root / 'build' / 'level'
-        build.mkdir(parents=True)
-        write_json(build / 'play.json', {'component_map': {'script_sha256': 'abc'}})
-        write_json(self.root / 'addition.json', {'base_script_sha256': 'abc',
+        produce(self.root / 'game.json', build.parent)
+        digest = read_json(build / 'play.json')['component_map']['script_sha256']
+        write_json(self.root / 'addition.json', {'base_script_sha256': digest,
                                                  'additional_regressions': {'issue': first}})
-        self.assertEqual(apply_review(self.root / 'game.json', self.root / 'build', self.root / 'addition.json'),
-                         ['回归用例 issue'])
-        self.assertEqual(sorted(read_json(self.root / 'game.json')['ui']['regressions']), ['first', 'issue'])
+        report = update(self.root / 'game.json', build.parent, self.root / 'v2', review=self.root / 'addition.json')
+        self.assertEqual(report['review_applied'], ['回归用例 issue'])
+        self.assertEqual(sorted(read_json(self.root / 'game.json')['ui']['regressions']), ['first'])
+        revised = self.root / 'v2/source/game.json'
+        self.assertEqual(sorted(read_json(revised)['ui']['regressions']), ['first', 'issue'])
         with self.assertRaisesRegex(ValueError, '标识'):
-            apply_review(self.root / 'game.json', self.root / 'build', self.root / 'addition.json')
+            update(revised, self.root / 'v2', self.root / 'v3', review=self.root / 'addition.json')
 
 
 if __name__ == '__main__':

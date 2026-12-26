@@ -274,7 +274,13 @@ class TimerFixture:
             with patch('portable_delivery.time', return_value=1700000000):
                 produce(root / 'job.json', out)
             artifact, = (out / 'build/graphs/gia').glob('*.gia')
-            self.assertIn(b'-1700000000-', artifact.read_bytes())
+            # Graph packages have a canonical 0-0 prefix. The closure still binds the export
+            # epoch for older producers, but the current graph ID must come from the GIA.
+            from miliastra.native.core import model
+            data = artifact.read_bytes()
+            graph, = model(data)['graphs']
+            self.assertIn(f'0-0-{graph["id"]}-\\TimerFixture.gia'.encode(), data)
+            self.assertEqual(read_json(out / 'portable/portable.json')['graph_export_epoch'], 1700000000)
             moved = out.rename(root / 'moved')
             token = verify(moved, portable=True)['trusted_inputs_sha256']
             report = verify(moved, rebuild=True, portable=True, trusted_inputs_sha256=token)

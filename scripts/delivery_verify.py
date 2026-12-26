@@ -32,7 +32,12 @@ def verify(root,rebuild=False,portable=False,trusted_inputs_sha256=None,*,artifa
     source_changes=[]
     source_check='not_checked'
     if not (portable or artifacts_only):
-        source_changes=[p for p,digest in report['inputs'].items()if not Path(p).is_file()or sha_file(p)!=digest]
+        from game_delivery import LAYOUT, source_path
+
+        for name, digest in report['inputs'].items():
+            path = source_path(root, name, checked) if report.get('source_layout') == LAYOUT else Path(name)
+            if not path.is_file() or sha_file(path) != digest:
+                source_changes.append(name)
         source_check='failed' if source_changes else 'passed'
     result={'schema':2,'scope':'artifacts_only' if artifacts_only else 'portable' if portable else 'sources_and_artifacts',
             'artifact_check':'failed' if changed or missing else 'passed',

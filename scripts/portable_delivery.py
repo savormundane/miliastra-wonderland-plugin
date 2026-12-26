@@ -145,9 +145,20 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
     for item in options.get('dependencies',[]):
         raw=base/item
         add(raw)
-    # Include the complete independent plugin, including calibrations, official
-    # rules, backend definitions and licenses; omit only inventory's cache files.
-    if snapshot_root is None:add(PLUGIN)
+    if snapshot_root is None:
+        from portable_trust import toolchain_inventory
+
+        approved = toolchain_inventory(PLUGIN)
+        for source, relative in files.items():
+            if relative.startswith('toolchain/') and relative.removeprefix('toolchain/') not in approved:
+                raise ValueError('Input outside the distributed toolchain: ' + str(source))
+        for name, digest in approved.items():
+            source = PLUGIN / name
+            if source in files and not files[source].startswith('toolchain/'):
+                raise ValueError('Project and toolchain files overlap: ' + name)
+            files[source] = 'toolchain/' + name
+            if inputs is not None:
+                inputs.bind(source, digest, 'portable_toolchain')
     return path,roots,files,configs,bindings,directories
 
 def execute(bundle,out,trusted_inputs_sha256=None):

@@ -257,67 +257,12 @@ def run(ctx):
         ctx.evidence['whitebox_geometry'].update(
             report='whitebox/manifest.json', parts=ctx.result['part_count']
         )
-    # Inspect the final container after every native mutation and Lua writeback,
-    # including mappings that were never materialized as loose .lua files.
-    from miliastra.client.check import inspect as inspect_client
-    ctx.inspect_client = inspect_client
+    from miliastra.client.final import inspect_outputs, require_valid, startup
 
-    ctx.client_reports = []
-    ctx.api_target = (
-        ctx.stage / 'level.gil' if (ctx.stage / 'level.gil').exists() else ctx.stage / 'build/client.lua'
-    )
-    if ctx.client_contract is not None:
-        if not ctx.api_target.exists():
-            raise ValueError('接口约定检查需要最终 GIL 或客户端 Lua')
-        write_json(ctx.stage / 'client-api-contract.json', ctx.client_contract)
-    if (ctx.stage / 'level.gil').exists():
-        ctx.source_map = (
-            read_json(ctx.stage / 'source-map.json')
-            if (ctx.stage / 'source-map.json').exists()
-            else None
-        )
-        ctx.client_reports.append(
-            {
-                'artifact': 'level.gil',
-                **ctx.inspect_client(
-                    ctx.stage / 'level.gil', source_map=ctx.source_map, contract=ctx.client_contract
-                ),
-            }
-        )
-    for ctx.source in sorted(ctx.stage.rglob('*.lua')):
-        if 'graphs' in ctx.source.relative_to(ctx.stage).parts:
-            continue
-        ctx.client_reports.append(
-            {
-                'artifact': ctx.source.relative_to(ctx.stage).as_posix(),
-                **ctx.inspect_client(
-                    ctx.source, contract=ctx.client_contract if ctx.source == ctx.api_target else None
-                ),
-            }
-        )
-    ctx.client_status = (
-        'failed'
-        if any(r['status'] == 'failed' for r in ctx.client_reports)
-        else 'not_checked'
-        if any(r['status'] == 'not_checked' for r in ctx.client_reports)
-        else 'passed'
-        if any(r['scripts'] for r in ctx.client_reports)
-        else 'not_applicable'
-    )
-    ctx.api_status = next(
-        (r['checks']['api'] for r in ctx.client_reports if 'contract_sha256' in r), 'not_checked'
-    )
-    ctx.client_report = {
-        'schema': 2,
-        'status': ctx.client_status,
-        'layer': 'static',
-        'artifacts': ctx.client_reports,
-        'api': ctx.api_status,
-        'references': 'not_checked',
-        'editor': 'not_checked',
-        'host': 'not_checked',
-    }
-    write_json(ctx.stage / 'client-check.json', ctx.client_report)
+    ctx.api_target, ctx.client_report = inspect_outputs(ctx.stage, contract=ctx.client_contract)
+    ctx.client_reports = ctx.client_report['artifacts']
+    ctx.api_status = ctx.client_report['api']
+    ctx.client_status = ctx.client_report['status']
     ctx.state('client_check')
     ctx.evidence['client_check'].update(
         status=ctx.client_status, report='client-check.json', scope='final_embedded_and_loose_Lua'
@@ -342,28 +287,10 @@ def run(ctx):
         'report': 'client-check.json',
         'scope': 'contract_bound_final_client',
     }
-    if ctx.client_status in ('failed', 'not_checked'):
-        raise ValueError('最终 Lua 检查没有通过：' + canonical(ctx.client_report))
-    if (ctx.stage / 'level.gil').exists():
-        # Every script in the level runs its OnInit and OnStart once, on any system, before delivery.
-        from client_simulator import check_startup
-        from level_authoring import inspect_bindings
-
-        ctx.startup_mappings = list(dict.fromkeys(
-            s['name'] for s in inspect_bindings((ctx.stage / 'level.gil').read_bytes())['scripts']))
-        if ctx.startup_mappings and not ctx.doctor()['lua_runtime']:
-            raise ValueError('检查客户端 Lua 的启动需要 Node 22 和随包的 Lua 运行时')
-        ctx.startup_reports = [check_startup(ctx.stage / 'level.gil', mapping) for mapping in ctx.startup_mappings]
-        for report in ctx.startup_reports:
-            report['source'] = 'level.gil'
-        if ctx.startup_reports:
-            write_json(ctx.stage / 'client-startup.json', ctx.startup_reports)
-            failed = [d for r in ctx.startup_reports if r['status'] != 'passed' for d in r['diagnostics']]
-            if failed:
-                raise ValueError('客户端 Lua 启动时出错：' + '；'.join(
-                    f"{d.get('mapping')} 第 {d.get('line', '?')} 行：{d['message']}" for d in failed))
-            ctx.evidence['client_startup'] = {'status': 'passed', 'layer': 'lua_model',
-                                              'report': 'client-startup.json', 'scope': 'every_embedded_script'}
+    require_valid(ctx.client_report)
+    if startup(ctx.stage, ctx.doctor):
+        ctx.evidence['client_startup'] = {'status': 'passed', 'layer': 'lua_model',
+                                          'report': 'client-startup.json', 'scope': 'every_embedded_script'}
     if ctx.resource_check is not None and ctx.resource_check['check_client']:
         from resource_catalogue import check_client as check_client_resources
         ctx.check_client_resources = check_client_resources
