@@ -67,7 +67,19 @@ class GameTrials(unittest.TestCase):
         self.assertEqual(len([e for e in cases['补发与重建']['events'] if e['kind'] == 'client_start']), 2)
 
     def test_orchard_failed_expectation_cannot_replace_a_verified_level(self):
-        self.create('orchard')
+        cases = self.create('orchard')
+        self.assertEqual(cases['亲自送两趟']['steps'][-1]['state']['result'], 'win')
+        for expected in ({}, {'movement': {'reached': True}}):
+            report = run(self.raw, {'撞筐': {'steps': [
+                {'walk': '红果田'}, {'walk': [3, 1]}, {'walk': [3, 9]},
+                {'walk': [2.46, 10.94], 'expect': expected}]}})
+            self.assertEqual(report['status'], 'failed')
+            case = report['cases'][0]
+            self.assertIn('果筐', case['message'])
+            failure = case['difference']['movement']
+            self.assertEqual(failure['reason'], 'obstacle')
+            self.assertEqual(failure['blocked_by'][0]['name'], '果筐1')
+            self.assertLess(failure['blocked_at_m'][1], 10.94)
         # Force the sender to be recompiled. A graph-only update used to drop its
         # native send-to-client target and silently leave the last UI text frozen.
         self.game['behaviors'][1]['on_enter'][0]['if'] = {'var': 'carry', '>': 0}
@@ -127,12 +139,29 @@ class GameTrials(unittest.TestCase):
             self.assertEqual(first['at'], second['at'])
             self.assertEqual(first['state']['variables']['pine'], 2)
             self.assertEqual(second['state']['variables']['pine'], 5)
+            self.assertFalse(first['state']['objects']['在售风筝']['visible'])
+            won, missed = cases[name]['steps'][-2:]
+            self.assertEqual((won['state']['result'], missed['state']['result']), ('win', 'lose'))
+            self.assertEqual(won['state']['text']['摊主'], '风筝飞起来了！')
+            self.assertFalse(won['state']['objects']['风筝']['moving'])
+        before, landed = cases['同刻先到二号']['steps'][-3:-1]
+        self.assertTrue(before['state']['objects']['风筝']['moving'])
+        self.assertAlmostEqual(before['at'], 2.0499)
+        self.assertAlmostEqual(landed['at'], 2.05)
         # Re-introduce overselling after a successful delivery.
         self.game['behaviors'][0]['on_enter'][0]['if'] = {'var': 'stock', '>=': 0}
         write_json(self.spec, self.game)
         with self.assertRaisesRegex(ValueError, 'stock'):
             update(self.spec, self.version, self.root / '超卖')
         self.assertFalse((self.root / '超卖').exists())
+
+    def test_multi_leg_durations_respect_decimal_stop_times(self):
+        import struct
+        from miliastra.native.space import decimal_duration
+
+        for durations, expected in [([.1, .6, .2], .9), ([.75, .5, .8], 2.05), ([4.4], 4.4)]:
+            waypoints = [{'seconds': struct.unpack('<f', struct.pack('<f', v))[0]} for v in durations]
+            self.assertEqual(decimal_duration(waypoints), expected)
 
     def test_the_walk_page_matches_the_gil_and_refuses_invalid_feedback(self):
         from game_history import resume

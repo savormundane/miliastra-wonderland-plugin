@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import operator
 import re
 from typing import Any
 
@@ -675,7 +676,7 @@ ACTIONS = {'add': ('by',), 'set': ('to',), 'if': ('then', 'else'), 'chance': ('t
 
 
 LABEL_KEYS = ('name', 'text', 'size', 'anchor', 'offset_px', 'font_size', 'on', 'cases', 'countdown')
-CASE_COMPARE = {'==': '==', '>': '>', '>=': '>=', '<': '<', '<=': '<='}
+CASE_COMPARE = {'==': operator.eq, '>': operator.gt, '>=': operator.ge, '<': operator.lt, '<=': operator.le}
 
 
 def _lua_text(template: str, fields: list[str], values: str, label: str) -> str:
@@ -719,6 +720,8 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
         if not isinstance(name, str) or not name or name in names:
             raise RuleError(f'{where}：name 须唯一')
         names.add(name)
+        if not isinstance(label['text'], str) or not isinstance(label.get('cases', []), list):
+            raise RuleError(f'{where}：text 需要文字，cases 需要按顺序列出的规则')
         size = label['size']
         if not isinstance(size, list) or len(size) != 2 or any(type(v) not in (int, float) or v <= 0 for v in size):
             raise RuleError(f'{where}：size 须是 [宽, 高] 像素')
@@ -760,22 +763,29 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
             raise RuleError(f'{where}：没有叫 {signal_name!r} 的信号')
         fields = [f['name'] for f in signal['fields']]
         start = {f: defaults.get(f, 0) for f in fields}
-        initial = label['text']
-        for f, v in start.items():
-            initial = initial.replace('{' + f + '}', str(v))
-        lines.append(f'    labels[{key}].text = {json.dumps(initial, ensure_ascii=False)}')
+        # Before the first message (and again on reconnect) resolve the same
+        # first matching case using the declared player and level defaults.
+        initial = None
         body = []
         for j, case in enumerate(label.get('cases', []), 1):
             cwhere = f'{where}.cases[{j}]'
             ops = [op for op in CASE_COMPARE if op in case] if isinstance(case, dict) else []
-            if len(ops) != 1 or set(case) - {'field', 'text', ops[0]} or case.get('field') not in fields:
+            if (len(ops) != 1 or set(case) != {'field', 'text', ops[0]} or case.get('field') not in fields
+                    or not isinstance(case['text'], str)):
                 raise RuleError(f'{cwhere}：写 field（信号字段）、一个比较和 text')
             op = ops[0]
-            if type(case[op]) not in (int, float):
-                raise RuleError(f'{cwhere}：比较值须是数字')
+            if type(case[op]) not in (int, float) or not math.isfinite(case[op]):
+                raise RuleError(f'{cwhere}：比较值须是有限数字')
+            value = start[case['field']]
+            if initial is None and type(value) in (int, float) and CASE_COMPARE[op](value, case[op]):
+                initial = case['text']
             word = 'if' if j == 1 else 'elseif'
             body.append(f"        {word} values[{json.dumps(case['field'], ensure_ascii=False)}] {op} {case[op]} then")
             body.append(f"            labels[{key}].text = {_lua_text(case['text'], fields, 'values', cwhere)}")
+        initial = label['text'] if initial is None else initial
+        for f, v in start.items():
+            initial = initial.replace('{' + f + '}', str(v))
+        lines.append(f'    labels[{key}].text = {json.dumps(initial, ensure_ascii=False)}')
         text = _lua_text(label['text'], fields, 'values', where)
         if body:
             body += ['        else', f'            labels[{key}].text = {text}', '        end']

@@ -3,23 +3,108 @@
   "name": "风标冲刺",
   "scene": {
     "objects": [
-      {"key":"stage","name":"跑道","shape":"cube","position_m":[0,-0.25,8],"scale":[12,0.5,24]},
-      {"key":"旗台","name":"旗台","shape":"cube","position_m":[0,0.05,4],"scale":[2,0.1,2],"color":"#74BFA0"},
-      {"key":"折返区","name":"折返区","shape":"cube","position_m":[0,0.05,9],"scale":[2,0.1,2],"color":"#74BFA0"},
-      {"key":"出口","name":"出口","shape":"cube","position_m":[0,0.05,16],"scale":[2,0.1,2],"color":"#74BFA0"}
-    ]
+      {"key":"stage","name":"跑道","shape":"cube","position_m":[0,-0.25,8],"scale":[12,0.5,24],"color":"#37556D"},
+      {"key":"旗台","name":"旗台","shape":"cube","position_m":[0,0.05,4],"scale":[2,0.1,2],"color":"#85EADB"},
+      {"key":"折返区","name":"折返区","shape":"cube","position_m":[0,0.05,9],"scale":[2,0.1,2],"color":"#FA9C3C"},
+      {"key":"出口","name":"出口","shape":"cube","position_m":[0,0.05,16],"scale":[2,0.1,2],"color":"#FFF6DD"},
+      {"key":"lane0","model":"lane","name":"路肩0","position_m":[-2.65,0,1],"rotation_deg":[0,180,0]},
+      {"key":"cone0","model":"cone","name":"边角0","position_m":[-3.6,0,1]},
+      {"key":"lane1","model":"lane","name":"路肩1","position_m":[2.65,0,1],"rotation_deg":[0,0,0]},
+      {"key":"cone1","model":"cone","name":"边角1","position_m":[3.6,0,1]},
+      {"key":"lane2","model":"lane","name":"路肩2","position_m":[-2.65,0,4.8],"rotation_deg":[0,180,0]},
+      {"key":"lane3","model":"lane","name":"路肩3","position_m":[2.65,0,4.8],"rotation_deg":[0,0,0]},
+      {"key":"lane4","model":"lane","name":"路肩4","position_m":[-2.65,0,8.6],"rotation_deg":[0,180,0]},
+      {"key":"cone4","model":"cone","name":"边角4","position_m":[-3.6,0,8.6]},
+      {"key":"lane5","model":"lane","name":"路肩5","position_m":[2.65,0,8.6],"rotation_deg":[0,0,0]},
+      {"key":"cone5","model":"cone","name":"边角5","position_m":[3.6,0,8.6]},
+      {"key":"lane6","model":"lane","name":"路肩6","position_m":[-2.65,0,12.4],"rotation_deg":[0,180,0]},
+      {"key":"lane7","model":"lane","name":"路肩7","position_m":[2.65,0,12.4],"rotation_deg":[0,0,0]},
+      {"key":"lane8","model":"lane","name":"路肩8","position_m":[-2.65,0,16.2],"rotation_deg":[0,180,0]},
+      {"key":"cone8","model":"cone","name":"边角8","position_m":[-3.6,0,16.2]},
+      {"key":"lane9","model":"lane","name":"路肩9","position_m":[2.65,0,16.2],"rotation_deg":[0,0,0]},
+      {"key":"cone9","model":"cone","name":"边角9","position_m":[3.6,0,16.2]},
+      {"key":"flag10","model":"mark0","name":"路标-10","position_m":[-1.27,0,4],"rotation_deg":[0,180,0]},
+      {"key":"flag30","model":"mark0","name":"路标10","position_m":[1.27,0,4],"rotation_deg":[0,0,0]},
+      {"key":"flag11","model":"mark1","name":"路标-11","position_m":[-1.27,0,9],"rotation_deg":[0,180,0]},
+      {"key":"flag31","model":"mark1","name":"路标11","position_m":[1.27,0,9],"rotation_deg":[0,0,0]},
+      {"key":"frame","model":"finish","name":"黑白格拱门","position_m":[0,0,16]}
+    ],
+    "models": {
+      "schema": 1,
+      "elements": [
+        {
+          "key": "lane",
+          "name": "路肩",
+          "parts": [
+            {"name":"灯带","shape":"cube","position_m":[0,0.022,0],"scale":[0.08,0.045,3.5],"color":"#85EADB"},
+            {"name":"边条","shape":"cube","position_m":[0.15,0.022,0],"scale":[0.05,0.045,3.5],"color":"#8AA8B7"}
+          ]
+        },
+        {
+          "key": "cone",
+          "name": "路锥",
+          "parts": [
+            {"name":"底托","shape":"cube","position_m":[0,0.066,0],"scale":[0.72,0.132,0.72],"color":"#253D5C"},
+            {"name":"标柱","shape":"cube","position_m":[0,0.34,0],"scale":[0.47,0.47,0.47],"color":"#FA9C3C"},
+            {"name":"反光带","shape":"cube","position_m":[0,0.6,0],"scale":[0.36,0.17,0.36],"color":"#FFF6DD"},
+            {"name":"标头","shape":"cube","position_m":[0,0.8,0],"scale":[0.27,0.29,0.27],"color":"#FA9C3C"}
+          ]
+        },
+        {
+          "key": "mark0",
+          "name": "松石旗",
+          "parts": [
+            {"name":"旗柱","shape":"cube","position_m":[0,1.04,0],"scale":[0.126,2.08,0.126],"color":"#FFE8AC"},
+            {"name":"旗","shape":"cube","position_m":[0.48,1.74,0],"scale":[0.98,0.59,0.094],"color":"#85EADB"},
+            {"name":"旗纹","shape":"cube","position_m":[0.53,1.74,-0.07],"scale":[0.11,0.38,0.07],"color":"#253D5C"}
+          ]
+        },
+        {
+          "key": "mark1",
+          "name": "橙子旗",
+          "parts": [
+            {"name":"旗柱","shape":"cube","position_m":[0,1.04,0],"scale":[0.126,2.08,0.126],"color":"#FFE8AC"},
+            {"name":"旗","shape":"cube","position_m":[0.48,1.74,0],"scale":[0.98,0.59,0.094],"color":"#FA9C3C"},
+            {"name":"旗纹","shape":"cube","position_m":[0.4,1.74,-0.07],"scale":[0.11,0.38,0.07],"color":"#253D5C"},
+            {"name":"旗纹","shape":"cube","position_m":[0.67,1.74,-0.07],"scale":[0.11,0.38,0.07],"color":"#253D5C"}
+          ]
+        },
+        {
+          "key": "finish",
+          "name": "格纹拱",
+          "parts": [
+            {"name":"柱子","shape":"cube","position_m":[-1.72,1.65,0],"scale":[0.27,3.3,0.44],"color":"#FA9C3C"},
+            {"name":"柱子","shape":"cube","position_m":[1.72,1.65,0],"scale":[0.27,3.3,0.44],"color":"#FA9C3C"},
+            {"name":"格纹","shape":"cube","position_m":[-1.72,3.16,0],"scale":[0.43,0.43,0.43],"color":"#FFF6DD"},
+            {"name":"格纹","shape":"cube","position_m":[-1.72,3.5900000000000003,0],"scale":[0.43,0.43,0.43],"color":"#253D5C"},
+            {"name":"格纹","shape":"cube","position_m":[-1.29,3.16,0],"scale":[0.43,0.43,0.43],"color":"#253D5C"},
+            {"name":"格纹","shape":"cube","position_m":[-1.29,3.5900000000000003,0],"scale":[0.43,0.43,0.43],"color":"#FFF6DD"},
+            {"name":"格纹","shape":"cube","position_m":[-0.86,3.16,0],"scale":[0.43,0.43,0.43],"color":"#FFF6DD"},
+            {"name":"格纹","shape":"cube","position_m":[-0.86,3.5900000000000003,0],"scale":[0.43,0.43,0.43],"color":"#253D5C"},
+            {"name":"格纹","shape":"cube","position_m":[-0.43,3.16,0],"scale":[0.43,0.43,0.43],"color":"#253D5C"},
+            {"name":"格纹","shape":"cube","position_m":[-0.43,3.5900000000000003,0],"scale":[0.43,0.43,0.43],"color":"#FFF6DD"},
+            {"name":"格纹","shape":"cube","position_m":[0,3.16,0],"scale":[0.43,0.43,0.43],"color":"#FFF6DD"},
+            {"name":"格纹","shape":"cube","position_m":[0,3.5900000000000003,0],"scale":[0.43,0.43,0.43],"color":"#253D5C"},
+            {"name":"格纹","shape":"cube","position_m":[0.43,3.16,0],"scale":[0.43,0.43,0.43],"color":"#253D5C"},
+            {"name":"格纹","shape":"cube","position_m":[0.43,3.5900000000000003,0],"scale":[0.43,0.43,0.43],"color":"#FFF6DD"},
+            {"name":"格纹","shape":"cube","position_m":[0.86,3.16,0],"scale":[0.43,0.43,0.43],"color":"#FFF6DD"},
+            {"name":"格纹","shape":"cube","position_m":[0.86,3.5900000000000003,0],"scale":[0.43,0.43,0.43],"color":"#253D5C"},
+            {"name":"格纹","shape":"cube","position_m":[1.29,3.16,0],"scale":[0.43,0.43,0.43],"color":"#253D5C"},
+            {"name":"格纹","shape":"cube","position_m":[1.29,3.5900000000000003,0],"scale":[0.43,0.43,0.43],"color":"#FFF6DD"},
+            {"name":"格纹","shape":"cube","position_m":[1.72,3.16,0],"scale":[0.43,0.43,0.43],"color":"#FFF6DD"},
+            {"name":"格纹","shape":"cube","position_m":[1.72,3.5900000000000003,0],"scale":[0.43,0.43,0.43],"color":"#253D5C"}
+          ]
+        }
+      ]
+    }
   },
   "players": {
     "count": {"min":1,"max":2},
-    "variables": [{"name":"flags","type":"integer"}],
-    "timer": {"name":"限时","seconds":45,"on_end":[{"finish":"lose","others":"lose"}]}
+    "variables": [{"name":"flags","type":"integer"},{"name":"arrived","type":"integer"}],
+    "timer": {"name":"限时","seconds":45,"on_end":[{"set":"race_end","to":2}]}
   },
   "behaviors": [
-    {
-      "object": "旗台",
-      "trigger": {"size_m":[2,2,2],"offset_m":[0,1,0]},
-      "on_enter": [{"if":{"var":"flags","==":0},"then":[{"add":"flags"},{"notify":"sync"}]}]
-    },
+    {"object":"旗台","trigger":{"size_m":[2,2,2],"offset_m":[0,1,0]},"on_enter":[{"if":{"var":"flags","==":0},"then":[{"add":"flags"},{"notify":"sync"}]}]},
     {
       "object": "折返区",
       "trigger": {"size_m":[2,2,2],"offset_m":[0,1,0]},
@@ -28,21 +113,32 @@
     {
       "object": "出口",
       "trigger": {"size_m":[2,2,2],"offset_m":[0,1,0]},
-      "on_enter": [{"if":{"var":"flags",">=":2},"then":[{"finish":"win","others":"lose"}]}]
+      "on_enter": [{"if":{"var":"flags",">=":2},"then":[{"set":"arrived","to":1},{"set":"race_end","to":1}]}]
     }
   ],
-  "signals": [{"name":"sync","to":"viewer","fields":[{"name":"viewer","type":"entity"},{"name":"flags","type":"integer"}]}],
+  "signals": [
+    {
+      "name": "sync",
+      "to": "viewer",
+      "fields": [{"name":"viewer","type":"entity"},{"name":"flags","type":"integer"},{"name":"arrived","type":"integer"},{"name":"race_end","type":"integer"}]
+    }
+  ],
   "ui": {
     "labels": [
       {
         "name": "关卡",
-        "size": [440,64],
+        "size": [690,66],
         "anchor": "top",
         "offset_px": [0,-40],
         "font_size": 32,
         "text": "已过 {flags} / 2",
         "on": "sync",
-        "cases": [{"field":"flags","==":2,"text":"冲向出口"}]
+        "cases": [
+          {"field":"arrived","==":1,"text":"冲线成功！"},
+          {"field":"race_end","==":1,"text":"对手先到，下一局加油！"},
+          {"field":"race_end","==":2,"text":"时间到，差一点！"},
+          {"field":"flags","==":2,"text":"冲向出口"}
+        ]
       },
       {"name":"计时","size":[300,60],"anchor":"top","offset_px":[0,-120],"font_size":36,"text":"剩余 {left} 秒","countdown":45}
     ]
@@ -55,8 +151,8 @@
         {"player":2,"to":"旗台","expect":{"variables":{"flags":1},"text":{"关卡":"已过 1 / 2"}}},
         {"player":2,"to":"折返区","expect":{"variables":{"flags":2},"text":{"关卡":"冲向出口"},"position_m":[0,1,13]}},
         {"player":1,"expect":{"variables":{"flags":0},"text":{"关卡":"已过 0 / 2"}}},
-        {"player":2,"to":"出口","expect":{"result":"win"}},
-        {"player":1,"expect":{"variables":{"flags":0},"text":{"关卡":"已过 0 / 2"},"result":"lose"}}
+        {"player":2,"to":"出口","expect":{"result":"win","text":{"关卡":"冲线成功！"}}},
+        {"player":1,"expect":{"variables":{"flags":0},"text":{"关卡":"对手先到，下一局加油！"},"result":"lose"}}
       ]
     },
     "抄近道": {
@@ -68,10 +164,7 @@
     },
     "消息乱序": {
       "players": 2,
-      "faults": [
-        {"signal":"sync","player":1,"occurrence":1,"action":"delay","seconds":1.5},
-        {"signal":"sync","player":1,"occurrence":2,"action":"duplicate"}
-      ],
+      "faults": [{"signal":"sync","player":1,"occurrence":1,"action":"delay","seconds":1.5},{"signal":"sync","player":1,"occurrence":2,"action":"duplicate"}],
       "steps": [
         {"to":"旗台","expect":{"variables":{"flags":1},"text":{"关卡":"已过 0 / 2"}}},
         {"to":"折返区","expect":{"variables":{"flags":2},"text":{"关卡":"冲向出口"}}},
@@ -83,9 +176,25 @@
       "players": 2,
       "steps": [
         {"wait":12.5,"expect":{"text":{"计时":"剩余 33 秒"}}},
-        {"wait":32.5,"expect":{"text":{"计时":"剩余 0 秒"},"result":"lose"}},
-        {"player":2,"expect":{"result":"lose"}}
+        {"wait":32.5,"expect":{"text":{"计时":"剩余 0 秒","关卡":"时间到，差一点！"},"result":"lose"}},
+        {"player":2,"expect":{"result":"lose","text":{"关卡":"时间到，差一点！"}}}
+      ]
+    },
+    "一路跑过终点": {
+      "players": 1,
+      "steps": [
+        {"walk":"旗台","expect":{"movement":{"reached":true},"text":{"关卡":"已过 1 / 2"}}},
+        {"walk":"折返区","expect":{"movement":{"reason":"teleported"},"text":{"关卡":"冲向出口"}}},
+        {"walk":"出口","expect":{"result":"win","text":{"关卡":"冲线成功！"}}}
       ]
     }
-  }
+  },
+  "level": {"variables":[{"name":"race_end","type":"integer"}]},
+  "rules": [
+    {
+      "when": {"var":"race_end","==":1},
+      "do": [{"each_player":[{"notify":"sync"}]},{"each_player":[{"if":{"var":"arrived","==":1},"then":[{"finish":"win","others":"lose"}]}]}]
+    },
+    {"when":{"var":"race_end","==":2},"do":[{"each_player":[{"notify":"sync"}]},{"finish":"lose"}]}
+  ]
 }

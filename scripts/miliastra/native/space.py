@@ -8,9 +8,20 @@ from miliastra.native.scene_edits import read_path_movers
 from miliastra.native.world import read_world, world_parts
 
 
-def endpoint(seconds, stored):
-    """A requested decimal boundary can round up when written to a native float."""
-    return seconds >= 0 and struct.unpack('<f', struct.pack('<f', seconds))[0] == stored
+def decimal_duration(waypoints):
+    """Sum the shortest decimal durations that round to the actual float32s.
+
+    Each waypoint is stored separately. Rounding the sum to float32 can put
+    the requested endpoint in a different bin, even for 0.1 + 0.6 + 0.2.
+    Only advance the clock to the stored deadline once this boundary is reached.
+    """
+    def decimal(seconds):
+        for precision in range(1, 10):
+            value = float(format(seconds, f'.{precision}g'))
+            if struct.unpack('<f', struct.pack('<f', value))[0] == seconds:
+                return value
+        return seconds
+    return math.fsum(decimal(point['seconds']) for point in waypoints)
 
 
 def offset(steps, elapsed):
@@ -49,17 +60,18 @@ class Space:
         if motion['loop'] != 'once' or any(m['active'] for m in paths):
             raise CoverageGap('暂时只检查等待启动、播完即停的运动器')
         duration = math.fsum(s['seconds'] for s in motion['waypoints'])
-        self.paths[owner] = dict(motion, start=self.actions.time, due=self.actions.time + duration)
+        self.paths[owner] = dict(motion, start=self.actions.time, due=self.actions.time + duration,
+                                 boundary=decimal_duration(motion['waypoints']))
         self.active.add(owner)
         self.actions.log('motion_start', entity=owner, name=name, seconds=duration,
                          waypoints=motion['waypoints'])
 
     def end_time(self, end):
+        requested = end
         for owner in self.active:
             path = self.paths[owner]
-            if (end < path['due'] and len(path['waypoints']) == 1
-                    and endpoint(end - path['start'], path['waypoints'][0]['seconds'])):
-                end = path['due']
+            if requested < path['due'] and requested + 1e-10 >= path['start'] + path['boundary']:
+                end = max(end, path['due'])
         return end
 
     def fire(self):

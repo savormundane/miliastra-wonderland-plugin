@@ -275,10 +275,11 @@ export class Native {
   }
 
   wait(seconds) {
-    let end = this.time + seconds
+    const requested = this.time + seconds
+    let end = requested
     for (const p of this.paths.values()) {
-      const w = p.motion.waypoints
-      if (p.moving && end < p.due && w.length === 1 && f32(end - p.start) === w[0].seconds) end = p.due
+      if (p.moving && requested < p.due && requested + 1e-10 >= p.start + p.motion.boundary)
+        end = Math.max(end, p.due)
     }
     for (let guard = 0; guard < 10000; guard++) {
       if (this.done) return

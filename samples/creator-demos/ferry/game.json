@@ -82,6 +82,7 @@
           "parts": [
             {"name":"立柱","shape":"cube","position_m":[0,0.78,0],"scale":[0.21,1.56,0.21],"color":"#593847"},
             {"name":"底托","shape":"cube","position_m":[0,1.56,0],"scale":[0.88,0.12,0.88],"color":"#342F43"},
+            {"name":"暗灯柱","shape":"cube","position_m":[0,2.1,0],"scale":[0.44,0.98,0.44],"color":"#21515B"},
             {"name":"灯檐","shape":"cube","position_m":[0,2.67,0],"scale":[1.08,0.17,1.08],"color":"#342F43"},
             {"name":"灯帽","shape":"cube","position_m":[0,2.86,0],"scale":[0.69,0.22,0.69],"color":"#DEAE64"}
           ]

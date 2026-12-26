@@ -177,6 +177,17 @@ class ScreenTests(unittest.TestCase):
         self.assertIn('place(SCREEN.Label1, "进度", 0, 1, 20, -20, 300, 60)', code)
         self.assertIn('script:UnregisterServerSignalHandler("score_changed")', code)
 
+    def test_labels_use_the_first_matching_case_before_any_signal_arrives(self):
+        label = {'name': '路标', 'text': '还没出发', 'size': [300, 60], 'on': 'score_changed',
+                 'cases': [{'field': 'score', '>=': 2, 'text': '带着 {score} 颗去交货'},
+                           {'field': 'score', '>': 0, 'text': '再找一颗'}]}
+        for score, text in [(0, '还没出发'), (1, '再找一颗'), (3, '带着 3 颗去交货')]:
+            code, _ = screen_script([label], {'score_changed': SIGNAL}, {'score': score})
+            self.assertIn(f'labels["路标"].text = "{text}"', code)
+        for bad in [{'text': None}, {'cases': {}}, {'cases': [{'field': 'score', '>': True, 'text': '走'}]}]:
+            with self.assertRaises(RuleError):
+                screen_script([label | bad], {'score_changed': SIGNAL}, {})
+
     def test_labels_are_made_once_the_screen_has_started(self):
         # The client gives no controls during OnInit; every playable script creates them in OnStart.
         code, _ = screen_script([{'name': '标题', 'text': '收集金币', 'size': [300, 60]}], {}, {})

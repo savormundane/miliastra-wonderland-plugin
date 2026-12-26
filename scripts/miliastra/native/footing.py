@@ -95,8 +95,9 @@ class Floor:
         y = max(p[0] for p in tops)
         if y - min(p[0] for p in covers) > STEP + EPS:
             return None, 'step', set()
-        if any(lo < y + HEIGHT and hi > y + SOLE for lo, hi, _ in near):
-            return None, 'obstacle', set()
+        blockers = {owner for lo, hi, owner in near if lo < y + HEIGHT and hi > y + SOLE}
+        if blockers:
+            return None, 'obstacle', blockers
         return y, 'clear', {ident for _, ident in covers}
 
 
@@ -140,10 +141,13 @@ class Walker:
             raise ValueError('此局已结束')
         y, status, supports = self.ground().land(x, z, h, initial=True)
         if y is None:
-            raise CoverageGap('起点没有可验证的落脚处，或身体与物件重叠')
+            names = '、'.join(space.world[i]['name'] for i in sorted(supports))
+            why = f'身体与「{names}」重叠' if names else '没有可验证的落脚处'
+            raise CoverageGap(f'步行起点 [{x:.2f}, {z:.2f}] {why}')
         count = max(1, math.ceil(distance / STRIDE))
         dt = distance / (count * SPEED) if advance else 0.
         reached = False
+        blocked = {}
         for index in range(1, count + 1):
             if dt:
                 at = trial.positions[player]
@@ -155,6 +159,8 @@ class Walker:
             az = z + (tz - z) * index / count
             y, status, under = self.ground().land(ax, az, y)
             if y is None:
+                blocked = {'blocked_at_m': [ax, az], 'blocked_by': [
+                    {'name': space.world[i]['name'], 'entity_id': i} for i in sorted(under)]}
                 break
             supports.update(under)
             end = [ax, y + .02, az]
@@ -170,7 +176,7 @@ class Walker:
         if reached and status == 'clear' and isinstance(target, str) and target != '@spawn':
             if not any(trial.level.boxes[i].name == target for i in trial.inside[player]):
                 reached, status = False, 'missed'
-        result = {'reached': reached, 'reason': status,
+        result = {'reached': reached, 'reason': status, **blocked,
                   'surfaces': sorted({space.world[i]['name'] for i in supports})}
         trial.actions.log('walk', player=player, target=target, position_m=trial.positions[player], **result)
         return result

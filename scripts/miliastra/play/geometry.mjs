@@ -66,7 +66,7 @@ export class Ground {
           if (uv.reduce((sum,[a,b,u,k]) => sum + Math.max(0, Math.abs(u)-k)**2,0) > r*r) continue
           if (hi[1] <= h+step+1e-6) tops.push({y:hi[1],id,uv})
         }
-        near.push([lo[1],hi[1]])
+        near.push([lo[1],hi[1],id])
       }
     }
     const supports = new Set()
@@ -82,7 +82,9 @@ export class Ground {
       supports.add(best.id)
     }
     if (y-lowest > step + 1e-6) return {error:'step'}
-    if (near.some(([lo,hi]) => lo < y+height && hi > y+sole)) return {error:'obstacle'}
+    const blockers = new Set()
+    for (const [lo,hi,id] of near) if (lo < y+height && hi > y+sole) blockers.add(id)
+    if (blockers.size) return {error:'obstacle',blockers}
     return {y, supports}
   }
 }

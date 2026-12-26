@@ -16,6 +16,7 @@ from miliastra.native.mounted import CoverageGap, MountedLevel, only
 from miliastra.native.ports import server_builtin
 from miliastra.native.scene_edits import read_path_movers
 from miliastra.native.scene_settings import inspect_settings
+from miliastra.native.space import decimal_duration
 
 # Intentionally small. Unknown nodes anywhere on an attached graph prevent an
 # interactive offer, even if a particular walk-through did not exercise them.
@@ -96,7 +97,7 @@ def _world(space):
             path = only(read_path_movers(space.server.scene_data, ident), '运动器')
             if path['loop'] != 'once' or path['active'] or any(base['rotation_deg']):
                 raise CoverageGap('该运动器需要在编辑器里试玩')
-            paths[ident] = path
+            paths[ident] = dict(path, boundary=decimal_duration(path['waypoints']))
         if look.get('solid') is None:
             raise CoverageGap('无法核对物件碰撞')
         parts = []

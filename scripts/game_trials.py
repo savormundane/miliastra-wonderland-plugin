@@ -34,6 +34,18 @@ def check(report, expected, state, prefix=''):
         report['assertions'] += 1
 
 
+def interrupted_walk(target, movement):
+    where = ''
+    if 'blocked_at_m' in movement:
+        x, z = movement['blocked_at_m']
+        where = f'行至 [{x:.2f}, {z:.2f}] 附近，'
+    names = '、'.join(f"「{o['name']}」" for o in movement.get('blocked_by', ()))
+    why = {'obstacle': names + '挡住去路', 'gap': '脚下没有足够的支撑', 'step': '地面高差超出可迈范围',
+           'missed': '到达水平坐标却未进入目标区域', 'teleported': '途中触发了传送',
+           'settled': '途中已结算'}.get(movement['reason'], movement['reason'])
+    return f'未走到「{target}」。{where}{why}。'
+
+
 def play_case(raw, name, case):
     require_fields(case, ('players', 'faults', 'steps'), ('steps',))
     steps = case['steps']
@@ -73,8 +85,10 @@ def play_case(raw, name, case):
                 if movement:
                     row['state']['movement'] = movement
                     intended = expected.get('movement')
-                    if not movement['reached'] and not (isinstance(intended, dict) and 'reached' in intended):
-                        raise ValueError('未走到目的地。' + movement['reason'])
+                    if not movement['reached'] and not (isinstance(intended, dict) and intended.get('reached') is False):
+                        report['difference'] = {'field': 'movement.reached', 'expected': True, 'actual': False,
+                                                'target': step['walk'], 'movement': movement}
+                        raise ValueError(interrupted_walk(step['walk'], movement))
                 if 'expect' in step:
                     check(report, step['expect'], row['state'])
             trial.screens.verify()

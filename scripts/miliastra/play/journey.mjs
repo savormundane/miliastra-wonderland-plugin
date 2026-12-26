@@ -120,7 +120,7 @@ export class Journey extends Native {
     const dt = advance ? distance / (count * this.data.walk.speed) : 0
     const first = this.ground.land(x,z,h,true)
     requireValue(!first.error, '脚下没有可确认的支撑')
-    let {y,supports} = first, reached = false, reason = 'clear'
+    let {y,supports} = first, reached = false, reason = 'clear', blocked
     for (let i=1; i<=count; i++) {
       if (dt) {
         const old = this.positions[p]
@@ -132,7 +132,14 @@ export class Journey extends Native {
       }
       const ax = x + (tx-x)*i/count, az = z+(tz-z)*i/count
       const next = this.ground.land(ax,az,y)
-      if (next.error) { reason = next.error; break }
+      if (next.error) {
+        reason = next.error
+        const ids = [...(next.blockers || [])].sort((a,b) => a-b)
+        blocked = {blocked_at_m:[ax,az],blocked_by:ids.map(entity_id => ({
+          entity_id,name:this.data.owners[entity_id].name
+        }))}
+        break
+      }
       for (const id of next.supports) supports.add(id)
       y = next.y
       this.lastEnter = null
@@ -149,7 +156,7 @@ export class Journey extends Native {
       reason = 'missed'
       reached = false
     }
-    return {reached,reason,surfaces:[...new Set([...supports].map(i=>this.data.owners[i].name))].sort()}
+    return {reached,reason,...blocked,surfaces:[...new Set([...supports].map(i=>this.data.owners[i].name))].sort()}
   }
 
   regions(p) {
