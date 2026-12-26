@@ -697,6 +697,10 @@ def read_box_trigger(data, entity, trigger_id):
     rows = fields(singular(fields(carriers[0]), 15, default=b''))
     trigger = one([raw for raw in vals(rows, 1) if singular(fields(raw), 1, 0) == trigger_id],
                   'Calibrated character trigger')
+    return box_dimensions(trigger, trigger_id)
+
+
+def box_dimensions(trigger, trigger_id):
     area = fields(singular(fields(trigger), 4, default=b''))
     shape = singular(area, 11)
     if shape is None:
@@ -707,6 +711,34 @@ def read_box_trigger(data, entity, trigger_id):
     if min(size) <= 0 or max(size) > 500 or trigger != box_trigger_record(trigger_id, offset, size):
         raise ValueError('Route coverage requires the calibrated unrotated character-entry box')
     return offset, size
+
+
+def set_box_trigger(data, op):
+    """Resize or offset an existing calibrated box without recreating its component."""
+    schema(op, ('op', 'section', 'entity_id', 'size_m', 'offset_m'), ('op', 'section', 'entity_id'))
+    if 'size_m' not in op and 'offset_m' not in op:
+        raise ValueError('请给出触发区的大小或偏移')
+    number, section, owner, _ = dynamic_target(data, op)
+    carrier = 8 if number == 4 else 7
+    block = typed_record(owner, carrier, 5, strict=True)
+    if block is None or singular(fields(block), 2, 0) != 1:
+        raise ValueError('没有可确认的独立触发区')
+    body = singular(fields(block), 15, default=b'')
+    original = one(vals(fields(body), 1), '唯一的触发区')
+    offset, size = box_dimensions(original, 1)
+    new_size = vector(op.get('size_m', size), 'Trigger size', positive=True)
+    new_offset = vector(op.get('offset_m', offset), 'Trigger offset')
+    if max(new_size) > 500:
+        raise ValueError('触发区每边不能超过 500 米')
+    changed = box_trigger_record(1, new_offset, new_size)
+    updated = replace_message(block, 15, body, replace_message(body, 1, original, changed))
+    result = set_section(data, number, replace_message(section, 1, owner,
+                                                      replace_message(owner, carrier, block, updated)))
+    _, _, after, _ = dynamic_target(result, op)
+    if typed_record(after, carrier, 5, strict=True) != updated:
+        raise ValueError('触发区写入前后不一致')
+    return result, {'section': number, 'entity_id': op['entity_id'], 'trigger_id': 1,
+                    'before': {'size_m': size, 'offset_m': offset}, 'size_m': new_size, 'offset_m': new_offset}
 
 
 def add_box_trigger(data, op):
@@ -951,5 +983,5 @@ def set_linear_motion(data, op):
 
 SCENE_EDITS = {fn.__name__: fn for fn in (
     duplicate_entities, set_object_look, set_object_transform, set_entity_transform, set_decoration, append_decorations,
-    add_box_trigger, add_native_movers, retime_path_mover, set_linear_motion, set_native_preset_state,
+    add_box_trigger, set_box_trigger, add_native_movers, retime_path_mover, set_linear_motion, set_native_preset_state,
 )}

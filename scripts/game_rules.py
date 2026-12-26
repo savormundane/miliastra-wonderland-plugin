@@ -675,7 +675,7 @@ ACTIONS = {'add': ('by',), 'set': ('to',), 'if': ('then', 'else'), 'chance': ('t
            'rank': (), 'result': ('value', 'order'), 'finish': ('others', 'team')}
 
 
-LABEL_KEYS = ('name', 'text', 'size', 'anchor', 'offset_px', 'font_size', 'on', 'cases', 'countdown')
+LABEL_KEYS = ('name', 'text', 'size', 'anchor', 'offset_px', 'font_size', 'on', 'cases', 'countdown', 'waiting')
 CASE_COMPARE = {'==': operator.eq, '>': operator.gt, '>=': operator.ge, '<': operator.lt, '<=': operator.le}
 
 
@@ -722,6 +722,8 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
         names.add(name)
         if not isinstance(label['text'], str) or not isinstance(label.get('cases', []), list):
             raise RuleError(f'{where}：text 需要文字，cases 需要按顺序列出的规则')
+        if 'waiting' in label and (not label.get('on') or not isinstance(label['waiting'], str)):
+            raise RuleError(f'{where}：waiting 是首条消息前的提示文字，需要同时写 on')
         size = label['size']
         if not isinstance(size, list) or len(size) != 2 or any(type(v) not in (int, float) or v <= 0 for v in size):
             raise RuleError(f'{where}：size 须是 [宽, 高] 像素')
@@ -785,6 +787,7 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
         initial = label['text'] if initial is None else initial
         for f, v in start.items():
             initial = initial.replace('{' + f + '}', str(v))
+        initial = label.get('waiting', initial)
         lines.append(f'    labels[{key}].text = {json.dumps(initial, ensure_ascii=False)}')
         text = _lua_text(label['text'], fields, 'values', where)
         if body:

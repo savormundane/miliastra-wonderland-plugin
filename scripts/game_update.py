@@ -18,6 +18,7 @@ from typing import Any
 
 from authoring_io import output_directory, read_json, sha, sha_file, write_json
 from game_merge import Merge, UpdateRefused, retime_operation, verify_retiming
+from game_adjustments import adjusted_operations, single_part, timing_and_spawn, verify_adjustments
 
 TRANSFORM = ('position_m', 'rotation_deg', 'scale')
 LOOK = ('color', 'opacity', 'blend', 'material')
@@ -74,7 +75,8 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
     changes: dict[str, Any] = {'static_added': [], 'instances_added': [], 'static_moved': [],
                                'instances_moved': [], 'variables_added': [], 'variable_defaults': [],
                                'elements_added': [], 'triggers_added': [], 'graphs_replaced': [], 'graphs_added': [], 'screen': None,
-                               'existing_moved': [], 'existing_graphs': [], 'painted': [], 'retimed': []}
+                               'existing_moved': [], 'existing_graphs': [], 'painted': [], 'retimed': [],
+                               'parts': [], 'boxes': []}
 
     # What the level already had when it was read back: only moved or resized here, never rebuilt.
     old_existing, new_existing = old_game.get('existing', {}), new_game.get('existing', {})
@@ -117,14 +119,7 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             changes['existing_moved'].append((key, moved))
         if any(before.get(k) != after.get(k) for k in LOOK):
             changes['painted'].append((key, {k: after[k] for k in LOOK if k in after}))
-    if old_game.get('spawn') != new_game.get('spawn'):
-        blocked.append('改了出生点（要重新生成关卡）')
-    # The deadline lives in section 12. Its outcome lives in the mounted player graph.
-    def timer_record(game):
-        return {key: value for key, value in game.get('players', {}).get('timer', {}).items() if key != 'on_end'}
-
-    if timer_record(old_game) != timer_record(new_game):
-        blocked.append('改了玩家倒计时的名称或时长（要重新生成关卡）')
+    timing_and_spawn(old_game, new_game, changes, blocked)
 
     for field in ('environment', 'builder', 'spawn', 'catalogues', 'version', 'mode'):
         if old_scene.get(field) != new_scene.get(field):
@@ -142,7 +137,11 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
             else:
                 changes['elements_added'].append(key)
         elif _element_parts(old_elements[key]) != _element_parts(new_elements[key]):
-            blocked.append(f'改了元件 {key} 的零件')
+            converted = single_part(key, old_elements[key], new_elements[key], old_scene, new_scene)
+            if converted is None:
+                blocked.append(f'改了元件 {key} 的零件')
+            else:
+                changes['parts'].append(converted)
 
     shifted = old_scene.get('offset_m', [0, 0, 0]) != new_scene.get('offset_m', [0, 0, 0])
     if shifted and new_scene.get('builder'):
@@ -231,6 +230,13 @@ def plan(previous: Path, source: Path, level: bytes) -> dict[str, Any]:
                 if boxed(trigger):
                     element = new_objects[name]['model'] if target[1] is not None else name
                     changes['triggers_added'].append((element, trigger))
+            elif target[1] is not None and boxed(old_triggers[target]) and boxed(trigger):
+                element = old_objects[name]['model']
+                if [o['key'] for o in new_objects.values() if o.get('model') == element] != [name]:
+                    blocked.append(f'「{name}」的感应范围还关联其他物件')
+                else:
+                    changes['boxes'].append({'key': name, 'model': element, 'before': old_triggers[target],
+                                             'after': trigger})
             elif boxed(old_triggers[target]) or boxed(trigger):
                 blocked.append(f'改了 {name} 的触发区')
     for target in set(old_triggers) - set(new_triggers):
@@ -314,6 +320,15 @@ def _summary(changes: dict[str, Any], source: Path) -> list[str]:
     moved = changes['static_moved'] + changes['instances_moved'] + [key for key, _ in changes['existing_moved']]
     if moved:
         lines.append('调整物件 ' + '、'.join(moved))
+    if 'spawn' in changes:
+        lines.append('调整出发位置或朝向')
+    if 'timer' in changes:
+        before, after = changes['timer']
+        lines.append(f"倒计时从 {before['seconds']} 秒改为 {after['seconds']} 秒")
+    if changes['parts']:
+        lines.append('调整机关外观 ' + '、'.join(c['key'] for c in changes['parts']))
+    if changes['boxes']:
+        lines.append('调整感应范围 ' + '、'.join(c['key'] for c in changes['boxes']))
     if changes['retimed']:
         lines.append('调整运动时长 ' + '、'.join(c['key'] for c in changes['retimed']))
     if changes['painted']:
@@ -501,6 +516,8 @@ def _update(description, previous, out, destination, base, review, decisions):
             operations.append({'op': 'edit_graph', 'source': relative})
         from node_build import metadata
         merge = Merge(parent, original, snapshot[1], decisions, previous_ids)
+        adjustments = list(adjusted_operations(raw, merge, ident, changes))
+        operations.extend(adjustments)
         screens = {}
         if screen := changes['screen']:
             code = (source / screen['source']).read_bytes()
@@ -565,6 +582,7 @@ def _update(description, previous, out, destination, base, review, decisions):
             raw = replace_lua(raw, screen['mapping'], code)
 
         verify_retiming(raw, changes['retimed'], ident)
+        verify_adjustments(raw, adjustments, changes, ident)
         checked = audit(raw)
         if checked['status'] != 'passed':
             raise ValueError('写入后的原生审计没有通过，未保存结果')

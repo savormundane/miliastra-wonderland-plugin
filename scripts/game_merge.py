@@ -68,20 +68,25 @@ def _axes(folder):
     return result
 
 
-def retime_operation(change, data, ident):
-    """A shared or individually overridden movement cannot silently expand a one-object request."""
-    from miliastra.native.scene import vector
-    from miliastra.native.scene_edits import read_path_movers
-
-    template = ident('template:' + change['model'])
-    placed = ident('entity:' + change['key'])
+def only_instance(data, ident, element, key):
+    """Do not extend a single-device request to other placements of its template."""
+    template = ident('template:' + element)
+    placed = ident('entity:' + key)
     shared = []
     for obj in vals(fields(unique(container(data)[1], 5)), 1):
         loc = get(obj, 2, default=b'')
         if get(loc, 1, 0) == template and not get(loc, 2, 0, 0):
             shared.append(get(obj, 1, 0))
     if shared != [placed]:
-        raise UpdateRefused(f"{change['key']} 的动作还关联其他物件，需要先确认改动范围")
+        raise UpdateRefused(f'「{key}」还关联其他物件或已被替换，需要先确认改动范围')
+    return template, placed
+
+
+def retime_operation(change, data, ident):
+    from miliastra.native.scene import vector
+    from miliastra.native.scene_edits import read_path_movers
+
+    template, placed = only_instance(data, ident, change['model'], change['key'])
     expected = change['before']
     for section, owner in ((4, template), (5, placed)):
         movers = read_path_movers(data, owner, section)

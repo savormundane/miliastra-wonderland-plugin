@@ -205,6 +205,7 @@ scripts/dsh-paths.mjs
 scripts/dsh-runtime-check.mjs
 scripts/evidence_report.py
 scripts/experiments.py
+scripts/game_adjustments.py
 scripts/game_build.py
 scripts/game_changes.py
 scripts/game_delivery.py

@@ -47,11 +47,16 @@ class GameTrials(unittest.TestCase):
                             (second['entity'], second['character_handle']) for e in entered))
         self.assertEqual([f['delivered'] for f in cases['消息乱序']['faults']], [1, 2])
         self.assertEqual([step['state']['result'] for step in cases['一起超时']['steps'][-2:]], ['lose', 'lose'])
+        back = cases['中途回来']['steps']
+        self.assertEqual(back[2]['state']['text'], {'关卡': '正在找回进度', '计时': ''})
+        self.assertEqual(back[3]['state']['text'], back[4]['state']['text'])
+        self.assertEqual(back[4]['state']['text'], {'关卡': '已过 1 / 2', '计时': '剩余 34 秒'})
+        self.assertEqual(back[5]['state']['text'], {'关卡': '已过 0 / 2', '计时': '剩余 34 秒'})
         bad = run(self.raw, {
             '中途传走': {'steps': [{'to': '出口', 'expect': {'result': 'playing'}}]},
             '凭空加人': {'players': 3, 'steps': [{'expect': {'result': 'playing'}}]},
             '未收到消息': {'steps': [{'wait': 2, 'expect': {'result': 'playing'}}],
-                            'faults': [{'signal': 'sync', 'player': 1, 'occurrence': 1, 'action': 'drop'}]},
+                            'faults': [{'signal': 'sync', 'player': 1, 'occurrence': 4, 'action': 'drop'}]},
             '预期写错': {'steps': [{'to': '旗台', 'expect': {'variables': {'flags': True}}}]},
         })
         self.assertEqual([c['status'] for c in bad['cases']], ['failed', 'not_checked', 'not_checked', 'failed'])

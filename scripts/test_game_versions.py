@@ -244,6 +244,83 @@ class GameVersions(unittest.TestCase):
         with self.assertRaisesRegex(UpdateRefused, '末尾'):
             extensions(read_json(prior / 'game.json'), game)
 
+    def test_easier_race_keeps_hand_edited_camera_and_protects_timer_conflicts(self):
+        from game_adjustments import point
+        from miliastra.native.hud import player_countdown, set_player_countdown
+        from miliastra.native.scene_edits import read_box_trigger, set_box_trigger
+        from miliastra.native.world import read_world
+
+        game = read_json(PLUGIN / 'samples/creator-demos/relay/game.json')
+        write_json(self.spec, game)
+        produce(self.spec, self.first)
+        raw = (self.first / 'level/level.gil').read_bytes()
+        names = read_json(self.first / 'level/bindings.json')['bindings']
+        player, pad = names['template:player']['id'], names['entity:旗台']['id']
+        camera = inspect_settings(container(raw)[1])['cameras'][0]
+        live, _ = set_scene_camera(raw, {'op': 'set_scene_camera', 'camera_id': camera['camera_id'],
+                                         'fov_deg': 61, 'distance_m': 8.5})
+        game['spawn'] = {'position_m': [0, 0, 1]}
+        game['players']['timer']['seconds'] = 60
+        game['level']['variables'][1]['default'] = 60
+        platform = next(o for o in game['scene']['objects'] if o['key'] == '旗台')
+        platform.update(scale=[3, .1, 2], color='#FFB532')
+        game['behaviors'][0]['trigger']['size_m'][0] = 3
+        game['trials']['抄近道']['steps'].insert(0, {'to': [2.2, 1, 1.9]})
+        game['trials']['踩宽出来的一侧'] = {'steps': [
+            {'expect': {'position_m': [0, 0, 1], 'text': {'计时': '剩余 60 秒'}}},
+            {'walk': [1.25, 1.2]}, {'walk': [1.25, 4], 'expect': {'variables': {'flags': 1}}}]}
+        for case in game['trials'].values():
+            for step in case['steps']:
+                check = step.get('expect', {})
+                clock = check.get('text', {}).get('计时')
+                if clock and clock not in ('剩余 0 秒', '剩余 60 秒'):
+                    check['text']['计时'] = f"剩余 {int(clock.split()[1]) + 15} 秒"
+                if '剩余秒' in check.get('level', {}):
+                    check['level']['剩余秒'] += 15
+        game['trials']['一起超时']['steps'][1:2] = [
+            {'wait': 32.5, 'expect': {'result': 'playing', 'text': {'计时': '剩余 15 秒'}}},
+            {'wait': 14.95, 'expect': {'result': 'playing', 'text': {'计时': '剩余 1 秒'}}},
+            {'wait': .05, 'expect': {'result': 'lose', 'text': {'计时': '剩余 0 秒', '关卡': '时间到，差一点！'}}}]
+        write_json(self.spec, game)
+        timer, _ = set_player_countdown(live, {'op': 'set_player_countdown', 'player_template_id': player,
+                                                'name': '限时', 'seconds': 50})
+        self.live.write_bytes(timer)
+        with self.assertRaises(Conflict) as caught:
+            update(self.spec, self.first, self.next, base=self.live)
+        conflict, = caught.exception.diagnostics[0]['conflicts']
+        self.assertEqual((conflict['before'], conflict['current'], conflict['requested']), (45, 50, 60))
+        self.assertFalse(self.next.exists())
+        own, _ = set_box_trigger(live, {'op': 'set_box_trigger', 'section': 5,
+                                        'entity_id': pad, 'size_m': [1.25, 2, 2]})
+        self.live.write_bytes(own)
+        with self.assertRaisesRegex(UpdateRefused, '单独改变'):
+            update(self.spec, self.first, self.next, base=self.live)
+        self.assertFalse(self.next.exists())
+
+        # A wider pad with its old poles passes a point test but obstructs the player.
+        self.live.write_bytes(live)
+        with self.assertRaisesRegex(ValueError, '路标10'):
+            update(self.spec, self.first, self.next, base=self.live)
+        self.assertFalse(self.next.exists())
+        for obj in game['scene']['objects']:
+            if obj['key'] in ('flag10', 'flag30'):
+                obj['position_m'][0] = 2.02 if obj['position_m'][0] > 0 else -2.02
+        write_json(self.spec, game)
+        update(self.spec, self.first, self.next, base=self.live)
+        self.assertEqual((self.first / 'level/level.gil').read_bytes(), raw)
+        self.assertEqual(self.live.read_bytes(), live)
+        after = (self.next / 'level/level.gil').read_bytes()
+        scene = container(after)
+        self.assertEqual(inspect_settings(scene[1])['cameras'], inspect_settings(container(live)[1])['cameras'])
+        self.assertEqual(point(after)['position_m'], [0, 0, 1])
+        self.assertEqual(player_countdown(after, player, '限时')[2], 60)
+        self.assertEqual(read_box_trigger(after, pad, 1)[1], [3, 2, 2])
+        part, = read_world(after, spatial_objects(*scene))[pad]['parts']
+        self.assertEqual((part['scale'][0], part['color']), (3, '#FFB532'))
+        self.assertEqual(read_json(self.next / 'level/trials.json')['status'], 'passed')
+        self.assertTrue((self.next / 'level/play.html').is_file())
+        self.assertEqual((self.next / 'history/working.gil').read_bytes(), live)
+
     def test_retime_just_the_bridge_and_keep_the_hand_edited_camera(self):
         game = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')
         write_json(self.spec, game)

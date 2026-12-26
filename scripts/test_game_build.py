@@ -184,7 +184,9 @@ class ScreenTests(unittest.TestCase):
         for score, text in [(0, '还没出发'), (1, '再找一颗'), (3, '带着 3 颗去交货')]:
             code, _ = screen_script([label], {'score_changed': SIGNAL}, {'score': score})
             self.assertIn(f'labels["路标"].text = "{text}"', code)
-        for bad in [{'text': None}, {'cases': {}}, {'cases': [{'field': 'score', '>': True, 'text': '走'}]}]:
+        code, _ = screen_script([label | {'waiting': '同步中'}], {'score_changed': SIGNAL}, {'score': 3})
+        self.assertIn('labels["路标"].text = "同步中"', code)
+        for bad in [{'waiting': True}, {'text': None}, {'cases': {}}, {'cases': [{'field': 'score', '>': True, 'text': '走'}]}]:
             with self.assertRaises(RuleError):
                 screen_script([label | bad], {'score_changed': SIGNAL}, {})
 
