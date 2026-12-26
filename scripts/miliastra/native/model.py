@@ -55,6 +55,7 @@ class NativeModel:
             if not str(entity).isdigit() or type(guid)!=int or guid<0:raise ValueError('Invalid entity GUID mapping')
             self.entity_guids[str(entity)]=guid
         self.event_log=[];self.created_entities=set();self.removed_entities=set();self.level_entity=level_entity
+        self.participants = None
         self.level_run = None  # populated only by a digest-bound, mounted level trial
         self.model_visibility={}
         self.scene_data=data;self.scene_objects=None;self.linear_motions={}
@@ -187,6 +188,19 @@ class NativeModel:
             for owner,values in initial.items():
                 self.db.setdefault(str(owner),{}).update(deepcopy(values))
         self.persisted=deepcopy(self.db)
+
+    def bind_participants(self, clients):
+        """Bind only clients which can act through player entries in this GIL."""
+        if self.participants is not None:
+            raise ValueError('本次模拟已经绑定玩家')
+        _, sections = container(self.scene_data)
+        available = {get(p, 1, 0) for s in vals(sections, 5) for p in vals(fields(s), 1)
+                     if get(p, 8, 0) == 1000000}
+        group = tuple(clients)
+        if (not group or any(type(p) is not int or p not in available or p not in self.entities for p in group)
+                or len(group) != len(set(group))):
+            raise ValueError('坐标联测的界面、玩家和挂载图必须来自同一关卡')
+        self.participants = group
 
     def variable(self, entity, name, *, fallback_type=None):
         values=self.db.get(str(entity),{})
@@ -413,6 +427,10 @@ class NativeModel:
                     if title=='Finite_Loop' or (title=='List_Iteration_Loop' and self.builtin_event(n,509)):
                         if index!=0 or ident not in loops:raise ValueError('Loop output requires an active iteration')
                         return loops[ident]['value']
+                    if self.participants is not None and self.builtin_event(n, 248):
+                        if index != 0:
+                            raise ValueError('在场玩家查询没有该输出')
+                        return [p for p in self.participants if p not in self.removed_entities]
                     if title=='Get_Custom_Variable':
                         entity,variable_name=inp(n,0),inp(n,1)
                         if entity in self.removed_entities:raise ValueError('Variable target entity removed')

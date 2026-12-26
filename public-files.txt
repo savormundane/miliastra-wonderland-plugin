@@ -119,6 +119,14 @@ samples/beyond-button/project.json
 samples/creator-demos/README.md
 samples/creator-demos/ferry/game.json
 samples/creator-demos/ferry/together.json
+samples/creator-demos/first-light/build.json
+samples/creator-demos/first-light/check.json
+samples/creator-demos/first-light/job.json
+samples/creator-demos/first-light/level.json
+samples/creator-demos/first-light/light.py
+samples/creator-demos/first-light/main.lua
+samples/creator-demos/first-light/resources/管理配置/信号/beam.py
+samples/creator-demos/first-light/resources/管理配置/信号/buzz.py
 samples/creator-demos/gil/README.md
 samples/creator-demos/gil/diff.json
 samples/creator-demos/gil/edited/level.gil

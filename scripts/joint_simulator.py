@@ -150,6 +150,8 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
             check_digest(path, sha_file(path) if path.is_file() else None)
     if not isinstance(spec['clients'],list) or (not spec['clients'] and 'server' not in spec):
         raise ValueError('Provide independent clients or a native server')
+    if not all(isinstance(client, dict) for client in spec['clients']):
+        raise ValueError('每个客户端需要单独声明')
     native_only = not spec['clients']
     use_pointer = any(step.get('op') == 'tap' for step in spec['steps'])
     if use_pointer and native_only:
@@ -196,7 +198,7 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
     launches = {}
     if use_pointer and server:
         server_level = sha(raw)
-        players = {get(p, 1, 0) for p in vals(fields(get(raw[20:-4], 5)), 1) if get(p, 8, 0) == 1000000}
+        server.bind_participants(item.get('id') for item in spec['clients'])
 
     def start_client(ident):
         source, bindings, mapping, canvas, params, pointer = launches[ident]
@@ -237,7 +239,7 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
             from beyond_gil import interactive_subtree
             if not bindings:
                 raise ValueError('坐标点击要从关卡读取界面尺寸和挂载脚本')
-            if server and (sha(raw) != server_level or type(item['id']) is not int or item['id'] not in players):
+            if server and sha(raw) != server_level:
                 raise ValueError('坐标联测的界面、玩家和挂载图必须来自同一关卡')
             pointer = interactive_subtree(raw, bindings, mapping, canvas)
             client_sources[-1].update(root_guid=pointer['root_guid'], canvas=pointer['canvas'],

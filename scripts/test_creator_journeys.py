@@ -66,6 +66,42 @@ class CreatorJourneys(unittest.TestCase):
                 validate(game, source)
         validate(read_json(PLUGIN / 'samples/creator-demos/ferry/game.json'))
 
+    def test_first_light_real_taps_do_not_award_a_stale_press(self):
+        """两人各抢到一次。上一轮迟到的点击和重复的回信不能再得分。"""
+        from miliastra.native.model import NativeModel
+
+        self.use_canvas()
+        folder = self.root / '抢光'
+        shutil.copytree(PLUGIN / 'samples/creator-demos/first-light', folder)
+        produce(folder / 'job.json', self.first)
+        report = read_json(self.first / 'simulation.json')
+        self.assertEqual(report['provenance']['scope'], 'mounted_model')
+        self.assertEqual(report['checks']['assertions']['executed'], 24)
+        self.assertEqual(report['rendered_text_checks'], 16)
+        self.assertEqual([row['status'] for row in report['faults']], ['passed'] * 3)
+        self.assertEqual(len(report['keyframes']), 14)
+        self.assertEqual(report['server_variables']['1094713345']['胜场'], 2)
+        scenario = read_json(folder / 'check.json')
+        clients = [c['id'] for c in scenario['clients']]
+        raw = (self.first / 'level.gil').read_bytes()
+        self.assertTrue(verify(self.first)['passed'])
+        native = NativeModel(raw, graph_ids=scenario['server']['graph_ids'], mounted_only=True)
+        for bad in ([], [clients[0]] * 2, ['1'], [1094713345], [1], [False]):
+            with self.assertRaises(ValueError):
+                native.bind_participants(bad)
+        native.bind_participants(clients[::-1])
+        self.assertEqual(native.participants, tuple(clients[::-1]))
+        with self.assertRaises(ValueError):
+            native.bind_participants(clients)
+
+        graph = folder / 'light.py'
+        code = graph.read_text(encoding='utf-8')
+        graph.write_text(code.replace('if 所见轮次 == 轮次:', 'if 轮次 == 轮次:'), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, '第 21 步'):
+            produce(folder / 'job.json', self.next)
+        self.assertFalse(self.next.exists())
+        self.assertEqual((self.first / 'level.gil').read_bytes(), raw)
+
     def test_real_lighthouse_button_saves_once_and_survives_a_fresh_client(self):
         """灯塔多点一次只算一次，离开再回来记住值班次数。"""
         from copy import deepcopy

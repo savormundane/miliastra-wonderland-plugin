@@ -1,0 +1,13 @@
+{
+  "graphs": {
+    "include_sources": true,
+    "spec": "build.json"
+  },
+  "level": {
+    "spec": "level.json"
+  },
+  "schema": 2,
+  "simulation": {
+    "spec": "check.json"
+  }
+}
