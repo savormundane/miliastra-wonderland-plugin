@@ -156,6 +156,10 @@ class TimerAndSpawnTests(ExpandTests):
 
 class ScreenTests(unittest.TestCase):
     def test_countdown_label_counts_on_the_screen(self):
+        import ast
+        import game_rules
+
+        ast.parse(Path(game_rules.__file__).read_text(encoding='utf-8'), feature_version=(3, 11))
         code, _ = screen_script([{'name': '时间', 'text': '剩余 {left} 秒', 'size': [300, 60], 'countdown': 60}], {}, {})
         self.assertIn('labels["时间"].text = "剩余 " .. 60 .. " 秒"', code)
         self.assertIn('function OnUpdate(deltaTime)', code)
@@ -378,7 +382,7 @@ class UpdateTests(unittest.TestCase):
             value['signals'][0]['fields'].append({'name': 'lives', 'type': 'integer'})
             value['players']['variables'].append({'name': 'lives', 'type': 'integer', 'default': 3})
         out = self.tmp / 'refused'
-        with self.assertRaisesRegex(UpdateRefused, '删掉了物件 coin1.*改了信号'):
+        with self.assertRaisesRegex(UpdateRefused, '改了信号'):
             update(self.changed(edit), self.tmp / 'first', out)
         self.assertFalse(out.exists())
 
@@ -459,18 +463,20 @@ class ReadTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '第 \\d+ 行'):
             update(description, self.tmp / 'graphs', self.tmp / 'broken')
 
-    def test_existing_content_is_not_built_again_or_removed(self):
+    def test_existing_content_is_not_built_again_and_can_be_taken_out(self):
         from game_build import build
-        from game_update import UpdateRefused, update
+        from game_update import update
 
         write_json(self.tmp / 'fresh.json', self.description)
         with self.assertRaisesRegex(ValueError, 'game update'):
             build(self.tmp / 'fresh.json', self.tmp / 'fresh')
         value = json.loads(json.dumps(self.description))
-        value['existing']['objects'].pop()
+        gone = value['existing']['objects'].pop()['key']
         write_json(self.tmp / 'removed.json', value)
-        with self.assertRaisesRegex(UpdateRefused, '删掉了物件'):
-            update(self.tmp / 'removed.json', self.tmp / 'read', self.tmp / 'removed')
+        report = update(self.tmp / 'removed.json', self.tmp / 'read', self.tmp / 'removed')
+        self.assertEqual([f'删掉物件 {gone}'], report['changes'])
+        self.assertEqual([gone], [name.partition(':')[2] for name in set(read_json(self.tmp / 'read' / 'level' / 'bindings.json')['bindings'])
+                                  - set(read_json(self.tmp / 'removed' / 'level' / 'bindings.json')['bindings'])])
 
 
 class EntryTests(unittest.TestCase):

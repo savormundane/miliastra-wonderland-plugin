@@ -4,9 +4,10 @@ from pathlib import Path
 import tempfile
 
 from authoring_io import PLUGIN, read_json, sha_file, write_json
+from game_systems import SECTIONS
 
 
-DRAFT_KEYS = {'schema', 'name', 'intent', 'trials', 'ui', 'players', 'level', 'scene', 'spawn', 'behaviors', 'rules', 'signals'}
+DRAFT_KEYS = {'schema', 'name', 'intent', 'trials', 'goals', 'ui', 'players', 'scene', 'spawn', 'behaviors', 'rules', 'signals', *SECTIONS}
 MAX_SOURCE_BYTES = 256 * 1024
 
 
@@ -31,7 +32,7 @@ def validate(game, screen_lua=None):
         if depth > 36:
             raise ValueError('游戏描述嵌套过深')
         if isinstance(obj, dict):
-            if {'logic', 'builder', 'catalogues', 'graph', 'source_path', 'backend'} & obj.keys():
+            if {'logic', 'builder', 'catalogues', 'graph', 'source_path', 'backend', 'picture'} & obj.keys():
                 raise ValueError('内联草稿不能引用外部文件或构建脚本')
             for item in obj.values():
                 visit(item, depth + 1)
@@ -71,9 +72,13 @@ def trial(root):
     sample = PLUGIN / 'samples/creator-demos/lantern'
     with tempfile.TemporaryDirectory(prefix='mw-test-', dir=root) as work:
         folder = Path(work) / 'trial'
-        create(read_json(sample / 'game.json'), folder, (sample / 'screen.lua').read_text(encoding='utf-8'))
+        made = create(read_json(sample / 'game.json'), folder, (sample / 'screen.lua').read_text(encoding='utf-8'))
         level = folder / 'level'
         digest = sha_file(level / 'level.gil')
+        # Simulated pointer events alone can reach a control even when the cursor is hidden.
+        auto = made['trial']
+        if auto.get('error') or auto['errors'] or read_json(level / 'trial.json')['level_sha256'] != digest:
+            raise ValueError('小灯自动试玩失败：' + (auto.get('error') or '、'.join(auto['found'])))
         preview = level / 'beyond'
         report = read_json(preview / 'external-simulation.json')
         if (report['gil_binding']['sha256'] != digest or report['status'] != 'passed'

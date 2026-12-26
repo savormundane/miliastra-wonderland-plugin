@@ -34,6 +34,8 @@ local function line(name, y, content, size)
 end
 
 function OnStart()
+    script.object.showCursor = true
+    script.object.disableCursorEventPassthrough = true
     local w, h = game.GetUICanvasSize()
     scale = math.min(w/1600, h/900)
     local sky = Color(20, 32, 60, 255)

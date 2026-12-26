@@ -500,12 +500,6 @@ def run(ctx):
             'status': 'passed',
             'layer': 'software_preview',
             'path': 'fitted-assets',
-        }
-        ctx.outcomes = [a['target_reached'] for a in ctx.fitted_assets.values()]
-        ctx.quality_status = 'failed' if False in ctx.outcomes else 'not_checked' if None in ctx.outcomes else 'passed'
-        ctx.evidence['asset_fit_quality'] = {
-            'status': ctx.quality_status,
-            'layer': 'software_preview',
             'assets': ctx.fitted_assets,
         }
     ctx.evidence['editor'] = {'status': 'not_checked'}

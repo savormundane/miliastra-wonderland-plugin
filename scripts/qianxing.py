@@ -34,7 +34,7 @@ DELEGATED = {
 GROUPS = [
     ('做：生成关卡、模型、逻辑和界面', [
         ('produce', '制作：交给它游戏描述、制作配置或读回、更新任务，出完整交付'),
-        ('game', '游戏描述：build 出整关，read 读回已有关卡，update 把改动写回'),
+        ('game', '游戏描述：build 出整关，read 读回已有关卡，update 把改动写回，play 自动试玩'),
         ('scene', '场景：布局、白盒元件建模、像素画和网页预览'),
         ('build', '编译 Graph Code 节点图'),
         ('level', '绑定客户端脚本、导出脚本'),
@@ -63,7 +63,7 @@ GROUPS = [
     ]),
     ('试：检查和试玩', [
         ('graph', '编译前检查节点图源码'),
-        ('simulate', '客户端 Lua 启动检查、联合场景、画面预览、鼠标试玩和复盘'),
+        ('simulate', '客户端 Lua 启动检查、按步骤运行的联合场景、画面预览、鼠标试玩和复盘'),
         ('verify', '校验交付目录'),
         ('diagnose', '只读检查'),
         ('logs', '诊断运行日志'),
@@ -126,7 +126,7 @@ def main(argv=None):
             value = import_module(module).main(argv[1:])
             if isinstance(value, dict):
                 print(json.dumps(value, ensure_ascii=False, indent=2))
-                return 0
+                return 1 if argv[:2] == ['game', 'play'] and value.get('status') == 'failed' else 0
             return value
         a=p.parse_args(argv)
         if a.command in ('doctor','capabilities'):

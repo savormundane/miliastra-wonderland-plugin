@@ -22,4 +22,4 @@ runtime_multiplayer.lua返回barrier(members)：revision、revise、roster、con
 
 [有序整数命令](../../samples/protocol/ordered.json)和[向量状态快照](../../samples/protocol/snapshot.json)可作为 `produce.protocol` 的输入。服务端图按生成的原生声明接收并验证来源、席位、阶段和取值范围，项目自行实现权威状态、结算和响应。确定性重放采用同一规则版本、随机源及遍历顺序，UI 状态留在客户端。
 
-用[联合模型](joint-simulation.md)检查多端实例、不同收包顺序、超时、重连及成员变更。按接收方权限筛选快照字段。改变仅服务端可见的字段后，比较对外发送的快照，检查隐藏内容是否泄露。持久存档使用[存储合同](storage-authoring.md)，协议和图写入关卡时按 [GIL 写回流程](../gil/native-authoring.md#将图信号和-lua-写入同一份-gil)核对最终挂载。
+用[联合场景](joint-simulation.md)检查多端实例、不同收包顺序、超时、重连及成员变更。按接收方权限筛选快照字段。改变仅服务端可见的字段后，比较对外发送的快照，检查隐藏内容是否泄露。持久存档使用[存储合同](storage-authoring.md)，协议和图写入关卡时按 [GIL 写回流程](../gil/native-authoring.md#将图信号和-lua-写入同一份-gil)核对最终挂载。

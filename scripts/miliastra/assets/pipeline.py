@@ -6,12 +6,8 @@ from miliastra.assets.core import ASSET_GENERATOR, EDITOR_GROUP_CONTROLS, PLAYER
 
 MAX_SOURCE_PIXELS = 16_777_216
 MAX_GRID_PIXELS = 1_048_576
-ADAPTIVE_MAX_SIDE = 256
-ADAPTIVE_MAX_CONTROLS = 2048
 EXACT_MAX_PIXELS = 65536
 EXACT_MAX_CONTROLS = 16384
-CONTOUR_MAX_SIDE = 128
-CONTOUR_MAX_CONTROLS = 512
 TRIAL_CONTROLS = 96
 _DEFAULT_ALPHA = object()
 
@@ -96,6 +92,8 @@ def lua_payload(asset):
     if asset['target'] == 'rectangles':
         width, height = asset['grid_size']
         return {'w': width, 'h': height, 'maxRects': asset['controls'], **data}
+    if asset['target'] == 'shapes':
+        return {'w': asset['grid_size'][0], 'h': asset['grid_size'][1], **data}
     return {'tiles': [
         {'x': tile['x'], 'y': tile['y'], 'width': tile['width'], 'height': tile['height'],
          'fontSize': tile['font_size'], 'text': tile['text']}
@@ -104,7 +102,7 @@ def lua_payload(asset):
 
 def prepare_source(source, *, target='auto', width=None, height=None, step=1, colors=96, alpha_min=_DEFAULT_ALPHA, max_controls=None, columns=64, max_bytes=4096, cell=16, fit='auto', image_format=None, rectangle_mode='grid', text_mode=None):
     from miliastra.assets.core import open_single_image
-    if target not in ('auto','rectangles','text'):raise ValueError('Unknown target')
+    if target not in ('auto','rectangles','shapes','text'):raise ValueError('Unknown target')
     target='rectangles' if target=='auto' else target
     if alpha_min is _DEFAULT_ALPHA:
         # Older RGBA row reports omitted this parameter and preserved soft alpha.
@@ -151,19 +149,27 @@ def prepare_source(source, *, target='auto', width=None, height=None, step=1, co
     if rectangle_mode != 'grid':
         if target != 'rectangles':
             raise ValueError('Rectangle mode requires a rectangle target')
-        if ((rectangle_mode == 'exact-rgba-v1' and math.prod(size) <= EXACT_MAX_PIXELS)
-                or (rectangle_mode == 'contour-v1' and max(size) <= CONTOUR_MAX_SIDE)):
-            del parameters['colors'], parameters['alpha_min']
-        elif rectangle_mode != 'adaptive-v1' or max(size) > ADAPTIVE_MAX_SIDE:
+        if rectangle_mode != 'exact-rgba-v1' or math.prod(size) > EXACT_MAX_PIXELS:
             raise ValueError('Invalid rectangle mode or grid size')
+        del parameters['colors'], parameters['alpha_min']
         parameters['rectangle_mode'] = rectangle_mode
+    if target == 'shapes':
+        parameters = {'max_controls': max_controls}
     return image, size, original, raw, target, parameters
 
 
 def compile_grid(image, size, target, parameters):
     from PIL import Image
     from miliastra.assets.core import harden, compile_prepared
-    if parameters.get('text_mode') == 'rgba-rows-v1' or parameters.get('rectangle_mode') == 'adaptive-v1':
+    if target == 'shapes':
+        from miliastra.assets import shapes
+        from miliastra.native.ui_preview import render
+        if not image.getchannel('A').getbbox():
+            return Image.new('RGBA', size), {'palette': [], 'shapes': []}, 0
+        found = shapes.fit(image, min(parameters['max_controls'] or TRIAL_CONTROLS, shapes.MOST))
+        data = shapes.pack({'elements': shapes.elements(found, image.size, size), 'size': list(size)})
+        return render(shapes.unpack(data, size)), data, len(found)
+    if parameters.get('text_mode') == 'rgba-rows-v1':
         # Discard low-alpha source pixels before resampling, preserving soft edges above the cutoff.
         threshold = parameters.get('alpha_min', 1)
         if threshold > 1:
@@ -175,9 +181,6 @@ def compile_grid(image, size, target, parameters):
         raster = display_raster(image, size)
         data = encode_rows(raster, parameters['columns'], parameters['max_bytes'])
         return raster, data, len(data['tiles'])
-    if parameters.get('rectangle_mode') == 'contour-v1':
-        from miliastra.assets.core import contour_rectangles, display_raster
-        return contour_rectangles(display_raster(image, size), min(parameters['max_controls'] or 256, CONTOUR_MAX_CONTROLS))
     if parameters.get('rectangle_mode') == 'exact-rgba-v1':
         from miliastra.assets.core import display_raster, rectangle_data
         raster = display_raster(image, size)
@@ -189,14 +192,16 @@ def compile_grid(image, size, target, parameters):
             raster = raster.copy()
             raster.paste((0, 0, 0, 0), mask=raster.getchannel('A').point([255] + [0] * 255))
         return raster, data, len(data['rects'])
-    if parameters.get('rectangle_mode') == 'adaptive-v1':
-        from miliastra.assets.core import adaptive_rectangles
-        resized = image.convert('RGBa').resize(size, Image.Resampling.BOX).convert('RGBA')
-        return adaptive_rectangles(resized, min(parameters['max_controls'] or 256, ADAPTIVE_MAX_CONTROLS),
-                                   parameters['colors'])
     resized = image.convert('RGBa').resize(size, Image.Resampling.BOX).convert('RGBA')
     return compile_prepared(harden(resized, parameters['alpha_min']), target, parameters['colors'],
                             parameters['columns'], parameters['max_bytes'], parameters['cell'], parameters['fit'])
+
+
+def wrong(made, wanted):
+    """How far two pictures are apart: the mean squared error of premultiplied RGBA, 0 to 1."""
+    from PIL import ImageChops, ImageStat
+    delta = ImageChops.difference(made.convert('RGBa'), wanted.convert('RGBa'))
+    return sum(ImageStat.Stat(delta).sum2) / (wanted.width * wanted.height * 4 * 255**2)
 
 
 def _loses_all_foreground(has_foreground: bool, controls: int) -> bool:
@@ -252,7 +257,7 @@ def generate(source, output, *, from_preview=None, candidate=None, template_inde
     source_size = list(image.size)
     source_kind = 'shapes' if raw is not None else 'image'
     has_foreground = image.getchannel(3).getbbox() is not None
-    if 'rectangle_mode' not in parameters and 'text_mode' not in parameters:
+    if 'alpha_min' in parameters and 'text_mode' not in parameters:
         image = harden(image, parameters['alpha_min'])
     compiled = compile_grid(image, size, target, parameters)
     if compiled is None:
@@ -266,7 +271,7 @@ def generate(source, output, *, from_preview=None, candidate=None, template_inde
         )
     if limit is not None and count > limit:
         raise ValueError(f'每份素材需要 {count} 个控件，剩余预算为 {limit}。请减少控件后重新试算。')
-    coordinate='top_left_grid_pixels' if target=='rectangles' or 'text_mode' in parameters else 'top_left_design_units'
+    coordinate='top_left_grid_pixels' if target!='text' or 'text_mode' in parameters else 'top_left_design_units'
     report={'schema':1,'generator':ASSET_GENERATOR,'source_kind':source_kind,'source_sha256':original,'source_size':source_size,'grid_size':list(size),'target':target,'controls':count,'coordinate_space':coordinate,
             'parameters':parameters, 'control_budget':{'limit':limit},
             'preview_kind':'quantized reference raster; not host rendering','external_process_started':False,'gil_written':False,'host_tested':False}
@@ -357,14 +362,17 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
     source_alpha = source_display.getchannel(3)
     source_mask = source_alpha.point([0]+[255]*255)
     source_size = list(image.size)
-    hardened_image = harden(image, parameters['alpha_min'])
+    hardened_image = image if target == 'shapes' else harden(image, parameters['alpha_min'])
     limit = parameters['max_controls']
     # A batch can explore the shared budget while retaining its per-asset feasibility reports.
     candidate_budget = limit if limit is not None else TRIAL_CONTROLS
     if exploration_budget is not None:
         candidate_budget = min(exploration_budget, limit if limit is not None else PLAYER_SCREEN_CONTROLS)
-    colors = parameters['colors']
-    candidates = [('original',size,colors)]
+    colors = parameters.get('colors', 1)
+    # A shared budget needs to know what fewer shapes would look like as well.
+    counts = [n for n in ([candidate_budget] if not explore else [candidate_budget // k for k in (1, 2, 4, 8)]) if n]
+    drawn = [(f'shapes-{n}', display_size, n) for n in dict.fromkeys(min(n, EDITOR_GROUP_CONTROLS) for n in counts)]
+    candidates = drawn[:] if target == 'shapes' else [('original',size,colors)]
     alternatives = [('fewer-colors',size,max(1,colors//2))]
     for name,scale in (('grid-75',Fraction(3,4)),('smaller-grid',Fraction(1,2)),
                        ('grid-25',Fraction(1,4)),('grid-12.5',Fraction(1,8)),
@@ -373,7 +381,7 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
             continue
         grid=tuple(math.ceil(dimension*scale) for dimension in size)
         alternatives.extend([(name,grid,colors),(name+'-fewer-colors',grid,max(1,colors//2))])
-    if explore:
+    if explore and target != 'shapes':
         candidates.extend(alternatives)
     # Text templates only take full-colour rgba-rows, so a colour limit cannot remove them.
     if target == 'text' or compare_templates:
@@ -393,10 +401,9 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
         else:
             source_display.convert('RGBA').save(stage/'source.png')
         for name, grid, palette_limit in candidates:
-            mode = {'adaptive-rects': 'adaptive-v1', 'lossless-rgba': 'exact-rgba-v1',
-                    'contour-rects': 'contour-v1'}.get(name, 'grid')
-            if mode == 'contour-v1' and any(row['parameters']['target'] == 'rectangles' and
-                                             row['controls'] <= candidate_budget and row['error'] == 0 for row in rows):
+            mode = 'exact-rgba-v1' if name == 'lossless-rgba' else 'shapes' if name.startswith('shapes') else 'grid'
+            if mode == 'shapes' and any(row['parameters']['target'] == 'rectangles' and
+                                        row['controls'] <= candidate_budget and row['error'] == 0 for row in rows):
                 continue
             if name.startswith('rgba-rows'):
                 mode = 'rgba-rows-v1'
@@ -409,14 +416,16 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
                 settings['target'] = 'text'
                 settings['text_mode'] = mode
                 del settings['colors']
+            elif mode == 'shapes':
+                settings = {'target': 'shapes', 'width': grid[0], 'height': grid[1], 'max_controls': palette_limit}
             elif mode != 'grid':
                 settings['rectangle_mode'] = mode
                 settings['max_controls'] = candidate_budget
-            if mode in ('adaptive-v1', 'rgba-rows-v1'):
+            if mode == 'rgba-rows-v1':
                 # Grid reports retain the historical default cutoff. The RGBA candidate
                 # keeps soft shadows and antialiased edges unless a cutoff was requested.
                 settings['alpha_min'] = options.get('alpha_min', 1)
-            elif mode in ('exact-rgba-v1', 'contour-v1'):
+            elif mode == 'exact-rgba-v1':
                 del settings['colors'], settings['alpha_min']
             compiled = compile_grid(hardened_image if mode == 'grid' else image, grid, settings['target'], settings)
             if compiled is None:
@@ -439,25 +448,13 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
             gained = ImageChops.subtract(mask,source_mask).histogram()[255]
             lost = ImageChops.subtract(source_mask,mask).histogram()[255]
             error=sum(ImageStat.Stat(delta).sum2)/(display_pixels*4*255**2)
-            adaptive_budget = candidate_budget
-            if (name == 'original' and target == 'rectangles' and has_foreground
-                    and adaptive_budget > 0
-                    and (error > 0 or controls > adaptive_budget or grid != display_size)
+            if (name == 'original' and target == 'rectangles' and has_foreground and candidate_budget > 0
+                    and (error > 0 or controls > candidate_budget or grid != display_size)
                     and not {'colors', 'alpha_min'}.intersection(options)
-                    and ('width' not in options or size == display_size)
-                    and options.get('step') in (None, 1) and display_pixels <= EXACT_MAX_PIXELS
-                    and all(n >= minimum for n, minimum in zip(display_size, min_grid))):
-                candidates.append(('lossless-rgba', display_size, colors))
-                if max(display_size) <= CONTOUR_MAX_SIDE:
-                    candidates.append(('contour-rects', display_size, colors))
-            if (name == 'original' and target == 'rectangles' and (controls or preserve_soft_alpha)
-                    and adaptive_budget > 0
-                    and (explore or controls > adaptive_budget or limit is not None or preserve_soft_alpha)
-                    and (controls > adaptive_budget or error > 0)):
-                longest = max(size)
-                adaptive_grid = tuple(max(1, round(n * min(longest, ADAPTIVE_MAX_SIDE) / longest)) for n in size)
-                if all(n >= minimum for n, minimum in zip(adaptive_grid, min_grid)):
-                    candidates.append(('adaptive-rects', adaptive_grid, colors))
+                    and ('width' not in options or size == display_size) and options.get('step') in (None, 1)):
+                if display_pixels <= EXACT_MAX_PIXELS and all(n >= minimum for n, minimum in zip(display_size, min_grid)):
+                    candidates.append(('lossless-rgba', display_size, colors))
+                candidates.extend(drawn)
             rows.append({
                 'name':name, 'parameters':settings, 'grid_size':list(grid), 'controls':controls,
                 **({'text_utf8_bytes':sum(len(tile['text'].encode('utf-8')) for tile in data['tiles'])} if settings['target'] == 'text' else {}),
@@ -506,7 +503,7 @@ def preview(source, output, *, display=None, min_grid=None, max_error=None, expl
             'display_source':'source.png','target':'compare' if compare_templates else target,'has_foreground':has_foreground,
             **({'by_template':by_template} if compare_templates else {}),
             'preview_kind':('rectangle reconstruction and encoded text reference before font rendering' if compare_templates
-                            else 'encoded text reference before font rendering' if target=='text' else 'software rectangle reference'),
+                            else 'encoded text reference before font rendering' if target=='text' else 'software reference of the image controls'),
             'error_metric':'normalized premultiplied RGBA MSE on the display grid',
             'checks':{'budget':{'status':budget_status,**budget,'feasible_candidates':feasible},
                       'quality':{'status':quality_status,'max_error':max_error,
@@ -572,7 +569,7 @@ def main(argv=None):
         c=s.add_parser(name,help=description)
         c.add_argument('source',nargs='?' if name=='generate' else None)
         c.add_argument('--out',required=True)
-        targets = ['auto','rectangles','text'] + (['compare'] if name == 'preview' else [])
+        targets = ['auto','rectangles','shapes','text'] + (['compare'] if name == 'preview' else [])
         c.description = ('试算一张图，或一份多素材清单（schema、max_controls、assets）按共用预算分配' if name == 'preview'
                          else '按试算报告生成素材；多素材报告不需要 --candidate')
         target_mode = c.add_mutually_exclusive_group() if name == 'generate' else c
@@ -595,10 +592,10 @@ def main(argv=None):
             c.add_argument('--candidate',metavar='NAME')
             c.add_argument('--template-index', type=int, help='用当前关卡的图片或文本框模板生成挂载 Lua')
             c.add_argument('--preview', action='store_true', help='运行生成的挂载 Lua 并交付素材预览图')
-    for name, description in (('fit','Fit primitives to an image or layer manifest'),
+    for name, description in (('fit','Take layers of pictures apart into interface controls, with a script that moves them'),
                               ('check','Inspect asset statistics'),('diff','Compare asset statistics'),
                               ('import-gia','Read calibrated native rectangle assets'),
-                              ('ui-gia','Write an interface image-group GIA from shapes'),
+                              ('ui-gia','Write a picture or shapes as an interface image-group GIA'),
                               ('gia-mode','Convert a GIA between classic and beyond mode'),
                               ('info','Inspect GIL UI import targets'),('text','Generate legacy text data'),
                               ('layouts','List supported rich-text layouts')):

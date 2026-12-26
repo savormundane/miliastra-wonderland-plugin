@@ -2,19 +2,20 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [dev]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
+    branches: [dev]
   schedule:
     - cron: '17 2 * * 1'
+    - cron: '47 2 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event.schedule || 'change' }}
   cancel-in-progress: true
 
 jobs:
@@ -25,6 +26,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       tests: ${{ steps.plan.outputs.tests }}
+      groups: ${{ steps.plan.outputs.groups }}
+      revision: ${{ steps.revision.outputs.sha }}
       packages: ${{ steps.plan.outputs.packages }}
       distribution_allowed: ${{ steps.distribution.outputs.allowed }}
     steps:
@@ -32,6 +35,17 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: ${{ github.event.schedule == '47 2 * * 1' && 'refs/heads/dev' || github.sha }}
+      - name: Pin all jobs to the same checkout
+        id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Check syntax and game imports on the minimum Python version
+        run: |
+          python -X pycache_prefix="$RUNNER_TEMP/py311" -m compileall -q scripts
+          python -B -S -c "import sys; sys.path.insert(0, 'scripts'); import game_build, game_update"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -82,11 +96,7 @@ jobs:
           enable-cache: false
       - name: Verify both Python locks represent the same dependencies
         if: steps.plan.outputs.locks == 'true'
-        shell: bash
-        run: |
-          uv lock --check --offline
-          uv export --locked --no-dev --no-emit-project --no-header --format requirements-txt --output-file "$RUNNER_TEMP/runtime-requirements.lock"
-          python -B -c "from pathlib import Path; import sys; assert Path('scripts/runtime-requirements.lock').read_text(encoding='utf-8') == Path(sys.argv[1]).read_text(encoding='utf-8'), 'Regenerate scripts/runtime-requirements.lock with uv export'" "$RUNNER_TEMP/runtime-requirements.lock"
+        run: python -B .github/sync_runtime.py --check
       - name: Lint GitHub Actions
         if: steps.plan.outputs.lint == 'true'
         shell: bash
@@ -98,10 +108,14 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           "$RUNNER_TEMP/actionlint" -shellcheck="" -pyflakes=""
 
-  windows:
-    name: Windows and Python 3.12.10
+  regressions:
+    name: Windows tests (${{ matrix.group }})
     needs: repository
     if: needs.repository.outputs.tests != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.repository.outputs.groups) }}
     runs-on: windows-2025
     timeout-minutes: 40
     env: &windows
@@ -120,11 +134,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.repository.outputs.revision }}
       - &python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           architecture: x64
+          cache: pip
+          cache-dependency-path: scripts/runtime-requirements.lock
       - &node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -149,16 +166,28 @@ jobs:
       - name: Run selected Python regressions
         env:
           TESTS: ${{ needs.repository.outputs.tests }}
+          GROUP: ${{ matrix.group }}
           MILIASTRA_TEST_GRAPH_REBUILD: ${{ github.event_name == 'schedule' && '1' || '0' }}
         shell: pwsh
         run: |
           if ($env:TESTS -eq 'all') {
-            python -B -m unittest discover -s scripts -v
+            python -B .github/ci_plan.py run $env:GROUP
           } else {
             Set-Location scripts
             $modules = $env:TESTS -split ' '
             python -B -m unittest -v @modules
           }
+
+  # Stable name required by the dev ruleset and release.py. A cancelled or
+  # missing matrix must never satisfy the gate for a selected test suite.
+  windows:
+    name: Windows and Python 3.12.10
+    needs: [repository, regressions]
+    if: always() && needs.repository.outputs.tests != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: test "${{ needs.repository.result }}" = success && test "${{ needs.regressions.result }}" = success
 
   packages:
     name: Build and exercise packages
@@ -199,6 +228,13 @@ jobs:
           foreach ($adapter in @('agent-plugins', 'codex', 'claude-code')) {
             python -B "$unpacked/scripts/install_smoke.py" --config $config --node (Get-Command node).Source --adapter $adapter --require-render
           }
+      - name: Exercise the exact candidate in DSH latest
+        if: needs.repository.outputs.distribution_allowed == 'true' && github.ref == 'refs/heads/dev'
+        env:
+          SOURCE_COMMIT: ${{ needs.repository.outputs.revision }}
+          CANDIDATE_RUN: ${{ github.run_id }}
+        shell: pwsh
+        run: python -B .github/dsh_acceptance.py "$env:RUNNER_TEMP/release" --record
       - name: Save checked release packages
         if: needs.repository.outputs.distribution_allowed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

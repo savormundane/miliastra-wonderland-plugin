@@ -508,6 +508,7 @@ def produce_summary(report):
         'file_count': len(files),
         **{k: report[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials') if k in report},
         'checks': checks,
+        **({'trial': report['trial']} if 'trial' in report else {}),
         'diagnostics': [],
     }
 

@@ -4,6 +4,9 @@ import json
 import re
 import shutil
 import subprocess
+import threading
+import time
+import weakref
 from pathlib import Path
 
 HOST = Path(__file__).with_name('lua_host.mjs')
@@ -106,11 +109,25 @@ def lua_execute(chunk, timeout=30):
     return LuaRef(host, '__miliastra_chunk')
 
 
+def watch(host, process):
+    """End a script that does not come back. One look every tenth of a second costs nothing beside a thread for each question."""
+    while process.poll() is None:
+        held = host()
+        if held is None:
+            return
+        until = held.until
+        del held
+        if until is not None and time.monotonic() >= until:
+            process.kill()
+            return
+        time.sleep(.1)
+
+
 class LuaHost:
     def __init__(self, source, *, mapping='main.lua', canvas=(1600, 900), templates=None, params=None,
                  variables=None, timeout=10, pointer=False):
         self.timeout = timeout
-        self.serial = 0
+        self.serial, self.until = 0, None
         env = None
         if pointer:
             from beyond_backend import BUNDLED
@@ -118,6 +135,7 @@ class LuaHost:
             env = native_canvas_environment(native_library_path(BUNDLED))
         self.process = subprocess.Popen([node_command(), str(HOST)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, text=True, encoding='utf-8', env=env)
+        threading.Thread(target=watch, args=(weakref.ref(self), self.process), daemon=True).start()
         if source is None:
             return
         try:
@@ -129,29 +147,23 @@ class LuaHost:
             raise
 
     def request(self, op, **fields):
-        import threading
-
         line = json.dumps({'op': op, **fields}, ensure_ascii=False) + '\n'
-        result = {}
-
-        def exchange():
-            try:
-                self.process.stdin.write(line)
-                self.process.stdin.flush()
-                result['line'] = self.process.stdout.readline()
-            except (OSError, ValueError) as exc:
-                result['error'] = exc
-
-        worker = threading.Thread(target=exchange, daemon=True)
-        worker.start()
-        worker.join(self.timeout)
-        if worker.is_alive():
+        answer, self.until = '', time.monotonic() + self.timeout
+        try:
+            self.process.stdin.write(line)
+            self.process.stdin.flush()
+            answer = self.process.stdout.readline()
+        except (OSError, ValueError):
+            pass
+        finally:
+            late, self.until = time.monotonic() >= self.until, None
+        if late and not answer:
             self.close()
             raise ValueError(f'客户端 Lua 运行超过 {self.timeout} 秒，可能有死循环。')
-        if not result.get('line'):
+        if not answer:
             detail = self.process.stderr.read()[-1200:] if self.process.poll() is not None else ''
             raise ValueError('客户端 Lua 运行时意外退出：' + detail)
-        reply = json.loads(result['line'])
+        reply = json.loads(answer)
         if not reply.pop('ok'):
             raise LuaHostError(reply['error'])
         return reply

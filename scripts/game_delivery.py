@@ -61,7 +61,10 @@ def seal(folder, report=None, *, kind='production', parent=None, revision=None, 
             result['game']['playtest'] = 'level/play.html'
     for filename in ('read-report.json', 'update-report.json'):
         if (level / filename).is_file():
-            write_json(level / filename, {**read_json(level / filename),
+            details = read_json(level / filename)
+            if 'trial' in details:
+                result['trial'] = details['trial']
+            write_json(level / filename, {**details,
                                           **{k: result[k] for k in ('version', 'playtest', 'playtest_unavailable', 'trials', 'signal_receipts') if k in result}})
     inputs = {relative(name): digest for name, digest in result.get('inputs', {}).items()}
     for name, digest in inventory(source).items():

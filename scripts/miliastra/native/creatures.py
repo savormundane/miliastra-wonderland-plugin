@@ -207,7 +207,7 @@ def place_creatures(data, op):
             continue
         keys(item, ('key', 'name', 'template_id', 'position_m', 'rotation_deg', 'scale'), ('key', 'name', 'template_id', 'position_m'), where)
         template = select_record(templates, 1, item['template_id'], 'Creature template')
-        if get(template, 9, 0) != 4 or not CREATURE_ID_START <= item['template_id'] <= CREATURE_ID_END:
+        if not CREATURE_ID_START <= item['template_id'] <= CREATURE_ID_END:
             raise Problem(f'{where} 的 template_id 须是造物')
         ident += 1
         while vi(ident) in data:

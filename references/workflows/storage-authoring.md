@@ -109,4 +109,4 @@ schema 3 可声明 `compatible_record_version` 指定一个较低版本。此时
 
 diagnose可额外接收slot、session、expected_revision、revision。使用任一新字段时必须同时提供slot和session；按玩家、槽位、会话、请求和交付摘要分组，避免重连后请求号复用混淆日志。旧日志格式继续可读，日志内容不会作为命令执行。
 
-用 `storage inspect` 查看最终 GIL 的存档声明，按 [联合模型](joint-simulation.md) 检查实际执行的保存路径、重复或迟到回复与隔离。试玩中用 `storage diagnose` 对照同一玩家、槽位和交付文件的记录。真实持久化按[证据等级](validation.md)记录。
+用 `storage inspect` 查看最终 GIL 的存档声明，按 [联合场景](joint-simulation.md) 检查实际执行的保存路径、重复或迟到回复与隔离。试玩中用 `storage diagnose` 对照同一玩家、槽位和交付文件的记录。真实持久化按[证据等级](validation.md)记录。

@@ -67,11 +67,11 @@ MCP 工具（[`scripts/miliastra/mcp`](../scripts/miliastra/mcp)）和 CLI（[`s
 | | `create_game` | 仅有插件写入能力时，接收受限的自包含描述和可选的界面脚本，可绑定原版续改 |
 | | `produce` | 按[游戏描述](../references/workflows/game.md)或任务配置制作产物并另存，装配[玩法组件](../references/workflows/gameplay-components.md)，执行作者声明的[回归用例](../references/workflows/playtest-recording.md#回归用例)；读回已有关卡、把改动写回关卡也交给它 |
 | Lua 检查与模拟 | `client_check` | 定位 Lua 语法错误，按需检查 API 调用；装了 LuaLS 时可加查类型 |
-| | `simulate` | 依成品实际挂载试走路线、运行联合模拟、绘制画面与[试玩复盘](../references/workflows/playtest-recording.md) |
+| | `simulate` | [自动试玩关卡](../references/workflows/level-play.md)、依成品实际挂载试走指定路线、脚本启动检查、联合场景、界面预览与[试玩复盘](../references/workflows/playtest-recording.md) |
 | | `experiment_run` | 按种子和策略运行离线 Lua 模拟 |
 | | `experiment_compare` | 配对比较两份观察报告 |
 | 界面素材 | `asset_preview` | 按目标尺寸比较原图和图元方案 |
-| | `asset_fit` | 在整图预算内拟合素材并生成动画挂载 Lua |
+| | `asset_fit` | 把图片分层拼成界面控件并生成动画挂载 Lua |
 | | `asset_generate` | 生成选定素材，可直接预览挂载效果 |
 | 静态布景 | `scene_catalogue` | 从原生样本提取静态布景模板 |
 | | `scene_build` | 按布景配置导出静态 GIA |

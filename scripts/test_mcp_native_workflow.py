@@ -152,16 +152,10 @@ class NativeWorkflowTests(unittest.TestCase):
         async def run():
             async with Client(self.server) as client:
                 params = {'spec': gil.name, 'sha256': sha_file(gil)}
-                unselected = await self.call(client, 'simulate', {**params, 'output': 'choose'}, 'failed')
-                diag = unselected['result']['diagnostics'][0]
-                self.assertEqual(diag['code'], 'lua_mapping_required')
-                self.assertEqual(set(diag['available_mappings']), set(scripts))
-                entrance = self.project / 'entrance.gil'
-                empty = await self.call(client, 'simulate', {
-                    'spec': entrance.name, 'sha256': sha_file(entrance), 'output': 'empty',
-                }, 'not_applicable')
-                self.assertEqual(empty['result']['diagnostics'][0]['code'], 'lua_no_scripts')
-                self.assertIsNone(empty['output'])
+                # Without a script chosen the whole level is played.
+                whole = await self.call(client, 'simulate', {**params, 'output': 'whole'})
+                self.assertEqual([row['kind'] for row in whole['result']['problems']], ['no_ending'])
+                self.assertTrue((self.outputs / 'whole' / 'simulation.json').is_file())
                 for name, status in (('main.lua', 'passed'), ('other.lua', 'failed')):
                     report = (await self.call(client, 'client_check', {'input': gil.name, 'mapping': name}))['result']
                     startup_args = report['startup_arguments']
@@ -650,26 +644,12 @@ class NativeWorkflowTests(unittest.TestCase):
                                  (115, 5, 1))
                 self.assertEqual(mount['controls'] + 1, 122)  # The existing mount root also occupies the screen.
                 self.assertEqual(mount['text_utf8_bytes'], 96576)
-                self.assertIsNone(result['quality']['target_reached'])
                 self.assertEqual(sha_file(output / 'mounted.lua'), sha_file(sample / config.parent / 'mounted.lua'))
                 self.assertEqual(read_json(output / 'beyond.json')['scripts'][0]['sha256'], mount['sha256'])
                 self.assertEqual(read_json(output / 'catalog.json')['total_controls'], mount['controls'])
-                self.assertEqual([row['target'] for row in result['layers']], ['text', 'native-ellipses'])
+                self.assertEqual([row['target'] for row in result['layers']], ['text', 'shapes'])
 
                 settings = read_json(self.project / config)
-                unknown = self.project / 'unknown-circle.json'
-                write_json(unknown, {**settings, 'mount': {**settings['mount'], 'circle_image_id': 200001}})
-                failed = await client.call_tool('asset_fit', {**args, 'spec': unknown.name,
-                                                              'preview': True, 'output': 'unknown'})
-                self.assertTrue(failed.is_error)
-                failure = failed.structured_content
-                self.assertIsNone(failure['output'])
-                self.assertFalse((self.outputs / 'unknown').exists())
-                diag = Path(failure['diagnostics_output'])
-                self.assertTrue((diag / 'mounted.lua').is_file())
-                self.assertIsNone(failure['result']['asset_preview']['screenshot'])
-                self.assertFalse(any(isinstance(block, types.ImageContent) for block in failed.content))
-
                 write_json(self.project / config, {**settings, 'max_total_controls': mount['controls'] - 1})
                 refused = await client.call_tool('asset_fit', {**args, 'output': 'one-short'})
                 self.assertTrue(refused.is_error, refused)
@@ -678,6 +658,8 @@ class NativeWorkflowTests(unittest.TestCase):
         asyncio.run(run())
 
     def test_fit_mount_uses_the_same_lua_for_beyond(self):
+        from miliastra.assets.pipeline import wrong
+
         sample = PLUGIN / 'samples/creator-demos/png'
         source = self.project / 'checkpoint-marker.png'
         spec = self.project / 'fit.json'
@@ -696,8 +678,7 @@ class NativeWorkflowTests(unittest.TestCase):
                 count = layer['controls']
                 self.assertGreater(count, 0)
                 self.assertLessEqual(count, 20)
-                self.assertEqual(layer['refinement']['spill_pixels'], 0)
-                self.assertTrue(layer['refinement']['worst_regions'])
+                self.assertLess(layer['error'], .01)
                 self.assertEqual(response['inputs_sha256']['input'], source_digest)
                 mounted = output / 'mounted.lua'
                 mounted_sha256 = sha_file(mounted)
@@ -731,12 +712,10 @@ class NativeWorkflowTests(unittest.TestCase):
                     self.assertFalse(thumbnail.data in json.dumps(preview))
                     render = read_json(rendered / 'render.json')
                     self.assertEqual(len(render['paint']), count)
-                    self.assertTrue(all(row['primitive'] == 'rect' for row in render['paint']))
                     with Image.open(rendered / 'preview.png') as image, Image.open(output / 'image/preview.png') as fit:
                         x, y = image.width // 2, image.height // 2
                         actual = image.crop((x - 72, y - 72, x + 72, y + 72))
-                        expected = fit.resize((144, 144), Image.Resampling.NEAREST)
-                        self.assertEqual(actual.convert('RGBa').tobytes(), expected.convert('RGBa').tobytes())
+                        self.assertLess(wrong(actual.resize(fit.size, Image.Resampling.BOX), fit), .002)
                 self.assertEqual(sha_file(source), source_digest)
 
         asyncio.run(run())
@@ -885,9 +864,9 @@ class NativeWorkflowTests(unittest.TestCase):
                 digests = response["outputs_sha256"]
                 self.assertEqual(digests, {name: sha_file(output / name) for name in files})
                 asset = read_json(output / "asset.json")
-                self.assertEqual(len(asset["data"]["rects"]), candidate["controls"])
+                self.assertEqual(len(asset["data"]["shapes"]), candidate["controls"])
                 lua = lua_execute((output / "data.lua").read_text(encoding="utf-8"))
-                self.assertEqual((lua.maxRects, len(lua.rects)), (candidate["controls"], candidate["controls"]))
+                self.assertEqual(len(lua.shapes), candidate["controls"])
                 image, = [item for item in delivered.content if item.type == "image"]
                 with Image.open(BytesIO(b64decode(image.data))) as thumbnail:
                     self.assertEqual(thumbnail.size, (144, 96))
@@ -1616,13 +1595,27 @@ class NativeWorkflowTests(unittest.TestCase):
                 preview = await client.call_tool('scene_preview', {'input': '旧作.gil', 'output': '外观'})
                 self.assertFalse(preview.is_error, preview)
                 manifest = preview.structured_content['result']
-                authored = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')['scene']
+                description = read_json(PLUGIN / 'samples/creator-demos/ferry/game.json')
+                authored = description['scene']
                 models = {m['key']: len(m['parts']) for m in authored['models']['elements']}
                 expected = sum(models[o['model']] if 'model' in o else 1 for o in authored['objects'])
                 self.assertEqual(manifest['coverage']['current']['appearance']['parts'], expected)
                 images = [i for i in preview.content if isinstance(i, types.ImageContent)]
                 self.assertEqual(len(images), 3)
                 self.assertEqual(sha(b64decode(images[-1].data)), manifest['files']['appearance.png'])
+
+                # The same export supports both automatic exploration and author-defined routes.
+                params = {'spec': '旧作.gil', 'sha256': sha_file(source)}
+                auto = await self.call(client, 'simulate', dict(params, output='自动试玩'))
+                self.assertEqual(auto['result']['kind'], 'game_play')
+                self.assertEqual(auto['result']['level_sha256'], params['sha256'])
+                self.assertTrue(auto['result']['plays'])
+                selected = await self.call(client, 'simulate', dict(
+                    params, trials=description['trials'], output='过桥复测'))
+                self.assertEqual(selected['result']['schema'], 'miliastra-trials/v1')
+                self.assertEqual(selected['result']['level_sha256'], params['sha256'])
+                self.assertEqual({row['name'] for row in selected['result']['cases']}, set(description['trials']))
+                self.assertEqual(sha_file(self.project / '旧作.gil'), params['sha256'])
 
         asyncio.run(run())
 

@@ -31,7 +31,6 @@ function OnStart()
         return
     end
     started = true
-    local hasEllipses = false
     local textCount, hasText = 0, false
     local ok, detail = pcall(function()
         for layerIndex, layer in ipairs(LAYERS) do
@@ -43,7 +42,7 @@ function OnStart()
             if keys and #keys > 0 then
                 track = {keys = keys, index = 1, parts = {}, sx = sx, sy = sy, dx = 0, dy = 0}
                 tracks[#tracks + 1] = track
-                if MOUNT.motion.container_template_index and #(layer.rects or layer.ellipses or layer.tiles) > 0 then
+                if MOUNT.motion.container_template_index and #(layer.rects or layer.shapes or layer.tiles) > 0 then
                     local group = game.InstantiateClientUIControl(MOUNT.motion.container_template_index, script.object)
                     assert(group and group.alive, "无法创建动画图层。请核对空容器模板索引和剩余控件预算。")
                     track.group = group
@@ -76,9 +75,15 @@ function OnStart()
             for i, rgba in ipairs(layer.palette or {}) do
                 colors[i] = Color.FromRGBA(table.unpack(rgba))
             end
-            if layer.ellipses then hasEllipses = true end
-            for _, primitive in ipairs(layer.ellipses or layer.rects or {}) do
-                local x, y, w, h, index, rotation = table.unpack(primitive)
+            for _, primitive in ipairs(layer.shapes or layer.rects or {}) do
+                -- A pixel rectangle counts from its corner, a shape from its middle.
+                local x, y, w, h, index, image, rotation
+                if layer.shapes then
+                    image, x, y, w, h, rotation, index = table.unpack(primitive)
+                else
+                    x, y, w, h, index = table.unpack(primitive)
+                    x, y = x + w / 2, y + h / 2
+                end
                 local tile = game.InstantiateClientUIControl(MOUNT.template_index, parent)
                 assert(tile and tile.alive, "无法创建图片图元。请核对图片模板索引和关卡控件预算。")
                 tiles[#tiles + 1] = tile
@@ -87,12 +92,12 @@ function OnStart()
                 tile:SetAnchorMax(0.5, 0.5)
                 tile:SetPivot(0.5, 0.5)
                 tile:SetSizeDelta(w * sx, h * sy)
-                if layer.ellipses then
-                    tile:SetImage(Enum.ImageSource.StaticReference, MOUNT.circle_image_id)
+                if image then
+                    tile:SetImage(Enum.ImageSource.StaticReference, image)
                     tile:SetLocalRotation(0, 0, rotation)
                 end
-                local px = (x + w / 2 - layer.w / 2) * sx
-                local py = (layer.h / 2 - y - h / 2) * sy
+                local px = (x - layer.w / 2) * sx
+                local py = (layer.h / 2 - y) * sy
                 tile:SetAnchoredPosition(px, py)
                 if track and not track.group then
                     track.parts[#track.parts + 1] = {tile = tile, x = px, y = py}
@@ -111,7 +116,7 @@ function OnStart()
     if hasText then
         print("已创建 " .. textCount .. " 个图元文本框、" .. (#tiles - textCount) .. " 个图片控件。")
     else
-        print("已创建 " .. #tiles .. (hasEllipses and " 个图片图元。" or " 个拟合矩形。"))
+        print("已创建 " .. #tiles .. " 个图片控件。")
     end
 end
 

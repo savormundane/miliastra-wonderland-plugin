@@ -22,6 +22,7 @@ TEAM = '队伍序号'     # which team of players.teams a player is in, counted 
 KIND = '元件名'        # what a unit is, read by the level when the unit is gone
 COMPARE = ('==', '>', '>=', '<', '<=')
 OUTCOMES = {'win': '胜利', 'lose': '失败'}
+ENDINGS = {**OUTCOMES, 'draw': '未定', 'escape': '逃跑'}
 
 
 class RuleError(ValueError):
@@ -75,12 +76,15 @@ class World:
         self.level = level or {}                                    # level variable name -> type
         self.signals, self.objects = signals, objects
         self.names = names or {}        # currency, item, status, element, control, card_selector, environment -> keys
+        self.pictures: set[str] = set()     # pictures on the screen
+        self.riding: dict[str, bool] = {}   # camera -> whether it rides on an object
         self.look_up = look_up or (lambda kind, value, label: value)
         self.music_seconds = lambda ident: 600.0
         self.watched: set[str] = set()  # variables whose changes some rule waits for
         self.uses_sequence = False
         self.sequences: set[str] = set()
         self.motions: dict[str, str] = {}
+        self.shows_effects: set[str] = set()   # objects and elements an effect is shown on
 
     def sequence_for(self, signal):
         """Snapshot channels can skip numbers. An ordered channel must have its own counter."""
@@ -98,6 +102,8 @@ class World:
         if value not in self.names.get(kind, ()):
             have = '、'.join(sorted(self.names.get(kind, ()))) or '还没有'
             raise RuleError(f'{label}：没有叫 {value!r} 的{word}（{have}）')
+        if kind == 'control' and value in self.pictures:
+            kind = 'control_group'      # a picture is a group of controls
         return f'native_id({_text(kind + ":" + value)})'
 
 
@@ -154,6 +160,7 @@ DOWN = ('down', 'def on_玩家所有角色倒下时(self, 玩家实体, 原因):
 REVIVED = ('revived', 'def on_玩家所有角色复苏时(self, 玩家实体):')
 CHANGED = ('changed', 'def on_自定义变量变化时(self, 事件源实体, 事件源GUID, 变量名, 变化前值: "整数", 变化后值: "整数"):')
 GONE = ('gone', 'def on_实体销毁时(self, 事件源实体, 事件源GUID, 位置, 朝向, 实体类型, 阵营, 伤害来源, 归属者实体, 自定义变量组件快照):')
+USED = ('used', 'def on_背包内道具被使用时(self, 道具持有者实体, 道具持有者GUID, 道具配置ID, 使用数量):')
 CAST = ('cast', 'def on_技能节点调用时(self, 调用者实体, 调用者GUID, 参数1, 参数2, 参数3):')
 MINE = ['玩家 = self.owner_entity']
 
@@ -199,11 +206,11 @@ class Book:
             return self.add(self.level(), CREATED, do, label + '.do', player=False)
         if when in ('join', 'down', 'revived'):
             return self.add(self.player(), {'join': CREATED, 'down': DOWN, 'revived': REVIVED}[when], do, label + '.do', opening=MINE)
-        kinds = {'button', 'every', 'var', 'defeated', 'skill'}
+        kinds = {'button', 'every', 'var', 'defeated', 'skill', 'use'}
         kind = next(iter(set(when) & kinds), None) if isinstance(when, dict) else None
         if kind is None:
             raise RuleError(f'{label}.when 写 "start"、"join"、"down"、"revived"，或 {{"button": …}}、{{"every": 秒}}、{{"var": …, ">=": …}}、'
-                            '{"defeated": …}、{"skill": …}')
+                            '{"defeated": …}、{"skill": …}、{"use": …}')
         if kind != 'var' and set(when) != {kind}:
             raise RuleError(f"{label}.when：{kind} 不认识 {'、'.join(sorted(set(when) - {kind}))}")
         if kind == 'button':
@@ -238,6 +245,9 @@ class Book:
             world.known('skill', when['skill'], label + '.when', '技能')
             self.add(self.character(), CAST, do, label + '.do', test=f'参数1 == {_text(when["skill"])}',
                      opening=['玩家 = 获取角色归属的玩家实体(self.game, self.owner_entity)'])
+        elif kind == 'use':
+            used = world.known('item', when['use'], label + '.when', '道具')
+            self.add(self.character(), USED, do, label + '.do', test=f'道具配置ID == 配置ID({used})', opening=['玩家 = 获取角色归属的玩家实体(self.game, self.owner_entity)'])
         else:
             name = when['var']
             sheet = self.level() if name in world.level else self.player()
@@ -386,8 +396,12 @@ class Writer:
     def condition(self, rule: Any, depth: int, label: str) -> str:
         if isinstance(rule, dict) and set(rule) == {'team'}:
             return f'{self.read(TEAM, depth, label)} == {self.team(rule["team"], label)}'
+        if isinstance(rule, dict) and set(rule) == {'achieved'}:
+            name = self.fresh('完成')
+            self.emit(depth, f'{name}: "布尔值" = 查询成就是否完成(self.game, 目标实体={self.someone(label)}, 成就序号={self.world.known("achievement", rule["achieved"], label, "成就")})')
+            return name
         if not isinstance(rule, dict) or len({'var', 'item', 'currency'} & set(rule)) != 1:
-            raise RuleError(f'{label}：条件写 var（变量）、item（道具）或 currency（货币）之一，再写一个比较；或只写 team（玩家在哪一队）')
+            raise RuleError(f'{label}：条件写 var（变量）、item（道具）或 currency（货币）之一，再写一个比较；或只写 team（玩家在哪一队）、achieved（完成了哪个成就）')
         if 'var' in rule:
             return _compare(rule, self.read(rule['var'], depth, label), label, extra=('var',))
         kind = 'item' if 'item' in rule else 'currency'
@@ -577,8 +591,28 @@ class Writer:
 
     def do_effect(self, value, action, depth, label):
         ident, unit = self.world.look_up('effect', value, label), self.unit(action, depth, label)
+        if 'on' in action:
+            self.world.shows_effects.add(self.sheet.place if action['on'] == 'self' else action['on'])
         self.emit(depth, f'播放限时特效(self.game, 特效资产={ident}, 目标实体={unit}, 挂接点名称="GI_RootNode", 是否跟随目标运动=True, 是否跟随目标旋转=True, '
                          f'位置偏移=(0.0, 0.0, 0.0), 旋转偏移=(0.0, 0.0, 0.0), 缩放倍率={_float(action.get("scale", 1), label + ".scale", .01, 50)}, 是否播放自带的音效=True)')
+
+    def do_sound_on(self, value, action, depth, label, on=True):
+        """The sounds of a thing itself, by their place in its list."""
+        self.emit(depth, f'启动暂停指定音效播放器(self.game, 目标实体={self.target(value, depth, label)}, 音效播放器序号={_num(action.get("number", 1), label + ".number")}, 是否恢复={on})')
+
+    def do_sound_off(self, value, action, depth, label):
+        self.do_sound_on(value, action, depth, label, False)
+
+    def do_camera(self, value, action, depth, label):
+        """Another camera for this player. One that rides on an object also says which object."""
+        if value == 'back':
+            return self.emit(depth, f'重置玩家镜头跟随实体(self.game, 玩家实体={self.someone(label)})')
+        self.world.known('camera', value, label, '镜头')
+        if self.world.riding.get(value, False) != ('on' in action):
+            raise RuleError(f'{label}：mode 为 object 的镜头要写 on（跟着哪个物件），其他镜头不写')
+        if 'on' in action:
+            return self.emit(depth, f'设置玩家镜头跟随实体(self.game, 玩家实体={self.someone(label)}, 跟随实体={self.target(action["on"], depth, label + ".on")}, 物件镜头名称={_text(value)})')
+        self.emit(depth, f'切换主镜头模板(self.game, 目标玩家列表=[{self.someone(label)}], 镜头模板名称={_text(value)})')
 
     def do_sky(self, value, action, depth, label):
         ident = self.world.known('environment', value, label, '天空')
@@ -613,6 +647,29 @@ class Writer:
 
     def do_rank(self, value, action, depth, label):
         self.emit(depth, f'设置玩家结算排名数值(self.game, 玩家实体={self.someone(label)}, 排名数值={self.value(value, depth, label)})')
+
+    def do_leaderboard(self, value, action, depth, label):
+        board = self.world.known('leaderboard', value, label, '排行榜')
+        if 'value' not in action:
+            raise RuleError(f'{label}：写 {{"leaderboard": "排行榜", "value": 变量名或整数}}')
+        slot = self.fresh('玩家序号')
+        self.emit(depth, f'{slot}: "整数" = 根据玩家GUID获取玩家序号(self.game, 玩家GUID=以实体查询GUID(self.game, 实体={self.someone(label)}))')
+        self.emit(depth, f'以整数设置玩家排行榜分数(self.game, 玩家序号列表=[{slot}], 排行榜分数={self.value(action["value"], depth, label + ".value")}, 排行榜序号={board})')
+
+    def do_achieve(self, value, action, depth, label):
+        one, who = self.world.known('achievement', value, label, '成就'), self.someone(label)
+        if 'to' in action:
+            return self.emit(depth, f'设置成就进度计数(self.game, 设置实体={who}, 成就序号={one}, 进度计数={self.value(action["to"], depth, label + ".to")})')
+        self.emit(depth, f'增加成就进度计数(self.game, 变更实体={who}, 成就序号={one}, 进度计数增加值={self.value(action.get("by", 1), depth, label + ".by")})')
+
+    def do_score_group(self, value, action, depth, label):
+        self.emit(depth, f'切换玩家竞技段位生效的计分组(self.game, 玩家实体={self.someone(label)}, 计分组序号={self.world.known("score_group", value, label, "计分组")})')
+
+    def do_rank_points(self, value, action, depth, label):
+        """What this player's ranked points change by when the round ends so for them."""
+        if action.get('for') not in ENDINGS:
+            raise RuleError(f"{label}：for 写哪种结局时给这个分数：{'、'.join(ENDINGS)}")
+        self.emit(depth, f'设置玩家段位变化分数(self.game, 玩家实体={self.someone(label)}, 结算状态="{ENDINGS[action["for"]]}", 变化分数={self.value(value, depth, label)})')
 
     def do_result(self, value, action, depth, label):
         """A line of the player's row on the final scoreboard."""
@@ -672,6 +729,8 @@ ACTIONS = {'add': ('by',), 'set': ('to',), 'if': ('then', 'else'), 'chance': ('t
            'heal': ('on',), 'hurt': ('on',), 'revive': (), 'status': ('on', 'layers'), 'clear_status': ('on',),
            'give': ('amount',), 'take': ('amount',), 'open_shop': (), 'choose': (),
            'show_ui': (), 'hide_ui': (), 'sound': (), 'music': (), 'effect': ('on', 'scale'), 'sky': (), 'clock': (), 'notify': (),
+           'sound_on': ('number',), 'sound_off': ('number',), 'camera': ('on',),
+           'leaderboard': ('value',), 'achieve': ('by', 'to'), 'score_group': (), 'rank_points': ('for',),
            'rank': (), 'result': ('value', 'order'), 'finish': ('others', 'team')}
 
 
@@ -681,8 +740,6 @@ CASE_COMPARE = {'==': operator.eq, '>': operator.gt, '>=': operator.ge, '<': ope
 
 def _lua_text(template: str, fields: list[str], values: str, label: str) -> str:
     """Turn 'coins {score} / 10' into a Lua concatenation over the signal's field values."""
-    import re
-
     parts, at = [], 0
     for match in re.finditer(r'\{([^{}]+)\}', template):
         if match.start() > at:
@@ -702,7 +759,6 @@ def screen_script(labels: Any, signals: dict[str, dict[str, Any]], defaults: dic
     if not isinstance(labels, list) or not labels:
         raise RuleError('ui.labels 须是非空列表')
     import math
-    import re
 
     templates, lines, handlers, names, counters = [], [], {}, set(), []
     lines += ['local labels = {}', '', 'local function place(template, name, ax, ay, x, y, w, h)',

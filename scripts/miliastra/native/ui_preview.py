@@ -1,97 +1,75 @@
-"""Software preview of interface image-group elements (the normalized input of ``assets ui-gia``).
-
-Draws rectangles, ellipses, triangles, stars, rings and text boxes with Pillow, centre origin and Y up,
-so a group can be checked before it is imported. Fonts and fine detail follow the editor.
-"""
+"""Software preview of a picture made of interface controls. Fonts and fine detail follow the game."""
 import math
 from pathlib import Path
 
+from PIL import Image, ImageDraw, ImageFont
+
+FONTS = ('C:/Windows/Fonts/msyh.ttc', 'C:/Windows/Fonts/simhei.ttf', '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+         '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc', '/System/Library/Fonts/PingFang.ttc')
+
 
 def _font(size):
-    from PIL import ImageFont
-    for path in ('C:/Windows/Fonts/msyh.ttc', 'C:/Windows/Fonts/simhei.ttf',
-                 '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
-                 '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc',
-                 '/System/Library/Fonts/PingFang.ttc'):
-        if Path(path).exists():
-            return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
+    return next((ImageFont.truetype(path, size) for path in FONTS if Path(path).exists()), None) or ImageFont.load_default(size)
 
 
-def _star(points, w, h):
-    out = []
-    for i in range(points * 2):
-        a = math.pi / 2 + i * math.pi / points
-        k = 1.0 if i % 2 == 0 else (0.38 if points == 5 else 0.3)
-        out.append((math.cos(a) * w / 2 * k, math.sin(a) * h / 2 * k))
-    return out
+def _star(points, inner):
+    return [(math.cos(a) / 2 * k, math.sin(a) / 2 * k) for n in range(points * 2)
+            for a, k in [(math.pi / 2 + n * math.pi / points, 1 if n % 2 == 0 else inner)]]
 
 
-def render(document, size=None, scale=1.0, background=(16, 20, 28)):
-    """Draw normalized interface elements (Y up, origin at the centre) onto an RGBA image."""
-    from PIL import Image, ImageDraw
-    elements = document['elements']
-    if size is None:
-        xs, ys = [], []
-        for e in elements:
-            w, h = (e['size']['rx'] * 2, e['size']['ry'] * 2) if e['type'] == 'ellipse' else (e['size']['width'], e['size']['height'])
-            r = math.hypot(w, h) / 2
-            xs += [e['center']['x'] - r, e['center']['x'] + r]
-            ys += [e['center']['y'] - r, e['center']['y'] + r]
-        half_w = max(abs(v) for v in xs) + 16
-        half_h = max(abs(v) for v in ys) + 16
-        size = (2 * half_w, 2 * half_h)
-    width, height = int(size[0] * scale), int(size[1] * scale)
-    image = Image.new('RGBA', (width, height), (0, 0, 0, 0) if background is None else background + (255,))
-    for e in elements:
-        layer = Image.new('RGBA', image.size, (0, 0, 0, 0))
-        draw = ImageDraw.Draw(layer)
-        cx, cy = e['center']['x'], e['center']['y']
-        if e['type'] == 'ellipse':
-            w, h = e['size']['rx'] * 2, e['size']['ry'] * 2
-        else:
-            w, h = e['size']['width'], e['size']['height']
-        rot = math.radians(e['rotation']['z'])
-        packed = e['packed_color']
-        rgba = ((packed >> 16) & 255, (packed >> 8) & 255, packed & 255, packed >> 24)
-        kind = e['type']
-        if kind == 'rectangle':
-            local = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
-        elif kind == 'ellipse':
-            local = [(math.cos(i * math.pi / 48) * w / 2, math.sin(i * math.pi / 48) * h / 2) for i in range(96)]
-        elif kind == 'triangle':
-            local = [(0, h / 2), (-w / 2, -h / 2), (w / 2, -h / 2)]
-        elif kind == 'four_point_star':
-            local = _star(4, w, h)
-        elif kind == 'five_point_star':
-            local = _star(5, w, h)
-        elif kind == 'ring':
-            local = None
-        else:
-            local = None
-        if local is not None:
-            pts = []
-            for x, y in local:
-                rx = x * math.cos(rot) - y * math.sin(rot) + cx
-                ry = x * math.sin(rot) + y * math.cos(rot) + cy
-                pts.append((width / 2 + rx * scale, height / 2 - ry * scale))
-            draw.polygon(pts, fill=rgba)
-        elif kind == 'ring':
-            box = [width / 2 + (cx - w / 2) * scale, height / 2 - (cy + h / 2) * scale,
-                   width / 2 + (cx + w / 2) * scale, height / 2 - (cy - h / 2) * scale]
-            draw.ellipse(box, outline=rgba, width=max(1, int(min(w, h) * 0.12 * scale)))
-        if kind == 'textbox':
-            box = e['textbox']
-            tp = box['packed_color']
-            font = _font(max(1, int(box['font_size'] * scale)))
-            lines = box['text'].split('\n')
-            heights = [draw.textbbox((0, 0), line or ' ', font=font) for line in lines]
-            total = sum(b[3] - b[1] for b in heights) + 4 * (len(lines) - 1)
-            y = height / 2 - cy * scale - total / 2
-            for line, b in zip(lines, heights):
-                lw = b[2] - b[0]
-                draw.text((width / 2 + cx * scale - lw / 2 - b[0], y - b[1]), line, font=font,
-                          fill=((tp >> 16) & 255, (tp >> 8) & 255, tp & 255, 255))
-                y += b[3] - b[1] + 4
-        image = Image.alpha_composite(image, layer)
-    return image
+ROUND = [(math.cos(n * math.pi / 48) / 2, math.sin(n * math.pi / 48) / 2) for n in range(96)]
+OUTLINES = {100001: [(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)], 100002: ROUND, 100003: [(0, .5), (-.5, -.5), (.5, -.5)],
+            100004: _star(4, .3), 100005: _star(5, .38), 100006: ROUND}
+
+
+def _fill(layer, points, color):
+    """Colour the pixels whose middle lies inside the outline."""
+    crossings = {}
+    for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+        if y0 > y1:
+            x0, y0, x1, y1 = x1, y1, x0, y0
+        for y in range(max(0, math.ceil(y0 - .5)), min(layer.height, math.ceil(y1 - .5))):
+            crossings.setdefault(y, []).append(x0 + (y + .5 - y0) * (x1 - x0) / (y1 - y0))
+    for y, found in crossings.items():
+        found.sort()
+        for left, right in zip(found[::2], found[1::2]):
+            first, last = max(0, math.ceil(left - .5)), min(layer.width, math.ceil(right - .5))
+            if last > first:
+                layer.paste(color, (first, y, last, y + 1))
+
+
+def render(drawing, size=None):
+    """The drawing on a transparent picture of its own size. Other platform pictures are shown as plain rectangles."""
+    size = [max(1, math.ceil(v)) for v in size or drawing['size']]
+    fine = 4 if max(size) <= 512 else 2
+    picture = Image.new('RGBA', (size[0] * fine, size[1] * fine))
+    for row in drawing['elements']:
+        cx, cy = row['position_px']
+        paint = tuple(int(row['color'][n:n + 2], 16) for n in (1, 3, 5))
+        middle = ((size[0] / 2 + cx) * fine, (size[1] / 2 - cy) * fine)
+        if 'text' in row:
+            layer = Image.new('RGBA', picture.size)
+            ImageDraw.Draw(layer).multiline_text(middle, row['text'], font=_font(row['font_size'] * fine), fill=(*paint, 255), anchor='mm', align='center')
+            picture.alpha_composite(layer)
+            continue
+        turn, (w, h) = math.radians(row['rotation_deg']), row['size_px']
+        # Only the part of the picture the shape reaches is painted.
+        reach = math.hypot(w, h) / 2 * fine + 1
+        left, top = max(0, math.floor(middle[0] - reach)), max(0, math.floor(middle[1] - reach))
+        right, bottom = min(picture.width, math.ceil(middle[0] + reach)), min(picture.height, math.ceil(middle[1] + reach))
+        if right <= left or bottom <= top:
+            continue
+        layer = Image.new('RGBA', (right - left, bottom - top))
+        place = lambda points, k=1: [(middle[0] - left + (x * w * k * math.cos(turn) - y * h * k * math.sin(turn)) * fine,
+                                      middle[1] - top - (x * w * k * math.sin(turn) + y * h * k * math.cos(turn)) * fine) for x, y in points]
+        _fill(layer, place(OUTLINES.get(row['image'], OUTLINES[100001])), (*paint, round(row['opacity'] * 255)))
+        if row['image'] == 100006:
+            _fill(layer, place(ROUND, .76), (0, 0, 0, 0))
+        picture.alpha_composite(layer, (left, top))
+    if 'mask' in drawing:
+        mask = Image.new('L', picture.size)
+        (x, y), (w, h) = drawing['mask']['center'], drawing['mask']['size']
+        box = [(size[0] / 2 + x - w / 2) * fine, (size[1] / 2 - y - h / 2) * fine, (size[0] / 2 + x + w / 2) * fine, (size[1] / 2 - y + h / 2) * fine]
+        getattr(ImageDraw.Draw(mask), drawing['mask']['shape'])(box, fill=255)
+        picture = Image.composite(picture, Image.new('RGBA', picture.size), mask)
+    return picture.convert('RGBa').resize(tuple(size), Image.Resampling.BOX).convert('RGBA')

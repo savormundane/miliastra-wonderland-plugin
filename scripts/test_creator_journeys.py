@@ -66,6 +66,36 @@ class CreatorJourneys(unittest.TestCase):
                 validate(game, source)
         validate(read_json(PLUGIN / 'samples/creator-demos/ferry/game.json'))
 
+    def test_join_bonus_and_pickup_reach_the_right_player_screen(self):
+        """两人入场各得一枚金币，只有走过去捡到第二枚的人看到终点提示。"""
+        from joint_simulator import evaluate
+        from test_game_build import COIN, game
+
+        self.use_canvas()
+        write_json(self.root / 'models.json', COIN)
+        write_json(self.description, game(rules=[
+            {'when': 'join', 'do': [{'add': 'score'}, {'notify': 'score_changed'}]}]))
+        produce(self.description, self.first)
+        path = 'level/level.gil'
+        # Number clients in the opposite order to their players.
+        clients = [{'id': ident, 'source': path, 'mapping': 'screen.lua', 'player': number}
+                   for ident, number in [('A', 2), ('B', 1)]]
+
+        def expect(client, text):
+            return {'op': 'expect', 'client': client, 'control': '进度', 'path': 'text', 'equals': text}
+
+        scene = {'schema': 2, 'clients': clients, 'server': {'source': path, 'players': 2},
+                 'steps': [expect('A', '金币 1 / 2'), {'op': 'walk', 'player': 2, 'to': [8, 0, 0]},
+                           {'op': 'tick', 'dt': 4}, expect('A', '去终点'), expect('B', '金币 1 / 2'),
+                           {'op': 'screen', 'client': 'B'}],
+                 'assertions': [{'entity': 'player:2', 'path': 'variable', 'variable': 'score', 'equals': 2}]}
+        result = evaluate(scene, self.first, capture=True)
+        self.assertEqual(result['status'], 'passed', result['diagnostics'])
+        self.assertEqual(result['scope'], 'level_model')
+        self.assertEqual([frame['player'] for frame in result['keyframes']], [2, 2, 1])
+        self.assertEqual(result['screens'][0]['player'], 1)
+        self.assertEqual([packet['target'] for packet in result['journal'] if packet['time'] > 0], ['A'])
+
     def test_first_light_real_taps_do_not_award_a_stale_press(self):
         """两人各抢到一次。上一轮迟到的点击和重复的回信不能再得分。"""
         from miliastra.native.model import NativeModel

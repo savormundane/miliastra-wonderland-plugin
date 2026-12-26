@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 from copy import deepcopy
 import math
 import struct
-from miliastra.native.core import model,get,slot,ref,node_catalog,definition_id,port_type
+from miliastra.native.core import constant,model,get,slot,ref,node_catalog,definition_id,port_type
 from level_inventory import container,fields,vals
 
 CONTAINER_TYPES=(7,8,9,10,11,13,15,22,23,24,25,26,27)
@@ -18,22 +18,6 @@ def default_value(typ):
     if typ==27:return {}
     raise ValueError('Unknown native variable default type '+str(typ))
 
-def constant(value):
-    cls=get(value,1,0)
-    if cls==10000:return constant(get(get(value,110,default=b''),2,default=b''))
-    if cls in (1,2,6):
-        n=get(get(value,{1:101,2:102,6:106}[cls],default=b''),1,0,0)
-        return n-2**64 if cls==2 and n>=2**63 else n
-    if cls==4:
-        raw=get(get(value,104,default=b''),1,5)
-        return struct.unpack('<f',raw)[0]if raw else 0.0
-    if cls==5:return get(get(value,105,default=b''),1,default=b'').decode('utf-8')
-    if cls==7:
-        vector=get(get(value,107,default=b''),1,default=b'')
-        return {name:struct.unpack('<f',get(vector,i,5))[0]if get(vector,i,5)is not None else 0.0 for i,name in enumerate(('x','y','z'),1)}
-    if cls in (10001,10002):return [constant(v)for v in vals(fields(get(value,108 if cls==10001 else 109,default=b'')),1)]
-    if cls is None:return 0
-    raise ValueError('Unsupported native constant class '+str(cls))
 
 class UncalibratedVariable(ValueError):
     def __init__(self, entity, variable, reason):

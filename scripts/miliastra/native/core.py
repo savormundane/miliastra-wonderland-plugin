@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Callable
 import argparse
 import json
+import struct
 from functools import lru_cache
 from typing import Any
 from level_inventory import (
@@ -936,8 +937,10 @@ def optimize(graph, pure_ids, fanout_cap):
 
 # What an operation makes: the kind of its binding and where its report holds the ID.
 MADE = {'native_unit_status': ('status', 'status_id'), 'native_skill': ('skill', 'skill_id'), 'native_path': ('path', 'path_id'),
-        'native_creature': ('template', 'template_id'), 'native_card_selector': ('card_selector', 'selector_id'),
-        'native_sky': ('environment', 'environment_id')}
+        'native_creature': ('template', 'template_id'), 'native_card_selector': ('card_selector', 'selector_id'), 'native_picture': ('control_group', 'group_id'),
+        'native_sky': ('environment', 'environment_id'), 'native_camera': ('camera', 'camera_id'), 'native_scan_tag': ('scan_tag', 'scan_tag_id'),
+        'native_leaderboard': ('leaderboard', 'leaderboard_id'), 'native_achievement': ('achievement', 'achievement_id'),
+        'native_score_group': ('score_group', 'score_group_id'), 'native_pickup': ('pickup_template', 'template_id')}
 
 
 def apply(data, spec, base, *, bindings=None):
@@ -968,13 +971,16 @@ def apply(data, spec, base, *, bindings=None):
     from miliastra.native.gameplay import GAMEPLAY_EDITS
     from miliastra.native.economy import ECONOMY_EDITS
     from miliastra.native.hud import HUD_EDITS
+    from miliastra.native.cameras import CAMERA_EDITS
     from miliastra.native.components import COMPONENT_EDITS
     from miliastra.native.creatures import CREATURE_EDITS
     from miliastra.native.instances import follow_templates, variable_effects
     from miliastra.native.changes import protected_bytes
     from miliastra.native.level_rules import LEVEL_EDITS
+    from miliastra.native.scanning import SCAN_EDITS
     from miliastra.native.skills import SKILL_EDITS
     from miliastra.native.sky import SKY_EDITS
+    from miliastra.native.standings import STANDING_EDITS
     from miliastra.native.statuses import STATUS_EDITS
     from miliastra.native.variables import add_native_variables
 
@@ -985,7 +991,7 @@ def apply(data, spec, base, *, bindings=None):
     scene_ops = {op['op'] for op in spec['operations']}
     gameplay_edits = (
         GAMEPLAY_EDITS | ECONOMY_EDITS | HUD_EDITS | COMPONENT_EDITS | CREATURE_EDITS | LEVEL_EDITS | SKILL_EDITS
-        | SKY_EDITS | STATUS_EDITS | {'add_native_variables': add_native_variables}
+        | SKY_EDITS | STATUS_EDITS | CAMERA_EDITS | SCAN_EDITS | STANDING_EDITS | {'add_native_variables': add_native_variables}
     )
     placement = bool(
         scene_ops
@@ -1434,6 +1440,25 @@ def _findings(report):
 
     return Counter(json.dumps(item, sort_keys=True, ensure_ascii=False, default=str)
                    for item in report.get('issues', []) + report.get('unresolved', []))
+
+
+def constant(value):
+    """What a stored constant of a node graph stands for."""
+    cls=get(value,1,0)
+    if cls==10000:return constant(get(get(value,110,default=b''),2,default=b''))
+    if cls in (1,2,6):
+        n=get(get(value,{1:101,2:102,6:106}[cls],default=b''),1,0,0)
+        return n-2**64 if cls==2 and n>=2**63 else n
+    if cls==4:
+        raw=get(get(value,104,default=b''),1,5)
+        return struct.unpack('<f',raw)[0]if raw else 0.0
+    if cls==5:return get(get(value,105,default=b''),1,default=b'').decode('utf-8')
+    if cls==7:
+        vector=get(get(value,107,default=b''),1,default=b'')
+        return {name:struct.unpack('<f',get(vector,i,5))[0]if get(vector,i,5)is not None else 0.0 for i,name in enumerate(('x','y','z'),1)}
+    if cls in (10001,10002):return [constant(v)for v in vals(fields(get(value,108 if cls==10001 else 109,default=b'')),1)]
+    if cls is None:return 0
+    raise ValueError('Unsupported native constant class '+str(cls))
 
 
 def main(argv=None):

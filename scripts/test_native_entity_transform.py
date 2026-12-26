@@ -362,17 +362,20 @@ class EntityTransformTests(unittest.TestCase):
         created = integer(1, 1) + msg(2, server_locator + integer(5, 71))
         graph = msg(1, server_locator + integer(5, graph_id)) + text(2, 'Creation check') + msg(3, created)
         data = set_section(data, 10, msg(1, msg(1, graph)))
+        unmounted = data
+        _, root = container(data)
+        gate = next(row for row in vals(fields(unique(root, 5)), 1) if unique(fields(row), 1, 0) == DYNAMIC)
+        mount = msg(6, integer(1, 3) + integer(2, 1) + msg(13, msg(1, msg(1, integer(1, 1) + integer(2, graph_id)) + integer(2, 1))))
+        data = set_section(data, 5, msg(1, gate + mount))
+        shelf = msg(1, integer(1, 4) + msg(2, msg(5, integer(1, 800) + integer(2, graph_id))))
+        data = set_section(data, 6, unique(root, 6, default=b'') + shelf)
 
         async def run(root):
             project, outputs = root / 'project', root / 'outputs'
             project.mkdir()
             outputs.mkdir()
-            (project / 'base.gil').write_bytes(data)
             outside = project / 'outside.lua'
             outside.write_bytes(code)
-            write_json(project / 'patch.json', {
-                'schema': 2, 'base_sha256': sha(data), 'allowed_top_level_fields': [], 'operations': [],
-            })
             job = project / 'job.json'
             scene = project / 'scene.json'
             write_json(job, {'schema': 2, 'native': {'base': 'base.gil', 'spec': 'patch.json'},
@@ -391,8 +394,13 @@ class EntityTransformTests(unittest.TestCase):
                 )
 
             async with Client(server) as client:
-                for case, sources in (('bound', ['@level']), ('external', [outside.name]),
+                for case, sources in (('bound', ['@level']), ('logic', ['@level']), ('external', [outside.name]),
                                       ('mixed', ['@level', outside.name])):
+                    base = unmounted if case == 'logic' else data
+                    (project / 'base.gil').write_bytes(base)
+                    write_json(project / 'patch.json', {
+                        'schema': 2, 'base_sha256': sha(base), 'allowed_top_level_fields': [], 'operations': [],
+                    })
                     scenario = {
                         'schema': 2,
                         'clients': [{'id': i, 'source': source} for i, source in enumerate(sources, 1)],
@@ -402,7 +410,10 @@ class EntityTransformTests(unittest.TestCase):
                             for i in range(1, len(sources) + 1)
                         ],
                     }
+                    bound = case in ('bound', 'logic')
                     if case == 'bound':
+                        scenario['server'] = {'source': '@level'}
+                    elif case == 'logic':
                         scenario['server'] = {
                             'source': '@level', 'graph_ids': [graph_id],
                             'instances': [{'graph_id': graph_id, 'owner_entity': STATIC}],
@@ -427,23 +438,27 @@ class EntityTransformTests(unittest.TestCase):
                             models = evidence['lua_model'], evidence['native_graph_model']
                             self.assertEqual(evidence['simulation']['status'], 'passed')
                             self.assertEqual(models[0]['model_status'], 'passed')
-                            scope = 'final_gil' if case == 'bound' else 'external_or_mixed'
+                            scope = 'final_gil' if bound else 'external_or_mixed'
                             self.assertEqual(evidence['simulation']['artifact_scope'], scope)
                             self.assertEqual(models[0]['artifact_scope'], scope)
-                            self.assertEqual(models[0]['status'], 'passed' if case == 'bound' else 'not_checked')
+                            self.assertEqual(models[0]['status'], 'passed' if bound else 'not_checked')
                             expected_sources = [
                                 'level.gil' if source == '@level' else str(outside.resolve())
                                 for source in sources
                             ]
                             self.assertEqual([row['source'] for row in models[0]['bindings']], expected_sources)
-                            if case == 'bound':
+                            if bound:
                                 self.assertEqual(models[0]['artifact_sha256'], sha_file(moved / 'level.gil'))
                                 self.assertEqual(models[1]['bindings'][0]['source'], 'level.gil')
-                                self.assertEqual(simulation['executed_graphs'], [graph_id])
-                                self.assertEqual(simulation['scope'], 'logic_only')
                                 self.assertEqual(evidence['simulation']['server_mounts'], 'unconfirmed')
                                 self.assertEqual(models[1]['status'], 'not_checked')
-                                self.assertEqual(simulation['provenance']['executed'][0]['origins'], [])
+                                if case == 'logic':
+                                    self.assertEqual(simulation['executed_graphs'], [graph_id])
+                                    self.assertEqual(simulation['scope'], 'logic_only')
+                                    self.assertEqual(simulation['provenance']['executed'][0]['origins'], [])
+                                else:
+                                    self.assertEqual(simulation['scope'], 'level_model')
+                                    self.assertEqual([row['id'] for row in simulation['level']['ran_graphs']], [graph_id])
                             self.assertEqual(set(simulation['inputs']), set(expected_sources))
                             for model in models:
                                 for binding in model['bindings']:

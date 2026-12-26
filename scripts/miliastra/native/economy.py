@@ -4,6 +4,7 @@ from level_authoring import flt, integer, msg, set_section, text
 from level_inventory import container, fields, unique, vals
 from miliastra.native.core import get, replace_message
 from miliastra.native.bindings import Bindings
+from miliastra.native.components import area, keys, listed, one_of, real, words
 from miliastra.native.gameplay import (config_name, config_payload, config_record, config_records, config_ref, int_range,
                              name_value, next_config_id, replace_payload)
 from miliastra.native.scene import encode_vector, read_templates, typed_record, vector
@@ -16,7 +17,16 @@ RESOURCES = {
     'backpack': (12, 1119879168, 42, 55, 22, 3800),
     'item': (9, 1107296256, 39, 49, 19, 3100),
     'shop': (17, 1136656384, 48, 58, 28, 4000),
+    'affix': (16, 1132462080, 43, 51, 24, 3400),
+    'equipment_type': (14, 1124073472, 44, 52, 25, 3500),
+    'equipment_slots': (13, 1153433600, 46, 56, 27, 3900),
 }
+EQUIPMENT = 10                  # an item that is worn is a record of this kind, in the ID range of items
+ITEMS = (RESOURCES['item'][0], EQUIPMENT)
+RARITY = {'gray': 4200, 'green': 4201, 'blue': 4202, 'purple': 4203, 'orange': 4204}
+WORN, KEPT, USED = 4300, 4301, 4303   # the backpack tab: equipment, valuables, things used up
+SLOT_ICON = 110001
+CONFIG = {'status': 1, **{name: row[0] for name, row in RESOURCES.items()}}
 
 
 def price_record(currency, amount):
@@ -36,10 +46,13 @@ def economy_config(data, op, *, bindings=None):
     for item in op['resources']:
         family = item.get('kind')
         if family not in RESOURCES:
-            raise ValueError('Economy resource kind must be currency, backpack, item, or shop')
+            raise ValueError('Economy resource kind must be one of ' + ', '.join(RESOURCES))
         kind, anchor, block, tag, tab, entry = RESOURCES[family]
+        if family == 'item' and 'equipment' in item:
+            kind = EQUIPMENT
         options = {'currency': ('icon_id',), 'backpack': ('capacity',),
-                   'item': ('icon_id', 'max_stack', 'description'),
+                   'item': ('icon_id', 'max_stack', 'description', 'rarity', 'usable', 'cooldown_seconds', 'auto_use', 'equipment'),
+                   'affix': ('status_id', 'text'), 'equipment_type': (), 'equipment_slots': ('slots',),
                    'shop': ('sell', 'buy')}[family]
         schema(item, ('kind', 'key', 'name', 'resource_id', *options), ('kind','key'))
         key = name_value(item['key'])
@@ -56,7 +69,7 @@ def economy_config(data, op, *, bindings=None):
             original = None
             ident = next_config_id(section, anchor)
             name = name_value(item.get('name', key))
-            if any(get(r, 2, 0) == kind and config_name(r) == name for r in config_records(section)):
+            if any(get(r, 2, 0) in (ITEMS if family == 'item' else (kind,)) and config_name(r) == name for r in config_records(section)):
                 raise ValueError(f'Duplicate {family} name {name}')
             drop = integer(3, 4350) + msg(4)
             if family == 'currency':
@@ -69,13 +82,21 @@ def economy_config(data, op, *, bindings=None):
                 behavior = b''.join(integer(i, 1) for i in (1, 2, 3, 4)) + flt(6, 10) + flt(7, 10)
                 payload = (msg(1, basic) + msg(2, msg(1, drop)) + msg(3, behavior)
                            + integer(4, 90001) + msg(11, integer(1, 1) + integer(2, 1)))
+            elif family == 'affix':
+                payload = msg(1) + integer(2, 1) + integer(3, 1) + msg(4) + integer(6, 1) + msg(8) + msg(501)
+            elif family == 'equipment_type':
+                payload = text(1, name)
+            elif family == 'equipment_slots':
+                payload = b''
             else:
                 payload = integer(1, 1) + integer(4, 1) + msg(5) + msg(6) + msg(7) + integer(10, 1) + integer(11, 1)
 
         def reference(value, category):
             ident = aliases.get(value) if isinstance(value, str) else bindings.reference(
                 value, (category,), phase='economy_config', field=category)
-            config_record(section, ident, RESOURCES[category][0])
+            row = select_record(section, 1, ident, 'Gameplay resource')
+            if get(row, 2, 0) not in (ITEMS if category == 'item' else (CONFIG[category],)):
+                raise ValueError(f'Resource {ident} is not of kind {category}')
             return ident
 
         updates = {}
@@ -93,6 +114,36 @@ def economy_config(data, op, *, bindings=None):
                     raise ValueError('Item description must be text')
                 changes[501] = 2, item['description'].encode('utf-8') or None
             updates[1] = 2, patch_fields(basic, changes)
+        if family == 'item':
+            basic, behaviour = {}, {}
+            if 'rarity' in item:
+                basic[4] = 0, one_of(item['rarity'], RARITY, f'{key} 的 rarity')
+            if item.get('usable'):
+                # Used from the backpack and gone afterwards. What it does is a graph on whoever holds it.
+                basic[5], behaviour[4] = (0, USED), (0, None)
+                behaviour[5] = 0, 1 if item.get('auto_use') else None
+                behaviour[6] = behaviour[7] = 5, real(item.get('cooldown_seconds', 1), f'{key} 的 cooldown_seconds', 0, 3600)
+            if 'equipment' in item:
+                worn = item['equipment']
+                schema(worn, ('type', 'affixes'), ('type',))
+                basic.update({1: (0, 9999), 5: (0, WORN)})
+                affixes = b''.join(msg(5, config_ref(reference(value, 'affix'))) for value in worn.get('affixes', []))
+                updates.update({5: (0, 1), 11: (2, integer(1, 1) + integer(2, 1) + msg(3, config_ref(reference(worn['type'], 'equipment_type'))) + affixes)})
+            for field, changes in ((1, basic), (3, behaviour)):
+                if changes:
+                    now = updates[field][1] if field in updates else get(payload, field)
+                    updates[field] = 2, patch_fields(now, changes)
+        elif family == 'affix':
+            status = reference(item['status_id'], 'status')
+            updates.update({1: (2, integer(1, 2) + msg(53, msg(1, config_ref(status)) + integer(2, 1))),
+                            501: (2, text(501, words(item.get('text', name), f'{key} 的 text', 100)))})
+        elif family == 'equipment_slots':
+            slots = b''
+            for n, slot in enumerate(listed(item['slots'], f'{key} 的 slots', 30), 1):
+                schema(slot, ('type', 'name', 'icon_id'), ('type', 'name'))
+                slots += msg(1, integer(3, int_range(slot.get('icon_id', SLOT_ICON), 'Platform icon ID'))
+                             + msg(4, config_ref(reference(slot['type'], 'equipment_type'))) + text(5, words(slot['name'], f'{key} 的 slots[{n}].name', 20)))
+            updates[2] = 2, slots
         for side, field, ref_tag, price_tag in (('sell', 6, 2, 5), ('buy', 5, 1, 4)):
             if side not in item:
                 continue
@@ -143,6 +194,7 @@ def economy_config(data, op, *, bindings=None):
         if original is None:
             header = integer(1, ident) + integer(2, kind)
             named = msg(4, integer(1, 1) + msg(11, text(1, name)))
+            updated = b''.join(row[3] for row in sorted(fields(updated), key=lambda row: row[0]))
             section += msg(1, header + named + msg(4, integer(1, block) + msg(tag, msg(1, updated))))
             library = append_library_entries(library, tab, entry, [ident], create=True)
         else:
@@ -155,9 +207,10 @@ def economy_config(data, op, *, bindings=None):
 
 def native_economy_binding(data, op):
     family = op.get('kind')
-    options = {'backpack': ('resource_id', 'holdings'), 'shop': ('resource_id', 'name'), 'loot': ('drop_template_id','holdings')}
+    options = {'backpack': ('resource_id', 'holdings'), 'shop': ('resource_id', 'name'), 'loot': ('drop_template_id','holdings'),
+               'equipment_slots': ('resource_id',)}
     if family not in options:
-        raise ValueError('Choose backpack, shop, or loot')
+        raise ValueError('Choose backpack, shop, loot, or equipment_slots')
     schema(op, ('op', 'kind', 'section', 'entity_id', *options[family]), ('kind','section','entity_id'))
     section_id = op['section']
     if type(section_id) is not int or section_id not in (4, 5):
@@ -170,7 +223,7 @@ def native_economy_binding(data, op):
         raise ValueError('Native economy components require a dynamic instance')
     config = unique(root, 15, default=b'')
     carrier = 8 if section_id == 4 else 7
-    kinds = {'backpack': (33, 44), 'shop': (35, 46), 'loot': (37, 48)}
+    kinds = {'backpack': (33, 44), 'shop': (35, 46), 'loot': (37, 48), 'equipment_slots': (34, 45)}
     kind, tag = kinds[family]
     existing = typed_record(target, carrier, kind, strict=True)
     payload = get(existing or b'', tag)
@@ -183,7 +236,7 @@ def native_economy_binding(data, op):
             if typed_record(template, 8, kind, strict=True) is not None:
                 raise ValueError('Target inherits this component. Edit its template instead')
     details = {}
-    if family in ('backpack', 'shop'):
+    if family != 'loot':
         ident = op.get('resource_id')
         record = config_record(config, ident, RESOURCES[family][0])
         details['resource_id'] = ident
@@ -194,6 +247,8 @@ def native_economy_binding(data, op):
         line = get(payload or b'', 1, default=b'')
         updates = {1: (0, 1), 2: (2, config_ref(ident)), 3: (2, label.encode('utf-8')), 501: (2, label.encode('utf-8'))}
         payload = patch_fields(payload or b'', {1: (2, patch_fields(line, updates))})
+    elif family == 'equipment_slots':
+        payload = patch_fields(payload or b'', {1: (2, config_ref(ident))})
     else:
         slot = 3 if family == 'backpack' else 4
         holdings = get(payload or b'', slot, default=b'')
@@ -205,7 +260,7 @@ def native_economy_binding(data, op):
             schema(entry, ('resource_id','amount'), ('resource_id','amount'))
             resource = select_record(config, 1, entry['resource_id'], 'Holding resource')
             row_id = get(resource, 1, 0)
-            if row_id in seen or get(resource, 2, 0) not in ((9, 11) if family == 'backpack' else (9,)):
+            if row_id in seen or get(resource, 2, 0) not in ((*ITEMS, 11) if family == 'backpack' else ITEMS):
                 raise ValueError('Holdings require unique resources of the expected kind')
             seen.add(row_id)
             amount = int_range(entry['amount'], 'Holding amount')
@@ -282,4 +337,43 @@ def create_native_drop(data, op):
     return set_section(data,6,append_library_entries(library,21,3300,[ident],create=True)),info
 
 
-ECONOMY_EDITS = {f.__name__: f for f in (economy_config, native_economy_binding, create_native_drop)}
+def native_pickup(data, op):
+    """Turn an element made for it into what an item looks like when it lies in the scene (掉落物): walk up and take it."""
+    keys(op, ('op', 'key', 'template_id', 'item_id', 'amount', 'pickup'), ('template_id', 'item_id'), 'native_pickup')
+    _, root = container(data)
+    section, library, config = (unique(root, n, default=b'') for n in (4, 6, 15))
+    source = select_record(section, 1, op['template_id'], '掉落物的元件')
+    if get(source, 9, 0) not in (None, 2):
+        raise ValueError('造物、玩家和角色不能当掉落物')
+    item = select_record(config, 1, op['item_id'], '道具')
+    if get(item, 2, 0) not in ITEMS:
+        raise ValueError('掉落物里装的须是道具或装备')
+    amount = int_range(op.get('amount', 1), '掉落物里的数量')
+    content = (integer(1, 1) + msg(3) + integer(4, 1) + msg(7, msg(1, msg(1, config_ref(op['item_id'])) + integer(2, amount)))
+               + msg(8, area(op.get('pickup', {'radius_m': 1}), 1, 'pickup')) + integer(501, 13))
+    held = typed_record(source, 8, 36, strict=True)
+    record = integer(1, 36) + integer(2, 1) + msg(47, content)
+    result = replace_message(source, 8, held, record) if held is not None else source
+    rows = [row for row in fields(result) if row[0] != 9]
+    at = next((n for n, row in enumerate(rows) if row[0] > 8), len(rows))
+    result = b''.join(row[3] for row in rows[:at]) + (msg(8, record) if held is None else b'') + integer(9, 2) + b''.join(row[3] for row in rows[at:])
+    data = set_section(data, 4, replace_message(section, 1, source, result))
+    # In the library it moves from the elements to the pickups.
+    ident, moved = op['template_id'], b''
+    for number, wire, tab, raw in fields(library):
+        if number == 1 and wire == 2 and get(tab, 1, 0) == 6:
+            tab = b''.join(msg(3, b''.join(line for m, _, value, line in fields(folder) if m != 5 or get(value, 2, 0) != ident)) if n == 3 else row
+                           for n, _, folder, row in fields(tab))
+            raw = msg(1, tab)
+        moved += raw
+    data = set_section(data, 6, append_library_entries(moved, 21, 3300, [ident], create=True))
+    # The item now knows what it looks like on the ground.
+    _, _, payload = config_payload(item, 39, 49)
+    outer = get(payload, 2, default=b'')
+    inner = get(outer, 1, default=b'')
+    look = patch_fields(payload, {2: (2, patch_fields(outer, {1: (2, patch_fields(inner, {4: (2, config_ref(ident))}))}))})
+    return set_section(data, 15, replace_message(config, 1, item, replace_payload(item, 39, 49, look))), {
+        'template_id': ident, 'item_id': op['item_id'], 'amount': amount, **({'key': op['key']} if 'key' in op else {})}
+
+
+ECONOMY_EDITS = {f.__name__: f for f in (economy_config, native_economy_binding, create_native_drop, native_pickup)}

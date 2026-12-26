@@ -42,6 +42,14 @@ GIL 另记信号名与复合节点数量，超限时追加 `*-count-exceeded`。
 
 新图和[改已有节点图](../graph-code/edit-graphs.md)用同一套读写代码。[graph_ir.py](../../scripts/miliastra/native/graph_ir.py) 把存储的节点读成类型、常量和连线，也负责写出单个节点；[graph_text.py](../../scripts/miliastra/native/graph_text.py) 把图写成代码，[graph_source.py](../../scripts/miliastra/native/graph_source.py) 把代码读成图；[graph_edit.py](../../scripts/miliastra/native/graph_edit.py) 找出改动前后对应的节点，只替换改到的端口，写完重新读取并与代码比对。使用结构体的泛型节点要在图里登记，由 [graph_registration.py](../../scripts/miliastra/native/graph_registration.py) 写出，其中四种节点的内部图取自 [native-struct-nodes.json](../../scripts/native-struct-nodes.json)。增加写法时，写代码和读代码两边一起改。
 
+## 已有内容的读写表
+
+`game read` 和 `game update` 用同一套读写表。每类记录一张表，写明每项设置的名字、位置和类型；读、写、找出读不懂的内容都用它，不另写解析代码。[views.py](../../scripts/miliastra/native/views.py) 是引擎，[record_views.py](../../scripts/miliastra/native/record_views.py) 是配置类记录，[component_views.py](../../scripts/miliastra/native/component_views.py) 是元件和物件的组件，[section_views.py](../../scripts/miliastra/native/section_views.py) 是关卡设置和界面控件，[value_views.py](../../scripts/miliastra/native/value_views.py) 是自定义变量。
+
+[readback.py](../../scripts/miliastra/native/readback.py) 管整个关卡：按名字找记录，只改写不同的位置，把同一改动带到编辑器保存的其他副本（配置的镜像、控件的模板和图库副本、没有单独设置过的摆放），删除前找出谁还在用。没有改动时，写回的关卡和原来逐字节相同。
+
+加一项设置，就在对应的表里加一行，再重新生成[编辑器常值表](../../scripts/native-usual-values.json)。常值表列出编辑器自己填的编号、标签和固定值；表里没有、读写表也没解释的内容，读回时列为读不懂的设置。名字没有把握时不加，留在读不懂的列表里。
+
 节点未写信号或复合节点声明的版本号，图变量默认值未写类型，都按声明理解，不算错误；写了但不一致的仍会报出。
 
 通用发送/监听信号节点通过常量信号名和本文件信号登记解析实际角色声明；审计使用临时读取视图，不改原始节点字节。声明缺失、角色未登记、名称/引用冲突及非法端口拒绝；通用结构体节点必须绑定实际声明。未知数据口合同与未知流程口合同均列入unresolved。实体按section与entity_id建立身份，区段内重复ID、缺ID和同实体重复图挂载拒绝，模板与实例同号不直接视为重复。
@@ -76,4 +84,4 @@ build schema 2的required_mounts使用graph_name、entity_id及可选section（4
 
 数据输入按图内节点及端口检查唯一提供端：连接可记录在输入端、输出端或两端，同一连线的双端记录视为一个来源。不同节点或同一节点的不同输出连接同一数据输入时返回multiple data input providers，直接audit、apply及produce均拒绝；strict=False不豁免已确认的冲突。输出扇出仍允许，不将这项规则套用到执行线汇合，也不把静态唯一来源证明当作运行顺序证明。
 
-受限NativeModel采用相同的连线方向归一规则，读取最终产物时建立图内数据输入来源索引，不改原文件。输出端独有记录、双端镜像和隐式输入口均可取值；连线优先于输入口残留默认值。查询节点实参集合包含隐式已连接输入，多个不同来源及悬空/错误方向在模型初始化时拒绝。未知节点执行仍失败，不扩大受限模型支持节点范围。
+[自动试玩](../workflows/level-play.md)采用相同的连线方向归一规则，读取最终产物时建立图内数据输入来源索引，不改原文件。输出端独有记录、双端镜像和隐式输入口均可取值；连线优先于输入口残留默认值。

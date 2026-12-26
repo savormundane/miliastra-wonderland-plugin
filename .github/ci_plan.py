@@ -6,6 +6,44 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+# Keep module and class fixtures together. Unclassified and newly discovered tests
+# run in core, including unittest's synthetic import-error tests.
+SHARDS = ("host", "game", "core")
+
+
+def shard(module):
+    if module in {"test_mcp_native_workflow", "test_agent_protocols", "test_native_entity_transform"}:
+        return "host"
+    if module in {"test_game_existing", "test_game_systems", "test_play", "test_game_versions", "test_creator_journeys"}:
+        return "game"
+    return "core"
+
+
+def cases(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from cases(item)
+        else:
+            yield item
+
+
+def run_shard(group):
+    if group not in SHARDS:
+        raise ValueError(f"Unknown test group: {group}")
+    # Use the same discovery as the serial full suite. Never filter by a fixed
+    # filename list: load_tests hooks and failures must be represented too.
+    discovered = unittest.defaultTestLoader.discover(str(ROOT / "scripts"))
+    selected = unittest.TestSuite(test for test in cases(discovered)
+                                  if shard(type(test).__module__) == group)
+    if not selected.countTestCases():
+        raise ValueError(f"Empty test group: {group}")
+    result = unittest.TextTestRunner(verbosity=2).run(selected)
+    return 0 if result.wasSuccessful() else 1
 
 
 # PRs check adapter contracts with Python fixtures. Only Release installs real hosts.
@@ -17,7 +55,7 @@ ADAPTERS = (
     "scripts/test_dsh_host.py", "scripts/mcp_launcher.cjs", "scripts/mcp_worker.py",
     "scripts/miliastra/mcp/*", "scripts/marketplace_release.py", "distribution.json",
 )
-LOCKS = ("pyproject.toml", "uv.lock", "scripts/runtime-requirements.lock")
+LOCKS = ("pyproject.toml", "uv.lock", "scripts/runtime-requirements.lock", ".github/sync_runtime.py")
 STATIC = ("site/*", "docs/*", ".github/*", "public-files.txt", "scripts/README.md", "scripts/test_gil.mjs")
 # npm can include root README files even when package.json does not list them.
 NPM_INPUTS = (
@@ -32,8 +70,11 @@ MCP_CAPABILITIES = "test_mcp_native_workflow.NativeWorkflowTests.test_tool_metad
 SUITES = {
     f"{COMPONENT_TESTS} {MCP_CAPABILITIES}": ("miliastra/client/components.py", "miliastra/client/interfaces.py"),
     COMPONENT_TESTS: ("production_core.py", "miliastra/production/*", "game_*"),
-    "test_creator_journeys": ("game_*", "production_core.py", "miliastra/production/*", "miliastra/client/final.py",
-                              "authoring_io.py", "portable_*", "delivery_verify.py", "miliastra/native/*"),
+    "test_creator_journeys test_game_versions": ("game_*", "production_core.py", "miliastra/production/*", "miliastra/client/final.py",
+                              "authoring_io.py", "portable_*", "delivery_verify.py", "miliastra/native/*",
+                              "joint_simulator.py", "lua_host.*", "miliastra/play/*"),
+    "test_game_existing": ("game_existing.py", "game_read.py", "game_update.py", "game_build.py", "miliastra/native/*"),
+    "test_game_systems": ("game_systems.py", "game_rules.py", "game_build.py", "game_changes.py", "game_update.py"),
     "test_playtest test_interfaces": ("playtest*", "preview_player*", "qianxing_playtest.py", "miliastra/client/observations.py"),
     "test_playtest test_components test_compositions": ("miliastra/client/component_review.py",),
     "test_playtest test_game_build test_interfaces": ("miliastra/client/regressions.py",),
@@ -47,6 +88,7 @@ SUITES = {
     "test_release_behaviors test_ui_gia": ("asset*", "miliastra/assets/*", "pixel_to_lua.py"),
     "test_mcp_native_workflow": ("miliastra/mcp/*", "mcp_worker.py", "project_index.py", "portable_delivery.py"),
     "test_playtest test_release_behaviors test_client_types": ("client_simulator.*", "lua_host.*", "joint_simulator.py"),
+    "test_play": ("miliastra/play/*", "game_play.py", "lua_host.*", "joint_simulator.py"),
     "test_release": ("validation-contract.json",),
     "test_distribution test_release": ("*_release.py", "check_repository.py"),
     "test_public_scope": ("check_public_scope.py",),
@@ -73,6 +115,9 @@ def plan(event, paths=(), *, draft=False, version_changed=False):
 
     tests = set()
     for path in paths:
+        if path in (".github/ci_plan.py", ".github/workflows/ci.yml", ".github/dsh_acceptance.py"):
+            tests.add("all")
+            continue
         adapter = matches(path, ADAPTERS)
         if not adapter and (matches(path, STATIC) or ("/" not in path and path.endswith(".md"))):
             continue
@@ -86,11 +131,10 @@ def plan(event, paths=(), *, draft=False, version_changed=False):
         if path.startswith("scripts/") and re.fullmatch(r"test_\w+\.py", name) and not adapter:
             tests.add(name[:-3] if (Path(__file__).resolve().parents[1] / path).is_file() else "all")
             continue
-        for group, patterns in SUITES.items():
-            if path.startswith("scripts/") and matches(name, patterns):
-                tests.update(group.split())
-                break
-        else:
+        groups = [group for group, patterns in SUITES.items() if path.startswith("scripts/") and matches(name, patterns)]
+        for group in groups:
+            tests.update(group.split())
+        if not groups:
             # Shared production code and unclassified changes retain the full Python suite.
             tests.add("test_agent_protocols" if adapter else "all")
     # A mixed PR can select both a single MCP test and its entire module.
@@ -128,10 +172,14 @@ def main():
     print(f"Python: {tests or 'repository only'}, npm check: {npm_check}, release candidate: {packages}")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print(f"tests={tests}", file=output)
+        groups = SHARDS if tests == "all" else ("selected",)
+        print(f"groups={json.dumps(groups)}", file=output)
         for key, enabled in (("packages", packages), ("npm_check", npm_check),
                              ("locks", locks), ("gil", gil), ("lint", lint)):
             print(f"{key}={str(enabled).lower()}", file=output)
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "run":
+        sys.exit(run_shard(sys.argv[2]))
     main()

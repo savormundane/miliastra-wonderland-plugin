@@ -13,7 +13,7 @@
 
 ### 图层平移关键帧
 
-将要一起移动的图元放在同一层，在 schema 2 拟合配置中指定 `mount` 和 `motion`。每个关键帧依次写入秒数、相对起点的横向和纵向位移，以源图像素计，向右、向下为正。轨道名对应输入清单中的层名。
+将要一起移动的图元放在同一层，在配置中指定 `mount` 和 `motion`。每个关键帧依次写入秒数、相对起点的横向和纵向位移，以源图像素计，向右、向下为正。轨道名对应输入清单中的层名。
 
 ```json
 {"motion":{"loop":true,"tracks":{"glint":[[0,0,0],[0.5,-3,2],[1,0,0]]}}}
@@ -30,15 +30,15 @@ $sample = 'samples/creator-demos/png'
 python scripts/qianxing.py assets fit "$sample/kingfisher-layers.json" --spec "$sample/kingfisher-motion/fit.json" --preview --out kingfisher-fit
 ```
 
-若底座和装饰均由图元构成，可对照两层信标。挂到关卡时，将样例中的图片、空容器模板和圆形资源换成工程实际绑定。[图层清单](../../samples/creator-demos/png/beacon-motion/layers.json) · [底座](../../samples/creator-demos/png/beacon-motion/base.json) · [星芒](../../samples/creator-demos/png/beacon-motion/glint.json) · [动画与模板配置](../../samples/creator-demos/png/beacon-motion/fit.json)
+若底座和装饰均由图元构成，可对照两层信标。挂到关卡时，将样例中的图片和空容器模板换成工程实际绑定。[图层清单](../../samples/creator-demos/png/beacon-motion/layers.json) · [底座](../../samples/creator-demos/png/beacon-motion/base.json) · [星芒](../../samples/creator-demos/png/beacon-motion/glint.json) · [动画与模板配置](../../samples/creator-demos/png/beacon-motion/fit.json)
 
 ![信标的素材预览。星芒在半秒时向左下移动，一秒回到起点](../../samples/creator-demos/png/beacon-motion/preview.png)
 
-上图取自信标挂载脚本的三个时刻，裁取相同区域并加浅色底。32 × 32 源画布显示为 128 × 128，底座用 5 个图片控件，星芒用 3 个，再加 1 个运动容器，共 9 个。半秒时星芒向左 12、向下 8 个显示像素，底座保持原位，一秒时画面与首帧相同。移除圆形图片绑定后，在同一预算 96 下实测生成 48 + 22 个矩形和 1 个运动容器，共 71 个控件。游戏内贴图、交互和设备帧耗时需在实际关卡检查。
+上图取自信标挂载脚本的三个时刻，裁取相同区域并加浅色底。32 × 32 源画布显示为 128 × 128，底座用 5 个图片控件，星芒用 3 个，再加 1 个运动容器，共 9 个。半秒时星芒向左 12、向下 8 个显示像素，底座保持原位，一秒时画面与首帧相同。游戏内贴图、交互和设备帧耗时需在实际关卡检查。
 
 ### 准备部件与接入关卡
 
-1. **准备并拟合。** 各部件导出成同样画布大小、摆在原位的 PNG，共用一个锚点。中间隔着完全透明像素的两块算两个部件；要分开动的部分，比如眼白和眼珠，各放一层；会被别的部件挡住的地方画完整，动起来才不露底。用 [`assets fit`](asset-fit.md) 处理分层清单，查看每层误差、透明轮廓、总控件数和停止原因。需要时按检查点续算，按报告 `refinement` 列出的外溢和高误差区域细化。
+1. **准备并拼图。** 各部件导出成同样画布大小、摆在原位的 PNG，共用一个锚点。中间隔着完全透明像素的两块算两个部件；要分开动的部分，比如眼白和眼珠，各放一层；会被别的部件挡住的地方画完整，动起来才不露底。用 [`assets fit`](asset-fit.md) 处理分层清单，查看每层误差和总控件数。细节不够时提高预算，或把细节拆成单独一层。
 2. **核对输出。** 对照预览检查图层顺序、透明区域外溢和内部细节，确认缩放后的坐标和半径符合目标界面的坐标系。交付时注明源图摘要、坐标、尺寸、图层顺序、锚点、控件预算和所选方案。
 3. **接入 Lua 播放。** 按 [客户端 API](../platform/client-api.md) 和 [客户端装配](../editor/lua/client-assembly.md) 确认脚本与模板，再装配数据和实现动作。父容器处理共同变换，局部形变可用连续位移场减轻接缝。呼吸、眨眼、视点和动作切换完成后应恢复至预期状态。补间字段以对应 API 为准，父级旋转、裁剪和透明度传递在目标宿主核对。
 4. **检查并挂载。** 用 `client_check` 编译 Lua。对已有 GIL 的已识别挂载目标，先定位对象，再用 `native_plan` 审阅修改，确认后用 `native_apply` 另存。图元、Lua 和节点图需要绑定同一份最终关卡时，使用 [`produce` 制作流程](../workflows/produce.md)。
@@ -46,7 +46,7 @@ python scripts/qianxing.py assets fit "$sample/kingfisher-layers.json" --spec "$
 
 ## 导入 GEIMG 图元
 
-GEIMG 导出的 `geimg-shapes` v1 图元可以直接作为分层清单的一层，和 PNG 混用，字段见[通用图片拟合](asset-fit.md)。拟合、挂载、动画和预览都由 [`assets fit`](asset-fit.md) 完成，不需要另装 GEIMG。
+GEIMG 导出的 `geimg-shapes` v1 图元可以直接作为分层清单的一层，和 PNG 混用，字段见[图层](asset-fit.md#图层)。拼图、挂载、动画和预览都由 [`assets fit`](asset-fit.md) 完成，不需要另装 GEIMG。
 
 ## 共享参考的读取时机
 

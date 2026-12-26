@@ -1,4 +1,4 @@
-"""Promote a checked main build. Keep the artifact identity fixed across jobs."""
+"""Promote a checked dev build. Keep the artifact identity fixed across jobs."""
 
 import hashlib
 import json
@@ -32,11 +32,11 @@ def select(commit, recovery=""):
             raise ValueError("Expected a numeric recovery run ID")
         runs = [api(f"runs/{recovery}")]
     else:
-        runs = api(f"workflows/ci.yml/runs?branch=main&head_sha={commit}")["workflow_runs"]
+        runs = api(f"workflows/ci.yml/runs?branch=dev&head_sha={commit}")["workflow_runs"]
     for run in runs:
         if not (
             run["head_sha"] == commit
-            and run["head_branch"] == "main"
+            and run["head_branch"] == "dev"
             and run["head_repository"]["full_name"] == REPO
             and run["event"] in ("push", "workflow_dispatch")
             and run["status"] == "completed"
@@ -59,7 +59,7 @@ def select(commit, recovery=""):
         for item in api(f"runs/{run_id}/artifacts?name=release-candidate")["artifacts"]:
             if item["name"] == "release-candidate" and not item["expired"]:
                 return run_id, item["id"]
-    raise ValueError("缺少该提交通过验收的工件。请检查 main 的 CI 状态、工件保留期和来源。")
+    raise ValueError("缺少该提交通过验收的工件。请检查 dev 的 CI 状态、工件保留期和来源。")
 
 
 def verify(folder, version, commit):

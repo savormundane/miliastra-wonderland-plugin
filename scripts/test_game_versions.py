@@ -83,6 +83,12 @@ class GameVersions(unittest.TestCase):
         self.assertEqual(self.live.read_bytes(), self.edit)
         self.assertEqual((self.next / 'history/working.gil').read_bytes(), self.edit)
         self.assertEqual((self.next / 'history/level.gil').read_bytes(), self.original)
+        # A stale description cannot quietly remove the moved dock, even in a later revision.
+        self.game['scene']['objects'].clear()
+        write_json(self.spec, self.game)
+        with self.assertRaisesRegex(UpdateRefused, 'dock.*删除'):
+            update(self.spec, self.next, self.root / '误删')
+        self.assertFalse((self.root / '误删').exists())
 
     def test_move_one_axis_and_protect_the_other_axis_and_a_later_edit_after_relocation(self):
         self.start()
@@ -126,6 +132,45 @@ class GameVersions(unittest.TestCase):
             archive.writestr('Game.json', '{}')
         with self.assertRaisesRegex(ValueError, '路径'):
             archive_sources(path.read_bytes(), self.root / 'bad')
+
+    def test_readback_keeps_record_ids_and_graphs_when_only_the_description_is_sent(self):
+        from game_read import read
+
+        read(PLUGIN / 'scripts/test-levels/notify-server.gil', self.first)
+        game = resume(self.first, include_sources=True)['current']['game']
+        graph = next(row['source'] for row in game['existing']['graphs'] if 'source' in row)
+        game['players'] = {'variables': [{'name': '声望', 'type': 'integer', 'default': 9}]}
+        game['goals'] = {'win': {'variable': '声望', '>=': 9}}
+        write_json(self.spec, game)
+        result = update(self.spec, self.first, self.next)
+        self.assertTrue((self.next / 'source' / graph).is_file())
+        known = self.first / 'level/records.json'
+        self.assertEqual((self.next / 'history/records.json').read_bytes(), known.read_bytes())
+        self.assertEqual(read_json(self.next / 'level/trial.json')['requested_goals'], game['goals'])
+        self.assertEqual(read_json(self.next / 'level/manifest.json')['trial'], result['trial'])
+        self.assertTrue(resume(self.next)['previous_available'])
+        write_json(known, {})
+        with self.assertRaisesRegex(ValueError, 'records.json'):
+            update(self.spec, self.first, self.root / '冲突')
+        self.assertFalse((self.root / '冲突').exists())
+
+    def test_hud_art_travels_with_a_file_project_and_stays_out_of_inline_drafts(self):
+        from game_build import expand
+        from game_draft import validate
+
+        game = {'name': '提示牌', 'schema': 'miliastra-game/v1',
+                'goals': {'win': {'text': '靠岸'}}, 'cameras': [{'key': '俯视', 'mode': 'top_down', 'distance_m': 18}]}
+        validate(game)
+        art = self.root / '横幅.json'
+        write_json(art, {'canvas': [200, 60], 'elements': [{'type': 'capsule', 'size': [200, 60], 'color': '#204060'}]})
+        game['ui'] = {'hud': [{'name': '牌子', 'picture': str(art), 'anchor': 'top'}]}
+        with self.assertRaisesRegex(ValueError, '外部文件'):
+            validate(game)
+        write_json(self.spec, game)
+        expand(self.spec, self.first)
+        art.unlink()
+        expand(self.first / 'game.json', self.next, self.first)
+        self.assertEqual(read_json(self.next / 'native.json'), read_json(self.first / 'native.json'))
 
     def test_add_a_second_pressure_plate_with_no_files_from_the_prior_session(self):
         from game_draft import create

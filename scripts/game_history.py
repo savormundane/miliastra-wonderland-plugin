@@ -11,6 +11,7 @@ from portable_trust import listed_path
 
 BASELINE = 'built-source.zip'
 ESSENTIAL = ('level.gil', 'bindings.json', BASELINE)
+OPTIONAL = ('records.json',)  # Stable names for records read from an existing level.
 SCHEMA = 'miliastra-version/v1'
 
 
@@ -105,6 +106,7 @@ def read_snapshot(folder):
     files = manifest.get('files', {})
     modern = manifest.get('source_layout') == 'miliastra-game-directory/v1'
     names = list(ESSENTIAL)
+    names.extend(name for name in OPTIONAL if name in files or (root / name).exists())
     if 'version.json' in files:
         names.append('version.json')
     elif (root / 'version.json').exists() or 'version' in manifest:
@@ -147,6 +149,7 @@ def record(folder, *, snapshot=None, base=None, changes=(), preserved=None, deci
         recovery = folder / 'history'
         recovery.mkdir()
         saved = {key: archive[key] for key in ESSENTIAL}
+        saved.update({key: archive[key] for key in OPTIONAL if key in archive})
         if base is not None:
             version['base_sha256'] = sha(base)
             if base != saved['level.gil']:
@@ -163,7 +166,7 @@ def record(folder, *, snapshot=None, base=None, changes=(), preserved=None, deci
 def read_history(folder, version):
     result = {}
     for name, digest in version.get('history', {}).items():
-        if name not in (*ESSENTIAL, 'working.gil'):
+        if name not in (*ESSENTIAL, *OPTIONAL, 'working.gil'):
             raise ValueError('不支持的恢复文件')
         data = listed_path(folder / 'history', name).read_bytes()
         if sha(data) != digest:

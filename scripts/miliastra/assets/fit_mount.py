@@ -1,4 +1,4 @@
-"""Assemble fitted rectangle data and an identically bound software preview."""
+"""Put layers of controls and the script that draws them together, with a software preview bound the same way."""
 
 import math
 from authoring_io import PLUGIN, resolve, sha, sha_file, write_json
@@ -33,7 +33,7 @@ def bind_gil(mount, base, inputs, container_index=None):
                     or not matches[0]['reciprocal_reference_verified']
                     or any(r['parent'] == index for r in ui['controls'])):
                 raise ValueError(f'关卡中的{label}模板须有可回读的模板关联与无子控件的根，请核对索引。')
-    resolved = {k: mount[k] for k in ('width', 'height', 'circle_image_id', 'textbox_template_index', 'max_bytes')
+    resolved = {k: mount[k] for k in ('width', 'height', 'textbox_template_index', 'max_bytes')
                 if k in mount}
     return {**resolved, 'template_index': binding['template_index']}, binding
 
@@ -61,43 +61,40 @@ def render_mounted_asset(stage, mount):
                'renderer_started': False,
                'screenshot': None, 'full_canvas': None, 'report': 'asset.preview/report.json',
                'diagnostics': []}
-    if not mount['preview_spec']:
-        receipt['diagnostics'] = [{'code': 'asset.preview_unavailable', 'message': mount['preview_message']}]
-    else:
-        with tempfile.TemporaryDirectory(prefix='miliastra-preview-') as work:
-            try:
-                result = run(stage / mount['preview_spec'], None, Path(work) / 'frame', preview=True)
-            except (ValueError, OSError, subprocess.SubprocessError) as exc:
-                receipt['renderer_started'] = None
-                receipt['diagnostics'] = [{'code': 'asset.preview_failed',
-                                           'message': '素材已生成，挂载预览未完成。请核对本地运行环境后重试。',
-                                           'detail': str(exc)}]
-            else:
-                rendered = Path(result['output'] or result['diagnostics_output'])
-                receipt.update(status=result['status'], diagnostics=result['diagnostics'], renderer_started=True)
-                shutil.copyfile(rendered / 'external-simulation.json', dest / 'report.json')
-                if (rendered / 'render.json').is_file():
-                    shutil.copyfile(rendered / 'render.json', dest / 'render.json')
-                if result['preview_generated']:
-                    shutil.copyfile(rendered / 'preview.png', dest / 'preview.png')
-                    with Image.open(dest / 'preview.png') as frame:
-                        # Our mounted project centers the declared frame. Keep its transparent
-                        # margins and any visible art that moves beyond them, within this canvas.
-                        x = (frame.width - mount['width']) / 2
-                        y = (frame.height - mount['height']) / 2
-                        window = (max(0, math.floor(x)), max(0, math.floor(y)),
-                                  min(frame.width, math.ceil(x + mount['width'])),
-                                  min(frame.height, math.ceil(y + mount['height'])))
-                        ink = frame.getchannel('A').getbbox() or window
-                        crop = [min(window[0], ink[0]), min(window[1], ink[1]),
-                                max(window[2], ink[2]), max(window[3], ink[3])]
-                        frame.crop(crop).save(dest / 'asset.png')
-                    receipt.update(screenshot='asset.preview/asset.png', full_canvas='asset.preview/preview.png',
-                                   crop_box=crop, mount_size=[mount['width'], mount['height']],
-                                   screenshot_sha256=sha_file(dest / 'asset.png'))
-                elif receipt['status'] == 'passed':
-                    receipt.update(status='failed', diagnostics=[{'code': 'asset.preview_image_missing',
-                                                                  'message': '挂载检查完成，但未生成可显示的素材画面。'}])
+    with tempfile.TemporaryDirectory(prefix='miliastra-preview-') as work:
+        try:
+            result = run(stage / mount['preview_spec'], None, Path(work) / 'frame', preview=True)
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            receipt['renderer_started'] = None
+            receipt['diagnostics'] = [{'code': 'asset.preview_failed',
+                                       'message': '素材已生成，挂载预览未完成。请核对本地运行环境后重试。',
+                                       'detail': str(exc)}]
+        else:
+            rendered = Path(result['output'] or result['diagnostics_output'])
+            receipt.update(status=result['status'], diagnostics=result['diagnostics'], renderer_started=True)
+            shutil.copyfile(rendered / 'external-simulation.json', dest / 'report.json')
+            if (rendered / 'render.json').is_file():
+                shutil.copyfile(rendered / 'render.json', dest / 'render.json')
+            if result['preview_generated']:
+                shutil.copyfile(rendered / 'preview.png', dest / 'preview.png')
+                with Image.open(dest / 'preview.png') as frame:
+                    # Our mounted project centers the declared frame. Keep its transparent
+                    # margins and any visible art that moves beyond them, within this canvas.
+                    x = (frame.width - mount['width']) / 2
+                    y = (frame.height - mount['height']) / 2
+                    window = (max(0, math.floor(x)), max(0, math.floor(y)),
+                              min(frame.width, math.ceil(x + mount['width'])),
+                              min(frame.height, math.ceil(y + mount['height'])))
+                    ink = frame.getchannel('A').getbbox() or window
+                    crop = [min(window[0], ink[0]), min(window[1], ink[1]),
+                            max(window[2], ink[2]), max(window[3], ink[3])]
+                    frame.crop(crop).save(dest / 'asset.png')
+                receipt.update(screenshot='asset.preview/asset.png', full_canvas='asset.preview/preview.png',
+                               crop_box=crop, mount_size=[mount['width'], mount['height']],
+                               screenshot_sha256=sha_file(dest / 'asset.png'))
+            elif receipt['status'] == 'passed':
+                receipt.update(status='failed', diagnostics=[{'code': 'asset.preview_image_missing',
+                                                              'message': '挂载检查完成，但未生成可显示的素材画面。'}])
     if not (dest / 'report.json').exists():
         write_json(dest / 'report.json', receipt)
     return receipt
@@ -184,14 +181,8 @@ def deliver(stage, layers, mount, inputs, *, control_budget, gil_binding=None):
     if 'motion' in mount:
         times = (key[0] for keys in mount['motion']['tracks'] for key in keys if key[1] or key[2])
         duration = min(1.0, min(times, default=0))
-    native = any(row.get('target') == 'native-ellipses' for row in layers)
-    # The bundled software renderer maps StaticReference 100002 to a solid circle.
-    if native and mount['circle_image_id'] != 100002:
-        return {**report, 'preview_spec': None, 'preview_binding': 'unmapped_circle_image',
-                'preview_message': '已保留关卡圆形图片资源 ID。软件预览没有对应圆形贴图，请在关卡中检查 mounted.lua。'}
-    noun = '图片图元' if native else '拟合矩形'
     ready = (f'已创建 {labels} 个图元文本框、{images} 个图片控件。' if text_layers
-             else f'已创建 {images} 个{noun}。')
+             else f'已创建 {images} 个图片控件。')
     write_mount_preview(stage, mount, report['sha256'], 'image', ready, duration)
     return {**report, 'preview_spec': 'beyond.json', 'preview_binding': 'explicit_software_template'}
 

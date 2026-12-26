@@ -130,7 +130,7 @@
     },
     "asset_fit": {
       "cases": [
-        "test_release_behaviors.py::ReleaseBehaviorTests.test_fit_budget_and_resume",
+        "test_release_behaviors.py::ReleaseBehaviorTests.test_fitted_shapes_beat_the_pixel_grid_and_reach_lua_unchanged",
         "test_release_behaviors.py::ReleaseBehaviorTests.test_shape_drawing_as_fit_input_and_animated_layer",
         "test_mcp_native_workflow.py::NativeWorkflowTests.test_shape_source_can_go_from_review_to_generated_asset",
         "test_mcp_native_workflow.py::NativeWorkflowTests.test_kingfisher_motion_shares_static_text_and_counts_the_moving_group"

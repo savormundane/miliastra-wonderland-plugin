@@ -1,4 +1,8 @@
-"""Independent Lua clients coupled to final native graphs through a deterministic queue."""
+"""Lua clients with a shared clock and network, connected to one server per scene.
+
+Run the whole level in miliastra.play by default. Explicit graph contracts use
+the restricted NativeModel for per-instance, timer and route evidence.
+"""
 from copy import deepcopy
 from pathlib import Path
 import json,re,heapq,subprocess,sys,os
@@ -75,25 +79,149 @@ def load_scenario(path, *, replay=False):
     return spec, base, inputs
 
 
+class Server:
+    """The level of a scene. Client number n is player n unless the client names its player."""
+
+    def __init__(self, raw, players, seed, start):
+        from miliastra.play.book import Book
+        from miliastra.play.world import World
+
+        from miliastra.play.screen import plain
+
+        # The opening graphs run inside World.__init__. Connect the transport
+        # before the first player joins so that their initial messages survive.
+        class SceneWorld(World):
+            def to_script(world, name, player, given):
+                body = getattr(player, 'player', None) or player
+                if body in world.players:
+                    self.sent.append((body.number, name, [0 if one is None else plain(one) for one in given]))
+
+        self.sent = []
+        self.world = SceneWorld(Book(raw), players=players, seed=seed, scripts=False)
+        self.start = start
+
+    def packets(self):
+        found, self.sent = self.sent, []
+        return found
+
+    def player(self, number):
+        if type(number) is not int or not 1 <= number <= len(self.world.players):
+            raise ValueError(f'关卡里没有第 {number} 个玩家')
+        return self.world.players[number - 1]
+
+    def request(self, player, name, params):
+        self.world.from_script(self.player(player), name, params)
+        self.world.settle_queue()
+
+    def next(self):
+        return self.start + self.world.heap[0].time if self.world.heap and self.world.ended is None else None
+
+    def run(self, clock):
+        self.world.run(clock - self.start)
+
+    def unit(self, name):
+        """"level", "player:1", "character:1", the GUID of a placed object, or what an object is called."""
+        w = self.world
+        if name == 'level':
+            return w.level
+        kind, _, number = name.partition(':') if isinstance(name, str) else ('', '', '')
+        if kind in ('player', 'character') and number.isdigit():
+            found = self.player(int(number))
+            return found if kind == 'player' else found.character
+        found = w.units.get(name) if type(name) is int else next((unit for unit in w.units.values() if unit.name == name), None)
+        if found is None and not (type(name) is int and name in w.placed):
+            raise ValueError(f'关卡里没有 {name}')
+        return found
+
+    def look(self, item, extra):
+        """What a scene asks of the level: {"entity": …, "path": …} or {"path": "ended" / "result"}."""
+        from miliastra.play.screen import plain
+
+        path = item['path']
+        schema(item, ('entity', 'path', 'variable', *extra), ('entity', 'path', *extra))
+        unit = self.unit(item['entity'])
+        if ('variable' in item) != (path == 'variable'):
+            raise ValueError('path 写 variable 时同时写变量名 variable')
+        if path == 'exists':
+            return unit is not None
+        if path == 'ended':
+            return self.world.ended is not None
+        if unit is None:
+            raise ValueError(f"{item['entity']} 不在场上")
+        if path == 'variable':
+            if item['variable'] not in unit.vars:
+                raise ValueError(f"{item['entity']} 没有变量「{item['variable']}」")
+            return plain(unit.vars[item['variable']])
+        if path == 'position_m':
+            return [round(one, 4) for one in unit.here().pos]
+        if path == 'visible':
+            return unit.shown
+        if path == 'health':
+            return round(unit.here().health, 4)
+        if path == 'result':
+            return {4101: 'win', 4102: 'lose'}.get(self.world.outcome(unit.player or unit))
+        raise ValueError('关卡观察的 path 可写 variable、position_m、visible、health、exists、ended、result')
+
+    def act(self, step):
+        """What a player does: walk somewhere, choose an option, press a button, pick a card, use a skill."""
+        w, op = self.world, step['op']
+        wanted = {'walk': ('to',), 'option': ('entity', 'number'), 'press': ('button',), 'card': ('results',), 'skill': ('name',)}[op]
+        schema(step, ('op', 'player', *wanted), ('op', *wanted))
+        player = self.player(step.get('player', 1))
+        hero, screen = player.character, w.screens[player]
+        if op == 'walk':
+            goal = step['to'] if isinstance(step['to'], list) else self.unit(step['to']).pos
+            w.space.walk(hero, goal)
+        elif op == 'option':
+            unit = self.unit(step['entity'])
+            if not any(row[0] is unit and row[1] == step['number'] for row in w.space.offers(hero)):
+                raise ValueError(f"玩家站的地方选不到 {step['entity']} 的选项 {step['number']}")
+            w.space.choose(hero, unit, step['number'])
+        elif op == 'press':
+            found = [ident for ident, name in screen.buttons() if step['button'] in (ident, name)]
+            if len(found) != 1:
+                raise ValueError(f"画面上{'有不止一个' if found else '没有'}按钮 {step['button']}")
+            screen.press(found[0])
+        elif op == 'card':
+            if not screen.cards:
+                raise ValueError('现在没有卡牌可选')
+            screen.answer(screen.cards[0], list(step['results']))
+        else:
+            held = next((one for rows in hero.skills.values() for one in rows if w.label('skill', one.config) == step['name']), None)
+            if held is None or not w.skills.use(hero, held):
+                raise ValueError(f"现在用不了技能 {step['name']}")
+        w.settle_queue()
+
+    def report(self):
+        w = self.world
+        return {
+            'ran_graphs': [{'id': plan.id, 'name': plan.name} for plan in w.book.plans.values() if any(site.runs for site in plan.sites.values())],
+            'failures': [{'graph': site.graph.name, 'node': site.name, 'id': site.id, 'text': why, 'times': count, 'time': first}
+                         for (site, why), (count, first) in w.machine.failures.items()],
+            'problems': [{'kind': kind, **({'graph': graph} if graph else {}), 'text': text, 'times': count, 'time': first}
+                         for (kind, graph, text), (count, first) in w.problems.items()],
+        }
+
+
 def execute(spec,base,trace=None,*,expected_inputs=None,capture=False):
     clients={}
     try:
-        return _execute(spec,base,trace,expected_inputs,clients,capture)
+        return _execute(spec,base,trace if trace is not None else {},expected_inputs,clients,capture)
     finally:
         for client in clients.values():client.close()
 
 
-def _provenance(spec, server, client_sources, journal):
+def _provenance(spec, server, client_sources, journal, play):
     """Separate fixture choices, native attachment and observations from file identity."""
     s = spec.get('server', {})
     supplied = [k for k in ('instances', 'initial', 'entity_guids', 'level_entity',
-                            'timer_index_base') if k in s]
+                            'timer_index_base', 'players', 'seed') if k in s]
     inputs = []
     for index, step in enumerate(spec['steps'], 1):
         if step['op'] not in ('tick', 'observe'):
             inputs.append({'step': index, **{k: step[k] for k in (
                 'op', 'client', 'entity', 'source', 'target', 'name', 'trigger_entity',
-                'trigger_id', 'control', 'event', 'x', 'y', 'hit') if k in step}})
+                'trigger_id', 'control', 'event', 'x', 'y', 'hit', 'player', 'to', 'number', 'results', 'button') if k in step}})
     executed = []
     if server:
         origins = {(m['graph_id'], m['owner_entity']): m['origins'] for m in server.mount_origins}
@@ -105,7 +233,7 @@ def _provenance(spec, server, client_sources, journal):
             executed.append({'graph_id': graph, 'owner_entity': owner, 'origins': native,
                              'mounted': attached})
     mounted = bool(executed) and all(row['mounted'] for row in executed)
-    scope = ('client_model' if not server else 'logic_only' if not mounted else
+    scope = ('level_model' if play else 'client_model' if not server else 'logic_only' if not mounted else
              'mounted_with_overrides' if set(supplied) - {'instances'} else 'mounted_model')
     # Receiving a packet is not proof that it caused a particular client value.
     received = {}
@@ -117,13 +245,27 @@ def _provenance(spec, server, client_sources, journal):
                                       ('client', 'entity', 'path', 'variable', 'control') if k in row}}
         if 'client' in row:
             evidence['last_incoming_packet'] = received.get(row['client'])
-        elif row['path'] == 'variable':
+        elif server and row['path'] == 'variable':
             evidence['last_assignment'] = server.last_writers.get((row['entity'], row['variable']))
         observed.append(evidence)
-    return {'scope': scope, 'server_mounts': ('not_applicable' if not server else
+    return {'scope': scope, 'server_mounts': ('not_applicable' if not server and not play else
             'confirmed' if mounted else 'unconfirmed'), 'executed': executed,
             'clients': client_sources, 'server_fixture_fields': supplied, 'stimuli': inputs,
             'observations': observed}
+
+
+def checked_faults(faults):
+    for fault in faults:
+        schema(fault,('name','source','target','occurrence','action','delay','required'),('name','action'))
+        if type(fault.get('required',True))is not bool:raise ValueError('fault.required must be boolean')
+        if fault['action']not in('drop','duplicate','delay','reorder'):raise ValueError('Unknown transport fault')
+        if 'occurrence'in fault and(type(fault['occurrence'])!=int or fault['occurrence']<1):raise ValueError('Positive fault occurrence required')
+        if fault['action']in('delay','reorder')and(type(fault.get('delay'))not in(int,float)or not 0<=fault['delay']<=3600):raise ValueError('Nonnegative finite transport delay required')
+    return faults
+
+
+GRAPH_FIELDS = ('initial', 'graph_ids', 'instances', 'entity_guids', 'required_timers', 'level_entity', 'timer_index_base')
+GRAPH_STEPS = ('sync_variables', 'entity_created', 'entity_removed', 'route', 'settle', 'reenter')
 
 
 def _execute(spec,base,trace,expected_inputs,clients,capture):
@@ -157,23 +299,41 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
     if use_pointer and native_only:
         raise ValueError('点击测试需要实际的客户端界面')
     layer = 'native_graph_model' if native_only else 'lua_model'
-    faults=spec.get('faults',[])
+    faults=checked_faults(spec.get('faults',[]))
     fault_counts=[{'hits':0,'scheduled':0,'delivered':0,'dropped':0} for _ in faults]
-    for fault in faults:
-        schema(fault,('name','source','target','occurrence','action','delay','required'),('name','action'))
-        if type(fault.get('required',True))is not bool:raise ValueError('fault.required must be boolean')
-        if fault['action']not in('drop','duplicate','delay','reorder'):raise ValueError('Unknown transport fault')
-        if 'occurrence'in fault and(type(fault['occurrence'])!=int or fault['occurrence']<1):raise ValueError('Positive fault occurrence required')
-        if fault['action']in('delay','reorder')and(type(fault.get('delay'))not in(int,float)or not 0<=fault['delay']<=3600):raise ValueError('Nonnegative finite transport delay required')
-    if trace is not None:
-        trace.update(journal=journal,inputs=inputs,phase='startup',layer=layer,declared_sources=scene_sources(spec,base))
+    trace.update(journal=journal,inputs=inputs,phase='startup',layer=layer,declared_sources=scene_sources(spec,base))
+
     if 'clock'in spec:
         schema(spec['clock'],('start',),('start',));clock=spec['clock']['start']
         if type(clock)not in(int,float)or not 0<=clock<1e12:raise ValueError('Finite nonnegative model clock required')
-    server=None
-    if 'server'in spec:
+    server = play = None
+    graph_scene = (any(field in spec.get('server', {}) for field in GRAPH_FIELDS)
+                   or any('variables' in item for item in spec['clients'])
+                   or any(step['op'] in GRAPH_STEPS for step in spec['steps']))
+    seats = {}
+    for number, item in enumerate(spec['clients'], 1):
+        fields = ('id', 'source', 'mapping', 'canvas', 'params', 'variables' if graph_scene else 'player')
+        schema(item, fields, ('id', 'source'))
+        if item['id'] in seats:
+            raise ValueError('Duplicate client ID')
+        seats[item['id']] = item.get('player', number)
+    client_of = {number: ident for ident, number in seats.items()}
+    if len(client_of) != len(seats):
+        raise ValueError('Two clients cannot be the same player')
+    shown = {}
+    if 'server' in spec:
+        s = spec['server']
+        schema(s, ('source', *GRAPH_FIELDS) if graph_scene else ('source', 'players', 'seed'), ('source',))
+        path = resolve(base, s['source'])
+        trace.update(source=str(path), client='server', mapping=None)
+        raw = read_source(path)
+        if use_pointer:
+            server_level = sha(raw)
+    if 'server' in spec and not graph_scene:
+        players = s.get('players', max(seats.values()) if seats else None)
+        play = Server(raw, players, s.get('seed', 1), clock)
+    elif 'server' in spec:
         from miliastra.native.model import NativeModel
-        s=spec['server'];schema(s,('source','initial','graph_ids','instances','entity_guids','required_timers','level_entity','timer_index_base'),('source',))
         graph_ids=s.get('graph_ids')
         if (native_only or use_pointer) and (not isinstance(graph_ids,list) or not graph_ids or
                             any(type(ident) is not int for ident in graph_ids) or len(set(graph_ids))!=len(graph_ids)):
@@ -188,28 +348,25 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
             if type(entity)!=int or entity<0 or not isinstance(name,str)or not name or type(count)!=int or count<1:raise ValueError('Invalid required timer event contract')
             if (entity,name)in timer_keys:raise ValueError('Duplicate required timer identity')
             timer_keys.add((entity,name))
-        path=resolve(base,s['source'])
-        if trace is not None:trace.update(source=str(path),client='server',mapping=None)
-        raw=read_source(path)
         server=NativeModel(raw,s.get('initial'),graph_ids,s.get('instances'),s.get('entity_guids'),s.get('level_entity'),
                            mounted_only=native_only or use_pointer,timer_index_base=s.get('timer_index_base',1))
         server.timers.time=clock
     client_sources = []
     launches = {}
     if use_pointer and server:
-        server_level = sha(raw)
         server.bind_participants(item.get('id') for item in spec['clients'])
 
     def start_client(ident):
         source, bindings, mapping, canvas, params, pointer = launches[ident]
-        initial = {row['scope'] + ':' + row['name']: server.variable(row['entity'], row['name'])
-                   for row in variable_bindings[ident]}
+        if play:
+            shown[ident] = {}
+            initial = variables_of(play, seats[ident], shown[ident])
+        else:
+            initial = {row['scope'] + ':' + row['name']: server.variable(row['entity'], row['name'])
+                       for row in variable_bindings[ident]}
         return Client(source, bindings, mapping, canvas, params, initial, pointer=pointer)
 
     for item in spec['clients']:
-        if trace is not None:trace.update(client=item.get('id'),source=item.get('source'),mapping=item.get('mapping'))
-        schema(item,('id','source','mapping','canvas','params','variables'),('id','source'))
-        if item['id']in clients:raise ValueError('Duplicate client ID')
         selections=item.get('variables',[]);keys=set();scope_entities={}
         if not isinstance(selections,list):raise ValueError('Client variables require a list')
         for selection in selections:
@@ -224,7 +381,7 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
             if server is None:raise ValueError('Selected variables require a native server')
         variable_bindings[item['id']]=selections
         path=resolve(base,item['source']);mapping=item.get('mapping','main.lua')
-        if trace is not None:trace.update(source=str(path),client=item['id'],mapping=mapping)
+        trace.update(source=str(path),client=item['id'],mapping=mapping)
         raw=read_source(path)
         source,bindings=script_from_gil(raw,mapping)if path.suffix.lower()=='.gil'else(raw.decode('utf-8-sig'),None)
         guids = {row['id'] for row in (bindings or {}).get('scripts', ()) if row['name'] == mapping}
@@ -232,14 +389,14 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
                            if row['script_guid'] in guids and row.get('mapping_found')})
         client_sources.append({'client': item['id'], 'mapping': mapping if bindings else None,
                                'control_guids': controls, 'fixture_fields': [
-                                   key for key in ('canvas', 'params', 'variables') if key in item]})
+                                   key for key in ('canvas', 'params', 'variables', 'player') if key in item]})
         canvas = item.get('canvas', (1600, 900))
         pointer = None
         if use_pointer:
             from beyond_gil import interactive_subtree
             if not bindings:
                 raise ValueError('坐标点击要从关卡读取界面尺寸和挂载脚本')
-            if server and sha(raw) != server_level:
+            if (server or play) and sha(raw) != server_level:
                 raise ValueError('坐标联测的界面、玩家和挂载图必须来自同一关卡')
             pointer = interactive_subtree(raw, bindings, mapping, canvas)
             client_sources[-1].update(root_guid=pointer['root_guid'], canvas=pointer['canvas'],
@@ -268,27 +425,40 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
     def collect():
         for ident,c in clients.items():
             for p in c.packets():enqueue(ident,'server',p['name'],p['params']if isinstance(p['params'],list)else [])
+        if play is not None:
+            for number,name,params in play.packets():
+                if number in client_of:enqueue('server',client_of[number],name,params)
+            for ident,c in clients.items():
+                rows=variables_of(play,seats[ident],shown[ident])
+                if rows:c.host.sync_variables([{'scope':key.partition(':')[0],'name':key.partition(':')[2],'value':value} for key,value in rows.items()],True)
     def drain():
         work=0
-        while queue and queue[0][0]<=clock:
+        while queue and queue[0][0]<=clock+1e-9:
             work+=1
             if work>10000:raise ValueError('Transport budget exceeded')
             time,order,source,target,name,params,applied=heapq.heappop(queue);journal.append({'time':time,'source':source,'target':target,'name':name,'params':params})
             if target=='server':
-                if server is None:raise ValueError('No native server configured')
-                for p in server.request(name,params,source):enqueue('server',p['target'],p['name'],p['params'])
+                if play:
+                    play.request(seats.get(source, 1), name, params)
+                elif server:
+                    for p in server.request(name, params, source):
+                        enqueue('server', p['target'], p['name'], p['params'])
+                else:
+                    raise ValueError('No level configured')
             else:
                 if target not in clients:raise ValueError('Unknown signal target')
                 clients[target].host.receive(name,params)
             for index in applied:fault_counts[index]['delivered']+=1
             collect()
     from miliastra.client.frames import Screens
-    screens = Screens(clients, capture)
+    screens = Screens(seats, capture)
     step_index = 0
 
     def observe(item,expected=False):
+        result_key = 'equals' if expected else 'name'
         if 'entity' in item:
-            result_key='equals' if expected else 'name'
+            if play:
+                return play.look(item, (result_key,))
             schema(item,('entity','path','variable',result_key),('entity','path',result_key))
             ident=item['entity']
             if server is None or type(ident) is not int or ident not in server.entities:
@@ -303,7 +473,6 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
             raise ValueError('Unknown native observation path')
         client=clients[item['client']]
         if 'control' in item:
-            result_key = 'equals' if expected else 'name'
             schema(item, ('client', 'path', 'control', result_key), ('client', 'path', 'control', result_key))
             if item['path'] != 'text' or not isinstance(item['control'], str) or not item['control']:
                 raise ValueError('控件文字检查需要名称和 text 路径')
@@ -313,13 +482,16 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
             if use_pointer and expected and found and found[0] and item['equals'] == found[0]:
                 screens.check(client.host, item['client'], item['control'], found[0], step_index, clock)
             return found[0] if found else None
+        schema(item, ('client', 'path', result_key), ('client', 'path', result_key))
         return client.host.value(item['path'])
     values={};observation_steps=[];route_events=[];interactions=[]
-    if trace is not None:
-        trace.update(observations=values, observation_steps=observation_steps, interactions=interactions)
+    trace.update(observations=values, observation_steps=observation_steps, interactions=interactions)
+    def deadline():
+        return play.next() if play else server.timers.deadline() if server else None
+
     collect();drain()
     for step_index,step in enumerate(spec['steps'],1):
-        if trace is not None:trace.update(phase='step',step_index=step_index,step=step,clock=clock)
+        trace.update(phase='step',step_index=step_index,step=step,clock=clock)
         op=step['op']
         screens.note(step)
         if op=='tick':
@@ -328,19 +500,20 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
             end=clock+dt;boundaries=0
             while True:
                 boundaries+=1
-                if boundaries>10000:raise ValueError('Joint clock event budget exceeded')
-                deadlines=[end]
-                if queue:deadlines.append(queue[0][0])
-                due=server.timers.deadline()if server else None
-                if due is not None:deadlines.append(due)
-                next_time=max(clock,min(deadlines));elapsed=next_time-clock;clock=next_time
-                # At a shared boundary: client tick, native timers, then FIFO
-                # transport. This is a declared deterministic model convention.
-                for c in clients.values():c.host.tick(elapsed)
-                if server is not None:
-                    for p in server.tick(elapsed):enqueue('server',p['target'],p['name'],p['params'])
+                if boundaries>200000:raise ValueError('Joint clock event budget exceeded')
+                due=deadline()
+                moments=[end]+([queue[0][0]]if queue else [])+([due]if due is not None else [])
+                following=max(clock,min(moments));elapsed=following-clock;clock=following
+                # At a shared moment: clients, then the level, then what is on its way between them.
+                if elapsed or boundaries==1:
+                    for c in clients.values():c.host.tick(elapsed)
+                if play:
+                    play.run(clock)
+                elif server:
+                    for p in server.tick(elapsed):
+                        enqueue('server', p['target'], p['name'], p['params'])
                 collect();drain()
-                due=server.timers.deadline()if server else None
+                due=deadline()
                 if clock>=end and (due is None or due>clock):break
         elif op == 'screen':
             schema(step, ('op', 'client'), ('op', 'client'))
@@ -376,13 +549,14 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
                                       expected=item['equals'], field=item['path'],
                                       **{k: item[k] for k in ('control', 'client', 'variable', 'entity') if k in item})
         elif op=='observe':
-            schema(step,('op','entity','path','variable','name'),('op','entity','path','name'))
-            name=step['name']
+            name=step.get('name')
             if not isinstance(name,str) or not name or name in values:
                 raise ValueError('Observation step requires a unique nonempty name')
             values[name]=observe({k:v for k,v in step.items() if k!='op'})
-            observation_steps.append({'name':name,'entity':step['entity'],'path':step['path'],'time':clock,'value':values[name],
-                                      **({'variable':step['variable']} if 'variable' in step else {})})
+            observation_steps.append({**{k:v for k,v in step.items() if k!='op'},'time':clock,'value':values[name]})
+        elif op in('walk','option','press','card','skill'):
+            if play is None:raise ValueError('Player actions require a whole level without graph overrides')
+            play.act(step)
         elif op=='sync_variables':
             schema(step,('op','client','notify'),('op','client','notify'))
             if server is None or step['client']not in clients or type(step['notify'])is not bool:raise ValueError('Invalid variable synchronization target/policy')
@@ -407,8 +581,7 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
             route.update(step_index=step_index, time=clock, geometry={'status': 'not_checked'},
                          node_execution={'status': 'not_checked'}, host='not_checked')
             route_events.append(route)
-            if trace is not None:
-                trace['route_events'] = route_events
+            trace['route_events'] = route_events
             for packet in server.walk_route(step['entity'], step['trigger_entity'], step['trigger_id'],
                                             step['points_m'], route):
                 enqueue('server', packet['target'], packet['name'], packet['params'])
@@ -426,21 +599,20 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
         collect();drain()
     assertions=spec.get('assertions',[])
     for assertion_index,a in enumerate(assertions,1):
-        if trace is not None:trace.update(phase='assertion',assertion_index=assertion_index,clock=clock)
+        trace.update(phase='assertion',assertion_index=assertion_index,clock=clock)
         actual=observe(a,expected=True)
         mismatch=differing_path(actual,a['equals'])
         if mismatch is not None:
             message='Joint assertion failed '+a['path']
-            if trace is not None:
-                try:canonical(actual)
-                except (TypeError,ValueError):actual=repr(actual)
-                trace['diagnostic']={'code':'joint_assertion_failed','message':message,'phase':'assertion',
-                                     'assertion_index':assertion_index,'field':a['path'],
-                                     **{key:a[key] for key in ('client','entity','variable') if key in a},
-                                     'expected':a['equals'],'actual':actual,'value_path':list(mismatch),'time':clock}
+            try:canonical(actual)
+            except (TypeError,ValueError):actual=repr(actual)
+            trace['diagnostic']={'code':'joint_assertion_failed','message':message,'phase':'assertion',
+                                 'assertion_index':assertion_index,'field':a['path'],
+                                 **{key:a[key] for key in ('client','entity','variable') if key in a},
+                                 'expected':a['equals'],'actual':actual,'value_path':list(mismatch),'time':clock}
             raise ValueError(message)
     for a in spec.get('observations',[]):
-        if trace is not None:trace.update(phase='observation',clock=clock,observation=a['name'])
+        trace.update(phase='observation',clock=clock,observation=a['name'])
         if any(row['name']==a['name'] for row in observation_steps):
             raise ValueError('Final observation name collides with an observation step')
         values[a['name']]=observe(a)
@@ -455,6 +627,9 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
         for requirement in spec['server'].get('required_timers',[]):
             count=sum(event.get('timer')==requirement['name']and event.get('entity')==requirement['entity']for event in server.event_log)
             if count<requirement['minimum_events']:native_gaps.append('required timer events not reached: '+canonical({**requirement,'actual':count}))
+    level = play.report() if play else None
+    if play and not level['ran_graphs']:
+        native_gaps.append('no node graph of the level ran')
     gaps.extend(native_gaps)
     fault_report=[]
     for index,(rule,counts) in enumerate(zip(faults,fault_counts)):
@@ -466,12 +641,12 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
     pending_matches=len(queue)==expected_pending
     if not pending_matches:gaps.append(f'pending packets: expected {expected_pending}, actual {len(queue)}')
     acceptance={'status':'not_checked' if gaps else 'passed','gaps':gaps}
-    provenance = _provenance(spec, server, client_sources, journal)
+    provenance = _provenance(spec, server, client_sources, journal, play)
     assertions = assertions + verified_steps
     native_assertions=sum('entity' in assertion for assertion in assertions)
     lua_assertions=len(assertions)-native_assertions
     checks={'assertions':{'status':'passed' if assertions else 'not_checked','executed':len(assertions),
-                          'native':native_assertions,'lua':lua_assertions},
+                          'level' if play else 'native':native_assertions,'lua':lua_assertions},
             'transport':{'status':'passed' if pending_matches and all(not f['rule'].get('required',True) or f['status']=='passed' for f in fault_report) else 'not_checked',
                          'pending':len(queue),'expected_pending':expected_pending},
             'coverage':acceptance}
@@ -481,7 +656,7 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
             'diagnostics':[{'code':'joint_coverage_missing','message':gap}for gap in gaps],
             'evidence':{'lua_model':'not_applicable' if native_only else 'passed' if lua_assertions else 'not_checked',
                         'native_graph_model':('passed' if native_assertions and not native_gaps
-                                              and provenance['server_mounts']=='confirmed' else 'not_checked') if server else 'not_applicable',
+                                              and (play or provenance['server_mounts']=='confirmed') else 'not_checked') if server or play else 'not_applicable',
                         'editor':'not_checked','host':'not_checked','real_storage_reentry':'not_checked'},
             'inputs':inputs,'journal':journal,'pending_packets':len(queue),'faults':fault_report,'observations':values,'assertions':len(assertions),'executed_graphs':sorted(server.executed_graphs)if server else [],'server_work':server.work if server else 0,'variable_syncs':variable_syncs,'server_variables':server.db if server else {},'lifecycle_events':[event for event in server.event_log if 'lifecycle'in event]if server else [],'timer_events':[event for event in server.event_log if 'timer'in event]if server else [],
             'mounts':server.mount_origins if server else [],
@@ -491,9 +666,24 @@ def _execute(spec,base,trace,expected_inputs,clients,capture):
             'model_visibility_events':[event for event in server.event_log if 'model_visible' in event] if server else [],
             'motion_events':[event for event in server.event_log if 'motion' in event] if server else [],
             **({'route_events': route_events} if route_events else {}),
+            **({'level': level} if play else {}),
             **screens.report(), **({'interactions': interactions} if interactions else {}),
             'observation_steps':observation_steps,
             'host_tested':False,'editor_tested':False}
+
+
+def variables_of(server,number,shown):
+    """The variables the script of a player can read, those that differ from SHOWN, which then has them."""
+    if server is None:return {}
+    from miliastra.play.screen import plain
+
+    player=server.player(number);found={}
+    for scope,unit in(('Level',server.world.level),('PlayerSelf',player),('AvatarSelf',player.character)):
+        for name,value in unit.vars.items():
+            value=0 if value is None and unit.tokens.get(name)=='Ety'else plain(value)
+            key=scope+':'+name
+            if value is not None and(key not in shown or shown[key]!=value):found[key]=shown[key]=value
+    return found
 
 
 def evaluate(spec,base,*,expected_inputs=None,capture=False):

@@ -10,8 +10,8 @@ MAX_BYTES = 12 * 1024 * 1024
 
 
 class Screens:
-    def __init__(self, clients, capture):
-        self.seats = {player: n for n, player in enumerate(clients, 1)}
+    def __init__(self, seats, capture):
+        self.seats = seats
         self.capture = capture is True
         self.observe = capture == 'screens'
         self.samples = []

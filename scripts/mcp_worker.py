@@ -464,8 +464,7 @@ def main():
         elif op == 'asset_fit':
             from miliastra.assets.fit import build
             output = Path(args['output'])
-            result = build(args['input'], args['spec'], output, args.get('resume'),
-                           args.get('steps'), args.get('initial'), preview=args.get('preview', False))
+            result = build(args['input'], args['spec'], output, preview=args.get('preview', False))
             if args.get('preview'):
                 result['_inline_previews'] = _rendered_asset_images(output, result)
             elif result.get('composite_preview'):
@@ -478,7 +477,7 @@ def main():
                 result['_inline_previews'] = [
                     _asset_thumbnail(output / row['name'] / 'preview.png', row['name'],
                                      row['controls'] + row.get('container_controls', 0),
-                                     role={'native-ellipses': '源几何参考', 'text': '文本编码参考'}.get(row.get('target'), '拟合结果'),
+                                     role='文本编码参考' if row['target'] == 'text' else '拼图结果',
                                      within_budget=True, has_foreground=row['controls'] > 0)
                     for row in result['layers'][:3]
                 ]
@@ -520,8 +519,13 @@ def main():
 
             if args.get('preview'):
                 raise ValueError('直接检查脚本启动时无需 preview。要看画面，请提供界面预览配置。')
-            result = check_startup(args['spec'], args.get('mapping'))
-            if result['status'] == 'passed':
+            if Path(args['spec']).suffix.lower() == '.gil' and not args.get('mapping'):
+                from game_play import play
+
+                result = play(args['spec'])
+            else:
+                result = check_startup(args['spec'], args.get('mapping'))
+            if result['status'] == 'passed' or result.get('kind') == 'game_play':
                 with output_directory(args['output']) as stage:
                     write_json(stage / 'simulation.json', result)
                     finish(stage, request['inputs'], kind='simulation')

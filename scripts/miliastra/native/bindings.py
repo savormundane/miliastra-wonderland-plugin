@@ -8,7 +8,8 @@ from authoring_io import DiagnosticError, schema, sha
 
 
 KINDS = {'entity', 'template', 'currency', 'item', 'shop', 'backpack', 'control', 'control_group',
-         'pickup_template', 'skill', 'creature_skill', 'status', 'environment', 'path', 'card_selector', 'graph'}
+         'pickup_template', 'skill', 'creature_skill', 'status', 'environment', 'path', 'card_selector', 'graph',
+         'camera', 'scan_tag', 'leaderboard', 'achievement', 'score_group', 'affix', 'equipment_type', 'equipment_slots'}
 
 
 class Bindings:
@@ -201,10 +202,17 @@ def bind_operation(op, bindings):
         'native_sky': {'environment_id': ('environment',)},
         'add_point_light': {'environment_id': ('environment',)},
         'set_native_revive': {'player_template_id': ('template',)},
+        'set_native_class': {'camera_id': ('camera',)},
+        'native_pickup': {'template_id': ('template',), 'item_id': ('item',)},
     }.get(kind, {})
     if kind in ('mount','native_components','add_native_global_timer','add_box_trigger','set_box_trigger','add_native_movers','retime_path_mover',
                 'set_native_preset_state','set_custom_variable_default','set_object_look'):
         flat = {'entity_id': ('template',) if op.get('section') == 4 else ('entity',)}
+    if kind == 'native_components':
+        if isinstance(op.get('scan_tags'), list):
+            op = {**op, 'scan_tags': [resolve(tag, 'scan_tags', 'scan_tag') for tag in op['scan_tags']]}
+        if isinstance(op.get('camera'), dict) and 'camera_id' in op['camera']:
+            op = {**op, 'camera': {**op['camera'], 'camera_id': resolve(op['camera']['camera_id'], 'camera.camera_id', 'camera')}}
     rows = {'native_creature': (('skills', 'skill_id', 'creature_skill'), ('patrols', 'path_id', 'path')),
             'place_creatures': (('instances', 'template_id', 'template'),)}.get(kind, ())
     for name, field, family in rows:
@@ -214,7 +222,7 @@ def bind_operation(op, bindings):
     if kind == 'native_economy_binding':
         family = op.get('kind')
         flat = {'entity_id': ('template',) if op.get('section') == 4 else ('entity',)}
-        if family in ('backpack', 'shop'):
+        if family in ('backpack', 'shop', 'equipment_slots'):
             flat['resource_id'] = (family,)
         if family == 'loot':
             flat['drop_template_id'] = ('pickup_template',)
@@ -242,6 +250,7 @@ GRAPH_PORT_KINDS = {
     '造物技能配置ID': ('creature_skill',), 'GUID': ('entity',), '界面控件组索引': ('control', 'control_group'),
     '单位状态配置ID': ('status',), '单位状态': ('status',), '卡牌选择器索引': ('card_selector',), '环境配置索引': ('environment',),
     '元件ID': ('template',), '投射物的元件ID': ('template',), '状态节点图配置ID': ('graph',), '路径索引': ('path',),
+    '排行榜序号': ('leaderboard',), '成就序号': ('achievement',), '计分组序号': ('score_group',),
 }
 
 
