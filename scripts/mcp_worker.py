@@ -203,14 +203,14 @@ def production_continuation(report, request):
                 continuation['playtest'] = {**entry, 'path': str(output / entry['path'])}
             continuation['resume_arguments'] = {'input': str(output / 'level/manifest.json'),
                                                 'sha256': sha_file(manifest), 'scope': 'version'}
-        preview = Path(request['arguments']['output']) / 'level/beyond'
-        if (preview / 'preview.png').is_file() and (preview / 'external-simulation.json').is_file():
-            check = read_json(preview / 'external-simulation.json')
+        preview = Path(request['arguments']['output']) / 'level/screen'
+        if (preview / 'preview.png').is_file() and (preview / 'screen.json').is_file():
+            check = read_json(preview / 'screen.json')
             if continuation['level']['sha256'] and (check.get('gil_binding') or {}).get('sha256') == continuation['level']['sha256']:
                 continuation['preview'] = {'artifact_scope': 'final_gil',
                                            'artifact_sha256': continuation['level']['sha256'],
                                            'sha256': sha_file(preview / 'preview.png'),
-                                           'path': str(output / 'level/beyond/preview.png')}
+                                           'path': str(output / 'level/screen/preview.png')}
         return continuation
     inputs = report.get('inputs', report.get('source_sha256', {}))
     files = report.get('files', report.get('files_sha256', {}))
@@ -254,19 +254,19 @@ def production_continuation(report, request):
         if replay['level_sha256'] != files.get('level.gil'):
             raise ValueError('回放对应的关卡已变化')
         continuation['replay'] = {**replay, 'path': str(output / 'replay.html'), 'sha256':files['replay.html']}
-    if 'beyond/preview.png' in files:
-        preview = report['evidence']['external_software_preview']
+    if 'screen/preview.png' in files:
+        preview = report['evidence']['screen_preview']
         continuation['preview'] = {
-            'path': str(output / 'beyond/preview.png'), 'sha256': files['beyond/preview.png'],
+            'path': str(output / 'screen/preview.png'), 'sha256': files['screen/preview.png'],
             'artifact_scope': preview['artifact_scope'], 'artifact_sha256': preview['artifact_sha256'],
         }
         job_bytes = staged_spec.read_bytes()
         if sha(job_bytes) == continuation['sha256']:
             job = json.loads(job_bytes)
-            if 'play.json' in files and set(job) - {'components'} == {'schema', 'level', 'beyond'}:
+            if 'play.json' in files and set(job) - {'components'} == {'schema', 'level', 'screen'}:
                 continuation['integration_report'] = {'path': str(output / 'production-report.json'),
                                                       'sha256': files['production-report.json']}
-            scene_path = (spec.parent / job['beyond']['spec']).resolve()
+            scene_path = (spec.parent / job['screen']['spec']).resolve()
             if str(scene_path) in inputs and scene_path.is_relative_to(project):
                 continuation['preview']['config'] = {'path': str(scene_path), 'sha256': inputs[str(scene_path)]}
     return continuation
@@ -282,7 +282,6 @@ def main():
     roots=[*writable,PLUGIN.resolve(),Path(sys.base_prefix).resolve(),*mounted]
     roots.extend(Path(p).resolve() for p in sys.path if p and Path(p).is_dir()
                  and (project is None or not Path(p).resolve().is_relative_to(project)))
-    native_cache = None
     read_only_files = set()
     if op == 'asset_preview' and (font := _comparison_font_path()):
         read_only_files.add(font.resolve())
@@ -293,23 +292,17 @@ def main():
         if node := shutil.which('node'):
             read_only_files.add(Path(node).resolve())
     if request.get('canvas') or production or (op in ('simulate', 'asset_generate', 'asset_fit') and args.get('preview')):
-        from beyond_native import NATIVE_FILES, native_cache_root
-        if override := os.environ.get('MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'):
-            root = Path(override)
-            if root.is_absolute():
-                root = root.resolve()
-                read_only_files.update(root / name for name in NATIVE_FILES)
-        cache=native_cache_root()
-        if cache and cache.resolve()==cache and not any(
-                cache.is_relative_to(owner) or owner.is_relative_to(cache) for owner in roots):
-            native_cache=cache
+        # Screens are drawn with a font of the system.
+        from miliastra.client.draw import font_file
+        if font := font_file():
+            read_only_files.add(Path(font).resolve())
     # A dependency boundary for trusted project builds, not an OS security sandbox.
     def boundary(event,values):
         if event not in('open','os.listdir','os.scandir'):return
         value=values[0]
         if value is None or isinstance(value,int):return
         path=Path(os.fsdecode(value)).resolve()
-        if str(path).casefold()==os.devnull.casefold() or native_cache and path.is_relative_to(native_cache):return
+        if str(path).casefold()==os.devnull.casefold():return
         write=event=='open'and values[2]&(os.O_WRONLY|os.O_RDWR|os.O_CREAT|os.O_TRUNC|os.O_APPEND)
         if write and not any(path.is_relative_to(root) for root in writable):raise ValueError('MCP write outside request output')
         if event == 'open' and not write and path in read_only_files:
@@ -539,8 +532,8 @@ def main():
                 else:
                     result['_inline_previews'] = [_inline_png(png.read_bytes(), '反馈时刻的本地重放')]
         elif op == 'simulate' and 'recording' in args:
-            from beyond_backend import run
-            result = run(args['spec'], None, args['output'], preview=True,
+            from client_preview import run
+            result = run(args['spec'], args['output'], preview=True,
                          recording=args['recording'], compare=args.get('compare', False))
             directory = Path(result.pop('output'))
             previews = []
@@ -552,8 +545,8 @@ def main():
                     previews.append(_inline_png((directory / 'frames' / (image + '.png')).read_bytes(), caption))
             result['_inline_previews'] = previews
         elif op=='simulate' and args.get('preview'):
-            from beyond_backend import run
-            result = run(args['spec'], None, args['output'], preview=True)
+            from client_preview import run
+            result = run(args['spec'], args['output'], preview=True)
             output = result.pop('output', None)
             diagnostics = result.pop('diagnostics_output', None)
             directory = output or diagnostics

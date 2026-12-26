@@ -75,7 +75,7 @@ def produce(
             'project',
             'ui',
             'resources',
-            'beyond',
+            'screen',
             'scene',
         ),
         ('schema',),
@@ -139,9 +139,8 @@ def produce(
         raise ValueError('编译节点图需要受支持的 Python 版本')
     if ('experiment' in ctx.job or 'simulation' in ctx.job) and not ctx.environment['lua_runtime']:
         raise ValueError('客户端 Lua 运行需要 Node 22 和随包的 Lua 运行时')
-    if 'beyond' in ctx.job and not ctx.environment['beyond']['studio']:
-        raise ValueError('试玩用例、回归用例和画面检查要在 Windows x64 上运行（界面预览依赖 Windows 画布）。'
-                         '其他系统上可以先去掉 ui.case 等字段制作，客户端 Lua 的启动检查照常进行')
+    if 'screen' in ctx.job and not ctx.environment['lua_runtime']:
+        raise ValueError('试玩用例、回归用例和画面检查需要 Node 22 和随包的 Lua 运行时')
     if ctx.job.get('assets') and not ctx.environment['pillow']:
         raise ValueError('生成素材需要 Pillow')
     ctx.platform_report = None

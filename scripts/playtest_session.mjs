@@ -1,16 +1,24 @@
 // Replay the desktop's submitted batches, including idle steps and press/release in one tick.
-// Only the Studio driver interprets input. A recording never supplies scripts or assertions.
+// Only the session interprets input. A recording never supplies scripts or assertions. Frames are kept as paint
+// lists (DIGEST.paint.json); the plugin draws them into pictures after the run.
 import {createHash} from 'node:crypto';
 import {appendFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 
-export function advance(studio, elapsed) {
+// Same rule as draw.py: not even one line fits in the box, at the smallest size the text may shrink to.
+const LINE = 1.2;
+function noLines(p) {
+  const size = p.adaptive ? (p.minimumFontSize || 10) : (p.fontSize || 20);
+  return size * LINE > p.box.height + 0.5;
+}
+
+export function advance(play, elapsed) {
   let remaining = Math.min(elapsed, 0.25);
   while (remaining > 0) {
     const dt = Math.min(1 / 30, remaining);
-    studio.playStep(dt, {observe: false});
+    play.step(dt);
     remaining -= dt;
   }
 }
@@ -65,13 +73,13 @@ function observations(snap, names, pressed) {
   }));
 }
 
-export function recordingSession(studio, render, destination, expectedCanvas, observedControls = [], traceActions = false) {
+export async function recordingSession(play, destination, expectedCanvas, observedControls = [], traceActions = false) {
   // Only an explicitly started desktop recording gets a scratch journal. Discard and replay never publish it.
   const journal = expectedCanvas ? () => {} : row =>
     appendFileSync(join(dirname(destination), 'session.jsonl'), JSON.stringify(row)+'\n');
   journal({kind:'begin'});
   const inspect = observedControls.length > 0;
-  const initial = studio.playStart({paint: true, inspect});
+  const initial = await play.start();
   checkFrame(initial);
   const canvas = {id: initial.canvasId, width: initial.canvasWidth, height: initial.canvasHeight};
   if (expectedCanvas && Object.keys(canvas).some(k => expectedCanvas[k] !== canvas[k])) {
@@ -82,19 +90,19 @@ export function recordingSession(studio, render, destination, expectedCanvas, ob
   let inputCount = 0, imageBytes = 0, pressed = null, last = null, labels = new Map();
   let lastPaint = null, lastImage = null;
   let logCount = 0;
-  function checkpoint(kind, note = null, snap = studio.playGet({paint: true, compact: true, inspect})) {
+  function checkpoint(kind, note = null, snap = play.snapshot({paint: true, inspect})) {
     checkFrame(snap);
     const paint = digest(JSON.stringify(snap.paint));
     if (paint !== lastPaint) {
-      const {data} = render(snap.paint, canvas.width, canvas.height, {background: 'transparent'});
-      lastImage = digest(data);
+      const data = JSON.stringify({width: canvas.width, height: canvas.height, paint: snap.paint});
+      lastImage = paint;
       if (!images.has(lastImage)) {
         if (imageBytes + data.length <= 128 * 1024 * 1024) {
-          writeFileSync(join(dirname(destination), lastImage + '.png'), data, {flag: 'wx'});
+          writeFileSync(join(dirname(destination), lastImage + '.paint.json'), data, {flag: 'wx'});
           images.add(lastImage);
           imageBytes += data.length;
         } else {
-          lastImage = null; // Keep inputs and observations even after the screenshot budget.
+          lastImage = null; // Keep inputs and observations even after the picture budget.
         }
       }
       lastPaint = paint;
@@ -103,7 +111,7 @@ export function recordingSession(studio, render, destination, expectedCanvas, ob
     const texts = snap.paint.filter(p => typeof p.text === 'string');
     const text_sha256 = digest(JSON.stringify(texts.map(p => [p.name, p.text]).sort()));
     const current = new Map(texts.map(p => [p.id, {name: p.name, text: p.text,
-      noLines: p.text.length > 0 && p.textLayout?.visibleLineCount === 0}]));
+      noLines: p.text.length > 0 && noLines(p)}]));
     const changes = textChanges(labels, current);
     labels = current;
     const excerpt = changes.slice(0, 12).map(change => ({...change,
@@ -114,7 +122,7 @@ export function recordingSession(studio, render, destination, expectedCanvas, ob
     let logs = snap.logs;
     if (traceActions) {
       // Compact snapshots contain only the last 100 lines. Never lose an earlier decision in a burst.
-      if (logs.length >= 100) logs = studio.playGet().logs;
+      if (logs.length >= 100) logs = play.snapshot().logs;
       const action = log => log.level === 'info' && log.text.startsWith('MW.ACTION.1\t');
       extra.action_logs = logs.slice(logCount).filter(action).map(log => [log.time, log.text]);
       logCount = logs.length;
@@ -131,13 +139,13 @@ export function recordingSession(studio, render, destination, expectedCanvas, ob
 
   function submit(elapsed, events, note) {
     if (note !== null) journal({kind:'note', note, event:inputCount+events.length});
-    advance(studio, elapsed);
+    advance(play, elapsed);
     for (const [type, x, y] of events) {
       journal({kind:'input', event:inputCount+1, type, x, y, elapsed, target:pressed?.control?.name ?? null});
-      studio.playPointer(type, x, y, {observe: false});
+      play.pointer(type, x, y);
       inputCount++;
       if (type === 'down') {
-        pressed = {x, y, control: pressedControl(studio.playGet({inspect: true, compact: true}).tree)};
+        pressed = {x, y, control: pressedControl(play.snapshot({inspect: true}).tree)};
       } else if (type === 'up') {
         last = {x, y, down: pressed};
         pressed = null;
@@ -150,9 +158,8 @@ export function recordingSession(studio, render, destination, expectedCanvas, ob
 
   function finish() {
     checkpoint('end');
-    checkFrame(studio.playGet());
-    // The recording keeps its own canvas; the desktop never changes the viewer or the language.
-    const {canvasId, initialViewPlayerIndex, language, ...saved} = studio.playSaveCase({name: '桌面试玩'});
+    checkFrame(play.snapshot());
+    const saved = play.saveCase('桌面试玩');
     if (saved.events.length !== inputCount) throw new Error('试玩输入记录不完整。');
     // A pointer event alone does not establish who operated the desktop.
     for (const event of saved.events) event.source = 'desktop';
@@ -162,8 +169,8 @@ export function recordingSession(studio, render, destination, expectedCanvas, ob
   return {submit, finish};
 }
 
-export function replaySession(studio, render, destination, recording, observedControls, traceActions) {
-  const session = recordingSession(studio, render, destination, recording.canvas, observedControls, traceActions);
+export async function replaySession(play, destination, recording, observedControls, traceActions) {
+  const session = await recordingSession(play, destination, recording.canvas, observedControls, traceActions);
   let index = 0;
   for (const [elapsed, end, note] of recording.batches) {
     const events = recording.case.events.slice(index, end).map(({payload}) => [payload.type, payload.x, payload.y]);

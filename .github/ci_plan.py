@@ -60,7 +60,7 @@ STATIC = ("site/*", "docs/*", ".github/*", "public-files.txt", "scripts/README.m
 # npm can include root README files even when package.json does not list them.
 NPM_INPUTS = (
     "package.json", "plugin.json", "cordis.patch.yml", "public-files.txt", "distribution.json",
-    "PUBLIC_SOURCES.json", "LICENSE", "THIRD_PARTY_NOTICES.md", "VISION.md", "vendor/beyond/native-canvas.json",
+    "PUBLIC_SOURCES.json", "LICENSE", "THIRD_PARTY_NOTICES.md", "VISION.md",
     ".gitignore", ".npmignore", "*/.npmignore", "scripts/*_release.py", "scripts/check_public_scope.py",
 )
 
@@ -80,7 +80,7 @@ SUITES = {
     "test_playtest test_game_build test_interfaces": ("miliastra/client/regressions.py",),
     "test_client_types test_chinese_lookup": ("miliastra/client/luals.py", "miliastra/client/check.py"),
     "test_chinese_lookup": ("knowledge*", "platform-sources.json", "capabilit*"),
-    "test_beyond_native test_playtest": ("beyond*",),
+    "test_playtest test_release_behaviors test_client_types": ("client_preview.py", "client_worker.mjs", "miliastra/client/runtime/*", "miliastra/client/draw.py", "miliastra/client/ui_tree.py"),
     "test_log_diagnostics": ("log_diagnostics.py",),
     "test_ui_gia test_upstream_tools": ("miliastra/native/ui_gia.py",),
     "test_upstream_tools test_native_entity_transform test_native_lint": ("scene_pixel_art.py",),

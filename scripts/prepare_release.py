@@ -128,8 +128,6 @@ def package_npm(tree: Path, output: Path, version: str) -> dict:
     )
     tgz = output / filename
     prefixes, excluded = distribution_exclusions(tree, required=True)
-    native_lock = json.loads((tree / "vendor/beyond/native-canvas.json").read_text(encoding="utf-8"))
-    excluded.extend(f"vendor/beyond/{path}" for path in native_lock["files"])
     from check_public_scope import POLICY, check_entries, content_kinds, read_policy, shown_name, source_exclusions
     policy = tree / POLICY
     if tree.resolve() == ROOT and not policy.is_file():
@@ -142,7 +140,7 @@ def package_npm(tree: Path, output: Path, version: str) -> dict:
         "THIRD_PARTY_NOTICES.md", "PUBLIC_SOURCES.json", "pyproject.toml", "uv.lock",
         "scripts/mcp_launcher.cjs", "scripts/dsh-paths.mjs", "scripts/dsh-runtime-check.mjs",
         "assets/icon.png", "locale/en.json", "locale/zh.json", "docs/dsh/overview.en.md",
-        "docs/dsh/overview.zh.md", "vendor/beyond/native-canvas.json",
+        "docs/dsh/overview.zh.md",
         *(skill.relative_to(tree).as_posix() for skill in tree.glob("skills/*/SKILL.md")),
     }
     with tarfile.open(tgz, "r:gz") as archive:
@@ -215,7 +213,6 @@ def check_npm(source: Path) -> dict:
 def prepare(
     source: Path, output: Path, notes: Path | None = None, *,
     expected_version: str | None = None, with_npm: bool = False,
-    beyond_native_archive: Path | None = None,
 ) -> dict:
     source, output = source.resolve(), output.absolute()
     if os.path.lexists(output) or output.resolve().is_relative_to(source):
@@ -260,7 +257,7 @@ def prepare(
         staged.mkdir()
         filename = agent_plugins_zip_name(version)
         package = build_release(
-            tree, staged / filename, "agent-plugins", beyond_native_archive=beyond_native_archive,
+            tree, staged / filename, "agent-plugins",
         )
         assets = {filename: package["sha256"]}
         (staged / "release-notes.md").write_text(release_notes, encoding="utf-8")
@@ -292,9 +289,8 @@ if __name__ == "__main__":
     parser.add_argument("--notes", type=Path, help="Use a separate notes file instead of CHANGELOG.md")
     parser.add_argument("--expected-version")
     parser.add_argument("--with-npm", action="store_true")
-    parser.add_argument("--beyond-native-archive", type=Path)
     args = parser.parse_args()
-    if args.output is None and (args.notes or args.expected_version or args.with_npm or args.beyond_native_archive):
+    if args.output is None and (args.notes or args.expected_version or args.with_npm):
         parser.error("Package flags require --output")
     try:
         if args.check_npm:
@@ -305,7 +301,6 @@ if __name__ == "__main__":
         else:
             print(json.dumps(prepare(
                 ROOT, args.output, args.notes, expected_version=args.expected_version, with_npm=args.with_npm,
-                beyond_native_archive=args.beyond_native_archive,
             ), ensure_ascii=False, indent=2))
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"Release preparation failed: {exc}\n")

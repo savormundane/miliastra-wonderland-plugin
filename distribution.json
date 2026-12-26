@@ -5,9 +5,7 @@
     "node_modules/",
     "samples/seeds/",
     ".github/",
-    "site/",
-    "vendor/beyond/node_modules/gifuct-js/demo/",
-    "vendor/beyond/node_modules/js-binary-schema-parser/example/"
+    "site/"
   ],
   "exclude_files": [
     "runtime.json",

@@ -134,7 +134,7 @@ CONTENTS = {   # kind of the part that holds the content: word, its tag, the set
     24: ('popup', 18, View(title=at('501.501', Text(20000)), title_from=at('501.502.502', Text(20000)), text=at('502.501', Text(20000)), text_from=at('502.502.502', Text(20000)))),
     35: ('item_button', 28, View(cooldown_from=BOUND('507'), item_from=BOUND('511'), amount_from=BOUND('514'), money_from=BOUND('516'))),
     56: ('round_mask', 47, View()), 39: ('effect', 32, View(effect=at('502', Whole(1)))),
-    84: ('client_text', 75, View(text=at('510.501', Text(20000)), font_size=at('501', Whole(1, 999)), color=at('504', Colour()))),
+    84: ('client_text', 75, View(text=at('510.501', Text(20000)), font_size=at('512', Whole(10, 512)), color=at('504', Colour()))),
     96: ('client_image', 84, View(image=at('503', Whole(1)), color=at('502', Colour()))),
     82: ('client_layer', 73, View()), 91: ('client_container', 79, View()), 85: ('client_area', 76, View()), 93: ('client_button', 81, View()),
 }

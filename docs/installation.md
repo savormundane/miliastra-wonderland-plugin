@@ -14,7 +14,7 @@
 | DeepSeek Harness | 安装范围见 [`engines.dsh`](../package.json)。DSH 0.3 需要插件 1.4.5 或更高版本。正式发布前只验收 npm 的 `latest` 版本。旧版 DSH 运行正常时可继续使用，遇到兼容问题请先升级 DSH。 |
 | 客户端 | 要调用工具，客户端得能启动本地 stdio MCP，或者直接在终端运行 CLI。只能载入 Skill 的会话可以用随包资料辅助创作，但调用不了工具，见下表最后一列。 |
 
-Python 版本和依赖以 [`pyproject.toml`](../pyproject.toml) 和 [`uv.lock`](../uv.lock) 为准。发行 ZIP 已带界面预览用的 Windows 画布组件。通过 Git 或 Cordis 安装时，第一次运行预览会检查本地组件，缺少就下载并校验。首次准备依赖和下载组件可能需要联网。 [启动配置](runtime-environment.md) · [画布组件下载与代理](runtime-environment.md#预览组件首次下载)
+Python 版本和依赖以 [`pyproject.toml`](../pyproject.toml) 和 [`uv.lock`](../uv.lock) 为准。界面预览用插件自带的运行时和本机字体，不用另外下载组件。首次准备依赖可能需要联网。 [启动配置](runtime-environment.md)
 
 ## 安装协议与客户端
 
@@ -122,7 +122,7 @@ PowerShell 卸载需要能运行对应客户端的命令和一个可用的 Pytho
 
 启动环境正常后，在新会话里授权一个空作品文件夹，直接说「做个点一下会亮灯的小院」。AI 会先核对它在本次会话能做的事。只有产出作品并从成品看到交互反馈，才能说明这条制作路径可用。
 
-本机制作自检由 AI 调用 `test_creation`。它在授权输出区临时制作[月亮棋](../samples/creator-demos/moon/README.md)，和少女下两局并检查画面，完成后清理。首次渲染可能下载锁定的画布依赖。维护者也可用 `python scripts/qianxing.py doctor --trial 临时文件夹` 指定已有的临时目录。自检不打开窗口，也不启动官方编辑器。
+本机制作自检由 AI 调用 `test_creation`。它在授权输出区临时制作[月亮棋](../samples/creator-demos/moon/README.md)，和少女下两局并检查画面，完成后清理。维护者也可用 `python scripts/qianxing.py doctor --trial 临时文件夹` 指定已有的临时目录。自检不打开窗口，也不启动官方编辑器。
 
 在支持斜杠命令的 DeepSeek Harness 对话框里输入 `/miliastra-check`，可以直接看到本地运行检查的结果。MCP 启动失败时也能用。
 

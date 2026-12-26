@@ -31,7 +31,7 @@ class Screens:
         info = host.inspect_text(name, value, capture=self.capture)
         self.checked += 1
         if issue := info.get('issue'):
-            reason = issue['message'].partition(' — ')[2]
+            reason = issue['message'].partition('，')[2]
             raise DiagnosticError('joint.text_not_visible', '画面中看不到完整的「' + value + '」。' + reason,
                                   phase='step', step_index=index, time=time, client=client, control=name,
                                   expected=value, actual=issue.get('actual'))
@@ -64,7 +64,7 @@ class Screens:
         """Take an observation, never count a paint list as a visibility assertion."""
         if len(self.samples) >= 12:
             raise ValueError('一次最多取十二张观察画面')
-        view = host.request('screen', capture=self.observe)
+        view = host.screen(self.observe)
         item = {'player': self.seats[client], 'step': index, 'time': round(time, 4), 'text': view['text']}
         if self.observe:
             self.length += len(view['image'])

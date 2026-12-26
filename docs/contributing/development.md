@@ -35,8 +35,7 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | 节点表、节点编译与存法 | `& $miliastraPython -B scripts/test_node_table.py -v` |
 | 节点图读成代码、改完写回 | `& $miliastraPython -B scripts/test_graph_edit.py -v` |
 | 图编译、信号与结构体写回 | `& $miliastraPython -B -m unittest discover -s scripts -p test_release_behaviors.py -v` |
-| Beyond 原生资源、预览和失败诊断 | `& $miliastraPython -B scripts/test_beyond_native.py -v` |
-| 桌面输入记录、重放和 MCP 版本对照 | `& $miliastraPython -B scripts/test_playtest.py -v` |
+| 界面预览、桌面输入记录、重放和 MCP 版本对照 | `& $miliastraPython -B scripts/test_playtest.py -v` |
 | 玩法实例、参数覆盖与恢复、同局对照和接入计划 | `& $miliastraPython -B scripts/test_components.py -v` |
 | 组合实例、成员覆盖、控件绑定和复盘归因 | `& $miliastraPython -B scripts/test_compositions.py -v` |
 | 游戏描述：出整关、组件装配、复盘导出写回、读回与写回已有关卡 | `& $miliastraPython -B scripts/test_game_build.py -v` |
@@ -47,7 +46,7 @@ $miliastraPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | 发行工件选择与 npm 发布 | `python -B -m unittest discover -s .github -bv`（离线测试，不上传） |
 | 安装器、客户端声明和打包 | `& $miliastraPython -B scripts/test_agent_protocols.py -v`、`& $miliastraPython -B scripts/test_distribution.py -v`、`python -B scripts/test_release.py -v` |
 
-`$miliastraPython` 为有锁定依赖的解释器绝对路径。完整公开 Python 用例可使用 `& $miliastraPython -B -m unittest discover -s scripts -v`。Beyond 测试可通过 `MILIASTRA_TEST_BEYOND_ARCHIVE` 指向已锁定的本地 Canvas ZIP。运行分发测试前按打包条件准备资产。测试输入用公开样例或由测试生成。 [Canvas 锁](../../vendor/beyond/native-canvas.json) · [公开验证清单](../../scripts/validation-contract.json) · [验证层级](../../references/workflows/validation.md)
+`$miliastraPython` 为有锁定依赖的解释器绝对路径。完整公开 Python 用例可使用 `& $miliastraPython -B -m unittest discover -s scripts -v`。测试输入用公开样例或由测试生成。 [公开验证清单](../../scripts/validation-contract.json) · [验证层级](../../references/workflows/validation.md)
 
 MCP 流程测试覆盖[公开样例](../../samples/creator-demos/gil/README.md)的模板变量修改和过期输入。改客户端接入方式时，除了上表的测试，还要从打好的成品核对安装入口和客户端实际发现的工具。
 

@@ -85,8 +85,7 @@ MCP 工具（[`scripts/miliastra/mcp`](../scripts/miliastra/mcp)）和 CLI（[`s
 
 | 组件 | 负责 | 接入点 |
 | --- | --- | --- |
-| Beyond | 在本地执行界面 Lua，回放控件和信号 | [`beyond_backend.py`](../scripts/beyond_backend.py) |
-| Canvas | 把 Beyond 的控件树画成软件预览图 | [`beyond_native.py`](../scripts/beyond_native.py) |
+| Lua 5.3.6 | 界面脚本的执行内核，编成 WebAssembly 随包 | [`runtime/lua`](../scripts/miliastra/client/runtime/lua) |
 | luaparse | Lua 语法树检查 | [`client_ast.cjs`](../scripts/client_ast.cjs) |
 
 插件自己负责校准规则、选择和绑定工程输入，以及审核写入和交付。上游的版本锁、本地修订和更新流程见[维护与发行](contributing/maintenance.md#更新上游)，许可见[第三方声明](../THIRD_PARTY_NOTICES.md)。

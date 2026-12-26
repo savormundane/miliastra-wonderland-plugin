@@ -18,7 +18,7 @@
 
 ## 怎样复跑
 
-在已按[开发说明](development.md)配置好依赖的工作副本中运行。涉及软件画面的用例需要锁定的 Windows Canvas。先看跳过和未覆盖原因，再报告结果。
+在已按[开发说明](development.md)配置好依赖的工作副本中运行。先看跳过和未覆盖原因，再报告结果。
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path scripts).Path

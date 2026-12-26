@@ -6,18 +6,18 @@
 
 | 内容 | 来源与许可 | 本项目中的使用 |
 | --- | --- | --- |
-| Beyond | [上游](https://github.com/1475505/miliastra-beyond-simulator)，[GPL-3.0-only](vendor/beyond/LICENSE) | 客户端 Lua 运行时（官方 Lua 5.3.6 编译的 WASM 和宿主接口）及无界面预览源码。上游提交见[修订锁](scripts/beyond-revision.json)，随包文件及其校验值见[bundle](vendor/beyond/bundle.json) |
+| Lua 5.3.6 | Lua.org, PUC-Rio，[上游](https://www.lua.org)，[MIT](scripts/miliastra/client/runtime/lua/LICENSE) | 界面脚本的执行内核，由 [build.py](scripts/miliastra/client/runtime/lua/build.py) 从官方 v5.3.6 标签编成 WebAssembly 随包 |
 | luaparse | Oskar Schöldström，[MIT](vendor/luaparse/LICENSE) | Lua 语法解析器 |
-| miliastra-lua-api | haminpants，[上游](https://github.com/haminpants/miliastra-lua-api)，[MIT](vendor/miliastra-lua-api/LICENSE) | 客户端 Lua API 类型注解，供可选的 LuaLS 类型检查使用；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-lua-api/SOURCE.json) |
+| miliastra-lua-api | haminpants，[上游](https://github.com/haminpants/miliastra-lua-api)，[MIT](vendor/miliastra-lua-api/LICENSE) | 客户端 Lua API 类型注解，供可选的 LuaLS 类型检查使用，界面运行时的接口表 api.json 也由它生成；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-lua-api/SOURCE.json) |
 | miliastra-2d-lua-skill | HarukaTea，[上游](https://github.com/HarukaTea/miliastra-2d-lua-skill)，[MIT](vendor/miliastra-2d-lua-skill/LICENSE) | 界面图片和音效索引（两份压缩表），原样随包，供资源搜索使用；上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-2d-lua-skill/SOURCE.json) |
 | UGC-File-Generate-Utils | luern0313，[上游](https://github.com/luern0313/UGC-File-Generate-Utils/tree/fba7c267a3752d3f0108b30020c46868d56acdd5)，[Apache-2.0](references/platform/ugc-file-generate-utils-Apache-2.0.txt) | 方块模板 ID、代表色和尺寸表，转为 [pixel-blocks.json](scripts/pixel-blocks.json) 随包，用于图片转像素方块；颜色匹配和缩放由本项目重写 |
 | genshin-miliastra-mcp 素材目录 | 8itlab，[上游](https://github.com/8itlab/genshin-miliastra-mcp)，[MIT](vendor/genshin-miliastra-mcp-models/LICENSE)；基础目录来自 qianxing-format-docs，CC BY 4.0 | 物件模板 ID、名称、分类和尺寸记录，用于查找布景模型；特效、音效、背景音乐和造物动作的编号与名称，供游戏描述按名字引用。均原样随包；上游提交及文件校验值见 [SOURCE.json](vendor/genshin-miliastra-mcp-models/SOURCE.json)，游戏素材权利归米哈游 |
 | miliastra-crazyworld-3d-modeling | FurinaWai77，[上游](https://github.com/FurinaWai77/miliastra-crazyworld-3d-modeling)，[GPL-3.0](vendor/miliastra-crazyworld/LICENSE)；内含 geometrize 的 [MIT 声明](vendor/miliastra-crazyworld/licenses) | 白盒建模技能：建模方法、设计指南、实测尺寸和不依赖 Blender 的场景搭建脚本，原样随包；未打包 README、测试和大部分展示图。上游提交及文件校验值见 [SOURCE.json](vendor/miliastra-crazyworld/SOURCE.json) |
 | miliastra-search 节点数据 | klee-windtrace，[上游](https://github.com/klee-windtrace/miliastra-search)，[0BSD，含 NodeEditorPack 与 genshin-ts 的 MIT 声明](references/platform/miliastra-search.LICENSE.txt) | 节点编号、名称、端口和枚举，转为 [native-nodes.json](scripts/native-nodes.json) 随包，供查询、编译和审计使用 |
 
-插件读取节点图布局时，字段位置参考了 azkbzxf 的 [miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit)（MIT）；读取代码由本项目重写，不再随包。界面素材组的写法参考了 LiuL 的 [Miliastra-image-editor-webui](https://github.com/duduk233/Miliastra-image-editor-webui)（GPL-3.0），圆角矩形、胶囊和多边形的拆法参考了幻萌的 [qianxing-pintu-algorithm](https://github.com/333zzz33364/qianxing-pintu-algorithm)（MIT）；代码同样由本项目重写，不再随包。
+插件读取节点图布局时，字段位置参考了 azkbzxf 的 [miliastra-gil-toolkit](https://github.com/azkbzxf/miliastra-gil-toolkit)（MIT）；读取代码由本项目重写，不再随包。界面素材组的写法参考了 LiuL 的 [Miliastra-image-editor-webui](https://github.com/duduk233/Miliastra-image-editor-webui)（GPL-3.0），圆角矩形、胶囊和多边形的拆法参考了幻萌的 [qianxing-pintu-algorithm](https://github.com/333zzz33364/qianxing-pintu-algorithm)（MIT）；代码同样由本项目重写，不再随包。界面运行时参考了 1475505 的 [miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)（GPL-3.0）的做法和它记录的真机观察，代码由本项目重写，不再随包。
 
-第三方模块的版权、许可证文本及原始头注释保留。GPL 代码使用和分发应遵循其源码及通知义务；参考过一个项目不表示它的所有实现都被打包。Beyond 随包保留无界面预览的 Lua 执行、控件布局、场景和信号、GIA 读写及 Canvas 绘制源码。Lua 执行使用上游的 Lua 5.3.6 WebAssembly 构建，模块静态链接的第三方代码及其许可全文见 [NOTICE](vendor/beyond/client/lua-runtime/wasm/NOTICE.txt)，构建源码随包保留在同一目录。依赖版本和原始文件摘要见 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json)。
+第三方模块的版权、许可证文本及原始头注释保留。GPL 代码使用和分发应遵循其源码及通知义务；参考过一个项目不表示它的所有实现都被打包。依赖版本和原始文件摘要见 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json)。
 
 ## 平台资料来源
 
@@ -40,17 +40,10 @@
 
 感谢 [genshin-miliastra-mcp](https://github.com/8itlab/genshin-miliastra-mcp)与 [genshin-miliastra-file-format](https://github.com/script-1024/genshin-miliastra-file-format)。本节仅表示研究参考，不声称打包了它们完整的代码或获得额外许可。
 
-## 随包 Node 依赖
-
-| 包 | 版本 | 包声明的许可证 | 随包许可文件 |
-| --- | --- | --- | --- |
-| @napi-rs/canvas | 0.1.100 | MIT | [LICENSE](vendor/beyond/node_modules/@napi-rs/canvas/LICENSE) |
-| @napi-rs/canvas-win32-x64-msvc | 0.1.100 | MIT | 参见包元数据及所属上游许可 |
-| long | 5.3.2 | Apache-2.0 | [LICENSE](vendor/beyond/node_modules/long/LICENSE) |
-| protobufjs | 8.7.2 | BSD-3-Clause | [LICENSE](vendor/beyond/node_modules/protobufjs/LICENSE) |
+## 依赖
 
 Python 依赖按安装器的锁文件安装，适用各自的许可。 [依赖锁](scripts/runtime-requirements.lock)
 
-分发变更、移出条目的原 SHA-256、随包 Node 版本与许可文件路径由来源清单登记。 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json) · [上游维护与发行](docs/contributing/maintenance.md)
+分发变更、移出条目的原 SHA-256 与许可文件路径由来源清单登记。 [PUBLIC_SOURCES.json](PUBLIC_SOURCES.json) · [上游维护与发行](docs/contributing/maintenance.md)
 
 如需更正署名、来源或许可记录，请通过仓库 Issue 提供对应文件和依据。

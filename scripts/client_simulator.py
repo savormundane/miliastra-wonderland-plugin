@@ -69,8 +69,8 @@ def main(argv=None):
  joint.add_argument('input');joint.add_argument('--out');joint.add_argument('--timeout',type=float,default=10)
  replay=sub.add_parser('replay',help='按失败报告里的场景和输入原样重跑')
  replay.add_argument('input');replay.add_argument('--out');replay.add_argument('--timeout',type=float,default=10)
- preview=sub.add_parser('preview',help='渲染超限模式场景，可带断言')
- preview.add_argument('input');preview.add_argument('--out',required=True);preview.add_argument('--backend')
+ preview=sub.add_parser('preview',help='运行界面和脚本并出图，可带断言')
+ preview.add_argument('input');preview.add_argument('--out',required=True)
  play=sub.add_parser('play',help='打开单人界面软件试玩窗口，用鼠标操作实际挂载的 Lua')
  play.add_argument('input',help='界面预览配置的 JSON 路径')
  play.add_argument('--level',help='配置使用 @level 时，指定本轮生成的最终 GIL')
@@ -87,15 +87,15 @@ def main(argv=None):
   if parsed.operation=='check':
    result=check_startup(path,parsed.mapping,parsed.timeout)
   elif parsed.operation=='play':
-   from beyond_backend import run as run_beyond
-   result=run_beyond(path,None,None,preview=True,interactive=True,final_gil=parsed.level,record=parsed.record)
+   from client_preview import run as run_screen
+   result=run_screen(path,None,preview=True,interactive=True,final_gil=parsed.level,record=parsed.record)
   elif parsed.operation=='review':
-   from beyond_backend import run as run_beyond
-   result=run_beyond(path,None,parsed.out,preview=True,final_gil=parsed.level,
+   from client_preview import run as run_screen
+   result=run_screen(path,parsed.out,preview=True,final_gil=parsed.level,
                      recording=parsed.recording,compare=parsed.compare)
   elif parsed.operation=='preview':
-   from beyond_backend import run as run_beyond
-   result=run_beyond(path,parsed.backend,parsed.out,preview=True)
+   from client_preview import run as run_screen
+   result=run_screen(path,parsed.out,preview=True)
   else:
    from joint_simulator import run as run_joint, load_scenario, SimulationFailure
    if parsed.out and Path(parsed.out).exists():

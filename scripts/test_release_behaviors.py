@@ -42,14 +42,14 @@ class ReleaseBehaviorTests(unittest.TestCase):
             mount = next(b['control_guid'] for b in bindings['script_bindings'])
             write_json(work / 'layout.json', layout)
             write_json(work / 'play.json', {'schema': 2, 'gil': {'source': '@level', 'sha256': '@level',
-                       'root_guid': mount, 'canvas': 'pc-16-9', 'template_names': ['Value']},
+                       'root_guid': mount, 'canvas': 'pc-16-9'},
                        'scripts': [{'mapping': lua.name, 'path': 'counter', 'source': '@level',
                                     'sha256': '@level', 'control_guid': mount}],
                        'case': {'name': 'counter', 'duration': 0.25}, 'render': True})
-            job = {'schema': 2, 'level': {'spec': 'layout.json'}, 'beyond': {'spec': 'play.json'}}
+            job = {'schema': 2, 'level': {'spec': 'layout.json'}, 'screen': {'spec': 'play.json'}}
             write_json(work / 'job.json', job)
             (built / 'level.gil').write_bytes(original)
-            image = built / 'beyond/preview.png'
+            image = built / 'screen/preview.png'
             image.parent.mkdir()
             Image.new('RGB', (2, 2)).save(image)
             screenshot = sha_file(image)
@@ -60,10 +60,10 @@ class ReleaseBehaviorTests(unittest.TestCase):
                 bound = {'artifact_scope': 'final_gil', 'artifact_sha256': sha(original)}
                 write_json(receipt, {'schema': 2, 'kind': 'production', 'specification': str(work / 'job.json'),
                            'inputs': {str(p): sha_file(p) for p in work.iterdir()},
-                           'files': {'level.gil': sha(original), 'beyond/preview.png': screenshot},
+                           'files': {'level.gil': sha(original), 'screen/preview.png': screenshot},
                            'evidence': {
-                               'external_simulation': {**bound, 'status': 'passed', 'final_gil_status': replay_status},
-                               'external_software_preview': {**bound, 'status': render_status, 'final_gil_status': render_status}}})
+                               'screen_play': {**bound, 'status': 'passed', 'final_gil_status': replay_status},
+                               'screen_preview': {**bound, 'status': render_status, 'final_gil_status': render_status}}})
                 return {'schema': 2, 'prototype': {'report': str(receipt), 'sha256': sha_file(receipt),
                         'mount_guid': target_mount}}
             spec = write_receipt()
@@ -96,7 +96,6 @@ class ReleaseBehaviorTests(unittest.TestCase):
             self.assertEqual(record['prototype']['source_preview'],
                              {'replay': 'passed', 'render_assertions': 'not_checked', 'sha256': screenshot})
             self.assertEqual(plan_summary(record)['prototype']['mapping'], 'counter.lua')
-            self.assertEqual(record['prototype']['replay']['gil']['template_names'], ['Value', 'Heading'])
             report = save_reviewed_copy(target, record, review, copied / 'level.gil', source_roots=[root])
             replay = read_json(copied / 'play.json')
             self.assertEqual(replay['gil']['root_guid'], target_mount)
@@ -193,8 +192,8 @@ class ReleaseBehaviorTests(unittest.TestCase):
         check_root_registry(unique(container(set_section(scripted, 9, section))[1], 9))
 
     def test_moon_chess_preview_resolves_templates_from_the_selected_level(self):
-        from beyond_gil import convert
-        from level_authoring import bind_script, compile_spec, inspect_bindings
+        from miliastra.client.ui_tree import project
+        from level_authoring import compile_spec, inspect_bindings
 
         from game_build import expand, write_play
 
@@ -206,18 +205,13 @@ class ReleaseBehaviorTests(unittest.TestCase):
             (level / 'level.gil').write_bytes(data)
             write_play(source, level)
             config = read_json(level / 'play.json')['gil']
-        converted = convert(data, config)
+        shown, mounts, _ = project(data, config['root_guid'], config['canvas'])
         bindings = inspect_bindings(data)
-        expected = {row['name']: row['instantiation_index'] for row in bindings['templates']
-                    if row['name'] in config['template_names']}
-        self.assertEqual(converted['template_indices'], expected)
-        self.assertTrue(converted['templates_envelope'])
-        for names in (['Missing'], ['MoonHit', 'MoonHit'], 'MoonLabel'):
-            with self.subTest(names=names), self.assertRaises(ValueError):
-                convert(data, {**config, 'template_names': names})
-        scripted = bind_script(data, expected['MoonHit'], bindings['scripts'][0]['id'])
-        with self.assertRaisesRegex(ValueError, '动态模板挂有脚本'):
-            convert(scripted, {**config, 'sha256': sha(scripted)})
+        expected = {row['instantiation_index'] for row in bindings['templates'] if row['name'] in ('MoonHit', 'MoonLabel')}
+        self.assertTrue(expected and expected <= set(shown['templates']))
+        self.assertEqual([m['mapping'] for m in mounts], [s['name'] for s in bindings['scripts']][:len(mounts)])
+        with self.assertRaises(ValueError):
+            project(data, 1, config['canvas'])
 
     def test_declared_timer_costs_identify_the_official_table_and_timing_guide(self):
         from platform_profiles import check
@@ -846,7 +840,7 @@ class StaticDefinitionGraph:
             self.assertEqual(mount['gil_binding']['template_index'], initial['template_indices']['MarkerRect'])
             self.assertEqual(result['inputs'][str(gil)], source_sha)
             self.assertEqual(mount['preview_binding'], 'explicit_software_template')
-            self.assertEqual(read_json(fit_output / 'beyond.json')['scripts'][0]['sha256'], mount['sha256'])
+            self.assertEqual(read_json(fit_output / 'preview.json')['scripts'][0]['sha256'], mount['sha256'])
             self.assertGreater(sum(layer['controls'] for layer in result['layers']), 0)
             self.assertLessEqual(sum(layer['controls'] for layer in result['layers']), 20)
 

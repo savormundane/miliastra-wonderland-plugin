@@ -302,7 +302,7 @@ def run(ctx):
     ctx.final_gil_path = ctx.stage / 'level.gil'
     ctx.final_gil_sha256 = (
         sha_file(ctx.final_gil_path)
-        if ('simulation' in ctx.job or 'beyond' in ctx.job) and ctx.final_gil_path.is_file()
+        if ('simulation' in ctx.job or 'screen' in ctx.job) and ctx.final_gil_path.is_file()
         else None
     )
     if 'simulation' in ctx.job:
@@ -417,33 +417,32 @@ def run(ctx):
             raise ValueError('实验有失败项，详见制作证据')
         ctx.state('experiment')
         ctx.evidence['experiment']['layer'] = 'simulation'
-    if 'beyond' in ctx.job:
-        from beyond_backend import run as run_beyond
-        ctx.run_beyond = run_beyond
+    if 'screen' in ctx.job:
+        from client_preview import run as run_screen
+        ctx.run_screen = run_screen
 
-        schema(ctx.job['beyond'], ('spec', 'backend', 'component_map'), ('spec',))
-        ctx.external = ctx.track(resolve(ctx.base, ctx.job['beyond']['spec']))
-        if 'component_map' in ctx.job['beyond']:
+        schema(ctx.job['screen'], ('spec', 'component_map'), ('spec',))
+        ctx.external = ctx.track(resolve(ctx.base, ctx.job['screen']['spec']))
+        if 'component_map' in ctx.job['screen']:
             # The game description's component map: startup controls and regression roles resolve against it.
-            ctx.component_map = json.loads(ctx.read_input(ctx.track(resolve(ctx.base, ctx.job['beyond']['component_map'])), 'beyond'))
-        ctx.outcome = ctx.run_beyond(
+            ctx.component_map = json.loads(ctx.read_input(ctx.track(resolve(ctx.base, ctx.job['screen']['component_map'])), 'screen'))
+        ctx.outcome = ctx.run_screen(
             ctx.external,
-            resolve(ctx.base, ctx.job['beyond']['backend']) if 'backend' in ctx.job['beyond'] else None,
-            ctx.stage / 'beyond',
+            ctx.stage / 'screen',
             final_gil=ctx.final_gil_path,
             component_map=ctx.component_map,
         )
         ctx.inputs.merge(
             {p: h for p, h in ctx.outcome['inputs'].items() if not Path(p).is_relative_to(ctx.stage)},
-            'beyond',
+            'screen',
         )
-        ctx.preview = read_json(ctx.stage / 'beyond/external-simulation.json')
+        ctx.preview = read_json(ctx.stage / 'screen/screen.json')
         ctx.binding = ctx.preview['gil_binding']
         ctx.bound = bool(ctx.final_gil_sha256 and ctx.binding and ctx.binding['sha256'] == ctx.final_gil_sha256)
-        if ctx.bound and 'backend' not in ctx.job['beyond']:
+        if ctx.bound:
             # The UI and every selected script were read from the same verified GIL.
             # Keep this round playable after the editable project is moved or changed.
-            ctx.playable = json.loads(ctx.read_input(ctx.external, 'beyond'))
+            ctx.playable = json.loads(ctx.read_input(ctx.external, 'screen'))
             for ctx.mount in [ctx.playable['gil'], *ctx.playable['scripts']]:
                 ctx.mount.update(source='level.gil', sha256=ctx.final_gil_sha256)
             if ctx.component_map is not None:
@@ -453,17 +452,17 @@ def run(ctx):
             'artifact_scope': 'final_gil' if ctx.bound else 'external_or_mixed',
             'artifact_sha256': ctx.final_gil_sha256 if ctx.bound else None,
         }
-        ctx.state('external_simulation')
-        ctx.evidence['external_simulation'].update(
-            layer='external_lua_model',
-            report='beyond/external-simulation.json',
+        ctx.state('screen_play')
+        ctx.evidence['screen_play'].update(
+            layer='client_runtime',
+            report='screen/screen.json',
             final_gil_status=ctx.preview['status'] if ctx.bound else 'not_checked',
             **ctx.attribution,
         )
         if 'regressions' in ctx.preview['checks']:
             ctx.evidence['regressions'] = {
-                **ctx.preview['checks']['regressions'], **ctx.attribution, 'layer': 'external_lua_model',
-                'report': 'beyond/external-simulation.json',
+                **ctx.preview['checks']['regressions'], **ctx.attribution, 'layer': 'client_runtime',
+                'report': 'screen/screen.json',
             }
         if ctx.component_map:
             from miliastra.client.interfaces import wiring_report
@@ -472,12 +471,12 @@ def run(ctx):
             ctx.evidence['wiring'] = {
                 **ctx.wiring_report(ctx.component_map['instances'], ctx.component_map.get('wiring', {})),
                 'startup': ctx.preview['checks'].get('startup', {'status': 'not_checked', 'controls': []}),
-                **ctx.attribution, 'layer': 'external_lua_model',
+                **ctx.attribution, 'layer': 'client_runtime',
             }
-        ctx.evidence['external_software_preview'] = {
+        ctx.evidence['screen_preview'] = {
             'status': ctx.preview['rendering'],
             'layer': 'software_preview',
-            'report': 'beyond/render.json' if ctx.preview['preview_generated'] else None,
+            'report': 'screen/render.json' if ctx.preview['preview_generated'] else None,
             'final_gil_status': ctx.preview['rendering'] if ctx.bound else 'not_checked',
             **ctx.attribution,
         }

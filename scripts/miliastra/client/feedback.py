@@ -37,7 +37,7 @@ def _case(trace):
 
 
 def _replay(raw, spec, trace, stage):
-    from beyond_backend import run
+    from client_preview import run
     # Never execute a supplied scenario, script, path, assertion or selector from a feedback file.
     case = _case(trace)
     if language := spec['case'].get('language'):
@@ -50,7 +50,7 @@ def _replay(raw, spec, trace, stage):
         root = Path(directory)
         (root / 'level.gil').write_bytes(raw)
         write_json(root / 'case.json', job)
-        result = run(root / 'case.json', None, root / 'result', preview=True)
+        result = run(root / 'case.json', root / 'result', preview=True)
         if result['status'] != 'passed' or result['checks']['lua']['status'] != 'passed':
             raise ValueError('反馈版本匹配，但原版回放没有通过。请保留反馈并核对关卡脚本')
         view = read_json(root / 'result/render.json')
@@ -66,7 +66,7 @@ def _replay(raw, spec, trace, stage):
             'at': case['duration'], 'event_count': len(case['events']),
             'reported_text': trace['labels'], 'observed_text': texts,
             'replay_file': 'replay-inputs.json', **({'replay_inputs': inputs} if len(case['events']) <= 48 else {}),
-            'preview': 'preview.png', 'backend_bundle_sha256': result['backend_bundle_sha256']}
+            'preview': 'preview.png', 'runtime_sha256': result['runtime_sha256']}
 
 
 def _previous(folder, version, value, walk, stage, inputs):

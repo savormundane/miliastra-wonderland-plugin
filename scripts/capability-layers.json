@@ -168,7 +168,7 @@
       },
       "software_preview": {
         "implementation": "implemented",
-        "scope": "selected calibrated GIL controls, bundled Beyond software PNG; not host rendering"
+        "scope": "GIL control tree drawn with local fonts by the plugin runtime; not host rendering"
       }
     },
     "algorithms": {

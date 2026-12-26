@@ -90,8 +90,8 @@ Documentation is in Chinese.
 
 **Node graphs and simulation**
 
-- Thanks to miliastra-beyond-simulator for offline simulation and interface preview. [miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
 - Thanks to miliastra-search for organizing node IDs, ports and enums. [miliastra-search](https://github.com/klee-windtrace/miliastra-search)
+- Thanks to miliastra-lua-api for annotating the client Lua API; the interface runtime's API table is generated from it. [miliastra-lua-api](https://github.com/haminpants/miliastra-lua-api)
 
 **Platform material and assets**
 
@@ -110,6 +110,7 @@ Documentation is in Chinese.
 **Node graphs and simulation**
 
 - Thanks to Ayaya_Miliastra_Editor for laying the groundwork for the node graph toolchain; Graph Code follows its way of writing graphs. [Ayaya_Miliastra_Editor](https://github.com/AyayaXiaowang/Ayaya_Miliastra_Editor)
+- Thanks to miliastra-beyond-simulator for once providing offline simulation and interface preview; today's interface runtime follows its approach and its records of in-game behaviour. [miliastra-beyond-simulator](https://github.com/1475505/miliastra-beyond-simulator)
 
 **Platform material and assets**
 

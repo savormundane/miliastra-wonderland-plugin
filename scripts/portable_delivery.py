@@ -6,29 +6,6 @@ from authoring_io import PLUGIN,ProductionInputs,read_json,sha,sha_file,inventor
 from validation_evidence import backend_inventory
 
 
-def unbundled_canvas_lock(job, backend, base=None):
-    if 'beyond' not in job:
-        if 'simulation' not in job or base is None:
-            return None
-        scenario = read_json(base / job['simulation']['spec'])
-        if not any(step.get('op') == 'tap' for step in scenario['steps']):
-            return None
-    from beyond_native import read_native_lock, verify_native_files
-    lock = read_native_lock(backend)
-    return lock if lock is not None and not verify_native_files(backend, lock) else None
-
-
-def copy_canvas_payload(source, destination, lock):
-    from beyond_native import verify_native_files
-    if not verify_native_files(source, lock):
-        raise ValueError('Portable Beyond Canvas input missing')
-    for name in lock['files']:
-        target = destination / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source / name, target)
-    verify_native_files(destination, lock)
-
-
 def directory_listing(root, graphs):
     if not graphs:
         return inventory(root)
@@ -100,8 +77,7 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
                 reference(source,value['components'],'source')
             if 'client'in value:
                 c=value['client'];reference(source,c,'assembly'if 'assembly'in c else'source','assembly'if 'assembly'in c else None)
-            if 'backend'in value.get('beyond',{}):raise ValueError('Portable Beyond requires the bundled backend; omit backend')
-            for key in('level','storage','graphs','simulation','experiment','platform','project','client_check','ui','resources','beyond'):
+            for key in('level','storage','graphs','simulation','experiment','platform','project','client_check','ui','resources','screen'):
                 if key in value:reference(source,value[key],'spec',key)
             if 'previous' in value.get('storage', {}):
                 previous = source.parent / value['storage']['previous']
@@ -152,7 +128,7 @@ def collect(path,options,*,snapshot_root=None,inputs=None):
         elif kind=='simulation':
             for item in value['clients']+([value['server']]if value.get('server')else[]):reference(source,item,'source')
         elif kind=='experiment':reference(source,value,'source')
-        elif kind=='beyond':
+        elif kind=='screen':
             if 'project'in value:reference(source,value,'project')
             if 'gil'in value:reference(source,value['gil'],'source')
             for item in value['scripts']:reference(source,item,'source')
@@ -192,16 +168,9 @@ def execute(bundle,out,trusted_inputs_sha256=None):
     work=bundle/'workspace'
     with tempfile.TemporaryDirectory(prefix='qianxing-portable-run-')as temporary:
         scratch=Path(temporary);trace=scratch/'trace';trace.mkdir()
-        beyond_backend = PLUGIN / 'vendor/beyond'
-        active = work / record['job']
-        native_lock = unbundled_canvas_lock(read_json(active), beyond_backend, active.parent)
         env = child_environment()
         if 'graph_export_epoch' in record:
             env['MILIASTRA_WONDERLAND_GRAPH_EXPORT_EPOCH'] = str(record['graph_export_epoch'])
-        if native_lock is not None:
-            native_root = scratch / 'native-canvas'
-            copy_canvas_payload(bundle / 'native-canvas', native_root, native_lock)
-            env['MILIASTRA_WONDERLAND_BEYOND_NATIVE_ROOT'] = str(native_root)
         read_roots=[str(work),str(out.parent),str(scratch),str(Path(sys.base_prefix).resolve()),str(Path(sys.prefix).resolve())]
         package_paths=[]
         for name in('PIL',):
@@ -253,14 +222,6 @@ def produce(path,out,evidence,*,job=None,job_digest=None):
             relocations.append({'configuration':files[config],'field':key,**before,'relocated':value})
             container[key]=value
         for source,(_,value)in configs.items():write_json(work/files[source],value)
-        beyond_backend = PLUGIN / 'vendor/beyond'
-        active = work / files[path]
-        native_lock = unbundled_canvas_lock(read_json(active), beyond_backend, active.parent)
-        if native_lock is not None:
-            from beyond_native import NATIVE_BINARY, native_library_path
-            binary = native_library_path(beyond_backend, lock=native_lock)
-            native_root = binary.parents[len(Path(NATIVE_BINARY).parts) - 1]
-            copy_canvas_payload(native_root, bundle / 'native-canvas', native_lock)
         write_json(bundle / 'portable.json', {
             'schema': 1, 'job': files[path], 'backends': backends,
             'original_inputs': receipts, 'derived_inputs': sorted(derived), 'relocations': relocations,

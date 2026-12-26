@@ -54,8 +54,6 @@
     "!samples/seeds/**",
     "!.github/**",
     "!site/**",
-    "!vendor/beyond/node_modules/gifuct-js/demo/**",
-    "!vendor/beyond/node_modules/js-binary-schema-parser/example/**",
     "!runtime.json",
     "!.claude-plugin/marketplace.json"
   ],
